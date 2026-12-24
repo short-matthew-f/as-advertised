@@ -53,17 +53,17 @@ export const scene = () => current;
 export function disposeScene(s) { s?.scene?.traverse(o => { if (o.geometry && !o.geometry.userData.keep) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); for (const m of [].concat(o.material || [])) if (!m.userData.keep) m.dispose(); if (o.isLight) o.shadow?.map?.dispose(); }); s?.dispose?.(); }
 function pass(mat, target) { quad.material = mat; renderer.setRenderTarget(target); renderer.render(qs, qc); }
 // The bar behind the iPhone clock (#cap in app.css) takes the colour of the picture just under it: twice a second, without waiting for the GPU.
-const root = document.documentElement; let peek = null, peekAt = 0, capC = [0, 0, 0]; const peekPx = new Uint8Array(32);
+const root = document.documentElement; let peek = null, peekAt = 0, peekOf = null, capC = [0, 0, 0]; const peekPx = new Uint8Array(32);
 function tintCap() {
-  const now = performance.now(); if (now < peekAt || !root.classList.contains('app')) return; peekAt = Infinity;
+  const now = performance.now(); if (peekOf !== current) peekAt = Math.min(peekAt, 0); if (now < peekAt || !root.classList.contains('app')) return; peekAt = now + 5000; const of = peekOf = current;
   peek ??= new T.WebGLRenderTarget(8, 64, { depthBuffer: false }); pass(outM, peek); renderer.setRenderTarget(null);
   const row = clamp(Math.floor(64 * (1 - (Math.max(view.safe.t, 14) + 6) / view.h)), 0, 63);
-  renderer.readRenderTargetPixelsAsync(peek, 0, row, 8, 1, peekPx).then(() => {
+  renderer.readRenderTargetPixelsAsync(peek, 0, row, 8, 1, peekPx).then(() => { if (of !== current) return; // the scene changed meanwhile: that colour is old
     const px = [...Array(8)].map((_, i) => [...peekPx.subarray(i * 4, i * 4 + 3)]), gap = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
     const far = a => px.reduce((s, b) => s + gap(a, b), 0), c = px.reduce((a, b) => far(b) < far(a) ? b : a); // the most typical colour, never a mix of sea and island
     if (gap(c, capC) > 6) { capC = c; root.style.setProperty('--cap', `rgb(${c})`); }
     peekAt = performance.now() + 500;
-  }, () => { peekAt = performance.now() + 5000; });
+  }, () => { });
 }
 export function draw() {
   if (!current || !rt) return;
