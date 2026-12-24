@@ -11,7 +11,7 @@ export const KIND = {
   mul: { gift: 1 },
   door: { gift: 1, picky: 1 }, //   a multiplier behind a doorman, who only lets you in below lim
   div: {},
-  bomb: {},
+  bomb: { optional: 1 }, //         clears the rooms next to it; a tool, so an unused one never holds you up
   key: {},
   chest: { optional: 1 }, //        coins; costs n to lift; you may leave it behind
 };
@@ -42,7 +42,7 @@ export function value(T, s, i) {
 // The third room you enter counts double, when that is this place's rule.
 export const doubles = (T, s) => T.third && s.moves === 2;
 // How big a foe you can beat: smaller than this.
-export const might = s => s.rel & REL.arms ? s.n + tenth(s.n) : s.n;
+export const might = s => s.rel & REL.arms ? s.n + Math.ceil(s.n / 4) : s.n;
 export const beats = (T, s, i) => might(s) > value(T, s, i);
 // The umbrella wins one fight you should lose, against somebody up to twice your size.
 export const shelter = (T, s, i, v = value(T, s, i)) => (s.rel & REL.umbrella) > 0 && !(s.used & USED.umbrella) && might(s) <= v && v <= s.n * 2;
@@ -86,6 +86,8 @@ export function eyes(T, s) {
 }
 // The room he goes for once you have moved, unless you take it first.
 export const nextOf = (T, s) => T.duel ? eyes(T, { ...s, moves: s.moves + 1 }) : -1;
+// Nothing left that he can take, now or later (somebody who shrinks may still come within his reach).
+export const isDone = (T, s) => T.duel > 0 && !T.rooms.some((r, k) => eyes(T, { ...s, moves: s.moves + k + 1 }) >= 0);
 // The rooms a bomb takes with it: the nearest ones still standing above and below, exactly as you see them.
 export function blast(T, s, i) {
   const o = [];
@@ -135,7 +137,7 @@ function rival(T, o) {
   o.his |= 1 << j;
   o.took = j;
 }
-// A tower is finished when nothing but chests is left.
+// A tower is finished when nothing but chests and unused bombs is left.
 export const cleared = (T, s) => (s.mask & T.req) === T.req;
 export const won = (T, s) => cleared(T, s) && (!T.duel || s.n > s.m);
 // Fill in what the rules look up all the time.
