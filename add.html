@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>As Advertised</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b3640">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="As Advertised">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="media/icon-180.png">
+<link rel="icon" href="media/icon-192.png">
+<!-- The page to add the icon from. sw.js never keeps it, so iOS always reads the current status bar style here. -->
+<script>if(navigator.standalone===true||matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches)location.replace('./')</script>
+<style>
+html{background:#0b3640}
+body{margin:0 auto;max-width:430px;padding:calc(env(safe-area-inset-top,0px) + 26px) 22px calc(env(safe-area-inset-bottom,0px) + 90px);font:600 17px/1.42 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;color:#fff1d6;-webkit-text-size-adjust:100%}
+img{width:84px;height:84px;border-radius:20px;display:block;margin:0 auto 12px;box-shadow:0 6px 16px #0006}
+h1{font-size:27px;text-align:center;margin:0 0 4px}.s{text-align:center;opacity:.85;margin:0 0 20px}
+h2{font-size:19px;margin:20px 0 8px;color:#ffc23d}
+ol{margin:0;padding:0;list-style:none;counter-reset:n}
+li{counter-increment:n;background:#0a424e;border-radius:18px;padding:13px 15px 13px 56px;margin:0 0 9px;position:relative}
+li::before{content:counter(n);position:absolute;left:14px;top:12px;width:29px;height:29px;border-radius:50%;background:#ffc23d;color:#2b1626;font-weight:900;text-align:center;line-height:29px}
+b{color:#ffe27a}a{color:#ffe27a}
+</style>
+</head>
+<body>
+<img src="media/icon-180.png" alt="">
+<h1>As Advertised</h1>
+<p class="s">Add a fresh icon from this page.</p>
+<h2>Already playing? Save first</h2>
+<ol>
+<li>In your <b>old</b> app: pause, <b>Settings</b>, <b>Back up</b>. Send the code to Notes.</li>
+</ol>
+<h2>Add the new icon</h2>
+<ol style="counter-reset:n 1">
+<li>Here in Safari: <b>Share</b>, then <b>Add to Home Screen</b>, then <b>Add</b>.</li>
+<li>Open the new icon. It starts from nothing, with the bad advert. When it fails, tap <b>I have a backup code</b> and paste.</li>
+<li>Delete the old icon only when your progress is back.</li>
+</ol>
+<p class="s" style="margin-top:22px">Just want to play here? <a href="./">Open the game</a></p>
+</body>
+</html>
