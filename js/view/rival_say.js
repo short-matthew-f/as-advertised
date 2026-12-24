@@ -10,7 +10,7 @@ export class Say {
   shout(title, sub = '', cls = '', p = cls === 'bad' || cls === 'huge' ? 2 : 1, wide = 0) {
     const a = this.on;
     if (a && !a.line && (p < a.p || p === a.p && this.t < a.from + .9)) return false;
-    if (a?.line && this.t < a.from + 1.2 && !this.cut[a.line.key]) { this.cut[a.line.key] = 1; delete S.seen[a.line.key]; } // cut off before anybody could read it: one more try
+    if (a?.line && this.t < a.from + .8 && !this.cut[a.line.key]) { this.cut[a.line.key] = 1; delete S.seen[a.line.key]; } // cut off before anybody could read it: one more try
     root.querySelectorAll('.toast').forEach(e => e.remove());
     if (this.last) this.last.life = 0;
     this.on = { p, from: this.t, till: this.t + (wide ? 1.9 : 1.5), wide };
@@ -19,6 +19,8 @@ export class Say {
   }
   // key: S.seen, set once it has really been on the screen. wait: how long it is still about something
   tell(key, html, wait = 2, ms = 4000) { if (!S.seen[key] && !this.q.some(l => l.key === key)) this.q.push({ key, html, ms, till: this.t + wait }); }
+  // a choice is opening: nothing is said over the cards
+  still() { const a = this.on; if (!a?.line) return; if (this.t < a.from + 2) delete S.seen[a.line.key]; root.querySelectorAll('.toast').forEach(e => e.remove()); this.on = null; }
   get free() { return !this.on && !this.q.length && this.t >= (this.rest || 0); }
   // a short word somewhere in the world: only when nobody is talking, and not two together
   word(L, text, x, y, z, col, size, o) {

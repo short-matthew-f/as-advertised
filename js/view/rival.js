@@ -141,12 +141,13 @@ export class RivalView extends View {
     const s = this.s, h = s.h; if (this.time < (this.expT || 0)) return; this.expT = this.time + .25;
     let slip = false; for (const q of s.f.theirs) { if (q.side && q.cap > .3 && q.cap < (q.capS || 0) - .01) slip = true; q.capS = q.cap; }
     if (!this.say.free || s.t < 2.5 || h.dead > 0) return;
+    const calm = !s.was && h.ch <= 0; // with the button down there is something more important to look at, and a shout is about to follow
     for (const u of s.units) {
       if (!u.side || u.dead || u.slp || !FIRST[u.kind] || S.seen['rv_' + u.kind]) continue;
-      if (u.kind === 'raider' ? u.tk === 3 : Math.hypot(u.x - h.x, u.y - h.y) < 7) return this.note('rv_' + u.kind, ...FIRST[u.kind]);
+      if (u.kind === 'raider' ? u.tk === 3 : calm && Math.hypot(u.x - h.x, u.y - h.y) < 7) return this.note('rv_' + u.kind, ...FIRST[u.kind]);
     }
-    // not while they are doing it: then the button is about to say something more important
-    if (s.d < 3 && !s.was && h.ch <= 0 && s.units.some(u => !u.side && !u.dead && u.lv > 1)) return this.note('rvmerge', 'They pair up', 'A big one counts for two. When it is more, he wears the number');
+    if (!calm) return;
+    if (s.d < 3 && s.units.some(u => !u.side && !u.dead && u.lv > 1)) return this.note('rvmerge', 'They pair up', 'A big one counts for two. When it is more, he wears the number');
     if (slip) this.note('rvslip', 'It slips back', 'Stay until the whole square is gold');
   }
 
@@ -157,6 +158,7 @@ export class RivalView extends View {
       input.mode = 'stick'; if (window.__bot) rivalBot(s, window.__bot); else { h.mx = input.x; h.my = -input.y; h.held = input.act; } s.update(k);
     }
     for (const e of s.ev) this.event(e); s.ev.length = 0;
+    if (s.offer) this.say.still();
     if (k > 0) this.ask(s);
     if (k > 0 && !s.over) { this.struck(); this.explain(); }
     if (!this.paused && !this.choosing) this.say.tick(dt, s.t < 2.5 || s.over);

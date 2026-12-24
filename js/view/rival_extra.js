@@ -69,7 +69,7 @@ export class Extras {
     }
     return '';
   }
-  clock() { return this.id === 'afk' && this.s.gone > 0 ? 'Owner ' + clock(this.s.gone) : ''; } // third in the row of goals
+  clock() { return this.id === 'afk' && this.s.gone > 0 ? 'Owner back ' + clock(this.s.gone) : ''; } // third in the row of goals
   say(id, title, text) { this.v.note('rv_' + id, title, text); }
   // a captain who cannot be hurt yet stands under glass, with a lock. The bar says how many squares open it
   glass(u, top, z, L, t) {
