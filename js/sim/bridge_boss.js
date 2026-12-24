@@ -3,8 +3,9 @@ import { clamp } from '../core/rng.js';
 import { BOSSES, LANE } from './bridge_data.js';
 
 const BS = 22; // seconds of your fire a boss is worth, before he staggers
-const slamShare = s => .22 + Math.min(.2, s.d * .012); // how much of the crew a slam takes
-const warn = s => Math.max(.95, 1.45 - s.d * .03) + (s.twist === 'ice' ? .4 : 0); // time to get out of the way; sliding needs more
+const novice = s => s.d < 1; // the first level anyone plays: the same lessons, at half price
+const slamShare = s => novice(s) ? .12 : .22 + Math.min(.2, s.d * .012); // how much of the crew a slam takes
+const warn = s => (novice(s) ? 1.7 : Math.max(.95, 1.45 - s.d * .03)) + (s.twist === 'ice' ? .4 : 0); // time to get out of the way; sliding needs more
 
 export function enterBoss(s, o = {}) {
   const first = s.queue.length > 0, id = first ? s.queue[0] : (s.o.boss ?? s.o.region ?? 0) % 5, b = BOSSES[id];
@@ -56,7 +57,7 @@ function slam(s, b, two) {
   const T = warn(s), k = slamShare(s), x = clamp(s.x, -3.3, 3.3); s.zones.push({ x, w: 3.6, t: 0, T, k }); s.ev.push({ e: 'bossmove', m: 'slam' });
   if (two) s.zones.push({ x: x > 0 ? x - 3.8 : x + 3.8, w: 3.4, t: -.75, T, k }); // then the place you ran to, later enough to run back
 }
-const adds = (s, sec, type = 'grunt') => { s.horde(0, 7, sec, type); s.ev.push({ e: 'bossmove', m: 'add' }); };
+const adds = (s, sec, type = 'grunt') => { s.horde(0, 7, novice(s) ? sec * .55 : sec, type); s.ev.push({ e: 'bossmove', m: 'add' }); };
 
 const TRICKS = {
   // A bar over him fills. Hurt him enough and it is cancelled. Do not, and he installs himself on half the deck.
