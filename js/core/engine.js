@@ -34,9 +34,9 @@ function targets() {
 }
 let current = null; const sizeSubs = new Set(); export const onSize = f => (sizeSubs.add(f), f());
 const probe = document.createElement('div'); probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)'; document.body.append(probe);
-export function resize() {
+export function resize() { window.__fit?.();
   const r = document.getElementById('app').getBoundingClientRect(); const w = Math.round(r.width), h = Math.round(r.height); if (!w || !h) return;
-  const cs = getComputedStyle(probe); view.safe.t = parseFloat(cs.paddingTop) || 0; view.safe.b = Math.min(40, parseFloat(cs.paddingBottom) || 0);
+  const cs = getComputedStyle(probe); view.safe.t = parseFloat(cs.paddingTop) || 0; view.safe.b = window.__short ? 0 : Math.min(40, parseFloat(cs.paddingBottom) || 0);
   const dpr = Math.min(devicePixelRatio || 1, tier().dpr);
   if (w === view.w && h === view.h && dpr === view.dpr && rt) return;
   view.w = w; view.h = h; view.aspect = w / h; view.dpr = dpr; renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); targets();
@@ -45,7 +45,7 @@ export function resize() {
 }
 // iOS grows a home-screen app to full height up to a second after launch, so keep checking for a while.
 addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 250));
-window.visualViewport?.addEventListener('resize', resize); for (const t of [60, 250, 600, 1100, 2000]) setTimeout(resize, t);
+window.visualViewport?.addEventListener('resize', resize); for (const t of [60, 250, 600, 1100, 2000, 3500, 6000]) setTimeout(resize, t); document.addEventListener('visibilitychange', () => { if (!document.hidden) for (const t of [50, 500, 1500]) setTimeout(resize, t); });
 export function setQuality(q) { if (q === 'auto') { view.auto = true; return; } view.auto = false; applyTier(q); }
 function applyTier(q) { q = clamp(q, 0, 2); if (q === view.q && rt) return; view.q = q; view.dpr = 0; resize(); current?.scene?.traverse(o => { if (o.isLight && o.castShadow && o.shadow?.map && !o.userData.fixedShadow) { o.shadow.mapSize.set(tier().shadow, tier().shadow); o.shadow.map.dispose(); o.shadow.map = null; } }); }
 export function setScene(s) { const old = current; current = s; if (s) { s.camera.aspect = view.aspect; s.camera.updateProjectionMatrix(); Object.assign(look, { focus: .47, band: .3, soft: .3, blur: 1, bloom: .55, vig: .28, sat: 1.08, flash: 0, dark: 0, hurt: 0 }, s.look || {}); look.tint = s.tint || new T.Color(1, 1, 1); s.enter?.(); } return old; }

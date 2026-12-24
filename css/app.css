@@ -1,7 +1,10 @@
 /* ---------- iPhone full-screen shell ----------
    viewport-fit=cover lets us draw under the notch; env(safe-area-inset-*) tells us where not to put buttons.
-   iOS home-screen apps can report a viewport that is short by the status bar height, leaving a strip at the
-   bottom. Sizing the root with 100vh in standalone mode makes iOS grow the app to the real screen edge. */
+   iOS starts a home-screen app one status bar short, leaving a strip at the bottom that nothing can draw in.
+   A root that is 100vh tall AND in normal flow makes iOS grow the app to the real edge within a second.
+   Never put position:fixed on html or body: the page then has no height of its own and iOS leaves it short.
+   #app follows the height that is really visible (--vh, set by the script in index.html), so nothing is cut
+   off while the app is short, or if some iOS version never grows it. */
 :root{
   --st:env(safe-area-inset-top,0px); --sb:min(env(safe-area-inset-bottom,0px),40px);
   --sl:env(safe-area-inset-left,0px); --sr:env(safe-area-inset-right,0px);
@@ -9,11 +12,13 @@
   --font:ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold",Nunito,system-ui,sans-serif;
 }
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
-html,body{height:100%;height:100dvh;overflow:hidden;overscroll-behavior:none;background:var(--sea);
-  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%;touch-action:none;position:fixed;inset:0;width:100%}
+html{background:#000}
+html.short{--sb:0px} /* the strip already keeps us clear of the home indicator */
+html,body{margin:0;width:100%;height:100%;height:100dvh;overflow:hidden;overscroll-behavior:none;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%;touch-action:none}
 @media (display-mode:standalone),(display-mode:fullscreen){html,body{height:100vh}}
 body{font-family:var(--font);color:var(--cream);font-weight:700}
-#app{position:absolute;inset:0;overflow:hidden}
+#app{position:absolute;left:0;right:0;top:0;height:var(--vh,100%);overflow:hidden;background:var(--sea)}
 canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
 button{font:inherit;color:inherit;border:0;background:none;touch-action:manipulation}
 #ui{position:absolute;inset:0;pointer-events:none}
@@ -103,7 +108,9 @@ input[type=range]{width:46%;accent-color:var(--teal);height:28px;touch-action:pa
 .hand{position:absolute;width:74px;height:74px;margin:-10px 0 0 -26px;pointer-events:none;filter:drop-shadow(0 5px 4px #0006)}
 .review{background:#fff;border-radius:17px;padding:12px 14px;margin-top:12px;text-align:left;box-shadow:0 2px 0 #dcc295;color:var(--ink)}.review .rt{display:flex;align-items:center;gap:2px}.review .rt b{margin-left:7px;font-size:14px;font-weight:900}.review p{font-size:15px!important;margin:5px 0 4px!important}.review small{font-size:12.5px;color:#8a6a5a;font-weight:700}
 .revpop{position:absolute;z-index:4;left:14px;right:14px;top:calc(var(--st) + 60px);pointer-events:auto;animation:up .3s}.revpop .review{margin:0;box-shadow:0 8px 24px #0006}
-.say{position:absolute;z-index:8;left:50%;transform:translateX(-50%);bottom:calc(var(--sb) + 8px);width:max-content;max-width:86vw;background:#000b;color:#fff;border-radius:9px;padding:6px 12px;font-size:14px;font-weight:600;text-align:center;pointer-events:none;text-wrap:balance}.say.huge{font-size:17px;font-weight:800;background:#2b1626e6}
+.say{position:absolute;z-index:8;left:50%;transform:translateX(-50%);bottom:calc(var(--sb) + 8px);width:max-content;max-width:86vw;background:#000b;color:#fff;border-radius:9px;padding:6px 12px;font-size:14px;font-weight:600;text-align:center;pointer-events:none;text-wrap:balance}#ui:has(.adbar) .say{bottom:calc(var(--sb) + 92px)}
+#ui:has(.act) .say{left:14px;transform:none;max-width:calc(100% - 142px);bottom:calc(var(--sb) + 40px)}#ui:has(.act.left) .say{left:auto;right:14px}
+.say.huge{font-size:17px;font-weight:800;background:#2b1626e6}
 /* results */
 .res .stars{justify-content:center;gap:10px;margin:10px 0 2px}.res .stars svg{width:58px;height:58px}.res .stars .got{animation:star .45s both cubic-bezier(.2,1.8,.4,1)}
 @keyframes star{from{scale:0;rotate:-60deg}}

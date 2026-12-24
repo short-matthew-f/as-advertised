@@ -28,6 +28,19 @@
 </div>
 <script>
 // Plain script on purpose: it still runs if a module fails to load.
+// Lay the game out in the height iOS is really showing, and follow it as it grows after launch.
+(function(){
+  var root=document.documentElement, last=0;
+  window.__fit=function(){
+    var h=window.innerHeight, alone=navigator.standalone===true||matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches;
+    if(h!==last){ last=h; root.style.setProperty('--vh',h+'px'); }
+    var missing=Math.max(screen.width,screen.height)-h; // portrait only: a strip is about one status bar tall
+    window.__short=alone&&innerWidth<h&&missing>20&&missing<120?missing:0; root.classList.toggle('short',!!window.__short);
+  };
+  __fit(); addEventListener('resize',__fit); addEventListener('orientationchange',function(){setTimeout(__fit,300)});
+  if(window.visualViewport) visualViewport.addEventListener('resize',__fit);
+  var n=0, id=setInterval(function(){ __fit(); if(++n>40) clearInterval(id); },150);
+})();
 (function(){
   var shown=false;
   function fail(m){ if(shown||window.__AA_READY) return; shown=true;
