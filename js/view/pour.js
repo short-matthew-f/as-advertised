@@ -10,11 +10,14 @@ import { LIP } from './pour_models.js';
 import * as D from './pour_draw.js';
 
 export const LEAN = 28 * Math.PI / 180; // the board leans back this much, and the camera looks straight at it
-const CS = Math.cos(LEAN), SN = Math.sin(LEAN), FOV = 28, HALFW = 5.4;
+const CS = Math.cos(LEAN), SN = Math.sin(LEAN), FOV = 28, HALFW = 5.4, NUM = [16.55, .53], FOOT = [-1.12, .94]; // the ammunition number and the foot of the tray, as height on the board and distance in front of it
 // The counts of the tray climb this ladder: the more there is, the higher it rings. F, G, A and C are recorded, the rest is speed.
-let spent = 0, beat = 0; const tick = (name, o) => { const n = Math.floor(performance.now() / 60); if (n !== beat) { beat = n; spent = 0; } if (spent > 3) return; spent++; sfx(name, o); }; // small noises share one budget: a thousand balls should sound like many, not like static
+// Small noises share two budgets, one for the field and one for the shelf, so that a thousand balls sound like many and not like static,
+// and his gun is heard over them. The tray never has to queue: its rising note is the point.
+const spent = [0, 0]; let beat = 0; const small = (name, o, ch = 0) => { const n = Math.floor(performance.now() / 60); if (n !== beat) { beat = n; spent.fill(0); } if (spent[ch] > 1) return; spent[ch]++; sfx(name, o); };
+const shelf = (name, o) => small(name, o, 1);
 const PEGS = [['peg_1', 1], ['peg_2', 1], ['peg_3', 1], ['peg_4', 1], ['peg_4', 2 ** (2 / 12)]];
-const ring = (step, vol, gap) => { const [n, r] = PEGS[((step % 5) + 5) % 5]; tick(n, { rate: r * 2 ** (Math.floor(step / 5) - 1), vary: 0, vol, gap }); };
+const ring = (step, vol, gap, tray) => { const [n, r] = PEGS[((step % 5) + 5) % 5]; (tray ? sfx : small)(n, { rate: r * 2 ** (Math.floor(step / 5) - 1), vary: 0, vol, gap }); };
 const STEPS = [100, 250, 500, 1000, 2500, 5000, 10000, 25000];
 const WORDS = { 500: 'Five hundred!', 1000: 'A thousand!', 2500: '2,500!', 5000: 'Five thousand!', 10000: 'Ten thousand!', 25000: 'Too many!' };
 const said = new Set(); const sayOnce = (id, p = 1) => { if (said.has(id) || Math.random() > p) return; said.add(id); voice(id); };
@@ -48,10 +51,13 @@ export class PourView extends View {
     const h = this.hud(); h.box.classList.add('pr'); h.pill('f', 'shield', '100'); h.pill('b', 'star', '0'); h.gap(); this.pauseBtn(); h.bar(0, '');
     h.p.b.e.classList.add('prgoal'); this.brief(o.name || 'The Pour', 'They want in. You have a cup.');
   }
-  // Straight at the board, far enough back to see all of it whatever the phone.
+  // Straight at the board, and just far enough back: the numbers over their heads stay clear of the bar at the top,
+  // the tray clear of the words at the bottom, whatever the phone and its notch.
   resize() {
-    const t = Math.tan(FOV / 2 * Math.PI / 180), a = this.camera.aspect = view.aspect, H = Math.max(HALFW / a, 11.35); this.dist = H / t; this.half = H;
-    this.low = -2.85 - (view.safe.b ? view.safe.b / view.h * H * 2 * .55 : 0); this.cy = this.low + H; this.place();
+    const t = Math.tan(FOV / 2 * Math.PI / 180), w = view.w, h = view.h; this.sk = view.safe.t + view.safe.b * 99; this.camera.aspect = view.aspect;
+    const top = view.safe.t + 68 + 32, low = Math.max(9, view.safe.b - 6) + 42, px = (v, d) => (v - this.cy) / ((this.dist - d) * t) * h / 2; // pixels above the middle
+    let s = w / (2 * HALFW); this.cy = 0; for (let i = 0; i < 4; i++) { this.dist = h / (2 * s) / t; const span = px(NUM[0], NUM[1]) - px(FOOT[0], FOOT[1]); s *= Math.min(1, (h - top - low) / span); }
+    this.dist = h / (2 * s) / t; this.half = h / (2 * s); this.cy += (px(FOOT[0], FOOT[1]) + h / 2 - low) / (h / 2) * (this.dist - FOOT[1]) * t; this.low = this.cy - this.half; this.place();
   }
   place() {
     const c = this.C2, q = this.at(-.22 + c.x, this.cy + c.y, this.dist - c.d); this.camera.position.set(q[0], q[1], q[2]); this.camera.rotation.set(-LEAN, 0, 0);
@@ -100,7 +106,7 @@ export class PourView extends View {
 
   // ---------- camera: still while you aim, a lean towards whatever is worth looking at ----------
   lens(dt) {
-    const s = this.s, c = this.C2, hot = clamp((s.stock - 250) / 900, 0, 1), fl = s.flood > 0 ? 1 : 0;
+    if (this.sk !== view.safe.t + view.safe.b * 99) this.resize(); const s = this.s, c = this.C2, hot = clamp((s.stock - 250) / 900, 0, 1), fl = s.flood > 0 ? 1 : 0;
     const d = s.place ? 1.4 : fl ? .5 : hot * .8 + this.cheer * 2.6, y = s.place ? -.5 : this.cheer * .5;
     c.d = damp(c.d, d, 2.2, dt); c.y = damp(c.y, y, 2.2, dt); c.x = damp(c.x, this.cheer * -.7, 2.2, dt);
   }
@@ -143,14 +149,14 @@ const ON = {
   gate(e, s) {
     this.gated++; e.g.hot = 1; const up = Math.floor(Math.log2(1 + this.count));
     ring(clamp(up + (e.g.y > 7 ? 0 : e.g.y > 5 ? 2 : 4), 0, 14), .26, .045);
-    if (e.g.kind === 'big' && e.n > 1) { sfx('cup', { vol: .55, rate: .8 }); const p = this.at(e.x, e.y, .8); this.bits.burst(...p, C_GOLD, 5, { v: 2.5, up: 2.5, floor: -99, life: .5 }); }
-    if (e.g.kind === 'hot') tick('fire', { vol: .16, gap: .3 });
+    if (e.g.kind === 'big' && e.n > 1) { small('cup', { vol: .45, rate: .8, gap: .22 }); const p = this.at(e.x, e.y, .8); this.bits.burst(...p, C_GOLD, 5, { v: 2.5, up: 2.5, floor: -99, life: .5 }); }
+    if (e.g.kind === 'hot') small('fire', { vol: .16, gap: .3 });
   },
-  spring(e) { e.s.hot = 1; tick('snap', { vol: .35, gap: .08, rate: 1.5 }); },
-  knock() { tick('hit_wood', { vol: .12, gap: .08, rate: 1.7 }); },
+  spring(e) { e.s.hot = 1; small('snap', { vol: .35, gap: .08, rate: 1.5 }); },
+  knock() { small('hit_wood', { vol: .12, gap: .08, rate: 1.7 }); },
   catch(e) {
     this.count = Math.max(this.count, e.n); this.jolt = 1; const n = STEPS[this.mark]; if (n && e.n >= n) { this.mark++; this.stepUp(n, this.s.flood > 0); }
-    ring(clamp(Math.floor(Math.log2(1 + e.n) * 1.5), 0, 16), .3, .04); if (e.v > 1) tick('coin', { vol: .3, gap: .07, rate: .8 });
+    ring(clamp(Math.floor(Math.log2(1 + e.n) * 1.5), 0, 16), .32, .05, 1); if (e.v > 1) small('coin', { vol: .3, gap: .07, rate: .8 });
     if (this.s.stock > 260 && this.spill.length < 40 && Math.random() < .35) this.spill.push({ x: e.x, y: .7, d: .5, vx: (Math.random() - .5) * 3, vy: 5 + Math.random() * 4, vd: 3 + Math.random() * 2, big: e.v > 1 });
   },
   lost(e) {
@@ -164,14 +170,14 @@ const ON = {
   },
   // upstairs
   fire(e, s) {
-    this.recoil = 1; const k = clamp((s.rate || 9) / 300, 0, 1); tick('shot_pea', { vol: .2 + k * .12, gap: .055 - k * .02, rate: .8 + k * .5, vary: .12 });
-    if (k > .4) tick('shot_scatter', { vol: .2 * k, gap: .1, rate: 1.1 });
-    if (e.k & HOT) tick('fire', { vol: .12, gap: .16 });
+    this.recoil = 1; const k = clamp((s.rate || 9) / 300, 0, 1); shelf('shot_pea', { vol: .2 + k * .12, gap: .055 - k * .02, rate: .8 + k * .5, vary: .12 });
+    if (k > .4) shelf('shot_scatter', { vol: .2 * k, gap: .1, rate: 1.1 });
+    if (e.k & HOT) shelf('fire', { vol: .12, gap: .16 });
   },
   hat() { sfx('sword', { vol: .4 }); this.hatT = .6; },
   pop(e, s) {
     const f = e.f, br = f.type === 'brute', x = f.x, z = f.z; this.bits.burst(x, .7, z, D.FC[f.type] || 0x8a3463, br ? 20 : 4, { v: 3.6, up: 4, s: br ? 1.6 : .85, glow: e.k & HOT ? .5 : 0 });
-    tick('husk_pop', { vol: br ? .7 : .38, gap: .045, vary: .3 }); if (this.fly.length < 46) this.fly.push({ x, y: .4, z, vx: 2.5 + Math.random() * 5, vy: 5 + Math.random() * 5, vz: -1.5 + Math.random() * 3.5, r: 0, w: (Math.random() - .5) * 18, t: 0, type: f.type, s: f.size, ph: f.ph });
+    shelf('husk_pop', { vol: br ? .7 : .38, gap: .045, vary: .3 }); if (this.fly.length < 46) this.fly.push({ x, y: .4, z, vx: 2.5 + Math.random() * 5, vy: 5 + Math.random() * 5, vz: -1.5 + Math.random() * 3.5, r: 0, w: (Math.random() - .5) * 18, t: 0, type: f.type, s: f.size, ph: f.ph });
     if (br) { this.shake.add(.25); this.stop(.05); this.rings.add(x, z, 2.6, C_GOLD, .4); }
   },
   gnaw(e) { sfx('hit_wood', { vol: .5, gap: .22, rate: .8 }); if (this.time - (this.gn2 || 0) > .5) { this.gn2 = this.time; this.hurtFx = Math.max(this.hurtFx, .35); this.shake.add(.08); this.bits.burst(FENCE, .8, -1.5, 0xe0b27a, 3, { v: 2, up: 3 }); } },

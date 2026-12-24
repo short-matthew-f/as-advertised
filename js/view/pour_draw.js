@@ -19,10 +19,11 @@ export function build(v) {
   const sc = v.scene, r = v.reg = v.o.region ?? 0, R = v.R, crowd = (geo, max, o) => new Crowd(sc, geo, max, o), flat = { cast: false };
   // the cabinet and the lawn
   const G = v.G = new T.Group(); G.rotation.x = -LEAN; G.position.set(...v.at(0, 0, 0)); sc.add(G);
-  const cab = new T.Mesh(M.cabinet(BOARDC[r], [0xc98f55, 0xc98a4c, 0xa99a92, 0x8b6a90, 0x5b4a56][r], [0x8f5c33, 0x9c6a3c, 0x7f7280, 0x5c4468, 0x35242f][r]), toy()); cab.castShadow = cab.receiveShadow = true; G.add(cab);
-  const lawn = new T.Mesh(M.shelf(R), toy()); lawn.receiveShadow = true; sc.add(lawn);
-  const deco = [0, 1, 2].map(i => crowd(scenery(r, i), 16)), D = [[0, -6.1, -4.6, 1.5], [0, -3.2, -5.6, 1.7], [0, .1, -5.1, 1.4], [0, 2.4, -5.9, 1.8], [0, 5.2, -5, 1.5], [1, -1.6, -4.5, 1.2], [1, 3.9, -4.3, 1.1], [2, -4.4, -3.9, 1.3], [2, 1.2, -4.1, 1.2], [2, 3, -3.95, 1.3], [2, -.6, -4, 1.1], [2, 5.4, -4, 1.2]];
-  for (const d of deco) d.begin(); for (const [i, x, z, s] of D) deco[i].put(x, .02, z, x * 2.1, s, 0xffffff); for (const d of deco) d.end();
+  const still = [], mat = (x, y, z, ry = 0, k = 1) => new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(0, ry, 0)), new T.Vector3(k, k, k)); G.updateMatrix(); still.push([M.cabinet(BOARDC[r], [0xc98f55, 0xc98a4c, 0xa99a92, 0x8b6a90, 0x5b4a56][r], [0x8f5c33, 0x9c6a3c, 0x7f7280, 0x5c4468, 0x35242f][r]), G.matrix], [M.shelf(R), new T.Matrix4()], [M.standGeo(), mat(GUN[0] - .25, 0, GUN[2])]);
+  const D = [[0, -6.1, -4.6, 1.5], [0, -3.2, -5.6, 1.7], [0, .1, -5.1, 1.4], [0, 2.4, -5.9, 1.8], [0, 5.2, -5, 1.5], [1, -1.6, -4.5, 1.2], [1, 3.9, -4.3, 1.1], [2, -4.4, -3.9, 1.3], [2, 1.2, -4.1, 1.2], [2, 3, -3.95, 1.3], [2, -.6, -4, 1.1], [2, 5.4, -4, 1.2]];
+  for (const [i, x, z, k] of D) still.push([scenery(r, i), mat(x, .02, z, x * 2.1, k)]);
+  for (const q of v.s.f.rails) still.push([M.railGeo(q), G.matrix.clone().multiply(mat(q.x, q.y, 0))]);
+  const all = new T.Mesh(M.solid(still), toy()); all.castShadow = all.receiveShadow = true; sc.add(all);
   // on the board
   v.balls = crowd(new Kit().ball(BALL, C.white, { seg: 8, rows: 6, tint: 1 }).geo(), 720, flat);
   v.shads = crowd(new Kit().cyl(BALL * 1.05, BALL * 1.05, .01, 0x08191c, { rx: Math.PI / 2, seg: 7 }).geo(), 360, { cast: false, mat: { alpha: .34 } });
@@ -30,7 +31,6 @@ export function build(v) {
   v.rings2 = crowd(M.ringGeo(), 8, flat); v.halos = crowd(M.haloGeo(), 8, { cast: false, mat: { glow: 1.2 } });
   v.parts = new Map(); // pieces, one crowd per shape, made when first needed
   v.part = (key, geo, max = 6, o) => { let c = v.parts.get(key); if (!c) { v.parts.set(key, c = crowd(geo(), max, o)); c.begin(); } return c; };
-  for (const q of v.s.f.rails) { const m = new T.Mesh(M.railGeo(q), toy()); m.position.set(q.x, q.y, 0); G.add(m); }
   v.cup = new T.Mesh(M.cupGeo(), toy({ double: 1 })); v.cup.castShadow = true; G.add(v.cup); v.cupA = 0;
   const hook = new Kit().tor(.2, .05, C.brass, { seg: 12, tseg: 5 }).box(.1, .5, .1, C.brass, { y: -.32 }).geo(); v.hook = new T.Mesh(hook, toy()); G.add(v.hook);
   // the pipe from the tray up to his gun
@@ -38,7 +38,6 @@ export function build(v) {
   v.tube = M.tube(up); v.tube.m.renderOrder = 4; sc.add(v.tube.m); v.path = Array.from({ length: 121 }, (_, i) => v.tube.c.getPointAt(i / 120)); v.flowT = 0;
   // upstairs
   v.hero = crowd(doll('hero', false), 1); v.gun = new T.Mesh(M.gunGeo(), toy()); v.gun.castShadow = true; v.gun.position.set(...GUN); sc.add(v.gun);
-  const st = new T.Mesh(M.standGeo(), toy()); st.castShadow = true; st.position.set(GUN[0] - .25, 0, GUN[2]); sc.add(st);
   v.barrel = new T.Mesh(M.barrelGeo(), toy()); v.barrel.castShadow = true; v.barrel.position.set(-4.3, .5, -2.75); sc.add(v.barrel);
   v.keg = new T.Mesh(v.barrel.geometry, v.barrel.material); v.keg.castShadow = true; v.keg.visible = false; sc.add(v.keg);
   v.planks = crowd(M.plankGeo(), 8); v.fallen = [];
@@ -164,7 +163,7 @@ function upstairs(v, dt, k, t) {
   const s = v.s, L = v.labels, F = v.foes, w = s.fence, tick = Math.floor(t * 18); for (const c of Object.values(F)) c.begin(); v.shade.begin(); v.hats.begin(); v.hero.begin(); v.planks.begin();
   for (const f of s.foes) {
     if (f.boss) continue; const c = F[f.type], bite = f.at ? Math.abs(Math.sin(t * 9 + f.id)) * .3 : 0, col = FC[f.type];
-    c.hop(f.x - bite, f.z, -1.0, f.size, col, f.moving ? t * (f.type === 'runner' ? 4.4 : 2.6) + f.ph * 3 : t * 2 + f.ph, f.moving, f.fl > .3 && (tick + f.id) % 2 ? .55 : 0, 0, bite);
+    c.hop(f.x - bite, f.z, -1.0, f.size, col, f.moving ? t * (f.type === 'runner' ? 4.4 : 2.6) + f.ph * 3 : t * 2 + f.ph, f.moving, f.fl > .3 && (tick + f.id) % 2 ? f.type === 'brute' ? .22 : .5 : 0, 0, bite);
     if (f.type !== 'brute') v.shade.put(f.x, 0, f.z, 0, f.size, 0);
   }
   horde(v, dt);

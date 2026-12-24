@@ -62,9 +62,9 @@ export class PourSim {
     if (!this.pouring) { if (!this.hold && this.pour) this.close(); this.out = 1; return; } // the first ball leaves at once
     this.out += (flood ? FLOODFLOW : FLOW) * DT; if (this.out < 1) return; this.out--;
     if (!this.pour) { this.pour = { id: ++this.pourId, n: 0, in: 0, out: 0, lost: 0, flood, x: c.x }; this.pours.push(this.pour); this.ev.push({ e: 'pour', flood }); }
-    const p = this.pour, big = !flood && c.big > 0; // big ones you earned go first
+    const p = this.pour, big = flood ? this.d <= 1 && p.n % 6 === 5 : c.big > 0; // big ones you earned go first; the first barrel anybody breaks has a few of its own
     if (!this.f.drop(c.x, p.n, { v: big ? 10 : 1, pour: p.id, wide: flood ? .7 : 0 })) return;
-    if (big) c.big--; else if (!flood) c.n--;
+    if (!flood) big ? c.big-- : c.n--;
     p.n++; p.in += big ? 10 : 1; this.poured += big ? 10 : 1; this.ev.push({ e: 'drop', big });
     if (!flood && p.n >= c.max) this.close(); // a cup is a cup: hold on for longer and the next count begins
   }
@@ -167,7 +167,7 @@ export class PourSim {
     if (this.idle > this.t * .3) return `The cup stood full for ${n(this.idle)} seconds`;
     if (all > 60 && this.lost > all * .33) return `${n(this.lost)} of ${n(all)} balls went down the chutes`;
     if (why === 'boss') return 'He reached it before he ran out of health';
-    return `He was ${n(need - this.stock)} balls short`;
+    return need > this.stock + 1 ? `He was ${n(need - this.stock)} balls short` : 'He could not shoot them fast enough';
   }
 
   // ---------- the shape of a run: wave, choose, place, wave ... him ----------

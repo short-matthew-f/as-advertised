@@ -68,6 +68,14 @@ export function shelf(R) {
   return k.geo();
 }
 
+// Everything that never moves becomes one model: one draw call instead of a dozen.
+export function solid(list) { // [geometry, matrix]
+  const k = new Kit(), v = new T.Vector3(), N = new T.Matrix3(); for (const [g, m] of list) {
+    const at = k.p.length / 3, P = g.attributes.position, Q = g.attributes.normal, c = g.attributes.color.array, t = g.attributes.aTint.array; N.getNormalMatrix(m);
+    for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(m); k.p.push(v.x, v.y, v.z); v.fromBufferAttribute(Q, i).applyMatrix3(N).normalize(); k.n.push(v.x, v.y, v.z); }
+    for (const q of c) k.c.push(q); for (const q of t) k.t.push(q); for (const q of g.index.array) k.ix.push(q + at); g.dispose();
+  } return k.geo();
+}
 // ---------- pieces on the board ----------
 const post = (k, x, col, h = .82) => k.box(.2, h, .62, col, { x, r: .06 });
 export function gateGeo(w, n, rail) {
@@ -87,7 +95,7 @@ export function domeGeo(w) {
 }
 export const coilGeo = () => { const k = new Kit(); for (let i = 0; i < 4; i++) k.tor(.2 - i * .012, .035, C.brass, { y: -.12 - i * .13, rx: Math.PI / 2, seg: 10, tseg: 4 }); k.cyl(.26, .3, .1, C.woodD, { y: -.62, seg: 10 }); return k.geo(); };
 export function splitGeo(w) {
-  const k = new Kit(); for (const s of [-1, 1]) { k.box(w * .5, .16, .62, GOODD, { x: s * w * .24, y: -.06, rz: -s * .62, r: .05 }); k.cone(.2, .36, GOOD, { x: s * (w / 2 + .12), y: -.52, z: .1, rz: s * -2.2, seg: 7 }); }
+  const k = new Kit(); for (const s of [-1, 1]) { k.box(w * .5, .18, .62, 0x46d39a, { x: s * w * .24, y: -.06, rz: -s * .62, r: .05 }); k.cone(.2, .36, GOOD, { x: s * (w / 2 + .12), y: -.52, z: .1, rz: s * -2.2, seg: 7 }); }
   k.cyl(.14, .14, .7, C.brass, { y: .28, rx: Math.PI / 2, seg: 10 }); return k.geo();
 }
 export function funnelGeo(w) {
