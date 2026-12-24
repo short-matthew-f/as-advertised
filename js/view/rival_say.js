@@ -9,10 +9,10 @@ export class Say {
   shout(title, sub = '', cls = '', p = cls === 'bad' || cls === 'huge' ? 2 : 1, wide = 0) {
     const a = this.on;
     if (a && !a.line && (p < a.p || p === a.p && this.t < a.from + .9)) return false;
-    if (a?.line && this.t < a.from + 2) this.q.unshift(a.line); // cut short: say it again later
+    if (a?.line && this.t < a.from + 1.6 && !a.line.cut) { a.line.cut = 1; this.q.unshift(a.line); } // cut short: say it again later, once
     root.querySelectorAll('.toast').forEach(e => e.remove());
     if (this.last) this.last.life = 0;
-    this.on = { p, from: this.t, till: this.t + (wide ? 1.9 : 1.5) };
+    this.on = { p, from: this.t, till: this.t + (wide ? 1.9 : 1.5), wide };
     if (wide) big(title, sub); else callout(title, sub, cls);
     return true;
   }
@@ -32,4 +32,11 @@ export class Say {
     toast(l.html, l.ms); this.on = { p: 0, from: this.t, till: this.t + l.ms / 1000, line: l };
   }
   get busy() { return !!this.on; }
+  get loud() { return !!this.on && !this.on.line; }
+  // how far down the screen a shout is written, measured once it stands there (it pops up from nothing), with some air round it
+  get band() {
+    const a = this.on; if (a.band) return a.band; const e = this.t > a.from + .35 && root.querySelector('.callout,.big');
+    if (!e) return a.wide ? [.31, .46] : [.2, .42]; const r = e.getBoundingClientRect(), H = innerHeight;
+    return a.band = [r.top / H - .02, r.bottom / H + .02];
+  }
 }

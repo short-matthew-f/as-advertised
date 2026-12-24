@@ -59,10 +59,10 @@ export const CAPT = [
         B.cast = c.cast / this.T(s);
         if (c.cast <= 0) {
           B.cast = 0;
-          let n = 0;
+          let n = 0; const most = Math.min(10 + s.d, Math.max(4, s.room() + 8));
           for (const p of T) {
             p.dead = 1;
-            for (let i = 0; i < 2 && n < 10 + s.d; i++) {
+            for (let i = 0; i < 2 && n < most; i++) {
               const k = s.stage > 1 && i === 0 ? 'shield' : 'grunt', u = s.enemy(k, 1, p.x + (i ? .4 : -.4), p.y); u.used = 1; u.push = 1; n++;
             }
           }

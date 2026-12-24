@@ -63,7 +63,7 @@ export class Land {
       let y = Math.sin(time * 1.1 + q.x) * .03 + (f ? Math.sin(k * Math.PI) * 1.9 : 0), glow = f ? Math.sin(k * Math.PI) * .16 : 0;
       if (wave >= 0 && q.home) {
         const d = Math.hypot(q.x - F.f1.x, q.y - F.f1.y) * 1.3;
-        if (d < wave) { const u = Math.max(0, 1 - (wave - d) / 2.4); side = 0; y += u * .7; glow = Math.max(glow, u * .3); } else side = 1;
+        if (d < wave) { const u = Math.max(0, 1 - (wave - d) / 2.4); side = 0; y += u * .7; glow = Math.max(glow, u * .3); } // what the wave has not reached stays as it was
       }
       const back = q.zone === 'back', tone = cellSeed(q) & 1; tiles.put(x, y, z, 0, 1, back ? this.back : this.col[side][tone], glow, 1, 0, roll);
       const rim = side ? THEIRS : back ? 0xb98d2f : MINE;
