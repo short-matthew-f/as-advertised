@@ -213,7 +213,7 @@ export class VaultView extends View {
   }
   on_bell(e) { this.ring[e.n - 1] = 1.6; setTimeout(() => !this.dead && sfx('toll', { rate: .8 + e.n * .1 }), 350); drive(e.n / this.s.hung); }
   on_caught() { callout('Caught', 'that was the last bell', 'bad'); this.ring = [2.4, 2.4, 2.4]; for (const t of [500, 800, 1100]) setTimeout(() => !this.dead && sfx('toll', { rate: 1.1 }), t); sfx('door_bang'); this.hurtFx = 1; drive(1); }
-  on_drop(e) { this.h.box.classList.remove('vt'); this.h.bar(null); root.querySelectorAll('.vtally').forEach(q => q.remove()); this.againBtn.remove(); this.tipBtn?.remove(); this.shown = e.gold; this.leave(); this.dv = new DropView(this, this.s.d); callout(`${e.gold} gold`, `in ${this.s.d.hands.length < 4 ? 'three' : 'four'} pours. Aim for the five`, ''); this.oy = -LIFT; this.ride = RIDE * 1.4; sfx('door_creak', { vol: .5 }); theme('drop'); }
+  on_drop(e) { this.h.box.classList.replace('vt', 'vd'); this.h.bar(null); root.querySelectorAll('.vtally').forEach(q => q.remove()); this.againBtn.remove(); this.tipBtn?.remove(); this.shown = e.gold; this.leave(); this.dv = new DropView(this, this.s.d); callout(`${e.gold} gold`, `in ${this.s.d.hands.length < 4 ? 'three' : 'four'} pours. Aim for the five`, ''); this.oy = -LIFT; this.ride = RIDE * 1.4; sfx('door_creak', { vol: .5 }); theme('drop'); }
 
   // ---------- drawing ----------
   draw(dt, k) {
@@ -223,8 +223,8 @@ export class VaultView extends View {
     if (this.old) { const o = this.old, was = o.at || 0; o.t += dt / RIDE; o.at = LIFT * ease(Math.min(1, o.t)); if (this.choosing) this.depth += o.at - was; if (o.t >= 1) this.drop1(o); }
     this.shaft.position.y = -56 + ((this.depth % 24) + 24) % 24; // four courses of plates, then the same again
     // the camera takes in the board, the bells above it and the pot below it
-    const cam = this.camera, at = bd || this.last, F = this.dv ? this.dv.frame() : { cx: at?.cx ?? 10, w: (at?.w ?? 14) + 6.3, top: (at?.y1 ?? 16) + 6.6, low: POTY - 2 }, tan = Math.tan(16 * Math.PI / 180);
-    const d = Math.max(F.w / 2 / (tan * cam.aspect), (F.top - F.low) / 2 / tan) * (F.zoom || 1), my = F.my ?? (F.top + F.low) / 2 + 1.2, q = F.k || 4;
+    const cam = this.camera, at = bd || this.last, F = this.dv ? this.dv.frame() : { cx: at?.cx ?? 10, w: (at?.w ?? 14) + 6.3, top: (at?.y1 ?? 16) + 5.6, low: POTY - 2 }, tan = Math.tan(16 * Math.PI / 180);
+    const d = Math.max(F.w / 2 / (tan * cam.aspect), (F.top - F.low) / 2 / tan) * (F.zoom || 1), my = F.my ?? (F.top + F.low) / 2, q = F.k || 4;
     this.cd = this.cd ? damp(this.cd, d, q, dt) : d; this.cx = damp(this.cx ?? F.cx, F.cx, q, dt); this.cy = damp(this.cy ?? my, my, q, dt); this.ctop = damp(this.ctop ?? F.top, F.top, 4, dt);
     cam.position.set(this.cx + Math.sin(t * .3) * .8, this.cy + 3, this.cd); cam.lookAt(this.cx, this.cy, 0);
     for (const c of [this.gr, this.hot, this.gd, this.gasC, this.hero, this.hk, this.bomb, this.keyC, this.coin, this.bell]) c.begin();
@@ -306,7 +306,7 @@ export class VaultView extends View {
   }
   // Who is who, and what lava and the husk do to him, each the first time it matters: a name and a few words, one after the other, until the first pin goes.
   names(s, bd, L, t) {
-    const b = s.b, y = this.oy; if (this.ride || b.over || s.phase !== 'board') return;
+    const b = s.b, y = this.oy; if (this.ride || b.over || s.phase !== 'board' || (s.stage && t - this.since < 1.8)) return; // what the last board was worth goes first
     const lava = s.at.L.fill.filter(f => f[0] === 'L').sort((p, q) => Math.abs((p[1] + p[3]) / 2 - b.hero.x) - Math.abs((q[1] + q[3]) / 2 - b.hero.x))[0];
     const all = [
       ['vnobody', b.hero, 'You', 'bring all the gold down here'],
