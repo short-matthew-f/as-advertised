@@ -73,7 +73,7 @@ export class RivalView extends View {
       p.set(x, y, z).project(this.camera); const top = (1 - p.y) / 2;
       if (this.say.loud) { const [a, b] = this.say.band; if (top > a && top < b) return; }
       // and nothing ever slides under the bar: it stops right below it, or is left out when what it belongs to is off the picture
-      const low = (this.signs.floor(this.time) + 9) / innerHeight; if (top < low) { if (top < -.06) return; p.y = 1 - low * 2; p.unproject(this.camera); x = p.x; y = p.y; z = p.z; }
+      const low = (this.signs.floor(this.time) + 9) / this.signs.h; if (top < low) { if (top < -.06) return; p.y = 1 - low * 2; p.unproject(this.camera); x = p.x; y = p.y; z = p.z; }
       text(str, x, y, z, size, color, alpha);
     };
   }
@@ -433,10 +433,10 @@ export class RivalView extends View {
   }
   // the big one and their flag have to stand below the bar, not under it: look a little further up when they are close
   headroom(dt) {
-    const s = this.s, h = s.h, p = this.hp3 ||= new T.Vector3(), low = this.signs.floor(this.time) + 14, px = innerHeight / 34; let need = -9;
+    const s = this.s, h = s.h, p = this.hp3 ||= new T.Vector3(), low = this.signs.floor(this.time) + 14, H = this.signs.h, px = H / 34; let need = -9;
     const see = (x, y, top) => {
       if (Math.abs(x - h.x) > 8 || y - h.y < 0 || y - h.y > 9.5) return;
-      p.set(x, top, -y).project(this.camera); need = Math.max(need, (low - (1 - p.y) / 2 * innerHeight) / px);
+      p.set(x, top, -y).project(this.camera); need = Math.max(need, (low - (1 - p.y) / 2 * H) / px);
     };
     const B = s.bossU, f = s.flags[1]; if (B && !B.slp && !B.ball) see(B.x, B.y, B.r * 2.6 + 1.2); see(f.x, f.y, 3.6);
     return this.lift = damp(this.lift || 0, clamp((this.lift || 0) + need, 0, 3), 3, dt);
