@@ -13,30 +13,35 @@ export const DT = 1 / 60, BELLS = 3, STAGES = 3;
 // b.d is how often a competent player gets it wrong before getting it right, measured by devtools/vault_rate.mjs.
 const ORDER = ['gas', 'bombs', 'key', 'slide']; // the order they turn up on the map
 const things = L => [L.fill.some(f => f[0] === 'P') && 'gas', L.bombs && 'bombs', L.key && 'key', L.slide && 'slide'].filter(Boolean);
-export const POOL = BOARDS.map((L, i) => ({ L, i, d: L.d ?? .5, things: things(L) }));
-const near = (list, d, r, used) => { // the closest in difficulty that has not been used, with a little variety
-  const free = list.filter(b => !used.has(b.i)).sort((a, b) => Math.abs(a.d - d) - Math.abs(b.d - d)), b = free[r.i(0, Math.min(2, free.length - 1))] || list[0];
+export const POOL = BOARDS.map((L, i) => ({ L, i, d: L.d ?? .5, things: things(L) })), USE = POOL.filter(b => !b.L.skip);
+const near = (list, d, r, used) => { // the closest in difficulty that has not been used, with a little variety when there is plenty to choose from
+  const free = list.filter(b => !used.has(b.i)).sort((a, b) => Math.abs(a.d - d) - Math.abs(b.d - d)), b = free[r.i(0, free.length > 12 ? 2 : 0)] || r.pick(list);
   used.add(b.i); return b;
 };
 // How hard a board should be, for this tier, this stage, plain or marked.
-export const wish = (tier, stage, marked) => clamp(.04 + tier * .035 + stage * (.05 + tier * .012) + (marked ? .3 + tier * .03 : 0), 0, 2.2);
+export const wish = (tier, stage, marked) => clamp(.04 + tier * .045 + stage * (.05 + tier * .02) + (marked ? .3 + tier * .03 : 0), 0, 2.2);
 export function plan(o) {
   if (o.boards) return Array.from({ length: STAGES }, (_, k) => ({ plain: o.boards[k % o.boards.length], marked: o.boards[(k + 1) % o.boards.length] })); // tools: exactly these
   const r = new Rng((o.seed || 1) * 13 + 5), used = new Set(), tier = o.tier || 0, tw = o.twist, out = [];
   // Free play mixes in whatever the player has already met out at sea.
   const met = ORDER.filter((_, i) => !tw && (o.region ?? 0) > i + 1);
-  for (let k = 0; k < STAGES; k++) {
-    const pick = marked => {
-      let list = POOL.filter(b => !b.things.length);
-      const only = b => b.things.join() === tw, mixed = b => b.things.length > 1 && b.things.every(q => ORDER.indexOf(q) <= ORDER.indexOf(tw)); // never a thing nobody has met yet
-      if (tw === 'slide') list = POOL.filter(b => k === 0 && !marked ? only(b) : k === 2 || marked ? mixed(b) : only(b) || mixed(b)); // the last vault has all of it
-      else if (tw) list = POOL.filter(b => only(b) || (marked && k === 2 && mixed(b)));
-      else if (met.length) list = POOL.filter(b => b.things.every(q => met.includes(q)));
-      if (!tier) list = list.filter(b => b.L.pins.length < 5 && !b.things.length); // the very first ones fit in one look
-      return near(list, wish(tier, k, marked), r, used);
-    };
-    out.push({ plain: pick(false), marked: tier > 0 ? pick(true) : null });
-  }
+  const only = b => b.things.join() === tw, mixed = b => b.things.length > 1 && b.things.every(q => ORDER.indexOf(q) <= ORDER.indexOf(tw)); // never a thing nobody has met yet
+  const old = b => !b.things.length;
+  const pick = (k, plain) => {
+    const marked = !!plain; let list = USE.filter(old);
+    if (tw === 'slide') list = USE.filter(b => k === 0 && !marked ? only(b) : k === 2 || marked ? mixed(b) : only(b) || mixed(b)); // the last vault has all of it
+    else if (tw) list = USE.filter(b => only(b) || (k > 0 && mixed(b)));
+    else if (met.length) list = USE.filter(b => b.things.every(q => met.includes(q)));
+    if (!tier) list = list.filter(b => b.L.pins.length < 5 && old(b)); // the very first ones fit in one look
+    if (marked) { // it has to be meaner than its neighbour. If this place has nothing of the kind left, an old one will do. In the second sea the first one always is.
+      const meaner = b => b.d > plain.d + .2 && !used.has(b.i), own = list.filter(meaner), near1 = own.some(b => b.d < wish(tier, k, true) + 1.5);
+      list = tw && ((tier < 5 && k === 0) || !near1) ? USE.filter(b => old(b) && meaner(b)) : own.length ? own : list;
+    }
+    return near(list, wish(tier, k, marked), r, used);
+  };
+  // the plain ones choose first: the road everybody can take has to fit
+  for (let k = 0; k < STAGES; k++) out.push({ plain: pick(k), marked: null });
+  if (tier > 0) for (const [k, q] of out.entries()) q.marked = pick(k, q.plain);
   return out;
 }
 
@@ -50,8 +55,11 @@ export class HeistSim {
     this.looks = this.has('tip') ? 1 : 0; this.tip = -1; this.wait = 0;
     this.par = this.goal(); this.next();
   }
-  // What the third star asks for. Taken from the plain boards of this very visit, so it is always within reach.
-  goal() { const g = this.plan.reduce((a, s) => a + new VaultSim(s.plain.L).gold, 0); return Math.max(20, Math.round(g * (this.easy ? 1.5 : 1.9) / 5) * 5); }
+  // What the third star asks for. Taken from the two cards of this very visit: plain boards alone will not do it, all three marked ones are more than enough.
+  goal() {
+    const g = b => b.L.take || new VaultSim(b.L).gold, sum = this.plan.reduce((a, s) => a + (this.easy ? g(s.plain) : (g(s.plain) + 2 * g(s.marked)) / 2), 0);
+    return Math.max(20, Math.round(sum * (this.has('handful') ? 1.33 : 1) * (this.easy ? 2.2 : 2.6) / 5) * 5);
+  }
 
   // ---------- before a board ----------
   next() {
@@ -184,36 +192,49 @@ export function vaultBot(s, skill = 1) {
   if (s.phase === 'drop') return dropBot(s.d, skill, () => r.n());
   if (s.phase !== 'board') { if (m.path && s.phase !== 'won') (m.bad[s.at.i] ||= new Set()).add(m.path); m.path = ''; return; }
   const b = s.b; if (b !== m.b) { m.b = b; m.path = ''; m.next = b.t + .4; }
-  if (b.over || b.t < m.next || (b.idle < .35 && b.t - (b.tp || 0) < 4)) return;
+  if (b.over || b.t < m.next || (b.idle < .35 && b.t - (b.tp || 0) < 6) || (b.idle < .35 && b.t - (b.tg || -9) < 1.5)) return; // nobody pulls while gold is still coming in
   const id = s.at.i, bad = m.bad[id] ||= new Set(), can = b.pins.filter(p => p.on && !p.lock).map(p => p.i);
   m.next = b.t + (skill > 1 ? .5 : .8);
-  if (b.open) return stayOrGo(s, b, can, skill, r);
+  if (b.open) return stayOrGo(s, b, can, skill, r, m.path);
   if (!can.length) return;
   let i = r.pick(can);
-  if (skill > 1) { const sol = String(s.at.L.sol); if (sol.startsWith(m.path) && m.path.length < sol.length) { if (!r.chance(.035)) i = +sol[m.path.length]; } else i = ahead(b, can, bad, m.path, r, 1); }
-  else if (skill > 0 && !r.chance(.06)) i = ahead(b, can, bad, m.path, r, .88);
-  if (i < 0) { // it knows it has gone wrong: start over, or hope
+  if (skill > 1 && m.path === String(s.at.L.sol) && b.t - Math.max(b.tp, b.tg || 0) < 5) return; // it is all on its way, wait for it
+  if (skill > 1) { const sol = String(s.at.L.sol); if (sol.startsWith(m.path) && m.path.length < sol.length) { if (!r.chance(.035)) i = +sol[m.path.length]; } else i = ahead(s, b, can, bad, m.path, r, 1); }
+  else if (skill > 0 && !r.chance(.06)) i = ahead(s, b, can, bad, m.path, r, .88);
+  if (i < 0 || m.path.length > b.pins.length + 5) { // it knows it has gone wrong, or in circles: start over, or hope
     if ((skill > 1 || r.chance(.4)) && s.again()) return;
     i = r.pick(can);
   }
   s.pull(i); m.path += i;
 }
+// What one more pull does. The benches (o.quick) remember it per board and path, the real game always looks.
+const KNOWN = new Map();
+function peek(s, b, i, path) {
+  const key = s.o.quick ? s.at.i + ':' + path + '>' + i + (b.open ? 'o' : '') : '';
+  if (key && KNOWN.has(key)) return KNOWN.get(key);
+  const c = b.clone(); c.pull(i);
+  if (b.open) { c.open = 0; const t0 = c.t; while (!c.over && c.t - t0 < 5 && !(c.idle > .35 && c.t - t0 > .5)) { c.update(); c.ev.length = 0; } } else settle(c);
+  const w = { dead: c.over < 0, short: c.left() < c.need, won: !!c.open || c.over > 0, gold: c.hero.gold, popped: c.husks.filter(k => k.dead).length, ways: c.broken.length + c.pins.filter(p => !p.lock).length };
+  if (key) KNOWN.set(key, w);
+  return w;
+}
 // One pull ahead: nothing that kills at once (if it is noticed: eye), nothing already known to end badly, then whatever brings most.
-function ahead(b, can, bad, path, r, eye) {
+function ahead(s, b, can, bad, path, r, eye) {
+  const here = b.broken.length + b.pins.filter(p => !p.lock).length; // a wall blown open or a lock undone is plainly progress
   let best = -1, bv = -1e9;
   for (const i of can) {
     if (bad.has(path + i)) continue;
-    const c = b.clone(); c.pull(i); settle(c); if ((c.over < 0 || c.left() < c.need) && r.chance(eye)) { bad.add(path + i); continue; }
-    const slides = [...path].filter(q => +q === i).length, v = (c.open || c.over > 0 ? 1e3 : 0) + Math.min(c.hero.gold, c.need) + c.husks.filter(k => k.dead).length * 12 - slides * 9 + r.n() * 6; if (v > bv) { bv = v; best = i; }
+    const w = peek(s, b, i, path); if ((w.dead || w.short) && r.chance(eye)) { bad.add(path + i); continue; }
+    const slides = [...path].filter(q => +q === i).length, v = (w.won ? 1e3 : 0) + Math.min(w.gold, b.need) + w.popped * 12 + (w.ways - here) * 14 - slides * 9 + r.n() * 6; if (v > bv) { bv = v; best = i; }
   }
   if (best < 0) bad.add(path);
   return best;
 }
 // The door is open. A sharp player takes what is safe to take, the others go.
-function stayOrGo(s, b, can, skill, r) {
+function stayOrGo(s, b, can, skill, r, path) {
   if (skill < 1 ? r.chance(.5) : skill < 2 && r.chance(.6)) return s.leave();
   let best = -1, more = 3;
-  for (const i of can) { const c = b.clone(); c.pull(i); c.open = 0; const t0 = c.t; while (!c.over && c.t - t0 < 5 && !(c.idle > .35 && c.t - t0 > .5)) { c.update(); c.ev.length = 0; } if (c.over < 0) continue; const g = c.hero.gold - b.hero.gold; if (g > more) { more = g; best = i; } }
+  for (const i of can) { const w = peek(s, b, i, path); if (w.dead) continue; const g = w.gold - b.hero.gold; if (g > more) { more = g; best = i; } }
   if (best < 0 || r.chance(.03)) return s.leave();
-  s.pull(best);
+  s.pull(best); s.mem.path += best;
 }

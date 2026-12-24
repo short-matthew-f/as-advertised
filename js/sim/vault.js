@@ -138,7 +138,7 @@ export class VaultSim {
     for (const k of this.husks) if (!k.dead) for (const p of this.g) if ((p.t === 'L' || (p.t === 'S' && !p.burnt && p.y - p.py < -.06)) && Math.abs(p.x - k.x) < k.w + R && p.y > k.y - .3 && p.y < k.y + k.h) { this.pop(k); break; }
     if (!H.dead && !this.over && H.gold >= this.need && this.husks.every(k => k.dead || !this.L.kill)) {
       this.hold = (this.hold || 0) + DT;
-      if (this.hold > .7) { if (!this.stay) this.leave(); else if (!this.open) { this.open = 1; this.ev.push({ e: 'open' }); } }
+      if (this.hold > .7) { if (!this.stay) this.leave(); else if (!this.open) { this.open = 1; this.sure = this.pulls; this.ev.push({ e: 'open' }); } }
     } else this.hold = 0;
     if (!this.over && this.pins.every(p => !p.on || p.alt || p.lock) && (this.idle > 1.2 || (this.t - this.tp > 5 && this.t - (this.tg || 0) > 1.5))) this.empty(); // not while gold is still coming in
   }
@@ -152,7 +152,11 @@ export class VaultSim {
     if (this.pins.some(p => p.alt) && this.left() >= this.need) return;
     this.lose('empty');
   }
-  lose(why) { if (this.over) return; this.over = -1; this.why = why; this.hero.dead = why === 'empty' ? 0 : 1; this.ev.push({ e: 'end', win: 0, why }); }
+  lose(why) {
+    if (this.over) return;
+    if (this.open && this.pulls === this.sure) return this.leave(); // the door was open and you touched nothing more: you were out in time
+    this.over = -1; this.why = why; this.hero.dead = why === 'empty' ? 0 : 1; this.ev.push({ e: 'end', win: 0, why });
+  }
   pop(k) { k.dead = 1; this.ev.push({ e: 'pop', x: k.x, y: k.y + .8 }); }
   // Gold that could still come home: what he has plus what is not burnt.
   left() { let n = 0; for (const p of this.g) if (p.got || p.t === 'G') n++; return n; }
