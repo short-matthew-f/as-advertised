@@ -159,7 +159,7 @@ export class QuestView extends View {
     else if (M.posters) {
       const i = wanted(M, s), j = wanted(M, s, 1);
       t = `${i >= 0 ? `Wanted for ×${REWARD}: ${B(value(M, s, i))}` : 'Nobody wanted'}${j >= 0 ? ` · next, in ${toPaste(s)}: ${B(value(M, s, j))}` : ''}`;
-    } else if (M.him.length > 1) t = s.hs === 1 && s.hs2 === 1 ? `If they meet, one eats the other: ${B(num(s.m + s.m2))}` : '';
+    } else if (M.him.length > 1) t = s.hs === 1 && s.hs2 === 1 ? (running(s) && hunting(s) ? `He runs to the big one. Together: ${B(num(s.m + s.m2))}` : `If they meet, one eats the other: ${B(num(s.m + s.m2))}`) : '';
     if (this.ruleWas === t && this.ruleBox === this.rule) return;
     this.ruleWas = t;
     this.ruleBox = this.rule;

@@ -339,7 +339,7 @@ export const FILM = {
     this.bits.burst(E.x, E.y + .2, E.z + .7, 0xe8d3a6, 18, { v: 5, up: 3 });
     const both = who.length > 1;
     if (last) theme('chase'); else theme('hunted');
-    callout(both ? 'Now they run' : 'Now he runs', `${num(b.n)} against ${num(m)}`, 'huge');
+    callout(both ? 'Now they run' : 'Now he runs', last ? `${num(b.n)} against ${num(m)}` : `to the big one. Together: ${num(b.m + b.m2)}`, 'huge');
     if (!window.__bot) { say('ann_40'); this.cheered = this.time; }
     const r1 = E.r, r2 = e1 + PI;
     this.shotAt = null;

@@ -184,6 +184,11 @@ export function his1(M, s, w = 0) {
     }
     return best;
   }
+  const o = MEN[1 - w];
+  if (s[o.hs] === 1 && s.n <= s[o.m]) { // there is a bigger one who does not run: he runs to him, eating his way as ever, if he can without meeting you
+    flood(M, s, s[o.h], y => y !== s.at && edible(M, s, y, m));
+    if (D[at] > 0) return nearHim(M, s, at).filter(y => D[y] >= 0).sort((x, y) => D[x] - D[y] || x - y)[0];
+  }
   flood(M, s, s.at, y => clear(M, s, y));
   let d = D[at];
   for (const y of nearHim(M, s, at)) if (y !== s.at && clear(M, s, y) && D[y] >= d) { best = y; d = D[y] + .5; }
@@ -224,7 +229,7 @@ function his(M, o, w, bitten) {
     if (ran && o.n <= o[b.m]) { o[b.turned] = -1; o[b.hk] = 0; }
     return;
   }
-  if (!runs && y !== o.at) {
+  if (y !== o.at) {
     const v = morsel(M, o, y, o[q.m]);
     if (v) { o[q.ate] = y; o[q.bite] = v; o[q.m] += v; mark(o, y); }
   }

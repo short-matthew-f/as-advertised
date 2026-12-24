@@ -38,7 +38,7 @@ export class Words {
       if (q.rank < 7) a *= clamp((y - h * .7 - this.top) / 22, 0, 1) * (hush && y > this.top + 10 && y < this.top + 170 ? .12 : 1);
       const lost = q.rank > 1 ? 14 : w; // whoever is off the edge has a badge there instead
       if (x < -lost || x > W + lost || y < -40 || y > H + 40) continue;
-      if (q.rank > 1 && w * 2 < W) x = clamp(x, w + 5, W - w - 5);
+      if (q.rank > 1 && w * 2 < W) x = clamp(x, w + 11, W - w - 11);
       if (q.rank >= 8) y = Math.max(y, this.top + 28 + h);
       if (q.rank >= 8 && hush && y > this.top + 40 && y - h < this.top + 118) y = this.top + 118 + h; // the two that matter step down instead
       for (let k = 0; k < 3; k++) { // up, just above whatever is in the way
