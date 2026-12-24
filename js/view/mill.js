@@ -447,7 +447,7 @@ export class MillView extends View {
     if (e.w > 1 && !e.last && !e.boss) { big('Wave ' + e.w, this.s.endless ? '' : 'of ' + e.of); sfx('horn', { vol: .6 }); }
   }
   on_clear(e) {
-    if (!e.grow) callout('Clear!', '', 'prize'); sfx('confirm');
+    if (!e.grow && !root.querySelector('.bossin')) callout('Clear!', '', 'prize'); sfx('confirm');
   }
 
   // ---------- the button ----------
@@ -480,6 +480,7 @@ export class MillView extends View {
 
   // ---------- the big one, and the last machine ----------
   on_boss(e) {
+    root.querySelectorAll('.callout,.big').forEach(q => q.remove()); // one voice at a time
     bossCard({ img: 'por_boss_' + (e.f.b + 1), name: e.f.B.n, line: e.f.B.line, ms: 2100, cls: 'ml' });
     sfx('boss_roar', { vol: .8 });
   }
@@ -591,7 +592,7 @@ export class MillView extends View {
   }
   on_grow() {
     this.layout(); sfx('build');
-    callout('Bigger floor!', '', 'prize');
+    if (!root.querySelector('.bossin')) callout('Bigger floor!', '', 'prize');
   }
   on_win() {
     drive(0); this.party = 1;
