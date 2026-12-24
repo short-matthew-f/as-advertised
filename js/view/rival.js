@@ -249,7 +249,7 @@ export class RivalView extends View {
       case 'lock': this.say.shout('Locked again', 'They took a square back', 'bad', 2); sfx('gate_bad'); break;
       case 'coming': // they are not there yet: a horn, and a red number over the place where they will turn up
         sfx('horn', { vol: e.horn ? .6 : .35, rate: .8, gap: .8 });
-        if (e.horn && !s.opened && once('rvhorn')) this.note('That horn was theirs', `${e.n} more of them are on the way. The red number shows where`);
+        if (e.horn && !s.opened && once('rvhorn')) this.note('That horn was theirs', 'More of them are on the way. The red number shows how many and where');
         break;
       case 'arrive': b.burst(x, .4, z, C.plum, 7, { v: 3, up: 4 }); sfx('husk_groan', { vol: .35, gap: .4, rate: 1.2 }); break;
       case 'stand':
