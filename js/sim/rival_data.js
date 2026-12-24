@@ -40,7 +40,7 @@ export const GOAL = {
   asleep: [.4, 30], snooze: [.36, 47], idle: [.23, 37], sale: [.33, 42], coupon: [.42, 60], afk: [.12, 45], one: [1.65, 100],
   clock: [.78, 85], review: [.44, 70], terms: [.65, 54], lawyer: [1.2, 88], loot: [.58, 66], elite: [.65, 70], reviewer: [1, 112],
 };
-export const EASE = [1, .82, .88, .97, .85]; // each captain's island, against a plain one of its tier: their powers do the rest
+export const EASE = [.86, .82, .88, .97, .85]; // each captain's island, against a plain one of its tier: their powers do the rest
 // How hard each tier is. A real campaign brings about 7 + 3.2 per tier people, each hitting for more every sea.
 export const HARD = {
   hp: d => K.hp * (d < 1 ? 20 : 29) * (1 + .24 * d), dmg: d => K.dmg * (d < 1 ? 4 : 4.7) * (1 + .18 * d),        // one plain foe

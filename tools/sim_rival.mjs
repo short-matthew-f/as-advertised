@@ -1,7 +1,7 @@
 // The 14 island battles of the campaign, with the crew, buildings and power a real campaign brings.
 //   node tools/sim_rival.mjs [key=value ...]
 //   n=12 runs each | sk=0,1,2 | st=2 (1 weak, 2 typical, 3 strong player) | un=real|none|all | only=r0v7,r0c
-//   twist=0 plain battles | pick=lunch forces a card | part=0 of=2 | crew=.8 pow=.8 scale the player | one=1 a one-square island
+//   twist=0 plain battles | pick=lunch forces a card | part=0 of=2 | crew=.8 pow=.8 hp=1 weaken the player | one=1 a one-square island
 import { states } from './rival_states.mjs';
 import { RivalSim, rivalBot } from '../js/sim/rival.js';
 import { K } from '../js/sim/rival_data.js';
@@ -17,6 +17,7 @@ function options(base, i) {
   if (A.twist === '0') o.twist = undefined;
   if (A.crew) o.crew = Math.max(1, Math.round(o.crew * +A.crew));
   if (A.pow) o.power *= +A.pow;
+  if (A.hp) o.crewHp = +A.hp;
   if (A.one) o.mine = o.mine.filter(c => o.theirs.some(q => Math.abs(q.x - c.x) + Math.abs(q.y - c.y) === 1)).slice(0, 1).map(c => ({ x: c.x, y: c.y }));
   return o;
 }

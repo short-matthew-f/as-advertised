@@ -158,6 +158,7 @@ export class RivalSim {
     const h = this.h; h.fl = Math.max(0, h.fl - dt * 6); h.inv = Math.max(0, h.inv - dt);
     if (before < RAM && this.t >= RAM) this.crash();
     if (this.first && this.t > RAM + .8) { this.first = false; this.deal('Choose a tactic', this.isCap ? 'You know who is on this island.' : 'It lasts the whole battle.'); if (this.offer) return; }
+    if (this.halfT && this.t > this.halfT) { this.halfT = 0; this.deal('Halfway', 'Pick one more tactic for the finish.'); if (this.offer) return; }
     this.hero(dt); this.hold(dt);
     if (this.t >= RAM) { for (const u of this.units) if (!u.dead) this.act(u, dt); if (this.over) return; }
     this.shove(); this.impacts();
@@ -491,7 +492,7 @@ export class RivalSim {
     const ok = this.taken >= this.need - (this.opened ? 1 : 0) && (!this.keeper || this.bossDown), was = this.locked; this.locked = !ok;
     if (quiet || was === this.locked) return;
     this.ev.push({ e: ok ? 'open' : 'lock', x: this.flags[1].x, y: this.flags[1].y });
-    if (ok && !this.opened) { this.opened = true; if (this.d > 0) this.send((3 + this.d * .8) * (this.rule.answer ?? 1), .6); if (this.d > 4 && !this.isCap) this.deal('Halfway', 'Pick one more tactic for the finish.'); }
+    if (ok && !this.opened) { this.opened = true; if (this.d > 0) this.send((3 + this.d * .8) * (this.rule.answer ?? 1), .6); if (this.d > 4 && !this.isCap) this.halfT = this.t + 1.4; }
   }
   // tents send people, guns fire, kitchens mend, for whoever holds the square
   buildings(dt) {

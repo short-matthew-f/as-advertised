@@ -22,7 +22,7 @@ export const TWIST = {
   },
   // Every square pays when you take it, and they want it back just as badly
   sale: {
-    answer: 1.25,
+    answer: 1.1,
     setup(s) { for (const q of s.f.theirs) q.pay = 5; },
     flip(s, q, side) { if (side || !q.pay) return; s.st.earned += q.pay; s.ev.push({ e: 'paid', n: q.pay, x: q.x * CELL, y: q.y * CELL }); q.pay = 1; },
   },
