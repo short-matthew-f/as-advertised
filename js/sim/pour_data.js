@@ -50,15 +50,15 @@ export const BOSSES = [
 // The slider stops, waits, shows where it goes next, and goes there. Everything else that moves swings evenly.
 const SLIDER = { n: 3, w: 2.3, y: 6.3, stops: [-2.35, 0, 2.35], stay: 2.5, move: .7, heats: 1 };
 const ROWS = [[-2.3, 8.8], [2.3, 8.8], [-2.55, 3.75], [0, 3.75], [2.55, 3.75]];
-// One board for each rule. goal: what one cup has to come to for the star (the first level asks for a thousand). rails: gates that move by themselves. sockets: where the player builds.
+// One board for each rule. goal: what one cup has to come to for the star (the first level asks for fifteen hundred). rails: gates that move by themselves. sockets: where the player builds.
 export const BOARDS = {
-  plain: { goal: 6000, rails: [SLIDER], sockets: ROWS },
+  plain: { goal: 9000, rails: [SLIDER], sockets: ROWS },
   // a pin lights when it is hit; when all are lit, everything in the air doubles
-  pins: { goal: 6000, rails: [{ ...SLIDER, stay: 2.3 }], sockets: ROWS, pins: [[-2.75, 7.5], [-.95, 7.5], [.95, 7.5], [2.75, 7.5], [-3.55, 5.1], [-1.75, 5.1], [0, 5.1], [1.75, 5.1], [3.55, 5.1]] },
+  pins: { goal: 10000, rails: [{ ...SLIDER, stay: 2.3 }], sockets: ROWS, pins: [[-2.75, 7.5], [-.95, 7.5], [.95, 7.5], [2.75, 7.5], [-3.55, 5.1], [-1.75, 5.1], [0, 5.1], [1.75, 5.1], [3.55, 5.1]] },
   // (part: how much of what lands feeds the gun) the right half of the tray does not feed the gun, it builds the fence
-  halves: { goal: 8500, rails: [{ ...SLIDER, stay: 2.2 }], sockets: ROWS, halves: 1, part: .72 },
-  // the lower row rides to and fro
-  belt: { goal: 8500, rails: [{ ...SLIDER, stay: 2.2 }], sockets: ROWS.map((s, i) => i > 1 ? [s[0] * .9, s[1], { far: .95, beat: 7 }] : s) },
+  halves: { goal: 10000, rails: [{ ...SLIDER, stay: 2.2 }], sockets: ROWS, halves: 1, part: .72 },
+  // the lower row rides to and fro (part above one: a gate that keeps leaving the stream fills up in between, so this board makes more than it looks)
+  belt: { goal: 12000, rails: [{ ...SLIDER, stay: 2.2 }], sockets: ROWS.map((s, i) => i > 1 ? [s[0] * .9, s[1], { far: .95, beat: 7 }] : s), part: 1.2 },
   // somebody else's gate, between the cup and yours
-  divide: { goal: 6000, rails: [{ ...SLIDER, stay: 2.1 }, { n: .5, w: 2.5, x: 0, y: 7.55, far: 2.9, beat: 8.2, bad: 1 }], sockets: ROWS },
+  divide: { goal: 9000, rails: [{ ...SLIDER, stay: 2.1 }, { n: .5, w: 2.5, x: 0, y: 7.55, far: 2.9, beat: 8.2, bad: 1 }], sockets: ROWS },
 };
