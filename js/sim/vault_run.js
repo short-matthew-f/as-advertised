@@ -1,0 +1,216 @@
+// The heist: three boards, a pot of gold on your arm, three alarm bells, and the drop at the end.
+//   Before each board: the plain one or the marked one (harder, everything in it counts double).
+//   On a board: bring home what the door asks for, then leave, or stay and pull for the rest.
+//   A disaster spills a quarter of the pot and rings a bell. Third bell: caught.
+//   At the end all of it goes through the pegs. See vault_drop.js.
+import { Rng, clamp } from '../core/rng.js';
+import { VaultSim } from './vault.js';
+import { DropSim, dropBot } from './vault_drop.js';
+import { BOARDS } from '../data/boards.js';
+export const DT = 1 / 60, BELLS = 3, STAGES = 3;
+
+// ---------- which boards ----------
+// b.d is how often a competent player gets it wrong before getting it right, measured by devtools/vault_rate.mjs.
+const things = L => [L.fill.some(f => f[0] === 'P') && 'gas', L.bombs && 'bombs', L.key && 'key', L.slide && 'slide'].filter(Boolean);
+export const POOL = BOARDS.map((L, i) => ({ L, i, d: L.d ?? .5, things: things(L) }));
+const near = (list, d, r, used) => { // the closest in difficulty that has not been used, with a little variety
+  const free = list.filter(b => !used.has(b.i)).sort((a, b) => Math.abs(a.d - d) - Math.abs(b.d - d)), b = free[r.i(0, Math.min(2, free.length - 1))] || list[0];
+  used.add(b.i); return b;
+};
+// How hard a board should be, for this tier, this stage, plain or marked.
+export const wish = (tier, stage, marked) => clamp(.04 + tier * .035 + stage * (.05 + tier * .012) + (marked ? .3 + tier * .03 : 0), 0, 2.2);
+export function plan(o) {
+  if (o.boards) return Array.from({ length: STAGES }, (_, k) => ({ plain: o.boards[k % o.boards.length], marked: o.boards[(k + 1) % o.boards.length] })); // tools: exactly these
+  const r = new Rng((o.seed || 1) * 13 + 5), used = new Set(), tier = o.tier || 0, tw = o.twist, out = [];
+  // Free play mixes in whatever the player has already met out at sea.
+  const met = ['gas', 'bombs', 'key', 'slide'].filter((_, i) => !tw && (o.region ?? 0) > i + 1);
+  for (let k = 0; k < STAGES; k++) {
+    const pick = marked => {
+      let list = POOL.filter(b => !b.things.length);
+      if (tw === 'slide') list = POOL.filter(b => k === 0 && !marked ? b.things.join() === 'slide' : b.things.length > 1 || b.things.includes('slide')); // the last vault has all of it
+      else if (tw) list = POOL.filter(b => b.things.join() === tw || (marked && k === 2 && b.things.length > 1 && b.things.includes(tw) && !b.things.includes('slide')));
+      else if (met.length) list = POOL.filter(b => b.things.every(q => met.includes(q)));
+      return near(list, wish(tier, k, marked), r, used);
+    };
+    out.push({ plain: pick(false), marked: tier > 0 ? pick(true) : null });
+  }
+  return out;
+}
+
+export class HeistSim {
+  constructor(o) {
+    this.o = o; this.has = id => !o.un || o.un.includes(id);
+    this.t = 0; this.ev = []; this.over = 0; this.tier = o.tier || 0;
+    this.easy = this.tier < 1; // the first vault: no cards, no bells, you are simply let out when it is enough
+    this.plan = plan(o); this.stage = -1;
+    this.pot = 0; this.bells = 0; this.spills = 0; this.falls = 0; this.resets = 0; this.marks = 0; this.cleans = 0; this.bestChain = 0;
+    this.looks = this.has('tip') ? 1 : 0; this.tip = -1; this.wait = 0;
+    this.par = this.goal(); this.next();
+  }
+  // What the third star asks for. Taken from the plain boards of this very visit, so it is always within reach.
+  goal() { const g = this.plan.reduce((a, s) => a + new VaultSim(s.plain.L).gold, 0); return Math.max(20, Math.round(g * (this.easy ? 1.5 : 1.9) / 5) * 5); }
+
+  // ---------- before a board ----------
+  next() {
+    this.stage++;
+    if (this.stage >= STAGES) return this.toDrop();
+    const s = this.plan[this.stage];
+    if (this.easy) return this.open(s.plain, false);
+    this.offerBoards(s.plain, s.marked);
+  }
+  offerBoards(plain, marked, again) {
+    const card = (b, x) => { const v = b.v ||= new VaultSim(b.L); return { id: x ? 'marked' : 'plain', name: x ? 'The marked one' : 'The plain one', text: x ? `${v.gold} gold, counted twice. Meaner` : `${v.gold} gold in it`, tag: x ? 'x2 gold' : '', b, x }; };
+    const left = BELLS - this.bells;
+    this.offer = { title: again ? 'Again, or swap?' : ['Which one first?', 'Which one next?', 'Last one. Which?'][this.stage], sub: `${this.pot ? this.pot + ' in the pot. ' : ''}${left > 1 ? left + ' bells left' : 'One bell left. Then they come'}`, options: [card(plain, 0), card(marked, 1)] };
+    this.phase = 'pick';
+  }
+  take(i) { const q = this.offer?.options[i]; if (!q) return; this.offer = null; if (q.x) this.marks++; this.ev.push({ e: 'took', marked: q.x }); this.open(q.b, !!q.x); }
+  open(b, marked) {
+    this.at = b; this.marked = marked; this.b = new VaultSim(b.L); this.b.stay = 1; this.b.need = Math.min(this.b.need, this.b.gold);
+    this.phase = 'board'; this.link = null; this.extra = 0; this.chain = 0; this.tip = -1; this.stuck = 0;
+    this.ev.push({ e: 'board', stage: this.stage, marked, things: b.things });
+  }
+
+  // ---------- on a board ----------
+  pull(i) {
+    const b = this.b; if (this.phase !== 'board' || !b.pull(i)) return false;
+    this.link = { did: new Set(), gold: b.hero.gold, hiss: 0, n: 0 }; this.tip = -1; this.stuck = 0; return true;
+  }
+  // "Leave": only once the door is open.
+  leave() { if (this.phase === 'board' && this.b.open) this.b.leave(); }
+  // Start this board again. Costs a quarter, like a disaster, but rings no bell.
+  again() {
+    if (this.phase !== 'board' || !this.b.pulls) return false;
+    this.resets++; this.spill('again'); this.retry(); return true;
+  }
+  look() { // Tip-off: the right first pin, once per visit
+    if (this.phase !== 'board' || !this.looks || this.b.pulls) return false;
+    this.looks--; this.tip = +String(this.at.L.sol)[0]; return true;
+  }
+  spill(why) {
+    const safe = why !== 'again' && !this.falls && this.has('insure'), n = safe ? 0 : Math.ceil(this.pot / 4);
+    this.pot -= n; this.spills += n; this.ev.push({ e: 'spill', n, why, safe }); return n;
+  }
+  retry() { this.b = new VaultSim(this.at.L); this.b.stay = 1; this.phase = 'board'; this.link = null; this.extra = 0; this.chain = 0; this.tip = -1; this.stuck = 0; this.ev.push({ e: 'retry' }); }
+  // Two or more different things from one pull is a chain, and pays.
+  linked(what) {
+    const l = this.link; if (!l || l.did.has(what)) return;
+    l.did.add(what); const n = l.did.size; if (n < 2) return;
+    const pay = Math.max(3, Math.round(this.b.gold * .1)) * (n - 1); this.extra += pay; this.chain = Math.max(this.chain, n); this.bestChain = Math.max(this.bestChain, n);
+    this.ev.push({ e: 'chain', n, pay, x: this.b.hero.x, y: this.b.hero.y });
+  }
+  board() {
+    const b = this.b; b.update();
+    for (const e of b.ev) {
+      if (e.e !== 'end') this.ev.push(e);
+      if (e.e === 'pop') this.linked('husk');
+      if (e.e === 'boom' || e.e === 'burn') this.linked('blast');
+      if (e.e === 'unlock') this.linked('lock');
+      if (e.e === 'crack') this.linked('crack');
+      if (e.e === 'hiss' && this.link && ++this.link.hiss === 6) this.linked('stone');
+      if (e.e === 'end') this.end(e);
+    }
+    b.ev.length = 0;
+    if (this.link && this.phase === 'board' && b.hero.gold - this.link.gold >= b.need * .3) this.linked('gold');
+    if (this.phase !== 'board') return;
+    const more = b.left() > b.hero.gold, still = b.idle > .3;
+    if (b.open && still && (this.easy || !more)) b.leave(), this.end({ win: 1 });
+    // Too much of it burnt: there is no way to win this one any more, so say so now rather than let them find out.
+    else if (!b.open && still && b.left() < b.need) { b.lose('burnt'); this.end({ win: 0, why: 'burnt' }); }
+    b.ev.length = 0;
+    if (still && b.pulls && !b.open) this.stuck += DT;
+  }
+  end(e) {
+    if (this.phase !== 'board') return;
+    const b = this.b;
+    if (e.win) {
+      if (this.has('magnet')) { let n = 0; for (const p of b.g) if (p.t === 'G' && !p.got && n < 8) { p.got = 1; p.fly = 1; n++; } b.hero.gold += n; this.drawn = n; if (n) this.ev.push({ e: 'magnet', n }); }
+      const got = b.hero.gold, clean = got >= b.gold * .95; if (clean) this.cleans++;
+      const over = Math.max(0, got - b.need), tidy = clean ? Math.round(b.gold * .2) : 0, x = this.marked ? 2 : 1, sum = (got + this.extra + tidy) * x;
+      this.gain = { got, over, clean, tidy, chain: this.extra, x, sum }; this.pot += sum; this.phase = 'won'; this.wait = 1.9;
+      this.ev.push({ e: 'won', ...this.gain, stage: this.stage });
+      return;
+    }
+    this.falls++; this.why = e.why; this.spill(e.why);
+    if (!this.easy) { this.bells++; this.ev.push({ e: 'bell', n: this.bells }); }
+    if (!this.easy && this.bells >= BELLS) { this.phase = 'caught'; this.wait = 2; this.ev.push({ e: 'caught', why: e.why }); } else { this.phase = 'oops'; this.wait = 1.5; }
+  }
+
+  // ---------- the drop ----------
+  toDrop() { this.phase = 'drop'; this.carried = this.pot; this.d = new DropSim({ gold: this.pot, tier: this.tier, seed: (this.o.seed || 1) + this.pot, has: this.has }); this.ev.push({ e: 'drop', gold: this.pot }); }
+
+  update() {
+    if (this.over || this.offer) return;
+    this.t += DT;
+    if (this.phase === 'board') return this.board();
+    if (this.phase === 'drop') {
+      this.d.update(); for (const e of this.d.ev) this.ev.push(e); this.d.ev.length = 0;
+      if (this.d.over) { this.total = this.d.total; this.phase = 'done'; this.over = 1; }
+      return;
+    }
+    // between things: whatever is still falling keeps falling
+    if (this.phase !== 'done') { this.b.update(); this.b.ev.length = 0; }
+    if ((this.wait -= DT) > 0) return;
+    if (this.phase === 'won') this.next();
+    else if (this.phase === 'caught') this.over = -1;
+    // Stuck on a marked one? You may always walk away from it.
+    else if (this.phase === 'oops') { if (this.marked) this.offerBoards(this.plan[this.stage].plain, this.plan[this.stage].marked, 1); else this.retry(); }
+  }
+
+  result() {
+    const win = this.over > 0, n = this.total || 0, calm = this.falls + this.resets === 0, rich = win && n >= this.par;
+    return {
+      win, n, why: win ? undefined : this.why, stars: win ? 1 + (calm ? 1 : 0) + (rich ? 1 : 0) : 0, coins: 0,
+      crit: [['Open all three', win], [this.easy ? 'No disasters, no starting over' : 'No bells, no starting over', calm], [`Take home ${this.par} gold${win ? ` (you took ${n})` : ''}`, rich]],
+      bonus: win ? clamp(Math.round(9 * n / this.par), 2, 25) : 0,
+      facts: win ? [{ k: 'drop', t: 'The drop', v: n }, { k: 'earned', t: 'Carried in', v: this.carried }] : [],
+    };
+  }
+}
+
+// ---------- the bot ----------
+// skill 0 pulls anything. skill 1 looks one pull ahead and remembers what went wrong. skill 2 has worked it out, and slips now and then.
+const settle = s => { const t0 = s.t; while (!s.over && !s.open && s.t - t0 < 7 && !(s.idle > .35 && s.t - t0 > .5)) { s.update(); s.ev.length = 0; } return s; };
+export function vaultBot(s, skill = 1) {
+  const m = s.mem ||= { r: new Rng((s.o.bot || 0) * 977 + (s.o.seed || 1) * 7 + skill), t: 0, bad: {} }, r = m.r;
+  if (s.over) return;
+  if (s.offer) { // the marked one is for those who are sure of themselves and have bells to spare
+    const like = s.o.like ?? (skill > 1 ? (s.bells === 0 ? .8 : s.bells === 1 ? .35 : 0) : skill > 0 ? (s.bells ? .1 : .35) : .5);
+    return s.take(r.chance(like) ? 1 : 0);
+  }
+  if (s.phase === 'drop') return dropBot(s.d, skill, () => r.n());
+  if (s.phase !== 'board') { if (m.path && s.phase !== 'won') (m.bad[s.at.i] ||= new Set()).add(m.path); m.path = ''; return; }
+  const b = s.b; if (b !== m.b) { m.b = b; m.path = ''; m.next = b.t + .4; }
+  if (b.over || b.t < m.next || (b.idle < .35 && b.t - (b.tp || 0) < 4)) return;
+  const id = s.at.i, bad = m.bad[id] ||= new Set(), can = b.pins.filter(p => p.on && !p.lock).map(p => p.i);
+  m.next = b.t + (skill > 1 ? .5 : .8);
+  if (b.open) return stayOrGo(s, b, can, skill, r);
+  if (!can.length) return;
+  let i = r.pick(can);
+  if (skill > 1) { const sol = String(s.at.L.sol); if (sol.startsWith(m.path) && m.path.length < sol.length) { if (!r.chance(.035)) i = +sol[m.path.length]; } else i = ahead(b, can, bad, m.path, r, 1); }
+  else if (skill > 0 && !r.chance(.06)) i = ahead(b, can, bad, m.path, r, .88);
+  if (i < 0) { // it knows it has gone wrong: start over, or hope
+    if ((skill > 1 || r.chance(.4)) && s.again()) return;
+    i = r.pick(can);
+  }
+  s.pull(i); m.path += i;
+}
+// One pull ahead: nothing that kills at once (if it is noticed: eye), nothing already known to end badly, then whatever brings most.
+function ahead(b, can, bad, path, r, eye) {
+  let best = -1, bv = -1e9;
+  for (const i of can) {
+    if (bad.has(path + i)) continue;
+    const c = b.clone(); c.pull(i); settle(c); if ((c.over < 0 || c.left() < c.need) && r.chance(eye)) { bad.add(path + i); continue; }
+    const slides = [...path].filter(q => +q === i).length, v = (c.open || c.over > 0 ? 1e3 : 0) + Math.min(c.hero.gold, c.need) + c.husks.filter(k => k.dead).length * 12 - slides * 9 + r.n() * 6; if (v > bv) { bv = v; best = i; }
+  }
+  if (best < 0) bad.add(path);
+  return best;
+}
+// The door is open. A sharp player takes what is safe to take, the others go.
+function stayOrGo(s, b, can, skill, r) {
+  if (skill < 1 ? r.chance(.5) : skill < 2 && r.chance(.6)) return s.leave();
+  let best = -1, more = 3;
+  for (const i of can) { const c = b.clone(); c.pull(i); c.open = 0; const t0 = c.t; while (!c.over && c.t - t0 < 5 && !(c.idle > .35 && c.t - t0 > .5)) { c.update(); c.ev.length = 0; } if (c.over < 0) continue; const g = c.hero.gold - b.hero.gold; if (g > more) { more = g; best = i; } }
+  if (best < 0 || r.chance(.03)) return s.leave();
+  s.pull(best);
+}
