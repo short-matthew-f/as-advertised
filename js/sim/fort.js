@@ -19,7 +19,7 @@ export class FortSim {
     Object.assign(this, { boulder: null, camp: null, tgate: null, tents: [], runner: null, runnerAt: 0, chest: null, decoy: null, rope: null, helper: null, offer: null, on: null, payT: 0, payN: 0, sale: null });
     this.st = { goods: 0, forks: 0, horns: 0, early: 0, best: 0, taken: 0, chests: 0, deaths: 0 };
     this.goods = {}; this.pairs = {}; this.owed = 0; this.cs = 0; this.R = FENCE;
-    this.waves = o.waves ? o.waves : this.endless ? 1e9 : (d < 2 ? 5 : d < 8 ? 6 : 7) - (o.twist === 'clock' ? 1 : 0); this.every = 28;
+    this.waves = o.waves ? o.waves : this.endless ? 1e9 : (d < 2 ? 5 : d < 8 ? 6 : 7) - (o.twist === 'clock' ? 1 : 0); this.every = 30;
     const li = o.lanes ?? (d < 1 ? 0 : d < 3 ? 1 : d < 6 ? r.i(1, 3) : d < 9 ? r.i(3, 5) : r.i(4, 6));
     this.lanes = PATHS[li].map((a, i) => this.path(a * Math.PI / 180, i));
     // You march out by the road that goes most nearly up the screen, where you can see furthest.
@@ -102,12 +102,12 @@ export class FortSim {
   }
   bite() { return this.endless ? Math.min(this.hpk(), 5 + this.wave * .3) : this.hpk(); } // spikes, fire and frost keep pace with them, except in endless, where something has to give
   hpk() { // how tough they are: early waves barely change with the tier, late ones a great deal
-    const K = this.o.K || {}, d = this.d, at = this.wave + (this.o.waves ? 1.5 : 0); // the finale's fort is short, so it starts further in
+    const K = this.o.K || {}, d = this.d, at = this.wave + (this.o.waves ? 1.2 : 0); // the finale's fort is short, so it starts further in
     const w = this.phase === 'push' ? at * (K.p ?? .5) : at, deep = this.endless ? 1 + (w / 7) ** 2 : 1; // endless does have to end
     const late = (K.q ?? .09) * Math.min(1, .4 + d * .2) * (this.endless ? .4 : 1); // the first fort forgives almost anything
     const tier = (K.d ?? .25) * Math.sqrt(d) + Math.max(0, d - 7) * .1; // climbs quickly through the first seas, then levels off, then the last one bites
-    const sale = this.twist === 'flash' ? 1.2 : 1; // half price for you, so a fifth more for them
-    return (1 + w * .08 + w * w * late) * (1 + tier * (.4 + .12 * Math.min(w, 8))) * sale * deep;
+    const rule = this.twist === 'flash' ? 1.2 : this.twist === 'clock' ? .74 : 1; // half price for you, so a fifth more for them. On the clock there is no rest, so they are softer
+    return (1 + w * .08 + w * w * late) * (1 + tier * (.4 + .12 * Math.min(w, 8))) * rule * deep;
   }
 
   // ---------- plots ----------
@@ -206,7 +206,7 @@ export class FortSim {
   }
   loose() { // coin shot: held back until there is somebody to hit
     const h = this.h, n = this.pairs.change ? 10 : 5, T = this.foes.filter(f => !f.dead && this.seen(f) && (f.x - h.x) ** 2 + (f.y - h.y) ** 2 < 110).sort((a, b) => (a.x - h.x) ** 2 + (a.y - h.y) ** 2 - (b.x - h.x) ** 2 - (b.y - h.y) ** 2);
-    if (!T.length) return false; for (let i = 0; i < n; i++) this.shoot(h, T[i % T.length], h.dmg * .9, { me: 1, coin: 1, sp: 17 + i * .6, z: 1 + i * .12 }); this.ev.push({ e: 'volley' }); return true;
+    if (!T.length) return false; for (let i = 0; i < n; i++) this.shoot(h, T[i % T.length], h.dmg * 1.15, { me: 1, coin: 1, sp: 17 + i * .6, z: 1 + i * .12 }); this.ev.push({ e: 'volley' }); return true;
   }
 
   // ---------- being hit ----------
@@ -403,7 +403,8 @@ export class FortSim {
   }
 
   // ---------- how it went ----------
-  par() { return 100 + this.waves * 34 + this.d * 6; }
+  // The time two good runs in three beat. Fitted with devtools/bench_fort.mjs (skill 2, un=real); fit it again if the waves change.
+  par() { return 50 + this.waves * 35 + this.d * 3.5 + ({ ruins: -16, clock: 16, flash: 8, night: 24 }[this.twist] || 0) + (this.o.waves ? 80 : 0); }
   result() {
     const win = this.over > 0, par = this.par(), ok = this.low >= .75, quick = this.t <= par;
     const S = this.st, best = Math.round(S.best), facts = [{ k: 'earned', t: 'Coins earned', v: this.earned }];

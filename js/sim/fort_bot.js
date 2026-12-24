@@ -18,7 +18,7 @@ export function fortBot(s, skill = 1, dt = 1 / 60, plan = {}) {
 function button(s, skill, close, go) {
   const h = s.h; if (s.phase === 'muster') { if (go.idle) s.action(); return; }
   if (s.phase === 'calm') { // calling early keeps a streak and pays, but only a sharp player reads the moment
-    if (skill >= 2 && !go.busy && !s.owed && s.tm < (s.mult() > 1 ? 7.5 : 6) && s.hearth.hp > s.hearth.max * .55) s.action(); return;
+    if (skill >= 2 && s.twist !== 'clock' && !go.busy && !s.owed && s.tm < (s.mult() > 1 ? 7.5 : 6) && s.hearth.hp > s.hearth.max * .55) s.action(); return;
   }
   if (s.hornC < s.need()) return; const R = s.good('loudhorn') ? 8 : 5, n = s.foes.filter(f => D(f, h) < R).length, big = s.foes.some(f => (f.k === 'boss' || f.k === 'brute') && D(f, h) < 4);
   if (close > (skill ? 2 : 5) || (skill && (n >= 6 || (big && n > 2) || (h.hp < h.max * .5 && n > 1)))) s.action();
@@ -86,6 +86,6 @@ function dodge(s, tx, ty, stop, skill) { // would I be standing in it when it la
   let b = null, bs = 1e9; for (const r of [0, 1.2, 2.2, 3.4]) for (let i = 0; i < (r ? 10 : 1); i++) { const a = i * .628, x = h.x + Math.cos(a) * r, y = h.y + Math.sin(a) * r; if (bad(x, y, .3)) continue; const v = r * 1.4 + Math.hypot(tx - x, ty - y) * .25 + s.foes.filter(f => Math.hypot(f.x - x, f.y - y) < 1.6).length; if (v < bs) { bs = v; b = { x, y }; } } return b;
 }
 function pickGood(s, skill, plan) {
-  const O = s.offer.options; if (plan.good) { const i = O.findIndex(o => o.id === plan.good); if (i >= 0) return i; } if (!skill) return 0; if (plan.any) return Math.floor(s.t * 7) % O.length;
+  const O = s.offer.options; if (plan.good) { const i = O.findIndex(o => o.id === plan.good); if (i >= 0) return i; } if (!skill) return 0; if (plan.pairs) { const i = O.findIndex(o => !!o.pair === plan.pairs > 0); if (i >= 0) return i; } if (plan.any) return Math.floor(s.t * 7) % O.length;
   let b = 0, bs = -1; O.forEach((o, i) => { const lv = s.good(o.id), v = (GOOD[o.id] || 1) - lv * (o.id === 'secondbow' || o.id === 'fire' ? .6 : 1.6) + (o.pair && skill > 1 ? 2 : o.pair ? .8 : 0) + (o.id === 'interest' ? (s.waves - s.wave > 3 ? 1 : -1.5) : 0) + (o.id === 'repair' && s.plots.some(p => p.type === 'wall' && !p.lv && s.open(p)) ? 1 : 0); if (v > bs) { bs = v; b = i; } }); return b;
 }

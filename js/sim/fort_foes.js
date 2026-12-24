@@ -125,14 +125,14 @@ export function foeAI(s, dt) {
     if (wall?.lv && wall.hp > 0 && f.s > L.gs - f.r - .75 && f.s < L.gs + .4) {
       f.face = L.a + Math.PI;
       if (f.k === 'bomber') { f.dead = 1; s.hurtWall(wall, FK.bomber.boom * (1 + s.d * .08) * (wall.fork === 'stone' ? .35 : 1)); s.boom(f.x, f.y, 2.2, 12 * s.bite()); } else {
-        s.hurtWall(wall, K.dps * dt * wallHurt); let b = 0; if (wall.fork === 'spikes') { b += 9; f.slow = .3; } if (s.good('thorns')) b += s.good('thorns') * 5;
+        s.hurtWall(wall, K.dps * dt * wallHurt); let b = 0; if (wall.fork === 'spikes') { b += 9; f.slow = .3; } if (s.good('thorns')) b += s.good('thorns') * 4;
         if (b) hit(s, f, b * s.bite() * dt, { quiet: 1, splash: 1 });
       }
       continue;
     }
     if (f.s >= L.total - .7 - f.r) {
       if (f.k === 'bomber') { f.dead = 1; s.boom(f.x, f.y, 2.2, 5); s.hurtHearth(8); } else {
-        f.face = L.a + Math.PI; f.at2 = (f.at2 || 0) + dt; if (s.good('thorns')) hit(s, f, s.good('thorns') * 5 * s.bite() * dt, { quiet: 1, splash: 1 });
+        f.face = L.a + Math.PI; f.at2 = (f.at2 || 0) + dt; if (s.good('thorns')) hit(s, f, s.good('thorns') * 4 * s.bite() * dt, { quiet: 1, splash: 1 });
         if (f.at2 > 1) { f.at2 = 0; s.hurtHearth(K.dps * .8 * (1 + s.d * .03) * fury); }
       }
       if (s.over) return; continue;
