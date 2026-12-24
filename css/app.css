@@ -288,7 +288,11 @@ input[type=range]{width:46%;accent-color:var(--teal);height:28px;touch-action:pa
 #ui:has(.hud.qs):has(.act.left) .toast,#ui:has(.hud.qs):has(.act.left) .hint.lesson{left:124px;right:14px}
 #ui:has(.hud.qs):has(.toast) .hint.lesson{visibility:hidden}
 #ui:has(.hud.qs):has(.lesson) .say,#ui:has(.hud.qs):has(.toast) .say,#ui:has(.hud.qs):has(.bossin) .say{display:none}
-#ui:has(.hud.qs) .callout{top:calc(var(--st) + 128px)}
+#ui:has(.hud.qs) .callout{top:calc(var(--st) + 118px)}
+#ui:has(.hud.qs) .big{top:auto;bottom:calc(var(--sb) + 138px)}
 #ui:has(.hud.qs):has(.callout) .qmark,#ui:has(.hud.qs):has(.bossin) .qmark,#ui:has(.hud.qs):has(.big) .qmark{opacity:0}
-#ui:has(.hud.qs) .bossin>div{top:auto;bottom:20%}
-#ui:has(.hud.qs) .hint.strike{bottom:calc(var(--sb) + 150px)}
+#ui:has(.hud.qs) .bossin>div{top:auto;bottom:9%}
+#ui:has(.hud.qend) .big{top:calc(var(--st) + 118px);bottom:auto}
+#ui:has(.hud.qs) .hint.strike{bottom:calc(var(--sb) + 42px);left:30px;right:140px;width:auto;transform:none;padding:9px 20px;border-radius:22px;background:#2b1626e6;color:#ffd86b}
+/* the way back, when there is no way on */
+.hud.qs .now{background:var(--gold);animation:qglow .5s infinite alternate}@keyframes qglow{to{box-shadow:0 0 0 6px #ffc23d70}}.hud.qs .now path{stroke:#2b1626}

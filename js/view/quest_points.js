@@ -13,8 +13,8 @@ export class Pointers {
   // col: 'bad' bigger than you, 'good' smaller.
   put(id, icon, x, y, z, n, col) {
     v.set(x, y, z).project(this.cam);
-    const sx = (v.x + 1) / 2 * this.w, sy = (1 - v.y) / 2 * this.h, up = 150, down = this.h - 150;
-    if (sx > 4 && sx < this.w - 4 && sy > up - 14 && sy < down + 80) return;
+    const sx = (v.x + 1) / 2 * this.w, sy = (1 - v.y) / 2 * this.h, up = 112, down = this.h - 150;
+    if (sx > -14 && sx < this.w + 14 && sy > up - 14 && sy < down + 80) return;
     let e = this.m.get(id);
     if (!e) {
       const b = el('div', 'qmark live', `<i></i><svg viewBox="0 0 24 24">${I[icon]}</svg><b></b>`);

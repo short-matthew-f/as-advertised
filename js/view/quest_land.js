@@ -6,7 +6,7 @@ import { scenery, Rng } from './props.js';
 import { hash } from '../core/rng.js';
 import { DECO, build, boatGeo } from './quest_models.js';
 
-export const CU = 2.75, RV = 3.3; // one column to the side, one row up the map
+export const CU = 2.45, RV = 3.3; // one column to the side, one row up the map
 export const px = c => c * CU, pz = r => -r * RV;
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const h2 = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5; return s - Math.floor(s); };
@@ -32,8 +32,8 @@ export class Land {
   y(z) {
     const r = -z / RV;
     let y = 0;
-    for (const a of this.steps) y += .95 * smooth(a - .42, a + .42, r);
-    return y + .5 * smooth(this.top - 1.35, this.top - .65, r);
+    for (const a of this.steps) y += .95 * smooth(a - .27, a + .27, r); // steep and short: the spots on both sides lie flat
+    return y + .5 * smooth(this.top - .71, this.top - .39, r);
   }
   // How far it is to the nearest road or spot.
   off(x, z) {
@@ -52,7 +52,7 @@ export class Land {
     const c = new T.Color(), a = new T.Color(R.land), b = new T.Color(R.landD), sand = new T.Color(region > 1 ? R.landD : C.sand), side = new T.Color(R.side), wet = new T.Color(R.side).multiplyScalar(.7);
     for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
       const x = x0 + i * S, z = z0 + j * S, t = this.shore(x, z), y = this.y(z), d = this.off(x, z);
-      const hill = smooth(1.3, 2.4, d) * (noise(x * .7, z * .7) * .55 - .08) * smooth(.5, 1.3, t);
+      const hill = smooth(1.3, 2.4, d) * (noise(x * .7, z * .7) * .55 - .08) * smooth(.5, 1.3, t) - .2 * (1 - smooth(.6, 1.05, d)) * smooth(.3, 1, t); // and it dips a little under the roads, which lie on top
       const k = smooth(-.35, .75, t);
       P.push(x, -1.75 + (y + hill + 1.75) * k, z);
       c.copy(a).lerp(b, smooth(.42, .62, noise(x * .5 + 3, z * .5 + 9)) * .75 + (h2(i, j) - .5) * .12);
@@ -108,12 +108,12 @@ export class Land {
       if (!name) { bag[area] = r.shuffle([...LIST[area]]); continue; }
       put(G[name], x, z, { ry: r.pick([.785, -.785]) * (name === 'field' || name === 'fence' ? 1 : .6), s: name.startsWith('hut') ? 1.02 : 1 });
     }
-    const taken = [...tall];
+    const taken = [...tall], h = this.pts[M.him.from], clear1 = (x, z) => Math.hypot(x - h.x, (z - h.z) * .7) > 2.5; // his booth must be seen
     for (let i = 0; i < 900 && tall.length < 62; i++) {
       const p = r.pick(this.pts), a = r.r(0, 6.283), q = r.r(1.7, 4.4), x = p.x + Math.cos(a) * q, z = p.z + Math.sin(a) * q, d = this.off(x, z), k = r.chance(.62) ? 0 : 1;
-      if (d < (k ? 1.35 : 1.75) || this.shore(x, z) < .75 || taken.some(o => Math.hypot(o.x - x, o.z - z) < 1.5)) continue;
+      if (d < (k ? 1.35 : 1.75) || this.shore(x, z) < .75 || !clear1(x, z) || taken.some(o => Math.hypot(o.x - x, o.z - z) < 1.5)) continue;
       // A tree below a road stands in front of whoever is on it.
-      if (!k && this.off(x, z - 1.9) < .75) continue;
+      if (!k && [.6, 1.2, 1.8, 2.5, 3.2].some(b => this.off(x, z - b) < .95 - b * .1)) continue;
       const o = { geo: s0[k], x, y: this.y(z) - .03, z, ry: r.r(0, 6.28), s: (k ? .9 : 1.25) * r.r(.8, 1.2) };
       tall.push(o);
       taken.push(o);

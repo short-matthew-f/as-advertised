@@ -1,42 +1,41 @@
 // Everything on the Quest's map that is not ground: stalls, prizes, blockers, his gate, and the man with the sandwich board.
 import { Kit, C } from '../core/kit.js';
 import { prism } from './props.js';
-export const COAT = 0xb08a1e, COATD = 0x7f6112, BOARD = 0xf3e6c8, MINE = 0xffc23d, THEIRS = 0xff5fa8;
+export const COAT = 0xb8860f, COATD = 0x8f660c, HAT = 0xcf9c1c, BOARD = 0xf3e6c8, MINE = 0xffc23d, THEIRS = 0xff5fa8;
 const F = { flat: 1 }, PI = Math.PI;
 export const build = f => { const k = new Kit(); f(k); return k.geo(); };
 
 // ---------- the Retargeter: polite, damp, taking notes ----------
+const PLANK = 0xf0dcb8, PLANKD = 0xb98a58, STRAP = 0x7a4a2c, FACE = 0x4a2146;
 const board = (k, z, o = {}) => {
-  k.box(.74, .84, .055, BOARD, { y: .5, z, rx: z > 0 ? -.1 : .1, r: .02, ...o });
-  k.box(.82, .07, .075, C.woodD, { y: .93, z: z * .87, r: .02, ...o }).box(.82, .07, .075, C.woodD, { y: .08, z: z * 1.13, r: .02, ...o });
-  for (const s of [-1, 1]) k.box(.06, .86, .07, C.woodD, { x: s * .39, y: .5, z, rx: z > 0 ? -.1 : .1, r: .02, ...o });
+  const rx = z > 0 ? -.14 : .14;
+  k.box(.7, .74, .06, PLANK, { y: .42, z, rx, r: .03, ...o }).box(.58, .62, .066, 0xfaedd2, { y: .42, z, rx, r: .02, ...o });
+  k.box(.74, .045, .075, PLANKD, { y: .79, z: z * .9, rx, r: .02, ...o }).box(.74, .045, .075, PLANKD, { y: .05, z: z * 1.1, rx, r: .02, ...o });
 };
 export const hunterGeo = sign => build(k => {
-  // A long raincoat down to the ground, buttoned all the way, collar up.
-  k.lathe([[0, 0], [.36, .01], [.38, .06], [.31, .34], [.22, .66], [.17, .8], [0, .82]], COAT, { seg: 16, shade: .3 });
-  for (let i = 0; i < 4; i++) k.ball(.028, C.ink, { x: .02, y: .16 + i * .15, z: .37 - i * .042, seg: 6, rows: 4 });
-  k.lathe([[.17, 0], [.24, .1], [.21, .13], [.14, .02]], COATD, { y: .78, seg: 14 });
-  k.ball(.235, 0xe9d6cf, { y: 1.06, seg: 16, rows: 11, sy: 1.12 });
-  // Round spectacles over nothing much, a small flat mouth, and three hairs, combed.
+  // A mustard raincoat down to the ground, buttoned all the way, collar up. A body you could mistake for a bell.
+  k.lathe([[0, 0], [.37, .01], [.39, .06], [.33, .34], [.25, .62], [.21, .76], [0, .8]], COAT, { seg: 16, shade: .28 });
+  for (let i = 0; i < 3; i++) k.ball(.035, STRAP, { y: .3 + i * .16, z: .345 - i * .045, seg: 6, rows: 4 });
+  k.lathe([[.2, 0], [.31, .13], [.27, .17], [.16, .03]], COATD, { y: .72, seg: 14 });
+  // He looks up from under the hat, so that you always see the spectacles.
+  k.cyl(.25, .235, .56, FACE, { y: 1.03, z: .03, rx: -.3, seg: 16 }).ball(.245, FACE, { y: 1.27, z: -.05, rx: -.3, sy: .45, seg: 14, rows: 8 });
+  k.cyl(.4, .42, .05, 0xa87a10, { y: 1.33, z: -.13, rx: -.62, seg: 22 }).lathe([[.28, 0], [.27, .1], [.19, .2], [0, .23]], HAT, { y: 1.34, z: -.14, rx: -.62, seg: 18 });
   for (const s of [-1, 1]) {
-    k.tor(.082, .017, C.dark, { x: s * .1, y: 1.09, z: .215, seg: 16, tseg: 6 });
-    k.cyl(.074, .074, .012, 0xdff3f2, { x: s * .1, y: 1.09, z: .208, rx: PI / 2, seg: 14 });
-    k.ball(.026, C.ink, { x: s * .1, y: 1.085, z: .222, seg: 7, rows: 5 });
-    k.cyl(.055, .075, .42, COAT, { x: s * .27, y: .6, z: .1, rz: s * .42, rx: -.7, seg: 8 });
+    k.cyl(.092, .092, .014, 0x8d5f86, { x: s * .122, y: 1.13, z: .262, rx: PI / 2 - .3, seg: 16 });
+    k.tor(.105, .02, 0xffd257, { x: s * .122, y: 1.13, z: .27, rx: -.3, seg: 18, tseg: 6 });
+    k.ball(.056, 0x140a14, { x: s * .122, y: 1.126, z: .27, sz: .4, seg: 9, rows: 6 }).ball(.014, C.white, { x: s * .122 + .02, y: 1.15, z: .294, seg: 5, rows: 4 });
+    k.cyl(.07, .09, .4, COAT, { x: s * .31, y: .55, z: .1, rz: s * .32, rx: -.6, seg: 8 }).ball(.075, C.cream, { x: s * .36, y: .37, z: .24, seg: 8, rows: 6 });
   }
-  k.box(.05, .016, .03, C.dark, { y: 1.095, z: .235, ...F });
-  k.box(.09, .02, .02, C.ink, { y: .945, z: .215, ...F });
-  for (let i = -1; i < 2; i++) k.tor(.13, .012, C.ink, { x: i * .05, y: 1.22, z: .01, ry: PI / 2, arc: 2.2, rx: 0, seg: 9, tseg: 4 });
-  // The notebook, always open.
-  k.box(.24, .03, .3, C.plum, { x: .16, y: .5, z: .46, rx: .5, r: .01 }).box(.21, .035, .27, C.white, { x: .16, y: .52, z: .46, rx: .5, r: .01 });
-  k.cyl(.013, .013, .24, C.gold, { x: -.1, y: .6, z: .44, rz: .5, rx: .4, seg: 5 });
+  k.box(.07, .022, .03, 0xffd257, { y: 1.14, z: .272, ...F }).box(.12, .026, .03, 0xe9d6cf, { y: .945, z: .325, ...F });
+  // The notebook, always to hand.
+  k.box(.2, .26, .06, STRAP, { x: -.4, y: .4, z: .33, ry: -.4, r: .02 }).box(.17, .23, .045, C.white, { x: -.385, y: .4, z: .345, ry: -.4, r: .01 });
   if (sign) {
-    board(k, .5);
+    board(k, .46);
     board(k, -.42);
-    for (const s of [-1, 1]) k.box(.07, .03, .86, C.dark, { x: s * .2, y: .93, z: .04, r: .01 });
+    for (const s of [-1, 1]) k.box(.06, .035, .8, STRAP, { x: s * .22, y: .84, z: .02, r: .01 });
   }
 });
-export const signGeo = () => build(k => { board(k, .2); board(k, -.2); for (const s of [-1, 1]) k.box(.07, .03, .42, C.dark, { x: s * .2, y: .95, r: .01 }); });
+export const signGeo = () => build(k => { board(k, .1); board(k, -.1); for (const s of [-1, 1]) k.box(.06, .035, .24, STRAP, { x: s * .22, y: .82, r: .01 }); });
 // Where he sits until you look at a hat: a kiosk with one big eye on the roof.
 export const boothGeo = () => build(k => {
   k.box(1.7, .16, 1.3, C.woodD, { y: .08, r: .04 });

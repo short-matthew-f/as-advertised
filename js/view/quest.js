@@ -9,6 +9,7 @@ import { COL } from '../core/fx.js';
 import { clamp, lerp, ease, back, full, angDiff } from '../core/rng.js';
 import { root, g } from '../ui/ui.js';
 import { music } from '../core/audio.js';
+import { Words } from './quest_words.js';
 
 const PI = Math.PI, OK = 0xd4ffb0, GOLD = 0xffd23d, PINK = 0xff9cc4, CYAN = 0x9ff5ec;
 const TILT = .8, FOV = 30, NEAR = 39, FOOD = Object.keys(PRIZE), LOOKS = ['grunt', 'runner', 'shield', 'grunt'];
@@ -45,6 +46,7 @@ export class QuestView extends View {
     this.scare = 0; //  0 calm .. 1 he is right behind you
     this.joy = 0; //    the other way round
     this.points = new Pointers(this.camera);
+    this.words = new Words(this.labels, this.camera);
     this.head();
     this.ready();
     this.script = this.intro();
@@ -77,13 +79,14 @@ export class QuestView extends View {
     fixed(gateGeo(), M.gate, -.5);
     if (M.hat >= 0) fixed(stallGeo(), M.hat, -1.25, .95);
     fixed(boothGeo(), M.him.from, -.35, 1.1);
-    M.spots.forEach((q, i) => { if (q.k === 'door') fixed(shopGeo(q.prize.k === 'sword' ? 0x4f8fb8 : C.red), i, -.2, 1.05); });
+    M.spots.forEach((q, i) => { if (q.k === 'door') fixed(shopGeo(q.prize.k === 'sword' ? 0x4f8fb8 : C.red), i, -1.45, 1.05).position.x += this.side(i); });
     // Who stands with his back to which road: the pole goes across the way on.
     this.poles = M.spots.filter(q => q.across).map(q => { const on = M.next[q.id].find(j => M.spots[j].r > q.r), a = this.at[q.id], b = this.at[on]; return { i: q.id, x: lerp(a.x, b.x, .36), z: lerp(a.z, b.z, .36), r: Math.atan2(b.x - a.x, b.z - a.z), up: 1 }; });
     this.face = M.spots.map((q, i) => ({ look: q.across || i === M.foes.reduce((a, b) => (M.spots[b].n > M.spots[a].n ? b : a), M.foes[0]) ? 'brute' : LOOKS[(q.n * 7 + i) % 4], food: FOOD[(q.n + i) % FOOD.length], yaw: (i % 3 - 1) * .25 }));
   }
+  side(i) { return Math.sign(this.at[i].x) * .55; } // shops stand a little to the outside, so that the road to the gate stays free
   // How big somebody looks, by number, the same for everyone: that is what makes a big one look big.
-  size(n) { return 1.15 + 1.3 * clamp(Math.log(Math.max(1, n)) / Math.log(this.M.best), 0, 1.2); }
+  size(n) { return 1.32 + 1.15 * clamp(Math.log(Math.max(1, n)) / Math.log(this.M.best), 0, 1.2); }
   tall(i) { return this.size(value(this.M, this.now, i)) + (this.M.spots[i].across ? .28 : 0); }
 
   // ---------- counters, buttons, stars ----------
@@ -92,8 +95,6 @@ export class QuestView extends View {
     h.box.classList.add('qs');
     h.pill('n', 'number', full(this.now.n));
     h.pill('l', 'heart', String(this.g.lives));
-    h.pill('k', 'key', '');
-    h.p.k.e.style.display = 'none';
     h.gap();
     h.btn('undo', 'Undo', () => this.undo());
     h.btn('hint', 'Hint', () => this.hint());
@@ -120,6 +121,7 @@ export class QuestView extends View {
     if (window.__bot || S.seen['q_' + key]) return false;
     S.seen['q_' + key] = 1;
     this.lesson(text);
+    this.taught = key;
     return true;
   }
 
@@ -138,8 +140,9 @@ export class QuestView extends View {
       if (b.t >= b.d - 1e-6) this.beat = null;
     }
   }
+  get wide() { return .536 * this.camera.aspect; } // world units across the screen for each unit of camera distance
   // Look at a place for a moment, whatever else the camera would like to do.
-  aim(x, y, z, d) { this.shotAt = { x, y, z, d }; }
+  aim(x, y, z, d, q) { this.shotAt = { x, y, z, d, q }; }
   *intro() {
     // The whole promise first: him at the top, then all the way down to you.
     const top = this.at[this.M.gate], H = this.H, y0 = top.y;
@@ -147,14 +150,13 @@ export class QuestView extends View {
     this.aim(top.x, y0 + 1.6, top.z + .4, 27);
     if (this.demo) { this.shotAt = null; return; }
     this.skip = false;
-    big(HIM[this.no], `He has ${full(this.M.boss)}`);
+    big(HIM[this.no], `He has ${full(this.M.boss)}. You have ${full(this.now.n)}.`);
     sfx('boss_roar', { vol: .6 });
     for (let t = 0; t < 1.55 && !this.skip; t += .05) yield [.05, () => { this.B.sq = 1 + Math.sin(this.time * 9) * .03; }];
     root.querySelectorAll('.big').forEach(e => e.remove());
     const n = 46;
     for (let k = 1; k <= n && !this.skip; k++) yield [.048, () => { const u = ease(k / n); this.aim(lerp(top.x, H.x, u) + Math.sin(u * PI * 2) * 1.2, lerp(y0 + 1.6, H.y + .6, u), lerp(top.z + .4, H.z - 2.6, u), 27 + 12 * u); }];
     this.shotAt = null;
-    big('You have 3', this.o.name || 'The Quest');
     H.puff = .8;
     sfx('number_up');
     yield [.5];
@@ -167,6 +169,7 @@ export class QuestView extends View {
     sfx('step_road', { vol: .5, rate: .95 + (b.t % 2) * .12, vary: .04 });
     yield [d, u => { mine(u); his(u); }];
     this.now = b;
+    this.bits.burst(H.x, H.y + .1, H.z + .2, 0xe8d3a6, 3, { v: 1.4, up: 1.6, s: .5, life: .35 });
     yield* this.bite(a, b);
   }
   path(P, p, q, up) {
@@ -189,7 +192,7 @@ export class QuestView extends View {
     this.bits.burst(p.x, p.y + .7, p.z, THEIRS, 18, { v: 4, up: 5 });
     this.numE = b.m;
     E.puff = 1.3;
-    this.labels.pop('+' + num(b.bite), p.x, p.y + 2.2 * this.size(b.m) * .8, p.z, THEIRS, .95, { life: 1.2, jit: 0 });
+    this.words.pop('+' + num(b.bite), p.x, p.y + 2.2 * this.size(b.m) * .8, p.z, THEIRS, .95, { life: 1.2, jit: 0 });
     this.shake.add(.12);
     if (first) { this.slow = .35; yield [.32]; }
     if (this.M.spots[b.ate].k === 'sword') { callout('He took the sword', `×${this.M.spots[b.ate].n} for him`, 'bad'); sfx('gate_bad'); yield [.4]; }
@@ -247,7 +250,7 @@ export class QuestView extends View {
     this.gone = q.id;
     const l = Math.hypot(dx, dz) || 1, v = big1 ? 8 : 6;
     this.fly.push({ k: this.face[q.id].look, x: p.x, y: p.y + .3, z: p.z, vx: dx / l * v + (dx > 0 ? 2 : -2), vy: 9, vz: dz / l * v * .5, r: 0, roll: 0, s, t: 0 });
-    if (big1) { const o = this.poles.find(o => o.i === q.id); if (o) o.open = 1; sfx('drawbridge', { vol: .5 }); this.rings.add(p.x, p.z, 3.4, MINE, .6, p.y + .12); callout('Road open', '', 'prize'); }
+    if (big1) { const o = this.poles.find(o => o.i === q.id); if (o) o.open = 1; sfx('drawbridge', { vol: .5 }); this.rings.add(p.x, p.z, 3.4, MINE, .6, p.y + .12); if (!(b.turned > 0)) callout('Road open', '', 'prize'); }
     this.gain(b, a, p);
     yield [.1, u => { H.lean = .4 * (1 - u); H.sq = 1; }];
   }
@@ -257,16 +260,16 @@ export class QuestView extends View {
     if (q.k === 'door') {
       sfx('unlock');
       this.opened = q.id;
-      B.burst(p.x, p.y + 1, p.z + .7, C.stone, 16, { v: 4 });
+      B.burst(p.x + this.side(q.id), p.y + 1, p.z - .7, C.stone, 16, { v: 4 });
       this.shake.add(.2);
       yield [.28];
     }
     this.gone = q.id;
-    if (k === 'key') { sfx('confirm'); B.burst(p.x, p.y + .8, p.z, C.gold, 14, { v: 3 }); this.labels.pop('Key', H.x, H.y + 2.4 * this.size(a.n) * .8, H.z, COL.coin, .8, { life: 1.1, jit: 0 }); yield [.08]; return; }
+    if (k === 'key') { sfx('confirm'); B.burst(p.x, p.y + .8, p.z, C.gold, 14, { v: 3 }); this.words.pop('Key', H.x, H.y + 2.4 * this.size(a.n) * .8, H.z, COL.coin, .8, { life: 1.1, jit: 0 }); yield [.08]; return; }
     if (k === 'hat') { sfx('flip'); yield* this.hats(b); return; }
     if (k === 'sword') {
       sfx('evolve');
-      look.flash = .4;
+      look.flash = .25;
       this.punch(.7);
       this.stop(.08);
       this.slow = .3;
@@ -284,13 +287,13 @@ export class QuestView extends View {
     this.num = b.n;
     this.sum = null;
     H.puff = clamp(.45 + d / Math.max(1, a.n) * .7, .45, 1.7);
-    this.labels.pop('+' + num(d), p.x, p.y + 1.5, p.z, COL.good, clamp(.85 + d / a.n * .3, .85, 1.35) * fit(d), { life: 1.05, jit: 0, up: 2 });
+    this.words.pop('+' + num(d), p.x, p.y + 1.5, p.z, COL.good, clamp(.85 + d / a.n * .3, .85, 1.35) * fit(d), { life: 1.05, jit: 0, up: 2 });
     sfx(d > a.n * .8 ? 'number_big' : 'number_up', { rate: .85 + Math.min(.7, b.t * .012), vary: 0 });
   }
   // ---------- him ----------
   *hats(b) {
     const H = this.H, r0 = H.r;
-    this.labels.pop('Nice hat', H.x, H.y + 2.5, H.z, COL.white, .6, { life: 1.3, jit: 0 });
+    this.words.pop('Nice hat', H.x, H.y + 3.4, H.z, COL.white, .62, { life: 1.3, jit: 0 });
     yield [.55, u => { H.r = r0 + Math.sin(u * PI * 2) * .5; H.sq = 1 + Math.sin(u * PI * 3) * .06; }];
     H.r = r0;
   }
@@ -305,49 +308,59 @@ export class QuestView extends View {
     E.puff = 1;
     sfx('spotted', { rate: 1.25 });
     const r0 = E.r, r1 = r0 + angDiff(r0, Math.atan2(H.x - E.x, H.z - E.z));
-    this.labels.pop('!', E.x, E.y + 3.4, E.z, PINK, 1.6, { life: 1.1, jit: 0, up: .5 });
+    this.words.pop('!', E.x, E.y + 3.4, E.z, PINK, 1.6, { life: 1.1, jit: 0, up: .5 });
     yield [.22, u => { E.r = lerp(r0, r1, ease(u)); E.sq = 1 + Math.sin(u * PI) * .22; }];
     theme('hunted');
     this.met = true;
-    if (!window.__bot) { bossCard({ img: 'por_hunter', name: 'The Retargeter', line: 'He saw you look at a hat once.', ms: 2500 }); say('ann_35'); }
-    yield [window.__bot ? .3 : 2.35];
+    if (!window.__bot) { bossCard({ img: 'por_hunter', name: 'The Retargeter', line: 'He takes a step for every step of yours.', ms: 2200 }); say('ann_35'); }
+    this.skip = false;
+    for (let t = 0; t < (window.__bot ? .3 : 2) && !this.skip; t += .1) yield [.1];
+    root.querySelectorAll('.bossin').forEach(e => e.classList.add('out'));
     E.up = 0;
     this.shotAt = null;
-    this.once('him', `He has <b>${num(b.m)}</b>. Every step you take, he takes one, and he eats what he passes.`);
+    this.once('him', `He has <b>${num(b.m)}</b>, you <b>${num(b.n)}</b>, and he eats what he passes. Get bigger than him.`);
     yield [.25];
   }
-  // The heart of it: you have just become bigger than the man who follows you.
+  // The heart of it: you have just become bigger than the man who follows you. You, then him, then both.
   *turn(a, b) {
-    const E = this.E, H = this.H, m = a.m, dx = E.x - H.x, dz = E.z - H.z, far = Math.hypot(dx, dz);
+    const E = this.E, H = this.H, m = a.m, dx = E.x - H.x, dz = E.z - H.z, W = this.words;
     this.lesson('');
     this.hush();
+    this.turning = true;
     sfx('turned');
-    this.stop(.16);
-    look.flash = .5;
-    this.shake.add(.35);
-    H.puff = 2.1;
+    this.stop(.12);
+    look.flash = .22;
+    this.shake.add(.3);
+    H.puff = 2.3;
     this.joy = 1;
     this.scare = 0;
-    for (let i = 0; i < 3; i++) this.rings.add(H.x, H.z, 3 + i * 1.7, MINE, .55 + i * .22, H.y + .12);
-    this.bits.burst(H.x, H.y + 1, H.z, C.gold, 44, { v: 6, up: 9, glow: .5 });
-    const h0 = H.r, h1 = h0 + angDiff(h0, Math.atan2(dx, dz)), e0 = E.r, e1 = e0 + angDiff(e0, Math.atan2(-dx, -dz));
-    // Both of them in the picture, close.
-    this.aim((H.x + E.x) / 2, (H.y + E.y) / 2 + 1, (H.z + E.z) / 2 + .6, clamp(22 + far * 1.5, 25, 42));
-    yield [.34, u => { H.r = lerp(h0, h1, ease(u)); E.r = lerp(e0, e1, ease(u)); H.sq = 1 + Math.sin(u * PI) * .3; }];
-    theme('chase');
-    this.labels.pop('!', E.x, E.y + 3.2, E.z, COL.white, 1.7, { life: 1.1, jit: 0, up: .4 });
-    sfx('spotted', { rate: .7 });
-    yield [.42, u => { E.sq = 1 + Math.sin(u * PI) * .16; E.lean = -.22 * ease(u); E.x += Math.sin(this.time * 70) * .012; }];
+    this.bits.burst(H.x, H.y + 1, H.z, C.gold, 48, { v: 6, up: 9, glow: .5 });
+    this.aim(H.x * .94, H.y + 2.1, H.z, 25, 9);
+    const h0 = H.r, h1 = h0 + angDiff(h0, Math.atan2(dx, dz)), e0 = E.r, e1 = e0 + angDiff(e0, Math.atan2(-dx, -dz)), front = e1 + angDiff(e1, Math.sign(-dx || 1) * .5);
+    let ring = 0;
+    yield [.62, u => { if (u > ring * .3 && ring < 3) { this.rings.add(H.x, H.z, 2.6 + ring * 1.4, MINE, .6 + ring * .12, H.y + .12); ring++; } H.r = lerp(h0, h1, ease(Math.min(1, u * 1.6))); H.sq = 1 + Math.sin(u * PI) * .34; H.y = this.land.y(H.z) + Math.sin(u * PI) * .35; }];
+    // Him. He has just worked it out.
+    this.aim(E.x * .94, E.y + 2.5, E.z, 24, 11);
+    yield [.26, u => { E.r = lerp(e0, front, ease(u)); }];
+    this.known = true;
+    E.puff = 1;
+    W.pop('!', E.x + 1.5, E.y + 1.1 * this.size(m), E.z, COL.white, 1.8, { life: .9, up: .5 });
+    sfx('spotted', { rate: .7, vol: .6 });
+    yield [.34, u => { E.sq = 1 + Math.sin(u * PI) * .2; E.x += Math.sin(this.time * 70) * .014; }];
     // Down goes the sign.
     E.sign = false;
-    this.sign = { x: E.x, y: E.y + .25, z: E.z + .2, vy: 5.5, rx: 0, r: E.r, on: 1 };
+    this.sign = { x: E.x + Math.sin(E.r) * .5, y: E.y + .5, z: E.z + Math.cos(E.r) * .5, vy: 6, rx: 0, r: E.r, on: 1 };
     sfx('sign_drop');
-    this.shake.add(.3);
+    yield [.3, u => { E.lean = -.3 * ease(u); }];
+    this.shake.add(.35);
+    this.bits.burst(E.x, E.y + .2, E.z + .7, 0xe8d3a6, 18, { v: 5, up: 3 });
+    theme('chase');
     callout('Now he runs', `${num(b.n)} against ${num(m)}`, 'huge');
-    if (!window.__bot) setTimeout(() => !this.dead && !this.script && say('ann_36'), 900);
-    const r2 = E.r + PI;
-    yield [.4, u => { E.lean = -.22 * (1 - u); E.r = lerp(E.r, r2, u * .4); H.y = this.land.y(H.z) + Math.abs(Math.sin(u * PI * 2)) * .5; }];
+    if (!window.__bot) setTimeout(() => !this.dead && !this.script && say('ann_36'), 1100);
+    const r1 = E.r, r2 = e1 + PI;
     this.shotAt = null;
+    yield [.42, u => { E.lean = -.3 * (1 - u); E.r = r1 + angDiff(r1, r2) * ease(u); E.y = this.land.y(E.z) + Math.abs(Math.sin(u * PI * 2)) * .35; H.y = this.land.y(H.z) + Math.abs(Math.sin(u * PI * 2)) * .4; }];
+    this.turning = this.known = false;
     this.turned = true;
   }
   sour() { theme('hunted'); this.E.sign = true; this.sign = null; }
@@ -359,7 +372,7 @@ export class QuestView extends View {
     this.slow = .4;
     yield [.26, u => { H.x = lerp(x0, p.x, u * .86); H.z = lerp(z0, p.z, u * .86); H.y = lerp(y0, p.y, u) + Math.sin(u * PI) * 1.7; H.r = Math.atan2(p.x - x0, p.z - z0); H.lean = .5 * u; E.sq = 1 - .25 * u; }];
     this.stop(.16);
-    look.flash = .6;
+    look.flash = .28;
     this.punch(1);
     this.shake.add(.9);
     sfx('sword');
@@ -408,7 +421,7 @@ export class QuestView extends View {
     this.now = s2;
     this.shake.add(.3);
     E.up = 0;
-    if (!this.g.over) this.once('fall', `${this.g.lives} left. He writes it down for three steps. Undo is still free.`);
+    this.fallen = true;
   }
 
   // ---------- the bell ----------
@@ -417,6 +430,8 @@ export class QuestView extends View {
     this.ending = true;
     this.lesson('');
     this.hush();
+    this.h.ab.lastChild.textContent = 'Strike';
+    this.h.box.classList.add('qend');
     yield [.22, this.path(H, null, { x: G.x, z: G.z + .5 }, .3)];
     H.r = PI;
     this.aim(G.x, G.y + 1.8, G.z + .6, 28);
@@ -440,7 +455,7 @@ export class QuestView extends View {
       this.late = null;
       this.numB = bossNow(M, a);
       B.puff = 1.4;
-      this.labels.pop('+' + num(left(M, a)), B.x, G.y + 5.4, B.z, THEIRS, 1.2, { life: 1.3, jit: 0 });
+      this.words.pop('+' + num(left(M, a)), B.x, G.y + 5.4, B.z, THEIRS, 1.2, { life: 1.3, jit: 0 });
       sfx('merge');
       this.shake.add(.4);
       this.aim(G.x, G.y + 1.8, G.z + .6, 28);
@@ -471,13 +486,12 @@ export class QuestView extends View {
       this.punch(.4 + i * .1);
       this.bits.burst(G.x, G.y + 1.4, G.z + .6, i % 2 ? THEIRS : C.gold, 26, { v: 8, up: 6, glow: .5 });
       this.numB = i < 2 ? Math.round(all * (2 - i) / 3) : 0;
-      this.labels.pop('-' + num(all / 3), B.x + 1.2, G.y + 4.6, B.z, COL.good, 1 * fit(num(all / 3)), { life: .9, jit: 0 });
       B.puff = -.6;
       if (i < 2) yield [.22, u => { H.z = lerp(G.z + 1.15, G.z + 2.1, ease(u)); B.z = lerp(G.z - .25, G.z - .5, ease(u)); H.lean = .4 * (1 - u); H.y = this.land.y(H.z); }];
     }
     sfx('jar_burst');
     sfx('boom_small');
-    look.flash = .9;
+    look.flash = .4;
     this.stop(.2);
     this.slow = .5;
     this.shake.add(1.2);
@@ -486,7 +500,7 @@ export class QuestView extends View {
     this.num = b.n + bossNow(M, a);
     H.puff = 2;
     H.lean = 0;
-    this.labels.pop('+' + num(bossNow(M, a)), G.x, G.y + 3, G.z + 1, COL.good, 1.3 * fit(num(bossNow(M, a))), { life: 1.3, jit: 0 });
+    this.words.pop('+' + num(bossNow(M, a)), G.x, G.y + 3, G.z + 1, COL.good, 1.3 * fit(num(bossNow(M, a))), { life: 1.3, jit: 0 });
     const bx = B.x, b2 = B.z;
     yield [.8, u => { B.x = lerp(bx, bx + 9, u); B.z = lerp(b2, b2 - 8, u); B.y = Math.sin(Math.min(1, u * 1.1) * PI) * 7 - u * 3; B.roll = -u * PI * 5; }];
     B.gone = true;
@@ -511,8 +525,8 @@ export class QuestView extends View {
       if (i === s.at) continue;
       const p = this.at[i], q = this.see[i], open = q.kind === 'go' || q.kind === 'risk';
       if (clear(M, s, i) && !(s.hs === 1 && i === s.h)) { test(i, p.x, p.y, p.z, s.hs === 1 ? 24 : 34); continue; }
-      const lift = M.spots[i].k === 'door' ? 1.2 : .7;
-      test(i, p.x, p.y + lift, p.z, open ? 0 : 16);
+      test(i, p.x, p.y + .7, p.z, open ? 0 : 16);
+      if (M.spots[i].k === 'door') test(i, p.x + this.side(i), p.y + 1.2, p.z - 1.4, open ? 0 : 16);
       if (i === M.gate) test(i, this.B.x, p.y + 2.4, this.B.z, 0);
     }
     return best;
@@ -544,7 +558,7 @@ export class QuestView extends View {
     const res = G.tap(i, sure);
     this.dare1 = null;
     if (res.r === 'no' || res.r === 'here') { this.H.puff = .3; return; }
-    const pop = (t, c = PINK) => this.labels.pop(t, p.x, p.y + 2.5, p.z + .3, c, .72, { life: 1.35, jit: 0, up: .7 });
+    const pop = (t, c = PINK) => this.words.pop(t, p.x, p.y + 2.5, p.z + .3, c, .72, { life: 1.35, jit: 0, up: .7 });
     if (res.r !== 'ok') {
       this.H.nope = .5;
       sfx('nope');
@@ -559,10 +573,13 @@ export class QuestView extends View {
       return;
     }
     if (!S.seen.quest) S.seen.quest = 1;
-    if (this.time - (this.taughtAt || 0) > 1.2) this.lesson('');
+    if (this.taught && this.time - this.taughtAt < 1.2) delete S.seen['q_' + this.taught]; // nobody can have read that: say it again some time
+    this.taught = '';
+    this.lesson('');
     this.hush();
     this.pan.go = true;
     const last = res.path.at(-1), d = last.got, q = M.spots[i];
+    this.target = i;
     this.sum = d > 0 && (q.k === 'foe' || q.k === 'food' || last.nab) ? { a: s.n, d } : null;
     if (last.nab) sfx('rush');
     this.script = this.walk(res);
@@ -606,7 +623,6 @@ export class QuestView extends View {
   clean() {
     const ok = this.g.clean;
     if (ok === this.cleanWas) return;
-    if (!ok && this.g.falls) this.tell('That fall costs the star for no falls. Nothing else is lost.');
     this.cleanWas = ok;
     this.cl.classList.toggle('lost', !ok);
   }
@@ -615,10 +631,12 @@ export class QuestView extends View {
     const G = this.g, s = this.now = G.st;
     this.gone = this.opened = this.keep = -1;
     this.sum = null;
+    this.target = -1;
     this.tune = hunting(s) ? 'hunted' : running(s) ? 'chase' : 'quest';
     this.ready();
     this.clean();
     if (G.over) { this.finish(G.result(), 1.2); return; }
+    if (this.h.ht && this.time - this.taughtAt > 2.5) this.lesson('');
     this.mark(true);
     if (!this.h.ht) this.teach();
   }
@@ -629,9 +647,12 @@ export class QuestView extends View {
     if (aloud && !p.n && !this.stuckShown) {
       this.stuckShown = true;
       sfx('gate_bad', { vol: .5 });
-      this.tell(hunting(G.st) ? 'He has eaten too much: nothing left here makes you bigger than him. Undo is free.' : 'No way past him from here. Undo is free.', 5600);
+      this.tell(this.fallen ? 'He has a quarter of your number, and from here he stays the bigger one. Undo is free and gives it back.' : hunting(G.st) ? 'He has eaten too much: nothing left here makes you bigger than him. Undo is free.' : 'No way past him from here. Undo is free.', 5600);
     } else if (aloud && p.n && lost && !this.starLost) this.tell(`That costs a star: ${full(p.n)} is the most you can ring with now. Undo is free.`, 5200);
+    else if (aloud && this.fallen) this.tell(`${this.g.lives} ${this.g.lives === 1 ? 'fall' : 'falls'} left. He stands still for three steps, writing it down. Undo is free.`, 5200);
+    this.fallen = false;
     if (p.n) this.stuckShown = false;
+    root.querySelector('.qs [aria-label=Undo]')?.classList.toggle('now', !p.n);
     this.starLost = lost;
   }
   teach() {
@@ -687,29 +708,35 @@ export class QuestView extends View {
     this.tap(a.i);
   }
   camera1(dt) {
-    const H = this.H, E = this.E, cam = this.camera, P = this.pan, hunt = this.met && !E.gone && this.now.hs === 1;
-    let x = H.x * .82, y = H.y + .7, z = H.z - 2.7, d = NEAR;
-    if (hunt && !this.held) { // keep the two of you in the picture while that is possible
-      const dx = E.x - H.x, dz = E.z - H.z, far = Math.hypot(dx, dz), w = clamp(1.35 - far / 22, 0, 1) * .42;
-      x += dx * w;
-      z += dz * w * (dz > 0 ? .8 : .7);
-      d = clamp(NEAR + (far - 7) * .7, NEAR, NEAR * 1.16);
+    const H = this.H, E = this.E, cam = this.camera, P = this.pan, him = this.met && !E.gone && this.now.hs === 1;
+    let x = H.x * .8, y = H.y + .7, z = H.z - 2.7, d = NEAR;
+    if (him && !this.held && !this.shotAt) { // both of you inside the frame, clear of the counters, the words and the button
+      const lo = Math.min(H.z, E.z), hi = Math.max(H.z, E.z), a = Math.min(H.x, E.x), b = Math.max(H.x, E.x);
+      const need = Math.max(NEAR, (hi - lo) / .3, (b - a + 3) / this.wide);
+      if (need < NEAR * 1.42) {
+        d = Math.min(need, NEAR * 1.32);
+        const side = this.wide * d / 2 - 1.5;
+        x = b - side > a + side ? (a + b) / 2 : clamp(x, b - side, a + side);
+        z = hi - .145 * d > lo + .155 * d ? (lo + hi) / 2 : clamp(z, hi - .145 * d, lo + .155 * d);
+      }
     }
-    if (this.chasing) { d = NEAR * .84; }
     if (this.shotAt) ({ x, y, z, d } = this.shotAt);
     else { x += P.x; z += P.z; }
     const top = pz(this.land.top) - 1;
     z = clamp(z, top, 1);
     if (this.held && !this.ending) { x = 0; z = (top + 2.5) / 2 + .8; y = 1; d = 78; }
-    const c = this.cam ||= { x, y, z, d }, q = this.held || this.shotAt ? 5 : 3.6;
+    const c = this.cam ||= { x, y, z, d }, q = this.shotAt?.q || (this.held || this.shotAt ? 5 : 3.6);
     c.x = damp(c.x, x, q, dt); c.y = damp(c.y, y, q, dt); c.z = damp(c.z, z, q, dt); c.d = damp(c.d, d, q, dt);
+    this.scene.fog.near = 62 + Math.max(0, c.d - 50) * 1.7; // the whole map is not in the mist
+    this.scene.fog.far = 130 + Math.max(0, c.d - 50) * 2.4;
     cam.position.set(c.x, c.y + c.d * Math.sin(TILT), c.z + c.d * Math.cos(TILT));
     cam.lookAt(c.x, c.y, c.z);
     this.rig.follow(c.x, 0, c.z - 1);
   }
   draw(dt, k) {
-    const L = this.labels, t = this.time, M = this.M, s = this.now;
-    L.begin();
+    const L = this.words, t = this.time, M = this.M, s = this.now;
+    this.labels.begin();
+    L.begin(dt);
     for (const c of this.crowds) c.begin();
     const near = (a, b) => Math.abs(a - b) < .6 ? b : damp(a, b, 11, dt);
     this.shownN = near(this.shownN, this.num);
@@ -718,8 +745,8 @@ export class QuestView extends View {
     for (const o of [this.H, this.E, this.B]) o.puff = damp(o.puff, 0, 4, dt);
     this.camera1(dt);
     this.mood(dt);
-    this.spots(L, t);
     this.people(L, t, dt);
+    this.spots(L, t);
     if (this.tip) { this.tip.t -= dt; if (this.tip.t <= 0 || this.script) this.tip = null; }
     this.points.begin();
     if (!this.ending && !this.shotAt && !this.held) {
@@ -730,6 +757,7 @@ export class QuestView extends View {
       if (i !== undefined) this.points.put('block', 'block', this.at[i].x, this.at[i].y + 1, this.at[i].z, num(value(M, s, i)), value(M, s, i) >= this.shownN ? 'bad' : 'good');
     }
     this.points.end();
+    L.end(this.points.row, this.cam.d / NEAR);
     for (const c of this.crowds) c.end();
     this.drawHead();
   }
@@ -739,8 +767,8 @@ export class QuestView extends View {
     this.scare = damp(this.scare, near, 2.4, dt);
     this.joy = running(s) || this.chasing ? damp(this.joy, .55, 1.5, dt) : damp(this.joy, 0, .8, dt);
     look.vig = .28 + .5 * this.scare;
-    look.sat = 1.08 - .22 * this.scare + .22 * this.joy;
-    look.tint.setRGB(1 + .06 * this.joy - .05 * this.scare, 1 + .02 * this.joy - .08 * this.scare, 1 - .06 * this.joy + .03 * this.scare);
+    look.sat = 1.08 - .2 * this.scare + .02 * this.joy;
+    look.tint.setRGB(1 + .07 * this.joy - .05 * this.scare, 1 + .02 * this.joy - .08 * this.scare, 1 - .06 * this.joy + .03 * this.scare);
     if (hunting(s) && !this.script && this.met) { const b = .85 - .4 * this.scare; if ((this.pulse = (this.pulse || 0) + dt) > b) { this.pulse = 0; sfx('heartbeat', { vol: .15 + .4 * this.scare }); } }
   }
   has(i) { // still standing there, in the picture
@@ -755,13 +783,13 @@ export class QuestView extends View {
       this.pad.put(p.x, p.y, p.z, 0, q.k === 'gate' ? 1.25 : .98, mine ? 0xf2bd4e : 0xe2cfa4);
       if (mine && q.k !== 'hat' && i !== s.at && q.k !== 'door') this.flags.put(p.x + .62, p.y + .05, p.z - .35, Math.sin(t * 2 + i) * .15, 1.05, 0xffffff);
       if (go || risk) { const z = 1.12 + Math.sin(t * 5 + i) * .05; this.hoop.put(p.x, p.y + .13, p.z, 0, z, risk ? THEIRS : GOLD); if (risk) this.hoop.put(p.x, p.y + .13, p.z, 0, z * .74, THEIRS); }
-      if (this.tip?.i === i) { this.hoop.put(p.x, p.y + .15, p.z, 0, 1.45 + Math.sin(t * 9) * .1, OK); L.text('This one', p.x, p.y + 3.3 + Math.sin(t * 6) * .1, p.z, .62, OK); }
-      const text = (str, y, size, c) => L.text(str, p.x, p.y + y, p.z + .25, size * fit(str) * (go || risk ? 1 : .86), c, fade);
+      if (this.tip?.i === i) { this.hoop.put(p.x, p.y + .15, p.z, 0, 1.45 + Math.sin(t * 9) * .1, OK); L.text('This one', p.x, p.y + 3.3 + Math.sin(t * 6) * .1, p.z, .62, OK, 1, 5); }
+      const text = (str, y, size, c) => i === this.target || this.ending || L.text(str, p.x, p.y + y, p.z + .25, size * fit(str) * (go || risk ? 1 : .86), c, fade, go || risk ? 2 : 1);
       if (q.k === 'foe' && here) {
         const v = value(M, s, i), can = n > v, z = this.tall(i), shy = can && idle ? Math.sin(t * 34 + i * 9) * .02 : 0, up = can ? 0 : Math.abs(Math.sin(t * 2.2 + i)) * .06;
         this.foes[F.look].put(p.x + shy, p.y + .08 + up, p.z, F.yaw, z * (F.look === 'brute' ? .92 : 1), q.across ? 0x7c2750 : 0x8a3463, 0, 1 + up);
         text(num(v), 1.18 * z + .42, .98, can ? OK : PINK);
-        if (risk) L.text('!', p.x + .3 * String(v).length + .45, p.y + 1.18 * z + .5, p.z + .25, 1, THEIRS);
+        if (risk) L.text('!', p.x + .3 * String(v).length + .45, p.y + 1.18 * z + .5, p.z + .25, 1, THEIRS, 1, 1.5);
       } else if (q.k === 'food' && here) {
         this.things[F.food].put(p.x, p.y + .1 + Math.sin(t * 2.4 + i) * .05, p.z, .4, 1.25, 0xffffff);
         text('+' + num(q.n), 1.45, .92, CYAN);
@@ -772,10 +800,10 @@ export class QuestView extends View {
         this.things.key.put(p.x, p.y + .12 + Math.sin(t * 2.2) * .08, p.z, t * 1.4, 1.2, 0xffffff);
         text('Key', 1.95, .66, COL.coin);
       } else if (q.k === 'door' && here) {
-        if (this.opened !== i) this.bars.put(p.x, p.y, p.z - .2, 0, 1.05, 0xffffff);
+        if (this.opened !== i) this.bars.put(p.x + this.side(i), p.y, p.z - 1.45, 0, 1.05, 0xffffff);
         const pr = q.prize, food = pr.k === 'food';
-        this.things[food ? FOOD[i % FOOD.length] : 'sword'].put(p.x, p.y + .42, p.z - .1, food ? .4 : t * .9, food ? 1.15 : .72, 0xffffff);
-        text((food ? '+' : '×') + num(pr.n), 3.3, 1.02, CYAN);
+        this.things[food ? FOOD[i % FOOD.length] : 'sword'].put(p.x + this.side(i), p.y + .42, p.z - 1.35, food ? .4 : t * .9, food ? 1.15 : .72, 0xffffff);
+        if (!this.ending) L.text((food ? '+' : '×') + num(pr.n), p.x + this.side(i), p.y + 2.5, p.z - .6, 1.02 * fit(num(pr.n)) * (go || risk ? 1.08 : .9), CYAN, fade, 2);
       }
       if (risk && q.k !== 'foe') L.text('!', p.x + 1, p.y + 1.6, p.z + .25, 1, THEIRS);
     });
@@ -791,19 +819,20 @@ export class QuestView extends View {
     H.nope = Math.max(0, (H.nope || 0) - dt);
     const hs = this.size(this.shownN) * 1.08 * (1 + H.puff * .2), bob = idle ? Math.abs(Math.sin(t * 2.4)) * .05 : 0;
     this.hero.put(H.x, H.y + .08 + bob, H.z, H.r + (H.nope ? Math.sin(H.nope * 38) * .45 : 0) + (idle ? this.turnTo(dt) : 0), hs, 0xffc23d, 0, H.sq, H.lean, H.roll);
-    const top = H.y + 1.22 * hs + .5, sum = this.sum;
+    const top = H.y + 1.25 * hs + .58, sum = this.sum;
     if (!this.ending || this.numB || this.won) {
-      if (sum) L.text(`${num(sum.a)} + ${num(sum.d)}`, H.x, top, H.z + .3, .98 * fit(num(sum.a)), COL.me);
-      else L.text(num(this.shownN), H.x, top, H.z + .3, (1.16 + H.puff * .22) * fit(num(this.shownN)), COL.me);
+      if (this.ending) L.text(num(this.shownN), H.x, H.y + .1, H.z + 1.9, (1.1 + H.puff * .2) * fit(num(this.shownN)), COL.me, 1, 9);
+      else if (sum && !this.chasing) L.text(`${num(sum.a)} + ${num(sum.d)}`, H.x, top, H.z + .3, .98 * fit(num(sum.a)), COL.me, 1, 9);
+      else L.text(num(this.shownN), H.x, top, H.z + .3, (1.16 + H.puff * .22) * fit(num(this.shownN)), COL.me, 1, 9);
     }
     if (s.keys && !this.ending) this.things.key.put(H.x - .75 * hs * .6, H.y + .75 * hs, H.z - .1, t * 2, .5, 0xffffff);
     if (!E.gone) {
       const z = this.size(this.shownE) * (1 + E.puff * .22), run = running(s) && this.met, y = E.y + (run && idle ? Math.abs(Math.sin(t * 13)) * .09 : 0);
-      const c = run ? OK : this.shownE >= this.shownN ? PINK : OK, seated = s.hs === 0;
+      const c = this.turning && !this.known ? PINK : run || this.shownE < this.shownN ? OK : PINK, seated = s.hs === 0;
       (E.sign ? this.hunter : this.bare).put(E.x + (run && idle ? Math.sin(t * 44) * .025 : 0), y, E.z, E.r, z * (seated ? .92 : 1), 0xffffff, 0, E.sq, E.lean, E.roll);
       if (!run && this.met) { this.hoop.put(E.x, E.y + .13, E.z, 0, 1.05 + Math.sin(t * 4) * .06, THEIRS); this.hoop.put(E.x, E.y + .13, E.z, 0, .8 + Math.sin(t * 4) * .06, THEIRS); }
       if (run && idle) this.hoop.put(E.x, E.y + .13, E.z, 0, 1.2 + Math.sin(t * 8) * .1, GOLD);
-      L.text(num(this.shownE), E.x, y + (seated ? 3.15 : 1.32 * z + .42), E.z + .3, 1.06 * (1 + E.puff * .15) * fit(num(this.shownE)), c, seated && !E.up ? .85 : 1);
+      L.text(num(this.shownE), E.x, y + (seated ? 3.5 : 1.5 * z + .5), E.z + .1, 1.06 * (1 + E.puff * .15) * fit(num(this.shownE)), c, 1, seated && !E.up ? 2 : 8);
     }
     if (this.sign) { // the board he dropped lies where it fell
       const q = this.sign, floor = this.land.y(q.z) + .1;
@@ -818,8 +847,8 @@ export class QuestView extends View {
       this.boss.put(B.x, y, B.z, B.r + (B.roll ? 0 : Math.sin(t * .8) * .12), z, 0xffffff, 0, B.sq, B.lean, B.roll);
       if (!B.roll && this.shownB > 0) {
         const close = this.at[s.at].z < G.z + 8 || this.held;
-        L.text(num(this.shownB), B.x, y + 1.32 * z + .7, B.z, 1.5 * fit(num(this.shownB)), this.shownB >= this.shownN ? PINK : OK);
-        if (more && close && !this.ending && !this.shotAt) L.text(`+${num(more)} coming`, B.x, y + 1.32 * z - .35, B.z + .3, .66, THEIRS);
+        L.text(num(this.shownB), B.x, y + 1.32 * z + .7, B.z, 1.5 * fit(num(this.shownB)), this.shownB >= this.shownN ? PINK : OK, 1, this.ending ? 8 : 6.8);
+        if (more && close && !this.ending && !this.shotAt) L.text(`+${num(more)} coming`, B.x, y + 1.32 * z - .35, B.z + .3, .66, THEIRS, 1, 6);
       }
     }
     B.swing = damp(B.swing, 0, .7, dt);
@@ -844,10 +873,9 @@ export class QuestView extends View {
     return 0;
   }
   drawHead() {
-    const h = this.h, G = this.g, k = this.now.keys;
+    const h = this.h, G = this.g;
     h.set('n', full(Math.round(this.shownN)));
     h.set('l', String(Math.max(0, G.lives)));
-    if (this.keyWas !== k) { this.keyWas = k; h.p.k.e.style.display = k ? '' : 'none'; h.set('k', String(k)); }
   }
   dispose() {
     this.points.clear();

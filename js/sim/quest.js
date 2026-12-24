@@ -68,7 +68,7 @@ export class QuestGame {
     const M = this.M, s = this.st, win = this.over > 0, near = s.n >= M.goal, clean = this.clean;
     return {
       win, n: s.n, clean, stars: win ? 1 + (clean ? 1 : 0) + (near ? 1 : 0) : 0, bonus: s.coins,
-      crit: [['Beat him', win], ['No falls and no hints', clean], [`Ring the bell with ${M.goal} or more (you ${win ? 'had' : 'have'} ${s.n}, the most possible is ${M.best})`, near]],
+      crit: [['Beat him', win], ['No falls and no hints', clean], [`Ring with ${M.goal.toLocaleString('en')} or more (you ${win ? 'had' : 'have'} ${s.n.toLocaleString('en')}, best possible ${M.best.toLocaleString('en')})`, near]],
       facts: [{ k: 'number', t: 'Biggest number', v: win ? s.n + bossNow(M, s) : null }, { k: 'catch', t: 'Biggest catch', v: s.cat || null }],
     };
   }
