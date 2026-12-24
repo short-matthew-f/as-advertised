@@ -1,4 +1,4 @@
-import { sfx } from '../core/audio.js'; import { fmt, full } from '../core/rng.js';
+import { sfx } from '../core/audio.js'; import { fmt, full } from '../core/rng.js'; import { S } from '../core/save.js';
 export const root = document.getElementById('ui'); const fade = document.getElementById('fade');
 export const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 export const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -27,7 +27,7 @@ export function sheet(html, buttons = [], o = {}) { const v = el('div', 'veil on
 export const confirm = (t, p, yes, fn) => sheet(`<h2>${t}</h2><p>${p}</p>`, [['Cancel', 'alt'], [yes, 'bad', fn]], { mid: 1 });
 export function toast(t, ms) { root.querySelectorAll('.toast').forEach(e => e.remove()); const e = el('div', 'toast live', t); root.append(e); setTimeout(() => e.remove(), ms || 3200); return e; }
 export function big(t, sub) { root.querySelectorAll('.big').forEach(e => e.remove()); const e = el('div', 'big live', t + (sub ? `<small>${sub}</small>` : '')); root.append(e); setTimeout(() => e.remove(), 1750); }
-export async function fadeTo(fn) { fade.classList.add('show'); await new Promise(r => setTimeout(r, 290)); await fn(); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); fade.classList.remove('show'); }
+export async function fadeTo(fn) { fade.classList.add('show'); await new Promise(r => setTimeout(r, 290)); try { await fn(); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); } finally { fade.classList.remove('show'); } }
 export class Hud { // live counters along the top, one action button
   constructor() { this.box = el('div', 'hud live'); root.append(this.box); this.p = {}; }
   pill(id, icon, v = '') { const e = el('div', 'pill', g(icon) + `<b>${v}</b>`); this.box.append(e); this.p[id] = { e, b: e.querySelector('b'), v }; return this; }
@@ -36,7 +36,7 @@ export class Hud { // live counters along the top, one action button
   set(id, v, bump) { const p = this.p[id]; if (!p || p.v === v) return; p.v = v; p.b.textContent = v; if (bump) { p.e.classList.remove('bump'); void p.e.offsetWidth; p.e.classList.add('bump'); } }
   goal(html) { if (!this.gl) { this.gl = el('div', 'goal live'); root.append(this.gl); } if (this.gt !== html) { this.gt = html; this.gl.innerHTML = html; } return this.gl; }
   bar(k, label, bad) { if (!this.br) { const G2 = this.goal(''); this.br = el('div'); this.br.innerHTML = '<span></span><div class="bar"><i></i></div>'; G2.append(this.br); } this.br.style.display = k == null ? 'none' : ''; if (k == null) return; this.br.querySelector('span').textContent = label || ''; this.br.querySelector('.bar').className = 'bar' + (bad ? ' bad' : ''); this.br.querySelector('i').style.width = Math.max(0, Math.min(1, k)) * 100 + '%'; }
-  action(label, input, o = {}) { const b = el('button', 'act on live' + (o.left ? ' left' : ''), `<i class="cd"></i><span>${label}</span>`); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); input.act = true; input.actHit = true; try { b.setPointerCapture(e.pointerId); } catch { } }); const up = () => input.act = false; b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up); root.append(b); this.ab = b; this.al = label; return b; }
+  action(label, input, o = {}) { const b = el('button', 'act on live' + (S.set.left ? ' left' : ''), `<i class="cd"></i><span>${label}</span>`); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); input.act = true; input.actHit = true; try { b.setPointerCapture(e.pointerId); } catch { } }); const up = () => input.act = false; b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up); root.append(b); this.ab = b; this.al = label; return b; }
   act(label, cd = 0, dim = false) { if (!this.ab) return; if (this.al !== label) { this.al = label; this.ab.querySelector('span').innerHTML = label; } this.ab.querySelector('.cd').style.height = cd * 100 + '%'; this.ab.classList.toggle('dim', dim); }
   hint(t) { if (this.ht === t) return; this.ht = t; if (!t) { this.he?.remove(); this.he = null; return; } if (!this.he) { this.he = el('div', 'hint live'); root.append(this.he); } this.he.innerHTML = t; }
 }
