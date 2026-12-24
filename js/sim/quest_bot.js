@@ -22,8 +22,9 @@ function gap(M, s) {
 const isHim = (s, i) => s.hs === 1 && s.h === i || s.hs2 === 1 && s.h2 === i;
 /* 0 careless: goes for what is near and beatable, rings the bell as soon as it can, taps twice when warned.
    1 competent: sensible habits. Out of his way, big ones first, multiply late, clear up before ringing.
-   2 sharp: takes its three best ideas, plays each on in its head by those same habits, compares roughly where they end,
-     and minds the star. */
+   2 sharp: takes its three best ideas, plays each on in its head for as many taps as a head can hold, compares roughly
+     where that leaves it, and minds the star. */
+export const AHEAD = 7;
 export class QuestBot {
   constructor(skill, seed = 1) {
     this.skill = Math.max(0, Math.min(2, Math.round(skill)));
@@ -85,13 +86,13 @@ export class QuestBot {
     if (this.skill > 1 && g.offer.next) { this.dream(g.M, all); all.sort((a, b) => b.w - a.w); }
     return all[0].i;
   }
-  // Every way on, played to the end by habit. How that ends counts for more than what it looks like now.
+  // Every way on, played ahead by habit. Where that leads counts for more than what it looks like now. A bell rung with the lot is worth most.
   dream(M, can) {
     let top = 1;
     for (const q of can) {
       let s = q.p.after, k = 0;
       if (s.pend >= 0) s = pick(M, s, 0);
-      while (!s.won && k++ < 40) {
+      while (!s.won && k++ < AHEAD) {
         const o = options(M, s).filter(x => !x.p.why && !x.p.caught && (x.i !== M.gate || this.ready(M, s)));
         if (hunting(s)) for (const x of strolls(M, s)) if (!x.p.why && !x.p.caught) o.push({ ...x, stroll: 1 });
         if (!o.length) break;
@@ -100,7 +101,7 @@ export class QuestBot {
         s = b.p.after;
         if (s.pend >= 0) s = pick(M, s, 0);
       }
-      q.end = s.won ? s.n : 0;
+      q.end = s.won ? s.n : s.n * (hunting(s) ? .8 : 1);
       top = Math.max(top, q.end);
     }
     for (const q of can) q.w += 4 * q.end / top * this.r.r(.75, 1);

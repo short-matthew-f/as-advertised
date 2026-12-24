@@ -1,7 +1,7 @@
 // The Quest on screen: a tall tilted island, a hero who walks where you tap, and somebody who follows. All rules live in sim/quest*.js.
 // This file: setting up, counters, taps, camera. quest_film.js: what happens, step by step. quest_bell.js: the end. quest_draw.js: every frame.
-import { View, T, Kit, C, toy, Crowd, input, S, sfx, toast, damp, look, pick, theme } from './base.js';
-import { QuestGame, QuestBot, clear, done, him, hunting, running, left, bossNow, value, paid, price, wanted, shut, toShut, toPaste, near, REWARD } from '../sim/quest.js';
+import { View, T, Kit, C, toy, Crowd, input, S, sfx, toast, damp, look, pick, theme, REGIONS } from './base.js';
+import { QuestGame, QuestBot, clear, done, him, hunting, running, left, bossNow, value, paid, price, wanted, shut, toShut, toPaste, near, REWARD, LAYOUTS } from '../sim/quest.js';
 import { doll, husk, bossGeo } from './models.js';
 import { shoot } from './thumb.js';
 import { Land, pz } from './quest_land.js';
@@ -38,8 +38,8 @@ export class QuestView extends View {
     this.world?.traverse(m => m.geometry?.dispose());
     this.world = new T.Group();
     this.scene.add(this.world);
-    const M = this.M = this.g.M, region = this.o.region ?? 0;
-    this.land = new Land(M, this.R, region, L => this.fixed(L));
+    const M = this.M = this.g.M, end = this.o.endless, region = end ? LAYOUTS.indexOf(M.layout) : this.o.region ?? 0; // on the endless road every map has the ground and the boss of its own sea
+    this.land = new Land(M, end ? REGIONS[region] : this.R, region, L => this.fixed(L));
     this.world.add(this.land.meshes(toy()));
     this.at = M.spots.map((q, i) => ({ x: this.land.pts[i].x, z: this.land.pts[i].z, y: this.land.y(this.land.pts[i].z) }));
     this.cast();
@@ -64,7 +64,7 @@ export class QuestView extends View {
     this.ready();
     this.script = this.intro();
   }
-  get no() { return (this.o.boss ?? this.o.region ?? 0) % 5; }
+  get no() { return this.o.endless ? LAYOUTS.indexOf(this.g.M.layout) : (this.o.boss ?? this.o.region ?? 0) % 5; }
   // The one that matters most just now: whoever hunts you, or else whoever is still about.
   get E() { const s = this.now, on = this.men.filter(e => !e.gone); return on.find(e => { const q = him(s, e.w); return q.on && !q.runs; }) || on[0] || this.men[0]; }
 
@@ -135,7 +135,7 @@ export class QuestView extends View {
     this.rule = box.querySelector('.qrule');
     this.sg.innerHTML = end ? `${g('map', 18)}<span>Map <b>${this.g.wave + 1}</b></span>` : `${g('star', 18)}<span>Get to <b>${full(this.M.goal)}</b></span>`;
     this.cl.innerHTML = end ? `${g('heart', 18)}<span>Three falls and out</span>` : `${g('star', 18)}<span>No falls, no hints</span>`;
-    this.sg.onclick = () => { sfx('tap'); this.tell(end ? 'Beat him, take one thing along, and on to the next map.' : `A star for ${full(this.M.goal)} or more before you ring his bell. The most possible here is ${full(this.M.best)}.`, 4600); };
+    this.sg.onclick = () => { sfx('tap'); this.tell(end ? 'Beat him, take one thing along, and on to the next map.' : `A star for ${full(this.M.goal)} or more before you ring his bell. Nobody can get to more than ${full(this.M.best)} here without a fall.`, 4600); };
     this.cl.onclick = () => { sfx('tap'); this.tell(end ? 'He may catch you three times on the whole road. Undo is free.' : 'A star for no falls and no hints. Undo is free and costs nothing.', 4600); };
     h.action('Hold:<br>map', input).addEventListener('pointerdown', e => { const r = root.getBoundingClientRect(); this.actAt = [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; });
     this.measure();

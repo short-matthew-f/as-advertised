@@ -35,7 +35,7 @@ const MAPS = {
   },
   // Roads everywhere, and fewer of them all the time.
   snow: {
-    area: [[0, 12], [4, 8], [9, 1]], him: [1.8, 2.8], share: .5, goal: .9, shuts: 6,
+    area: [[0, 12], [4, 8], [9, 1]], him: [2.2, 3.3], share: .5, goal: .9, shuts: 8,
     spots: {
       s: [0, 0, 'start'], a: [-1, 1, 'foe', .5], b: [1, 1, 'food', .9], c: [-2, 2, 'foe', 1.3], m: [0, 2, 'foe', 2.2], d: [2, 2, 'foe', 1.8], x: [-1, 3, 'block', 4.2], y: [1, 3, 'block', 5.6],
       k: [-2, 4, '?'], h: [0, 4, 'hat'], j: [2, 4, '?'], l: [-1, 5, '?'], n: [1, 5, '?'], e: [-2, 6, '?'], o: [0, 6, '?'], f: [2, 6, '?'], i: [-1, 7, '?'], q: [1, 7, '?'], z: [-2, 8, 'booth'], t: [0, 8, '?'], w: [2, 8, 'door', 'fisher'],
@@ -57,14 +57,14 @@ const MAPS = {
   },
   // Wide at the bottom, one road at the top, and one of him on either side.
   pair: {
-    area: [[0, 12], [4, 9], [9, 1]], him: [1.2, 1.9], him2: [1.8, 2.8], share: .55, goal: .9,
+    area: [[0, 12], [4, 10], [9, 1]], him: [1.2, 1.9], him2: [1.8, 2.8], share: .55, goal: .9,
     spots: {
       s: [0, 0, 'start'], a: [-1, 1, 'foe', .5], b: [1, 1, 'food', .9], c: [-2, 2, 'foe', 1.4], m: [0, 2, 'foe', 2.3], d: [2, 2, 'foe', 1.8], x: [-1, 3, 'block', 4.4],
-      h: [0, 4, 'hat'], k: [-2, 4, '?'], w: [2, 4, '?'], l: [-1, 5, '?'], n: [1, 5, '?'], e: [-2, 6, '?'], o: [0, 6, '?'], f: [2, 6, '?'], i: [-1, 7, '?'], j: [1, 7, '?'], z: [-2, 8, 'booth'], z2: [2, 8, 'booth2'], t: [0, 8, 'camp'],
+      h: [0, 4, 'hat'], k: [-2, 4, '?'], w: [2, 4, '?'], l: [-1, 5, '?'], n: [1, 5, '?'], e: [-2, 6, '?'], o: [0, 6, '?'], f: [2, 6, '?'], i: [-1, 7, '?'], j: [1, 7, '?'], a2: [3, 5, '?'], b2: [-3, 7, '?'], z: [-2, 8, 'booth'], z2: [2, 8, 'booth2'], t: [0, 8, 'camp'],
       y: [-1, 9, 'block', .6], u: [1, 9, 'door', 'goose'], v: [0, 10, 'foe', .4], d1: [-1, 11, 'door', 'sword', 2], d2: [1, 11, 'door', 'food', 1.6], g: [0, 12, 'gate'],
     },
-    roads: 's-a s-b a-c a-m b-m b-d c-x m-x x-h h-l h-n l-k n-w l-e l-o n-o n-f e-i o-i o-j f-j i-z j-z2 i-t j-t t-y t-u y-v u-v v-d1 v-d2 v-g',
-    fill: [[], [['key'], ['key'], ['sword', 2], ['food', .35], ['food', .45], ['foe', .36], ['foe', .45], ['foe', .6], ['foe', .8]]],
+    roads: 's-a s-b a-c a-m b-m b-d c-x m-x x-h h-l h-n l-k n-w l-e l-o n-o n-f w-a2 a2-f e-b2 b2-z e-i o-i o-j f-j i-z j-z2 i-t j-t t-y t-u y-v u-v v-d1 v-d2 v-g',
+    fill: [[], [['key'], ['key'], ['sword', 2], ['food', .35], ['food', .45], ['foe', .36], ['foe', .45], ['foe', .6], ['foe', .8], ['foe', .55], ['foe', 1.05]]],
   },
 };
 export const LAYOUTS = Object.keys(MAPS);
@@ -92,7 +92,7 @@ function lay(name, rng, n0) {
   M.ferry = roads(P.ferry);
   return M;
 }
-const tenths = n => { n = Math.floor(n); const p = 10 ** Math.max(0, String(n).length - 2); return Math.floor(n / p) * p; }; // 1384 -> 1300: a goal you can remember
+const tenths = (n, half = 1) => { n = Math.floor(n); const p = 10 ** Math.max(0, String(n).length - 2) / half; return Math.floor(n / p) * p; }; // 1384 -> 1300 or 1350: a goal you can remember
 
 /* The boss is a share of the most anybody could ring with, and always the biggest number on the map.
    The goal is about nine tenths of that same best way, which was really walked, step by step, by the search. */
@@ -109,7 +109,7 @@ export function makeMap(o) {
   M.best = top.full ? top.n : 0;
   M.route = top.route;
   M.boss = Math.max(about(rng, M.best * (o.share || P.share), .06), 1 + Math.max(...M.spots.map(q => q.k === 'foe' ? q.n : 0)));
-  M.goal = tenths(M.best * (o.goal || P.goal));
+  M.goal = tenths(M.best * (o.goal || P.goal), o.goal ? 2 : 1);
   M.work = top.states;
   return M;
 }

@@ -257,13 +257,13 @@ export const FILM = {
     yield [.1];
   },
   // Your number goes up, and so do you.
-  gain(b, a, p) {
+  gain(b, a, p, said) {
     const d = b.n - a.n, H = this.H;
     if (!d) return;
     this.num = b.n;
     this.sum = null;
     H.puff = clamp(.45 + d / Math.max(1, a.n) * .7, .45, 1.7);
-    this.words.pop('+' + num(d), p.x, p.y + 1.5, p.z, COL.good, clamp(.85 + d / a.n * .3, .85, 1.35) * fit(d), { life: 1.05, jit: 0, up: 2 });
+    if (!said) this.words.pop('+' + num(d), p.x, p.y + 1.5, p.z, COL.good, clamp(.85 + d / a.n * .3, .85, 1.35) * fit(d), { life: 1.05, jit: 0, up: 2 });
     sfx(d > a.n * .8 ? 'number_big' : 'number_up', { rate: .85 + Math.min(.7, b.t * .012), vary: 0 });
   },
 
@@ -374,7 +374,7 @@ export const FILM = {
     this.now = b;
     this.chasing = false;
     callout('Got him', `+${full(m)}`, 'huge');
-    this.gain(b, a, p);
+    this.gain(b, a, p, true);
     H.puff = 1.8;
     const his = this.hisPath(a, b); // the other one does not wait
     yield [.3, u => { H.lean = .5 * (1 - u); his(u); }];

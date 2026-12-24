@@ -29,6 +29,7 @@ for (const p of PLACES) {
       let k = 0, h = 0;
       while (!g.over && k++ < 400 && playStep(g, b)) if (g.st.hs === 1) h++;
       const q = g.result();
+      if (q.win && q.n > M.best && !g.falls) { bad++; console.log(`  ENDS WITH ${q.n}, MORE THAN THE BEST`); } // a fall can throw you ahead now and then; nothing else may
       if (q.win) { win++; ends.push(q.n / M.best); taps.push(k); hunted.push(h); tight.push(q.n / bossNow(M, g.st)); }
       if (q.stars === 3) three++;
       falls += g.falls;

@@ -24,8 +24,8 @@ export class QuestGame {
   }
   start(M, have = 0) {
     // What practice has earned (data/mastery.js). It only ever helps, so every proof about the map still holds.
-    if (this.un.includes('four')) M = { ...M, spots: M.spots.map(q => q.gear ? { ...q, gear: Object.keys(GEAR) } : q) };
-    if (this.un.includes('purse')) M = { ...M, purse: 2 };
+    if (this.un.includes('four')) M = { ...M, memo: null, spots: M.spots.map(q => q.gear ? { ...q, gear: Object.keys(GEAR) } : q) };
+    if (this.un.includes('purse')) M = { ...M, memo: null, purse: 2 };
     this.M = M;
     this.st = fresh(M, have);
     this.hist = [];
@@ -86,20 +86,28 @@ export class QuestGame {
   }
   // The best way on from here: { n: what you would ring with, 0 if nothing works any more; route: the taps }.
   plan() {
-    if (this.planned?.st !== this.st) {
+    if (this.planned?.st !== this.st && !this.known()) {
       const q = new Search(this.M, this.st);
       q.run();
-      this.planned = { st: this.st, n: q.best, route: q.route(), work: q.count };
+      this.keep(q);
     }
     return this.planned;
   }
   // The same, a few milliseconds at a time, so that the picture never waits. Returns null until it is worked out.
   think(ms = 5) {
-    if (this.planned?.st === this.st) return this.planned;
+    if (this.planned?.st === this.st || this.known()) return this.planned;
     if (this.search?.st !== this.st) this.search = { st: this.st, q: new Search(this.M, this.st) };
     const q = this.search.q, t0 = performance.now();
     while (!q.run(12)) if (performance.now() - t0 > ms) return null;
-    return this.planned = { st: this.st, n: q.best, route: q.route(), work: q.count };
+    return this.keep(q);
+  }
+  // What was worked out about a map once is kept with the map: after an undo the answer is there at once.
+  get at() { const s = this.st; return [s.n, s.at, s.a, s.b, s.keys, s.coins, s.g, s.p, s.pend, s.camp, s.hs, s.h, s.m, s.hk, s.hs2, s.h2, s.m2, s.hk2, s.hold, s.c].join(); }
+  known() { const p = this.M.memo?.get(this.at); return p ? this.planned = { ...p, st: this.st } : null; }
+  keep(q) {
+    this.planned = { st: this.st, n: q.best, route: q.route(), work: q.count };
+    (this.M.memo ||= new Map()).set(this.at, this.planned);
+    return this.planned;
   }
   stuck() { return !this.over && !this.plan().n; }
   why() { return reason(this.M, this.st); }
