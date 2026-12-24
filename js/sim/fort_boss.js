@@ -50,8 +50,8 @@ function algorithm(s, f, L, sp, dt) {
   if (Math.hypot(f.x, f.y) > 15) return false;
   const good = s.plots.filter(p => p.lv && (WORKS[p.type] || p.type === 'wall'));
   if (!f.tgt?.lv || f.done) {
-    f.done = 0; f.tgt = good.sort((a, b) => worth(b) - worth(a) || dist(a, f) - dist(b, f))[0];
-    f.smash = 0;
+    const had = f.tgt; f.done = 0; f.tgt = good.sort((a, b) => worth(b) - worth(a) || dist(a, f) - dist(b, f))[0];
+    if (f.tgt || had || f.smash == null) f.smash = 0; // with nothing left to flatten he keeps count, and it is the hearth he is counting on
     if (f.tgt) s.ev.push({ e: 'target', p: f.tgt });
   }
   const q = f.tgt || { x: 0, y: 0 };

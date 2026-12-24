@@ -144,7 +144,11 @@ export class FortView extends View {
     for (const e of s.ev) this.event(e); s.ev.length = 0; this.ask(s); this.draw(dt); this.fx(dt);
   }
   tip(key, text, sec = 6, always) { if (!always && S.seen['f_' + key]) return; if (!always) S.seen['f_' + key] = 1; this.say1 = { text, t: sec, key }; }
-  say(line) { if ((this.said ||= new Set()).has(line)) return; this.said.add(line); setTimeout(() => !this.dead && !this.ended && voice(line), 700); }
+  say(line) { // two lines in a run at most, and one already heard comes back only now and then
+    const n = this.said ||= new Set(); if (n.has(line) || n.size > 1 || (S.seen['v_' + line] && Math.random() < .7)) return;
+    n.add(line); S.seen['v_' + line] = 1;
+    setTimeout(() => !this.dead && !this.ended && voice(line), 700);
+  }
 
   event(e) {
     const b = this.bits, L = this.labels, s = this.s, p = e.p, R = this.rings, at = (x, y) => [x, .5, -y];

@@ -90,10 +90,14 @@ export function hitThing(s, t, d) {
   }
 }
 // Where you may walk once the gate is open: the yard, the road out, and their camp when its gate is down.
-export function keepIn(s) {
+export function keepIn(s, dt = 0) {
   const h = s.h, q = Math.hypot(h.x, h.y), push = (x, y, r) => {
     const dx = h.x - x, dy = h.y - y, m = Math.hypot(dx, dy) || 1;
-    if (m < r) { h.x = x + dx / m * r; h.y = y + dy / m * r; }
+    if (m >= r) return;
+    let ux = dx / m, uy = dy / m; // walking dead straight into something round slides you past it instead of leaving you stuck
+    const into = -(h.mx * ux + h.my * uy), k = into > .3 ? (h.mx * -uy + h.my * ux < 0 ? -1 : 1) * h.sp * .7 * dt * into / r : 0;
+    if (k) { const c = Math.cos(k), n = Math.sin(k), t = ux * c - uy * n; uy = ux * n + uy * c; ux = t; }
+    h.x = x + ux * r; h.y = y + uy * r;
   };
   if (!s.camp) { if (q > 15.5) { h.x *= 15.5 / q; h.y *= 15.5 / q; } } else {
     const c = s.camp, G = s.tgate, dc = dist(h, c); if (G.hp > 0) push(c.x, c.y, CAMP_R + 1.1);

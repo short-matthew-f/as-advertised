@@ -21,7 +21,7 @@ export class FortSim {
     Object.assign(this, { boulder: null, camp: null, tgate: null, tents: [], runner: null, runnerAt: 0, chest: null, decoy: null, rope: null, helper: null, offer: null, on: null, payT: 0, payN: 0, sale: null });
     this.st = { goods: 0, forks: 0, horns: 0, early: 0, best: 0, taken: 0, chests: 0, deaths: 0 };
     this.goods = {}; this.pairs = {}; this.owed = 0; this.cs = 0; this.R = FENCE;
-    this.waves = o.waves ? o.waves : this.endless ? 1e9 : (d < 2 ? 5 : d < 8 ? 6 : 7) - (o.twist === 'clock' ? 1 : 0); this.every = 30;
+    this.waves = o.waves ? o.waves : this.endless ? 1e9 : (d < 8 ? 6 : 7) - (o.twist === 'clock' ? 1 : 0); this.every = 30;
     const li = o.lanes ?? (d < 1 ? 0 : d < 3 ? 1 : d < 6 ? r.i(1, 3) : d < 9 ? r.i(3, 5) : r.i(4, 6));
     this.lanes = PATHS[li].map((a, i) => this.path(a * Math.PI / 180, i));
     // You march out by the road that goes most nearly up the screen, where you can see furthest.
@@ -129,7 +129,7 @@ export class FortSim {
     const late = (K.q ?? .09) * Math.min(1, .1 + d * .35) * (this.endless ? .4 : 1); // the first fort forgives almost anything
     const tier = (K.d ?? .25) * Math.sqrt(d) + Math.max(0, d - 7) * .1; // climbs quickly through the first seas, then levels off, then the last one bites
     // half price for you, so a fifth more for them. On the clock there is no rest, so they are softer
-    const rule = this.twist === 'flash' ? 1.2 : this.twist === 'clock' ? .74 : 1;
+    const rule = K.r ?? ({ flash: 1.2, clock: .74, ruins: 1.9, towers: 1.33 }[this.twist] || 1);
     return (1 + w * .08 + w * w * late) * (1 + tier * (.4 + .12 * Math.min(w, 8))) * rule * deep;
   }
 
@@ -382,7 +382,7 @@ export class FortSim {
     h.hurt -= dt;
     if (h.hurt < 0) h.hp = Math.min(h.max, h.hp + (Math.hypot(h.x, h.y) < 5 ? 14 : 6) * dt);
     const m = h.mv = Math.hypot(h.mx || 0, h.my || 0);
-    if (m > .05) { h.x += h.mx * h.sp * dt; h.y += h.my * h.sp * dt; h.walk += dt * h.sp * m; h.face = Math.atan2(h.my, h.mx); keepIn(this); }
+    if (m > .05) { h.x += h.mx * h.sp * dt; h.y += h.my * h.sp * dt; h.walk += dt * h.sp * m; h.face = Math.atan2(h.my, h.mx); keepIn(this, dt); }
     h.at -= dt; h.aimT = Math.max(0, (h.aimT || 0) - dt);
     if (h.at <= 0) {
       const t = this.aim();
@@ -737,14 +737,16 @@ export class FortSim {
 
   // ---------- how it went ----------
   // The time two good runs in three beat. Fitted with devtools/bench_fort.mjs (skill 2, un=real); fit it again if the waves change.
-  par() { return 50 + this.waves * 35 + this.d * 3.5 + ({ ruins: -16, clock: 16, flash: 8, night: 24 }[this.twist] || 0) + (this.o.waves ? 80 : 0); }
+  par() { return 50 + this.waves * 35 + this.d * 3.5 + ({ ruins: 32, clock: 10, flash: 14, towers: 30, night: 24 }[this.twist] || 0) + (this.o.waves ? 65 : 0) - (this.d < 1 ? 28 : 0); }
   result() {
     const win = this.over > 0, par = this.par(), ok = this.low >= .75, quick = this.t <= par;
     const S = this.st, best = Math.round(S.best), facts = [{ k: 'earned', t: 'Coins earned', v: this.earned }];
     if (this.has('streak')) facts.unshift({ k: 'streak', t: 'Best streak', v: best });
     if (win && !this.endless) facts.push({ k: 'time', t: 'Time', v: Math.round(this.t), s: time(this.t), low: 1 });
-    const bonus = win ? Math.min(25, Math.round(5 + best * .25 + S.chests * 4 + S.taken * 2)) : 0; // streaks, chests and towers are what a good run looks like
-    const crew = win ? (S.taken > 1 ? 1 : 0) + (S.taken > 1 && this.low > .97 ? 1 : 0) : 0; // the archers in their towers, once you own both
+    // Extra for a great run only: a long streak, every chest runner caught, all three stars. An ordinary win gets nothing or next to it.
+    const all = ok && quick, caught = S.chests > 0 && S.chests >= this.runnerIn.length;
+    const bonus = win ? Math.min(25, Math.round(Math.max(0, best - 14) * .6) + (caught ? 5 : 0) + (all ? 7 : 0)) : 0;
+    const crew = win && S.taken > 1 ? (all ? 1 : 0) + (all && best >= 24 ? 1 : 0) : 0; // the archers from both their towers, if you made it look worth joining
     return { win, facts, bonus, crew, stars: win ? 1 + (ok ? 1 : 0) + (quick ? 1 : 0) : 0, crit: [['Hold the hearth and take their camp', win], ['Hearth never below 75%', ok], ['Done within ' + time(par) + ' (' + time(this.t) + ')', quick]], pops: this.pops, coins: Math.round(this.earned * (this.twist === 'ruins' ? .75 : 1)), wave: this.wave, why: this.why, low: this.low };
   }
 }

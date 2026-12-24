@@ -101,7 +101,7 @@ function coins(s, skill) {
 function siege(s, skill, plan, close, foe, away) {
   const h = s.h, G = s.tgate, c = s.camp, back = s.rally(); if (skill && h.hp < h.max * .35) return { x: back.x, y: back.y, stop: .5 };
   if (close > (skill ? 2 : 5) && foe) return away(foe);
-  const w = skill && close < 2 ? s.plots.filter(p => (p.type === 'watch' || p.type === 'ram') && s.open(p) && s.cost(p) - p.paid <= h.stack + 2 && (p.type === 'watch' || G.hp > G.max * .4)).sort((a, b) => D({ x: a.px, y: a.py }, h) - D({ x: b.px, y: b.py }, h))[0] : null;
+  const w = skill && close < 2 ? s.plots.filter(p => (p.type === 'watch' || p.type === 'ram') && s.open(p) && s.cost(p) - p.paid <= h.stack && (p.type === 'watch' || G.hp > G.max * .4)).sort((a, b) => D({ x: a.px, y: a.py }, h) - D({ x: b.px, y: b.py }, h))[0] : null;
   if (w) return { x: w.px, y: w.py, stop: .3 };
   const coin = skill && close < 2 ? coins(s, skill) : null; if (coin && D(coin, h) < 5) return coin;
   if (foe && D(foe, h) < 5) return { x: h.x, y: h.y };
