@@ -1,10 +1,12 @@
-// Plays an island battle. skill 0 drifts about, 1 is competent, 2 is sharp.
+// Plays an island battle. skill 0 drifts about, .5 is new to it (.25: and nobody tells him), 1 is competent, 2 is sharp.
 import { CELL } from './rival_field.js';
+import { noviceBot } from './rival_novice.js';
 const hyp = Math.hypot;
 // which cards each kind of player likes; anything else is taken in the order it was dealt
 const LIKE = ['shields', 'soap', 'banner', 'boats', 'drum', 'ambush', 'lunch', 'bombard', 'decoy', 'crowbar'];
 
 export function rivalBot(s, skill = 1) {
+  if (skill > 0 && skill < 1) return noviceBot(s, skill < .5);
   const h = s.h, B = s.bs ||= { t: 0, wait: 1.2, a: 0, hold: 0 };
   if (s.offer) {
     const o = s.offer.options; let i = 0;
@@ -80,7 +82,7 @@ export function rivalBot(s, skill = 1) {
   const near = foes.filter(u => hyp(u.x - h.x, u.y - h.y) < 8.5 && !(u.id === s.bossId && s.firm())), mates = crew.filter(u => hyp(u.x - h.x, u.y - h.y) < 8).length;
   if (!h.held && B.wait <= 0 && mates > 2 && (near.length >= (skill > 1 ? 2 : 1) || near.some(u => u.boss && !s.firm())) && s.t > .8) { h.held = true; B.hold = 0; }
   // hardly anybody left: go home and call, a few more will come
-  if (s.left() < Math.max(2, s.n0 * .15) && s.d > 0) { const f = s.flags[0]; if (hyp(f.x - h.x, f.y - h.y) > 3) go(f.x, f.y); h.held = true; return; }
+  if (s.left() < Math.max(2, s.n0 * .15) && s.callable()) { const f = s.flags[0]; if (hyp(f.x - h.x, f.y - h.y) > 3) go(f.x, f.y); h.held = true; return; }
   if (extra) return;
   // 3. somebody is at your own flag
   const f0 = s.flags[0], thief = foes.find(u => hyp(u.x - f0.x, u.y - f0.y) < 4);
