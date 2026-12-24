@@ -11,7 +11,8 @@ function recipe(r, size, tier, o, n0) {
   const kinds = [], room = k => kinds.length + (PAIR[k]?.length || 1) <= size - 2, put = k => { if (room(k)) kinds.push(...(PAIR[k] || [k])); }, tw = o.twist;
   if (tw === 'thief') put('thief');
   if (tw === 'doorman') put('door');
-  if (tw === 'funnel') { put('mul'); put('mul'); if (n0 < 4e3) put('mul'); put('div'); if (r.chance(.4)) put('thief'); }
+  // The twins are there for the wrong turns: with nothing but × about, nearly any order would do.
+  if (tw === 'funnel') { put('mul'); put('mul'); put('div'); put('twin'); if (n0 < 4e3) put('mul'); if (r.chance(.4)) put('thief'); }
   const no = { shrink: ['grow', 'thief'], thief: ['thief'], doorman: ['door'], funnel: ['mul', 'door', 'bomb', 'thief'], veil: ['veil'] }[tw]?.slice() || [];
   if (n0 > 2500 && tw !== 'funnel') no.push(tw === 'doorman' ? 'mul' : 'door'); // numbers have to stay short enough to read
   let muls = 0;
@@ -253,7 +254,7 @@ function restock(L, un, seed) {
 /* Two towers made to the same recipe can still be far apart, and the first one a place shows is the one everybody meets. So
    those were chosen: these numbers pick, per tier, one that competent play gets through about as often as it should there
    (tools/sim_tower.mjs places). Every new try brings another tower of the same kind. */
-const CHOSEN = { 2: 15, 7: 276, 9: 73, 10: 13, 11: 229, 13: 82 };
+const CHOSEN = { 2: 15, 7: 276, 9: 73, 10: 13, 11: 306, 13: 82 };
 const EFFORT = 5e4; // states looked at per try: about 70 ms on a PC
 // Try a few and keep the one with the most to be good at: many different endings, not all on top of each other.
 export function makeLevel(o) {
