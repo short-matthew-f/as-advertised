@@ -1,5 +1,5 @@
 // Little portraits of the real models, taken once and kept, for menus.
-import * as T from 'three'; import { renderer } from '../core/engine.js'; import { lights, toy } from '../core/kit.js'; import { building } from './props.js';
+import * as T from 'three'; import { renderer } from '../core/engine.js'; import { lights, toy } from '../core/kit.js'; import { building } from './props.js'; import { toyItem, TOYS } from './models.js';
 const N = 144, cache = new Map(), LUT = new Uint8ClampedArray(256); for (let i = 0; i < 256; i++) { const c = i / 255; LUT[i] = 255 * (c <= .0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - .055); }
 let kit = null; const setup = () => { const sc = new T.Scene(); lights(sc, { shadow: false, hemi: 1.7, power: 2.7, dir: [-5, 9, 8] }); const cam = new T.PerspectiveCamera(26, 1, .5, 60), rt = new T.WebGLRenderTarget(N, N, { samples: 4 }), cv = document.createElement('canvas'); cv.width = cv.height = N; return kit = { sc, cam, rt, cv, buf: new Uint8Array(N * N * 4) }; };
 export function shoot(key, geo, tint) {
@@ -7,3 +7,6 @@ export function shoot(key, geo, tint) {
   const x = cv.getContext('2d'), im = x.createImageData(N, N); for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) { const i = (r * N + c) * 4, o = ((N - 1 - r) * N + c) * 4, al = buf[i + 3]; for (let k = 0; k < 3; k++) im.data[o + k] = LUT[al ? Math.min(255, buf[i + k] * 255 / al) : 0]; im.data[o + 3] = al; } x.putImageData(im, 0, 0); const u = cv.toDataURL('image/png'); cache.set(key, u); return u;
 }
 export const buildingPic = (t, l = 1) => `<img src="${shoot(t + l, () => building(t, l))}" alt="" draggable="false">`;
+
+// Any prize, upgrade, tool or relic as a little portrait. Unknown names get nothing rather than the wrong thing.
+export const toyPic = id => TOYS[id] ? `<img src="${shoot('toy_' + id, () => toyItem(id))}" alt="" draggable="false">` : '';

@@ -27,6 +27,16 @@ export function sheet(html, buttons = [], o = {}) { const v = el('div', 'veil on
 export const confirm = (t, p, yes, fn) => sheet(`<h2>${t}</h2><p>${p}</p>`, [['Cancel', 'alt'], [yes, 'bad', fn]], { mid: 1 });
 export function toast(t, ms) { root.querySelectorAll('.toast').forEach(e => e.remove()); const e = el('div', 'toast live', t); root.append(e); setTimeout(() => e.remove(), ms || 3200); return e; }
 export function big(t, sub) { root.querySelectorAll('.big').forEach(e => e.remove()); const e = el('div', 'big live', t + (sub ? `<small>${sub}</small>` : '')); root.append(e); setTimeout(() => e.remove(), 1750); }
+// Pick one of three. Used by every game for the choices that build up a run. options: [{ id, name, text, tag, pic }]
+export function pick(o, done) {
+  root.querySelectorAll('.veil.pick').forEach(e => e.remove()); const v = el('div', 'veil on mid pick'), s = el('div', 'picks', `<h2>${o.title}</h2>${o.sub ? `<p class="psub">${o.sub}</p>` : ''}`); let gone = false;
+  o.options.forEach((q, i) => { const b = el('button', 'pcard on' + (q.tag ? ' tagged' : ''), `${q.pic || ''}<span><b>${q.name}</b><small>${q.text}</small></span>${q.tag ? `<em>${q.tag}</em>` : ''}`); b.style.animationDelay = .06 + i * .09 + 's'; setTimeout(() => !gone && v.isConnected && sfx('card', { rate: 1 + i * .08 }), 60 + i * 90); const at = performance.now(); b.onclick = () => { if (gone || performance.now() - at < 420) return; gone = true; sfx('pick'); b.classList.add('taken'); s.classList.add('chosen'); setTimeout(() => { v.remove(); done(i, q); }, 260); }; s.append(b); });
+  v.append(s); root.append(v); return v;
+}
+// A short shout for something good you just did. Never blocks play.
+export function callout(t, sub, cls = '') { root.querySelectorAll('.callout').forEach(e => e.remove()); const e = el('div', 'callout live ' + cls, `<b>${t}</b>${sub ? `<small>${sub}</small>` : ''}`); root.append(e); setTimeout(() => e.remove(), 1300); return e; }
+// The big one walks in: letterbox, face, name, one dry line.
+export function bossCard(o) { root.querySelectorAll('.bossin').forEach(e => e.remove()); const e = el('div', 'bossin live', `<i></i><div>${o.img && have[o.img] ? img(o.img) : ''}<span><b>${o.name}</b><small>${o.line || ''}</small></span></div><i></i>`); root.append(e); setTimeout(() => e.classList.add('out'), (o.ms || 2300) - 350); setTimeout(() => e.remove(), o.ms || 2300); return e; }
 export async function fadeTo(fn) { fade.classList.add('show'); await new Promise(r => setTimeout(r, 290)); try { await fn(); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); } finally { fade.classList.remove('show'); } }
 addEventListener('aa-say', e => { root.querySelectorAll('.say').forEach(q => q.remove()); const b = el('div', 'say' + (e.detail.big ? ' huge' : ''), esc(e.detail.text)); root.append(b); setTimeout(() => b.remove(), 1500 + e.detail.text.length * 62); });
 export class Hud { // live counters along the top, one action button
