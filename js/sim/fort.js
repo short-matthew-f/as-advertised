@@ -143,7 +143,7 @@ export class FortSim {
     const tier = (K.d ?? .25) * Math.sqrt(d) + Math.max(0, d - 7) * .1; // climbs quickly through the first seas, then levels off, then the last one bites
     // Half price for you, so a fifth more for them. On the clock there is no rest, so they are softer.
     // At night the first waves come before there are braziers, and a small number is held against you less than anywhere else.
-    const rule = K.r ?? ({ flash: 1.2, clock: .74, ruins: 2.05, towers: 1.33, night: .92 * Math.min(1, .85 + w * .05) * Math.min(1, this.power / 1.4) ** .6 }[this.twist] || 1);
+    const rule = K.r ?? ({ flash: 1.2, clock: .8, ruins: 2.05, towers: 1.33, night: .92 * Math.min(1, .85 + w * .05) * Math.min(1, this.power / 1.4) ** .6 }[this.twist] || 1);
     return (1 + w * .08 + w * w * late) * (1 + tier * (.4 + .12 * Math.min(w, 8))) * rule * deep;
   }
 
@@ -768,7 +768,7 @@ export class FortSim {
 
   // ---------- how it went ----------
   // The time two good runs in three beat. Fitted with devtools/bench_fort.mjs (skill 2, un=real); fit it again if the waves change.
-  par() { return 50 + this.waves * 35 + this.d * 3.5 + ({ ruins: 32, clock: 10, flash: 14, towers: 30, night: 24 }[this.twist] || 0) + (this.o.waves ? 65 : 0) - (this.d < 1 ? 12 : 0); }
+  par() { return 50 + this.waves * 35 + this.d * 3.5 + ({ ruins: 32, clock: 5, flash: 14, towers: 18, night: 6 }[this.twist] || 0) + (this.o.waves ? 65 : 0) - (this.d < 1 ? 12 : 0); }
   result() {
     const win = this.over > 0, par = this.par(), ok = this.low >= .75, quick = this.t <= par;
     const S = this.st, best = Math.round(S.best), facts = [{ k: 'earned', t: 'Coins earned', v: this.earned }];

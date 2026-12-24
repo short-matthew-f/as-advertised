@@ -622,7 +622,7 @@ export class FortView extends View {
     const L = this.labels, y = h.hp < h.max ? 2.65 : 2.35;
     if (m > 1) {
       L.text('×' + m, h.x + .1, y, -h.y, 1.15 + Math.sin(t * 9) * .05, m > 2 ? COL.prize : COL.coin);
-      L.text(n, h.x + 1.05, y + .1, -h.y, .5, COL.white);
+      if (!this.nearPlot) L.text(n, h.x + 1.4, y + .1, -h.y, .5, COL.white);
     } else if (!this.nearPlot) L.text(n + ' IN A ROW', h.x, y, -h.y, .5, COL.white, .9); // a bare number would read as part of a price
     if (m > 2 && Math.random() < .3) this.bits.burst(h.x, .6, -h.y, C.gold, 1, { v: 1.5, up: 3, glow: .8 });
   }
@@ -927,10 +927,14 @@ export class FortView extends View {
     const under = U.ab && s.plots.some(p => s.open(p) && s.pads(p).some(q => this.under(q.x, -q.y)));
     U.ab?.classList.toggle('thin', !!under && !(full1 && s.phase !== 'calm' && s.phase !== 'muster'));
     U.hint(this.ended ? '' : this.hintText(dt)); U.he?.classList.add('fdark');
+    // a price behind the line of text shows through it
+    U.he?.classList.toggle('thin', s.plots.some(p => s.open(p) && s.pads(p).some(q => this.under(q.x, -q.y, 1))));
   }
-  under(x, z) { // is this spot of ground behind the round button?
+  under(x, z, line) { // is this spot of ground behind the round button, or behind the line of text next to it?
     const v = (this.v3 ||= new T.Vector3()).set(x, .2, z).project(this.camera), W = this.marks.w, H = this.marks.h, left = S.set.left;
-    return Math.hypot((v.x + 1) / 2 * W - (left ? 64 : W - 64), (1 - v.y) / 2 * H - (H - 78)) < 82;
+    const X = (v.x + 1) / 2 * W, Y = (1 - v.y) / 2 * H;
+    if (line) return Y > H - 125 && Y < H - 15 && (left ? X > 120 : X < W - 120);
+    return Math.hypot(X - (left ? 64 : W - 64), Y - (H - 78)) < 82;
   }
   drawGoals(U) { // the other two stars, kept in sight: the time left for one, a mark on the hearth's bar for the other
     const s = this.s; if (!this.stars) return;
