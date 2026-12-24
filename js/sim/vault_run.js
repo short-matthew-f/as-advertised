@@ -35,9 +35,9 @@ const FIRST = [17, 36, 126];
 // The vaults with something new in them are set by hand, [plain, marked] for each stage. Every pair passes pair() below. On the marked ones looking one pull ahead is not enough.
 // ask: how many times the gold of a fair mix of cards the third star wants. Tuned with tools/sim_vault.mjs so that a sharp player gets it about every other time.
 export const SETS = {
-  gas: { ask: 2.75, boards: [[51, 48], [47, 130], [50, 145]] },
+  gas: { ask: 2.85, boards: [[51, 48], [47, 130], [50, 145]] },
   bombs: { ask: 2.95, boards: [[53, 128], [117, 130], [88, 141]] },
-  key: { ask: 2.8, boards: [[110, 74], [112, 48], [133, 29]] },
+  key: { ask: 2.95, boards: [[110, 74], [61, 128], [88, 141]] },
   slide: { ask: 3.05, boards: [[123, 135], [88, 143], [22, 68]] }, // the last vault has all of it
 };
 export function plan(o) {

@@ -43,8 +43,8 @@ export class DropView {
   open(v, d) {
     if (d.hand || v.ride > 0) return;
     const q = d.cups.find(c => c.v === 5), mid = q.x + q.w / 2, there = mid > X0 + .8 && mid < X1 - .8;
-    const five = there ? 'Aim for the five' : `The five comes round from the ${d.dir > 0 ? 'left' : 'right'}`;
-    v.say(`${v.s.pot} gold in ${d.hands.length < 4 ? 'three' : 'four'} pours. ${five}.${this.how ? '<br>Slide your thumb to aim, let go to pour.' : ''}`);
+    const line = there ? `${v.s.pot} gold, ${d.hands.length < 4 ? 'three' : 'four'} pours. Aim for the five` : `Wait for the five, it comes from the ${d.dir > 0 ? 'left' : 'right'}`;
+    v.say(line + (this.how ? '<br>Slide to aim, let go to pour' : ''));
   }
   // ---------- thumb ----------
   control(input) {
