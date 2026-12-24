@@ -18,13 +18,13 @@ const HIM = [['Mister Install', 'He took the lift. He is still counting it as st
 const TEACH = {
   duel: 'You take one, he takes one: whatever makes him biggest. "His next" marks it.',
   third: 'The third room you enter in each tower counts double.',
+  bomb: 'Boom clears the room above it and the room below. Keep it for somebody too big for you.',
   sale: 'Everyone in here shrinks with every move.',
   door: 'The doorman lets you in only while you are smaller than his number.',
   chest: 'A chest holds coins, and costs you a little of your number. You can leave it.',
   mul: 'A sword multiplies you. It is worth more when you are big.',
   div: 'Spikes halve you. They cost least while you are small.',
   grow: 'The green one grows every time you move.',
-  bomb: 'The bomb takes out the rooms above and below it, whatever is in them.',
   lock: 'A locked room opens once you have the key.',
   veil: 'Behind a curtain: clear a room next to it to see the number.',
   twin: 'Twins. When one of them goes, the other doubles.',
@@ -122,8 +122,7 @@ export class TowerView extends View {
   clean(aloud) {
     const ok = this.o.endless || this.g.result().clean;
     if (ok === this.cleanWas) return;
-    if (!ok && aloud) this.unlesson();
-    if (!ok && aloud) toast('That fall costs the star for no falls. Nothing else is lost.', 4200);
+    if (!ok && aloud) this.calm(() => { this.unlesson(); toast('That fall costs the star for no falls. Nothing else is lost.', 4200); });
     this.cleanWas = ok;
     this.cl.classList.toggle('lost', !ok);
   }
@@ -166,6 +165,7 @@ export class TowerView extends View {
     this.st = G.st;
     this.E.on = G.atBoss || !!this.T.duel;
     this.E.gone = false;
+    this.rest = this.alone = null;
     if (this.E.on) Object.assign(this.E, { x: TX, z: .1, r: -.45, roll: 0, sq: 1, vy: 0 });
     this.numE = this.shownE = G.atBoss ? this.L.boss : G.st.m;
     if (G.atBoss) {
@@ -244,18 +244,68 @@ export class TowerView extends View {
     return best;
   }
   tap(r) {
-    const G = this.g, res = G.try(r.hall ? 0 : r.i);
+    if (this.rest) {
+      const list = this.rest;
+      this.rest = null;
+      this.h.hint('');
+      this.script = this.sweep(list);
+      return;
+    }
+    const G = this.g, res = G.try(r.hall ? 0 : r.i, this.peeked.has(this.at + ':' + r.i));
     this.hint1 = null;
-    if (this.lessonAt && this.time - this.lessonAt > 1.6) this.unlesson();
+    if (this.lessonAt && (!this.lessonK || this.time - this.lessonAt > 1.6)) this.unlesson();
     if (res.r === 'no') return;
+    if (res.r === 'warn') return this.warn(r, res.v);
     const T1 = { locked: 'Locked. The key is in this tower.', toobig: 'You are too big for the doorman. He wanted you under ' + full(r.r?.lim || 0) + '.', heavy: 'You cannot spare that much yet.' }[res.r];
     if (T1) { toast(T1); sfx('jar_crack'); this.shake.add(.1); r.no = .4; return; }
     if (!S.seen.tower) { S.seen.tower = 1; this.h.hint(''); }
     this.script = r.hall ? this.last(res) : this.go(r, res);
   }
+  // A first tap on somebody too big: he shakes his head, his number swells, and nothing is lost.
+  warn(r, v) {
+    const n = this.g.st.n, cost = this.o.endless ? 'A fall costs one of your three.' : this.L.tier && this.g.result().clean ? 'A fall costs a star.' : 'You would fall.';
+    if (r.hall) this.E.no = .7; else r.no = r.big = .7;
+    sfx('jar_crack');
+    this.shake.add(.15);
+    this.tell(v === n ? `Both ${full(n)}: a tie is no win.<br>${cost}` : `${full(v)} is too big for your ${full(n)}.<br>${cost}`);
+  }
+  // Somebody tapped him. He has an answer.
+  poke() {
+    this.E.no = .5;
+    sfx('boss_step', { vol: .5 });
+    this.tell(this.g.st.n > this.g.st.m ? 'Not yet. You are bigger, but he only fights once the rooms are gone.' : 'Not yet. He fights once the rooms are gone. Be bigger by then.');
+  }
+  onHim(px, py) {
+    const E = this.E;
+    if (!E.on || E.gone || this.g.atBoss || !this.T?.duel) return false;
+    const v = new T.Vector3(), at = (x, y) => { v.set(x, y, E.z).project(this.camera); return [(v.x + 1) / 2, (1 - v.y) / 2]; }, a = at(E.x - 1.3, E.y + 1.5 * this.tall(this.numE) + 1.2), b = at(E.x + 1.3, E.y + .25);
+    return px > a[0] && px < b[0] && py > a[1] && py < b[1];
+  }
+  // Nobody left to race and nothing left to get wrong: one tap brings home all the rest.
+  *sweep(list) {
+    this.rush = 2.2;
+    for (const i of list) {
+      const res = this.g.try(i);
+      if (res.r !== 'ok') break;
+      yield* this.go(this.rooms[i], res);
+    }
+    this.rush = 0;
+  }
+  // Say so when he has nothing left to take, and then do not make anybody wait.
+  free() {
+    const G = this.g, was = this.alone;
+    this.alone = G.alone && !G.stuck();
+    this.rest = this.alone ? G.rest() : null;
+    if (this.rest) {
+      this.unlesson();
+      this.h.hint('Nothing left for him.<br>Tap to take the rest');
+      this.h.he.className = 'hint live low strike rest';
+    } else if (this.alone && !was) this.tell('Nothing left that he can take. The rest is yours alone.');
+  }
   undo() {
     if (this.script || this.ended || this.g.offer) return;
-    if (!this.g.undo()) { toast('Nothing to undo.'); return; }
+    if (!this.g.undo()) { toast(this.g.deaths && !this.o.endless ? 'Nothing to undo. A fall takes nothing but the star.' : 'Nothing to undo.'); return; }
+    if (this.rest || this.lessonAt && !this.lessonK) { this.lessonAt = 0; this.h.hint(''); }
     sfx('rewind', { vol: .6 });
     this.hush();
     this.stuckShown = false;
@@ -270,6 +320,7 @@ export class TowerView extends View {
     Object.assign(this.H, { roll: 0, x: MX, z: .3, sq: 1, r: .5, flat: 0 });
     Object.assign(this.E, { x: TX, z: .1, r: -.45, roll: 0, gone: false, sq: 1, laugh: 0 });
     this.mark();
+    this.free();
   }
   hint() {
     if (this.script || this.ended || this.g.offer) return;
@@ -286,6 +337,10 @@ export class TowerView extends View {
     this.clean();
     sfx('gate_good');
   }
+  // Big words use the same open ground as a line of explanation. So the line goes when they come, and a new one waits for them.
+  get loud() { return !!root.querySelector('.callout,.big'); }
+  calm(f) { if (this.loud) this.later = f; else f(); }
+  shout(...a) { this.unlesson(); callout(...a); }
   hush() { root.querySelectorAll('.toast').forEach(e => e.remove()); } // advice about a moment that has passed
   stairs() { if (!this.script && !this.ended && !this.g.offer) { this.g.stairs(); this.asked = null; } }
   // ---------- what happens, told as a little film ----------
@@ -339,14 +394,14 @@ export class TowerView extends View {
     if (this.photoed && this.L.tier) this.lesson('photo', PHOTO);
     this.photoed = false;
     if (res.took >= 0) yield* this.his(res);
-    if (res.duel) yield* this.duel(res);
+    if (res.duel) { this.rush = 0; yield* this.duel(res); }
     if (res.next) yield* this.onward(res);
     if (this.g.over && !res.duel) this.leave();
   }
   *fight(r, res) {
     const H = this.H, b = this.bits, X = TX + .35, Y = r.y + this.rh * .4, n0 = res.was.n;
     if (res.saved) { this.brolly = 1; sfx('popup'); say('ann_30'); yield [.22]; }
-    if (res.photo) { // so close that it needs a second look
+    if (res.photo && !this.rush) { // so close that it needs a second look
       this.slow = .5;
       this.punch(.8);
       this.close = { r, a: n0, b: res.v, u: 0 };
@@ -356,7 +411,7 @@ export class TowerView extends View {
       sfx('photo');
       look.flash = .55;
     }
-    this.stop(res.photo ? .09 : .05);
+    if (!this.rush) this.stop(res.photo ? .09 : .05);
     sfx('sword', { vol: .9 });
     sfx('husk_pop');
     b.burst(X, Y, .6, r.r.k === 'grow' ? 0x5d8f3c : C.plum, 20, { v: 5, floor: r.y + .1 });
@@ -368,13 +423,13 @@ export class TowerView extends View {
     this.gain(res);
     if (res.photo) {
       const more = res.photo > 1;
-      callout(more ? `Photo finish ×${res.photo}` : 'Photo finish', `${res.by > 0 ? 'by ' + full(res.by) : 'and you were smaller'} · +${res.coins} coins`, 'prize');
+      this.shout(more ? `Photo finish ×${res.photo}` : 'Photo finish', `${res.by > 0 ? 'by ' + full(res.by) : 'and you were smaller'} · +${res.coins} coins`, 'prize');
       if (more) sfx('streak', { rate: 1 + res.photo * .1 });
       b.burst(H.x, H.y + 1, 1, C.gold, 8 + res.photo * 4, { v: 4, up: 7 });
       sfx('coin');
       say('ann_22', .6);
       this.photoed = true; // explained once you have landed
-    } else if (res.saved) callout('Umbrella', 'You were supposed to lose that one', 'prize');
+    } else if (res.saved) this.shout('Umbrella', 'You were supposed to lose that one', 'prize');
     yield [.1, u => { H.x = TX - .95 + .3 * Math.sin(u * PI); }];
     this.brolly = 0;
   }
@@ -383,10 +438,10 @@ export class TowerView extends View {
     r.out = true;
     if (k === 'div') { sfx('gate_bad'); this.shake.add(.35); this.hurtFx = .6; b.burst(X, Y, .5, C.stone, 14, { v: 4 }); }
     else if (k === 'bomb') { sfx('shot_mortar'); sfx('boom_small'); b.burst(X, Y, .5, 0xffa04d, 50, { v: 9, glow: .7 }); this.shake.add(.8); this.punch(.7); look.flash = .35; }
-    else if (k === 'chest') { sfx('jar_burst'); sfx('coin'); b.burst(X, Y, .8, C.gold, 34, { v: 5, up: 8, glow: .3 }); callout(`+${res.coins} coins`, 'and none of it is a number', 'prize'); }
+    else if (k === 'chest') { sfx('jar_burst'); sfx('coin'); b.burst(X, Y, .8, C.gold, 34, { v: 5, up: 8, glow: .3 }); this.shout(`+${res.coins} coins`, 'and none of it is a number', 'prize'); }
     else if (k === 'key') { sfx('confirm'); b.burst(X, Y, .5, C.gold, 14, { v: 4 }); }
     else { sfx(k === 'mul' || k === 'door' ? 'sword' : 'gate_good', { vol: .8 }); b.burst(X, Y, .5, k === 'add' ? 0x5fd1a8 : C.glass, 22, { v: 5, glow: .4 }); if (k !== 'add') { look.flash = .18; this.punch(.35); } }
-    if (k === 'door') { this.fly.push({ kind: 'doorman', c: 0xffffff, x: X, y: r.y + .1, z: .4, vx: 3, vy: 5, vz: 3, r: -.6, roll: 0, s: 1.15 * this.rh / 2.2, t: 0 }); if (r.r.lim - res.was.n <= Math.max(1, r.r.lim / 10)) callout('Just in time', `${full(r.r.lim - res.was.n)} under`, 'prize'); }
+    if (k === 'door') { this.fly.push({ kind: 'doorman', c: 0xffffff, x: X, y: r.y + .1, z: .4, vx: 3, vy: 5, vz: 3, r: -.6, roll: 0, s: 1.15 * this.rh / 2.2, t: 0 }); if (r.r.lim - res.was.n <= Math.max(1, r.r.lim / 10)) this.shout('Just in time', `${full(r.r.lim - res.was.n)} under`, 'prize'); }
     this.gain(res);
     yield [.1];
   }
@@ -396,7 +451,7 @@ export class TowerView extends View {
     this.num = res.was.n + d;
     if (!d) return;
     this.labels.pop((d > 0 ? '+' : '') + num(d), H.x + 1.1, H.y + this.rh * .8, 1.4, d > 0 ? COL.good : COL.bad, 1.05 * fit(d), { life: 1.1, jit: 0 });
-    if (doubles(this.T, res.was)) callout('Room 3', 'counts double', 'prize');
+    if (doubles(this.T, res.was)) this.shout('Room 3', 'counts double', 'prize');
     H.puff = d > 0 ? Math.min(1, .35 + d / Math.max(1, res.was.n) * .5) : -.5;
     sfx(d > res.was.n * .8 ? 'number_big' : 'number_up', { rate: .9 + Math.min(.6, this.mineN * .08), vary: 0 });
   }
@@ -417,7 +472,7 @@ export class TowerView extends View {
     this.busy = null;
     H.sq = .6;
     yield [.18, u => { H.sq = .6 + .4 * u; }];
-    if (this.o.endless) callout(this.g.lives > 0 ? `${this.g.lives} left` : 'That was three', '', 'bad'); else this.clean(true);
+    if (this.o.endless) this.shout(this.g.lives > 0 ? `${this.g.lives} left` : 'That was three', '', 'bad'); else this.clean(true);
     if (this.g.over) this.leave();
   }
   crumble(r, c) {
@@ -535,7 +590,7 @@ export class TowerView extends View {
     this.rings.add(E.x, E.z, 5, 0xffffff, .6, .05);
     this.bits.burst(E.x, 1.4, 1.6, HIS, 80, { v: 11, up: 9 });
     this.slow = .45;
-    if (res.photo2) { sfx('photo'); callout('Photo finish', `by ${full(res.margin)}`, 'huge'); say('ann_22'); }
+    if (res.photo2) { sfx('photo'); this.shout('Photo finish', `by ${full(res.margin)}`, 'huge'); say('ann_22'); }
     const x0 = E.x;
     H.puff = 1.4;
     yield [.75, u => { E.x = lerp(x0, 8.5, u); E.z = lerp(1.9, -7, u); E.y = Math.sin(Math.min(1, u * 1.1) * PI) * 6 - u * 3.4; E.roll = -u * PI * 5; }];
@@ -562,7 +617,7 @@ export class TowerView extends View {
     const last = this.g.over > 0, G = this.g;
     if (!last && res.duel === 'win') { // not the top yet: a nod, and he is off up the next one
       const E = this.E, H = this.H, y0 = E.y;
-      callout('Bigger', `${full(this.num)} against ${full(this.numE)}`, res.photo2 ? 'prize' : '');
+      this.shout('Bigger', `${full(this.num)} against ${full(this.numE)}`, res.photo2 ? 'prize' : '');
       sfx('confirm');
       yield [.5, u => { E.y = y0 + u * u * 16; E.sq = 1 + .3 * u; H.sq = 1 + Math.abs(Math.sin(u * PI * 2)) * .1; }];
       E.gone = true;
@@ -573,7 +628,7 @@ export class TowerView extends View {
     yield* this.clash(res.duel === 'win', res.margin, res.photo2);
     if (res.duel === 'win') { yield* this.beatHim(res); this.triumph(res); return; }
     yield* this.losesTo(res);
-    callout(res.margin ? `Short by ${full(1 - res.margin)}` : 'A tie is his', 'Undo is free', 'bad');
+    this.shout(res.margin ? `Short by ${full(1 - res.margin)}` : 'A tie is his', 'Undo is free', 'bad');
     this.clean(true);
     if (G.over) this.leave();
   }
@@ -613,7 +668,7 @@ export class TowerView extends View {
     this.hush();
     sfx('confirm');
     this.bits.burst(MX, 1, .6, C.gold, 30, { v: 6 });
-    if (G.wave) callout(`${G.wave} up`, '', 'prize');
+    if (G.wave) this.shout(`${G.wave} up`, '', 'prize');
     // What you built shrinks into a keepsake at the back of the island.
     const n = this.trophies.length % 4, tx = [-6.4, -4.4, -2.2, 0][n], tz = -6.4;
     yield [.3, u => { const e = u * u; for (const r of this.rooms) if (r.where === 'mine') { r.squash = 1 - .8 * e; r.shift = e; } H.y = y0 * (1 - e) + Math.sin(u * PI) * .8; }];
@@ -649,6 +704,7 @@ export class TowerView extends View {
     this.num = G.st.n;
     this.numE = G.atBoss ? this.L.boss : G.st.m;
     this.mark(true);
+    this.free();
     drive(this.T?.duel ? .4 + .6 * clamp(1 - Math.abs(Math.log(Math.max(1, G.st.n) / Math.max(1, G.st.m)))) : clamp(G.ti / this.L.towers.length) * .5);
   }
   // Tell the truth about where this is going, once per wrong turn.
@@ -672,26 +728,32 @@ export class TowerView extends View {
   }
   // One new thing at a time, in one line, the first time you meet it. Never on top of another line.
   teach() {
-    if (window.__bot || !S.seen.tower || !this.L.tier && !this.o.endless || !this.T || this.taught === this.at || root.querySelector('.toast,.big')) return;
-    const R = this.T.rooms, on = k => k === 'duel' ? this.T.duel : k === 'third' ? this.T.third : k === 'sale' ? R.some(r => r.g < 0) : R.some(r => r.k === k), k = Object.keys(TEACH).find(k => on(k) && !S.seen['t_' + k]);
+    if (window.__bot || !S.seen.tower || !this.L.tier && !this.o.endless || !this.T || root.querySelector('.toast,.big,.callout')) return;
+    const R = this.there.map(r => r.r), on = k => k === 'duel' ? this.T.duel : k === 'third' ? this.T.third : k === 'sale' ? R.some(r => r.g < 0) : R.some(r => r.k === k);
+    const list = this.taught === this.at ? ['bomb'] : Object.keys(TEACH), k = list.find(k => on(k) && !S.seen['t_' + k]); // one line per tower, but nobody should have to guess at a bomb
     if (this.T.duel && this.met && this.time - this.metAt < 1.2) return; // he is on his way in
     if (!k || this.lesson(k, TEACH[k])) this.taught = this.at;
   }
   // It stays until you move on: no clock, somebody may be reading.
   lesson(k, text) {
-    if (window.__bot || S.seen['t_' + k] || this.lessonAt && k !== 'duel') return false;
+    if (window.__bot || S.seen['t_' + k] || this.rest || this.lessonAt && (k !== 'duel' || !this.lessonK)) return false;
+    if (this.loud) { this.calm(() => this.lesson(k, text)); return false; }
     S.seen['t_' + k] = 1;
+    this.tell(text, k);
+    return true;
+  }
+  tell(text, k) {
+    if (window.__bot) return;
     this.hush();
     this.h.hint(text);
     this.h.he.className = 'hint live low lesson';
     this.lessonAt = this.time;
     this.lessonK = k;
-    return true;
   }
   // Cut short by something more urgent, it counts as not said, and comes back.
   unlesson() {
     if (!this.lessonAt) return;
-    if (this.time - this.lessonAt < 1.6) { delete S.seen['t_' + this.lessonK]; this.taught = null; }
+    if (this.lessonK && this.time - this.lessonAt < 1.6) { delete S.seen['t_' + this.lessonK]; this.taught = null; }
     this.lessonAt = 0;
     this.h.hint('');
   }
@@ -708,10 +770,10 @@ export class TowerView extends View {
   ahead(T0, n) {
     const s = this.g.st, chip = (t, c) => `<i class="${c}">${t}</i>`, one = (r, i) => {
       if (hidden(T0, s, i)) return chip('?', 'q');
-      if (isFight(r)) { const v = value(T0, s, i); return chip(num(v), n > v ? 'can' : 'not'); }
+      if (isFight(r)) { const v = value(T0, s, i); const g1 = s.rel & REL.hourglass ? 0 : r.g; return chip(num(v) + (g1 ? `<small>${g1 > 0 ? '+' : ''}${num(g1)}</small>` : ''), n > v ? 'can' : 'not'); }
       return { add: chip('+' + num(r.n), 'gift'), mul: chip('×' + r.n, 'gift'), door: chip('×' + r.n, 'gift'), div: chip('÷' + r.n, 'not'), bomb: chip('Boom', 'gift'), key: chip('Key', 'gift'), chest: chip(g('coin', 15), 'q') }[r.k];
     };
-    const all = T0.rooms.map(one), long = T0.rooms.reduce((a, r) => a + 2.4 + String(r.n || 'Key').length, 0) > 32, half = Math.ceil(all.length / 2);
+    const all = T0.rooms.map(one), long = T0.rooms.reduce((a, r) => a + 2.4 + String(r.n || 'Key').length + (r.g ? String(r.g).length : 0), 0) > 32, half = Math.ceil(all.length / 2);
     if (long) all.splice(half, 0, '<u></u>'); // two even rows rather than one and a bit
     return `<span class="tahead">You have <b>${full(n)}</b>. ${T0.duel ? `${this.him} has <b>${full(T0.duel)}</b>, and shares this tower with you:` : 'The next tower, from the ground up:'}<span>${all.join('')}</span></span>`;
   }
@@ -719,7 +781,7 @@ export class TowerView extends View {
     const G = this.g;
     root.querySelectorAll('.say').forEach(e => e.remove()); // what was said about the cards has no business in the next tower
     if (offer.back) {
-      if (this.stood !== this.at) { this.num = G.st.n; this.raise(true); this.shownN = this.num; if (!G.over) callout('Back stairs', `${G.lives} left`, 'bad'); }
+      if (this.stood !== this.at) { this.num = G.st.n; this.raise(true); this.shownN = this.num; if (!G.over) this.shout('Back stairs', `${G.lives} left`, 'bad'); }
       else { this.place(false); this.st = G.st; this.num = G.st.n; }
       if (G.over) this.leave(); else this.after();
       return;
@@ -743,17 +805,20 @@ export class TowerView extends View {
     input.mode = 'tap';
     if (input.taps.length && !this.ended && !this.paused && !this.choosing) { // also during a hit-stop: a tap waits its turn
       if (this.daring && this.time - this.daring > .25) this.struck = true;
-      const r = !this.daring && this.roomAt(input.taps[0].x, input.taps[0].y);
-      if (r) this.tapped = { r, t: this.time };
+      const { x, y } = input.taps[0], quiet = !this.script && !this.daring && !G.offer, r = !this.daring && this.roomAt(x, y);
+      if (quiet && this.rest) this.tapped = { r: this.rooms[this.rest[0]], t: this.time };
+      else if (quiet && !G.beaten && this.onHim(x, y)) this.poke(); // before the room under his feet, which reaches up a little
+      else if (r) this.tapped = { r, t: this.time };
     }
     if (k > 0 && !this.ended) {
       if (this.tapped && !this.script) { const q = this.tapped; this.tapped = null; if (this.time - q.t < .7 && !G.offer && (q.r.hall || q.r.where === 'there')) this.tap(q.r); }
       if (window.__bot && !this.script) this.botTurn(k);
+      if (this.later && !this.loud) { const f = this.later; this.later = null; f(); }
       if (!this.script) { this.cards(G); if (!G.offer && this.time > 2.6) this.teach(); }
     }
     // Portraits for the relic cards are drawn ahead, one at a time, so that nothing stutters when the cards come up.
     if (this.warm.length && this.time > .5 && this.time > (this.warmT || 0)) { this.warmT = this.time + .35; toyPic(this.warm.pop()); }
-    this.play(k);
+    this.play(k * (this.rush || 1));
     this.move1(this.paused || this.choosing ? 0 : dt, k);
     this.draw(dt);
     this.fx(dt);
@@ -779,6 +844,7 @@ export class TowerView extends View {
       const home = r.where === 'mine', wx = home ? MX : TX, wy = home ? r.k * rh : r.where === 'there' ? slot++ * rh : r.y;
       r.pop = Math.min(1, (r.pop ?? 1) + dt * 5);
       r.no = Math.max(0, (r.no || 0) - dt);
+      r.big = Math.max(0, (r.big || 0) - dt);
       r.puff = Math.max(0, (r.puff || 0) - dt * 2.5);
       if (r.t < 1) { r.t = Math.min(1, r.t + dt / .32); const e = ease(r.t); r.x = lerp(r.x0, wx, e); r.y = lerp(r.y0, wy, e) + Math.sin(r.t * PI) * .4; }
       else {
@@ -800,6 +866,7 @@ export class TowerView extends View {
     if (E.on && !this.script && !this.hall && !this.g.beaten) { const w = this.there.length * rh; if (E.y > w + .002) { E.vy += 40 * dt; E.y -= E.vy * dt; if (E.y <= w) { E.y = w; if (E.vy > 6) { sfx('boss_step', { vol: .6 }); this.shake.add(.3); E.sq = .75; } E.vy = 0; } } else { E.y = damp(E.y, w, 16, dt); E.vy = 0; } }
     if (!this.script) { E.sq = damp(E.sq, 1, 12, dt); this.H.sq = damp(this.H.sq, 1, 12, dt); }
     E.puff = damp(E.puff, 0, 5, dt);
+    E.no = Math.max(0, (E.no || 0) - dt);
     this.H.puff = damp(this.H.puff, 0, 5, dt);
     if (!this.script && !this.won && !this.g.beaten) this.H.y = damp(this.H.y, this.stand(), 14, dt);
     let j = 0;
@@ -877,7 +944,7 @@ export class TowerView extends View {
     const swell = R.k === 'grow' ? 1 + Math.min(.3, (v / Math.max(1, old) - 1) * .12) : R.g < 0 ? clamp(.62 + .38 * v / Math.max(1, old), .62, 1) : R.tw >= 0 && s.mask >> R.tw & 1 ? 1.2 : 1;
     this.foes[r.look].put(x + shake, y + up + smug * .3, z, -.7 + (busy ? -.3 : 0), this.foeSize(r) * swell * (1 + r.puff * .15 + smug * .4), this.dye(r), r.puff * .4, 1 + up);
     const c = close ? GOLD : can ? OK : saved ? COL.prize : COL.bad;
-    if (this.close?.r !== r) txt(num(v), c, 1 + (close && !this.script ? Math.sin(t * 7) * .04 : 0));
+    if (this.close?.r !== r) txt(num(v), c, 1 + (r.big || 0) * .7 + (close && !this.script ? Math.sin(t * 7) * .04 : 0));
     const sub = (str, c) => this.close?.r !== r && txt(str, c, .5, -.62 * Math.max(.84, k2));
     if (third) sub('counts ×2', GOLD);
     else if (R.g && !(s.rel & REL.hourglass)) sub((R.k === 'thief' ? 'takes ' : R.g > 0 ? '+' : '') + num(R.g), R.k === 'grow' ? 0xb6f08a : COL.bad);
@@ -908,6 +975,7 @@ export class TowerView extends View {
   pair(a, b) {
     const half = n => .31 * String(num(n)).length * fit(num(n)) + .12, wa = half(this.shownN), wb = half(this.shownE), c = -.15;
     const edge = Math.tan(this.camera.fov * PI / 360) * (this.camD - 3.2) * this.camera.aspect - .32, mid = (a + b) / 2;
+    if (!this.face) return [Math.max(a, c - edge + wa), Math.min(b, c + edge - wb)];
     b = Math.min(Math.max(b, mid + wb), c + edge - wb);
     a = Math.max(Math.min(a, b - wa - wb), c - edge + wa);
     return [a, Math.max(b, a + wa + wb)];
@@ -917,12 +985,13 @@ export class TowerView extends View {
     const s0 = this.tall(this.shownN) * (1 + H.puff * .28), bob = quiet && !this.g.beaten ? Math.abs(Math.sin(t * 2.4)) * .05 : 0;
     this.hero.put(H.x, H.y + bob, H.z, H.r, s0, 0xffc23d, 0, H.sq, H.lean, H.roll);
     if (this.brolly) this.dress.umbrella.put(H.x + .1, H.y + 1.75 * s0, H.z, t * 6, 1.15, 0xffffff);
-    const [nx, ex] = this.face ? this.pair(H.x, E.x) : [H.x, E.x];
+    const [nx, ex] = this.pair(H.x, E.x);
     if (!this.close) L.text(num(this.shownN), nx, H.y + 1.36 * s0 + .5, 1.2 + H.z, 1.12 * fit(num(this.shownN)), COL.me);
     if (E.on && !E.gone) {
-      const ahead = this.shownE >= this.shownN, s = (this.hall ? 1.9 : .25 + this.tall(this.shownE)) * (1 + E.puff * .2), lift = E.laugh ? Math.abs(Math.sin(t * 9)) * .35 : quiet ? Math.abs(Math.sin(t * 2)) * .08 : 0;
+      const ahead = this.shownE >= this.shownN, s = (this.hall ? 1.9 : .25 + this.tall(this.shownE)) * (1 + E.puff * .2), lift = E.laugh || E.no ? Math.abs(Math.sin(t * 9)) * .35 : quiet ? Math.abs(Math.sin(t * 2)) * .08 : 0;
       this.boss.put(E.x, E.y + lift, E.z, E.r, s, 0xffffff, E.puff * .3, E.sq, E.lean || 0, E.roll);
-      if (E.roll === 0) L.text(num(this.shownE), ex, E.y + lift + 1.5 * s + .5, 1.2 + E.z, 1.12 * fit(num(this.shownE)), ahead ? COL.bad : OK);
+      if (E.roll === 0) L.text(num(this.shownE), ex, E.y + lift + 1.5 * s + .5, 1.2 + E.z, 1.12 * fit(num(this.shownE)), this.hall ? ahead ? COL.bad : OK : HIS);
+      if (this.alone && quiet) L.text('done', ex, E.y + lift + 1.5 * s - .12, 1.2 + E.z, .5, 0xcdbfcd);
     }
     for (const f of this.fly) (this.foes[f.kind] || this.dress[f.kind]).put(f.x, f.y, f.z, f.r, f.s, f.c, 0, 1, 0, f.roll);
     if (this.loot) this.loot.forEach(([x, y, z], k) => { if (k) this.bits.c.put(x, y, z, t * 8, 1.4, C.gold); else L.text('-' + num(this.loot.n), x, y, z + .4, 1, COL.bad); });

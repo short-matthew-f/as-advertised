@@ -4,7 +4,11 @@
    A root that is 100vh tall AND in normal flow makes iOS grow the app to the real edge within a second.
    Never put position:fixed on html or body: the page then has no height of its own and iOS leaves it short.
    #app follows the height that is really visible (--vh, set by the script in index.html), so nothing is cut
-   off while the app is short, or if some iOS version never grows it. */
+   off while the app is short, or if some iOS version never grows it.
+   iOS 26 and later smear a dark blur over whatever a home-screen app draws near the clock. It goes away when a
+   solid, full-width position:fixed box sits at the very top: that is #cap. It must be opaque, over 10px tall, the
+   topmost thing at top centre, and have no backdrop-filter. The engine gives it the colour of the picture just below.
+   The black-translucent status bar style is reported to keep the blur whatever we draw, so index.html does not ask for it. */
 :root{
   --st:env(safe-area-inset-top,0px); --sb:min(env(safe-area-inset-bottom,0px),40px);
   --sl:env(safe-area-inset-left,0px); --sr:env(safe-area-inset-right,0px);
@@ -13,6 +17,12 @@
 }
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
 html{background:#000}
+html.app{--st:max(env(safe-area-inset-top,0px),14px)}
+#cap{display:none;position:fixed;left:0;right:0;top:0;z-index:60;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);min-height:14px;background-color:var(--cap,#0e5967);transition:background-color .4s}
+#capfade{display:none;position:absolute;left:0;right:0;top:var(--st);height:26px;background:linear-gradient(var(--cap,#0e5967),transparent);pointer-events:none}
+html.app #cap,html.app #capfade{display:block}
+html.app:has(.veil) #cap{background-color:color-mix(in srgb,var(--cap,#0e5967) 28%,#08232b)}
+html.app:has(#fade.show) #cap{background-color:#0b3640}
 html.short{--sb:0px} /* the strip already keeps us clear of the home indicator */
 html,body{margin:0;width:100%;height:100%;height:100dvh;overflow:hidden;overscroll-behavior:none;
   -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%;touch-action:none}
@@ -168,12 +178,15 @@ input[type=range]{width:46%;accent-color:var(--teal);height:28px;touch-action:pa
 /* hints share the bottom with the button, so they keep to the other side of it */
 #ui:has(.act.rush) .hint.low{left:18px;right:auto;transform:none;width:calc(100% - 154px);text-align:left;bottom:calc(var(--sb) + 40px)}
 #ui:has(.act.rush.left) .hint.low{left:auto;right:18px;text-align:right}
-#ui:has(.act.rush):has(.say) .hint.low{bottom:calc(var(--sb) + 104px)} /* and out of the announcer's way */
+
 /* what you are carrying */
 .ups{position:absolute;left:12px;top:calc(var(--st) + 92px);display:flex;flex-direction:column;gap:5px;pointer-events:none}
 .ups span{position:relative;width:38px;height:38px;border-radius:12px;background:#2b162699;display:grid;place-items:center;animation:rusharrive .4s cubic-bezier(.2,1.5,.4,1)}
 .ups img{width:33px;height:33px}.ups b{position:absolute;right:-4px;bottom:-4px;min-width:17px;padding:0 3px;border-radius:9px;background:var(--gold);color:var(--ink);font-size:12px;line-height:17px;text-align:center}
 .pill.evo{background:linear-gradient(#ffe88f,#ffb92e);color:var(--ink);box-shadow:0 0 14px #ffcf4d99}
+.hud:has(.gun) .pill{font-size:15px;gap:4px;padding:0 9px 0 7px}.hud:has(.gun) .pill.gun{font-size:13px;gap:3px}
+.pill.met b{color:#ffcf4d}
+.big small br{line-height:1.5}
 /* where he will stagger */
 .s3 .bar,.s5 .bar{position:relative}.s3 .bar::after,.s5 .bar::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#0000 calc(33.3% - 1.5px),#fff1d6 0 calc(33.3% + 1.5px),#0000 0 calc(66.6% - 1.5px),#fff1d6 0 calc(66.6% + 1.5px),#0000 0)}
 .s5 .bar::after{background:repeating-linear-gradient(90deg,#0000 0 calc(20% - 3px),#fff1d6 0 20%)}
@@ -188,6 +201,7 @@ input[type=range]{width:46%;accent-color:var(--teal);height:28px;touch-action:pa
 #ui:has(.hud.ft) .big{top:calc(var(--st) + 106px);font-size:42px}#ui:has(.hud.ft) .callout{top:calc(var(--st) + 106px)}#ui:has(.hud.ft) .toast{top:auto;bottom:calc(var(--sb) + 134px);width:max-content}
 .hud.ft{gap:5px}.hud.ft .pill{font-size:16px;padding:0 9px 0 6px;gap:4px}.hud.ft .pill.ftime{font-size:14px;padding:0 8px 0 5px;gap:3px;gap:4px;background:#1a2f3890}.pill.ftime .g,.pill.ftime img{width:19px;height:19px}.pill.ftime.gone{opacity:.45}.pill.ftime.gone .g,.pill.ftime.gone img{filter:grayscale(1)}.pill.ftime.soon{color:#ffd45e}
 #ui:has(.hud.ft) .goal .bar{position:relative}.fnotch{position:absolute;left:75%;top:0;bottom:0;width:3px;margin-left:-1px;background:#2b1626;box-shadow:0 0 0 1px #fff1d6b0}.fnotch.gone{opacity:.25}
+.ftime.tell{animation:ftell .6s infinite alternate}.fnotch.tell{animation:fnt .6s infinite alternate}@keyframes ftell{to{scale:1.14;background:#8a6414}}@keyframes fnt{to{box-shadow:0 0 0 4px #ff9dbb}}
 .act.thin{opacity:.5}.hint.fdark.thin{background:#1a2f3878;text-shadow:0 1px 3px #000,0 0 5px #000}
 .act.ready{animation:hornready .7s infinite alternate}@keyframes hornready{to{box-shadow:0 6px 0 #b77c12,0 0 0 7px #ffe27a80,0 10px 18px #0005;scale:1.05}}
 /*@house*/
@@ -238,8 +252,9 @@ input[type=range]{width:46%;accent-color:var(--teal);height:28px;touch-action:pa
 /* one line of explanation, or the invitation to strike: on the open ground, clear of the relics */
 .hint.lesson{bottom:calc(var(--sb) + 78px);width:max-content;max-width:88vw;padding:9px 13px;border-radius:16px;background:#1a2f38ee;font-size:14px;line-height:1.28;text-shadow:none;animation:say-in .3s both}
 #ui:has(.lesson) .say{display:none}
-#ui:has(.toast) .lesson{visibility:hidden}
-.hint.strike{bottom:calc(var(--sb) + 92px);font-size:27px;font-weight:900;animation:strike .55s infinite alternate}
+#ui:has(.toast) .lesson,#ui:has(.toast) .hint.rest{visibility:hidden}
+.hint.strike{left:0;right:0;width:auto;transform:none;text-align:center;bottom:calc(var(--sb) + 92px);font-size:27px;font-weight:900;animation:strike .55s infinite alternate}
+.hint.strike.rest{bottom:calc(var(--sb) + 78px);font-size:23px;line-height:1.2}
 @keyframes say-in{from{opacity:0;translate:0 24px}}
 @keyframes strike{to{scale:1.12}}
 /* the tower ahead, above the relic cards */
@@ -247,6 +262,7 @@ input[type=range]{width:46%;accent-color:var(--teal);height:28px;touch-action:pa
 .tahead>span{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;margin-top:8px}
 .tahead u{flex-basis:100%}
 .tahead i{font-style:normal;font-weight:900;font-size:15px;min-width:34px;padding:5px 7px;border-radius:9px;background:#fff1d61f;box-shadow:inset 0 0 0 1.5px #fff1d640}
+.tahead i small{margin-left:3px;font-size:11px;opacity:.85}
 .tahead .can{color:#c8ff9e}
 .tahead .not{color:#ff9cc6}
 .tahead .gift{color:#8fe9f5}
@@ -273,7 +289,8 @@ input[type=range]{width:46%;accent-color:var(--teal);height:28px;touch-action:pa
 .rvbar .segs i.last{margin-right:13px;overflow:visible}.rvbar .segs i.last b{border-radius:5px}.rvbar .segs i.last:after{content:"";position:absolute;right:-13px;top:-6px;width:9px;height:26px;border-radius:3px;background:#fff1d6;box-shadow:0 0 0 2px #2b1626}
 .rvbar .bar{display:none;height:18px;position:relative}.rvbar.flag .bar,.rvbar.boss .bar{display:block}.rvbar.flag .segs,.rvbar.boss .segs{display:none}
 .rvbar .bar u{display:none;position:absolute;top:0;bottom:0;width:3px;background:#2b1626}.rvbar.boss .bar u{display:block;left:33.3%}.rvbar.boss .bar u+u{left:66.6%}
-.rvbar.flag span{color:#ffe27a}.rvbar small{display:block;white-space:nowrap;min-height:18px;margin-top:5px;font-size:14px}.rvbar small.alarm{color:#ff9dbb}
+.rvbar.flag span{color:#ffe27a}.rvbar small{display:block;white-space:nowrap;min-height:18px;margin-top:5px;font-size:14px}
+.pill.alarm{background:#a8324fee;animation:rvalarm .4s infinite alternate}@keyframes rvalarm{to{background:#d8496bee}}
 .act.rvready{animation:rvready .36s infinite alternate;background:#ffe27a}@keyframes rvready{to{transform:scale(1.08)}}
 /*@quest*/
 /* who is off the edge: a face, a number, an arrow */

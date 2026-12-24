@@ -61,12 +61,14 @@ export function siegeAI(s, dt) {
     if (late > 0 && c.n % 2 === 0) for (let i = 0; i <= late / 30; i++) spawn(s, { k: i % 3 === 2 ? 'brute' : 'runner', lane: (s.out + i) % s.lanes.length });
   }
   const near = dist(h, c); if (h.dead > 0 || near > (c.stage > 1 ? 15 : 12) || (G.hp > 0 && near > CAMP_R + 6)) return;
-  c.gun -= dt; if (c.gun > 0) return;
+  c.gun -= dt; if (c.gun > (c.held ? 1.7 : 0)) return; c.held = 0; // nothing left to hit until the next pattern has landed: then it comes sooner
   if (c.stage === 1) {
     c.gun = Math.max(1.7, 2.6 - s.d * .06); s.lob(c.x, c.y, h.x + lead(h, 'x'), h.y + lead(h, 'y'), 1.8, Math.max(1, 1.3 - s.d * .02)); return;
   }
   // Stage two: three patterns in turn. Each has one obvious answer.
-  c.gun = Math.max(2.4, 3.2 - s.d * .07); c.pat = ((c.pat ?? -1) + 1) % 3; const T = Math.max(1.15, 1.45 - s.d * .02);
+  c.gun = Math.max(2.4, 3.2 - s.d * .07); c.pat = ((c.pat ?? 0) + 1) % 3; const T = Math.max(1.15, 1.45 - s.d * .02);
+  // a line first, because it is the one that makes you move. Then a scatter, then the ring
+  const from = s.lobs.length; c.rounds = (c.rounds || 0) + 1;
   // a ring: stand still
   if (c.pat === 0) for (let i = 0; i < 5; i++) {
     const a = i * 1.2566 + s.t; s.lob(c.x, c.y, h.x + Math.cos(a) * 3.1, h.y + Math.sin(a) * 3.1, 1.6, T);
@@ -78,14 +80,19 @@ export function siegeAI(s, dt) {
   }
   // a scatter: keep moving
   if (c.pat === 2) for (let i = 0; i < 3; i++) s.lob(c.x, c.y, h.x + s.rng.r(-3.4, 3.4) * (i ? 1 : 0), h.y + s.rng.r(-3.4, 3.4) * (i ? 1 : 0), 1.8, T);
+  for (const l of s.lobs.slice(from)) l.pat = c.rounds;
 }
 const lead = (h, k) => h.mv > .3 ? (k === 'x' ? Math.cos(h.face) : Math.sin(h.face)) * 1.5 : 0;
 export function hitThing(s, t, d) {
-  const c = s.camp; if (t.hp <= 0 || (t === c && c.stage === 1)) return; t.hp -= d; t.fl = 1; if (t.hp > 0) return;
+  const c = s.camp; if (t.hp <= 0 || (t === c && c.stage === 1)) return; t.hp -= d; t.fl = 1;
+  if (t === c && s.t - c.at2 < 10) { // the drum gets two rounds in before it can burst
+    const n = c.played || 0, floor = c.max * (n > 1 ? 0 : n ? .12 : .4); if (n < 2 && t.hp <= floor) { t.hp = floor; c.held = 1; }
+  }
+  if (t.hp > 0) return;
   if (t.kind === 'tgate') { s.ev.push({ e: 'tgate', x: t.x, y: t.y }); s.drop(t.x, t.y, 8); for (const p of s.plots) if (p.type === 'ram') p.lv = 1; }
   if (t.kind === 'tent') {
     s.ev.push({ e: 'tent', x: t.x, y: t.y }); s.drop(t.x, t.y, 8); if (s.tents.some(q => q.hp > 0)) return;
-    c.stage = 2; c.gun = 2.4; c.sp = 1; s.ev.push({ e: 'stage2', x: c.x, y: c.y }); // the roof comes off and there is a very large drum under it
+    c.stage = 2; c.gun = .8; c.at2 = s.t; c.sp = 1; s.ev.push({ e: 'stage2', x: c.x, y: c.y }); // the roof comes off and there is a very large drum under it
     spawn(s, { k: 'brute', lane: s.out, s: 2.6 });
   }
   if (t === c) {
