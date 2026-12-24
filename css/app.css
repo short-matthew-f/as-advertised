@@ -198,9 +198,9 @@ input[type=range]{width:46%;accent-color:var(--teal);height:28px;touch-action:pa
 .trelics .spent{opacity:.42;filter:grayscale(1)}
 /* the towers fill the middle, so words go on the open ground below them */
 #ui:has(.hud.tw) .callout,#ui:has(.hud.tw) .big{top:auto;bottom:calc(var(--sb) + 84px)}
-#ui:has(.hud.tw) .toast{top:auto;bottom:calc(var(--sb) + 80px);width:max-content}
+#ui:has(.hud.tw) .toast{top:auto;bottom:calc(var(--sb) + 78px);width:max-content;max-width:88vw;padding:9px 13px;border-radius:16px;font-size:14px;line-height:1.28}
 #ui:has(.trelics button) .say{bottom:calc(var(--sb) + 76px)}
-#ui:has(.hud.tw):has(.say) .toast{bottom:calc(var(--sb) + 116px)}
+#ui:has(.hud.tw):has(.toast) .say{display:none}
 /* two stars side by side, struck through when they are gone */
 #ui:has(.hud.tw) .goal{width:calc(100vw - 16px);max-width:none}
 .tgoals{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}

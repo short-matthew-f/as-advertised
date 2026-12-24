@@ -158,7 +158,7 @@ export function build(o) {
   let n = L.start;
   for (let i = 0; i < cnt; i++) {
     const last = i === cnt - 1, size = Math.min(8, 4 + (tier < 1 ? i : Math.floor(tier / 3) + Math.min(2, i)));
-    const T = (last && tier >= DUELS) || o.twist === 'duel' ? makeDuel(r, n, o.twist === 'duel' ? 6 + i : Math.min(8, size + 1), tier, o) : makeTower(r, n, size, tier + i * .4 | 0, { ...o, tier });
+    const T = (last && tier >= DUELS) || o.twist === 'duel' ? makeDuel(r, n, o.twist === 'duel' ? (i ? 6 + i : r.i(5, 6)) : Math.min(8, size + 1), tier, o) : makeTower(r, n, size, tier + i * .4 | 0, { ...o, tier });
     if (!T) return null;
     L.towers.push(T);
     // The next one is priced for a good finish of this one, not only for the very best.
@@ -253,8 +253,9 @@ function restock(L, un, seed) {
 }
 /* Two towers made to the same recipe can still be far apart, and the first one a place shows is the one everybody meets. So
    those were chosen: these numbers pick, per tier, one that competent play gets through about as often as it should there
-   (tools/sim_tower.mjs places). Every new try brings another tower of the same kind. */
-const CHOSEN = { 2: 15, 7: 276, 9: 73, 10: 13, 11: 306, 13: 82 };
+   (devtools/tower_choose.mjs finds them). Every new try brings another tower of the same kind.
+   They belong to the seeds in data/world.js and to the recipes above: change either, and choose again. */
+const CHOSEN = { 2: 15, 7: 276, 9: 73, 10: 13, 11: 306, 13: 108 };
 const EFFORT = 5e4; // states looked at per try: about 70 ms on a PC
 // Try a few and keep the one with the most to be good at: many different endings, not all on top of each other.
 export function makeLevel(o) {

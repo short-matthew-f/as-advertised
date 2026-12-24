@@ -105,7 +105,7 @@ export class TowerView extends View {
     // The very first tower keeps to one star at a time. After that both are on show from the start.
     this.cl.hidden = end || !this.L.tier;
     this.cl.innerHTML = `${g('star', 18)}<span>No falls, no hints</span>`;
-    this.cl.onclick = () => { sfx('tap'); toast('A star for getting there without a fall and without a hint. Undo is free and costs nothing.', 4600); };
+    this.cl.onclick = () => { sfx('tap'); toast('A star for no falls and no hints. Undo is free and costs nothing.', 4600); };
     this.shelf = el('div', 'trelics live');
     root.append(this.shelf);
   }
@@ -481,14 +481,15 @@ export class TowerView extends View {
     yield [.4, u => { H.sq = E.sq = 1 - .16 * u; }];
   }
   /* The last blow is yours to start. Nothing is decided here any more, the numbers are what they are, so it does not pretend to
-     be: one tap, whenever you are ready. It gets louder and closer while you wait, and goes by itself in the end. */
-  *dare() {
+     be: one tap, whenever you are ready. It gets louder and closer while you wait, and goes by itself in the end.
+     ready = no tap to wait for: you have just tapped him, or he is the bigger one and it is his blow. */
+  *dare(ready) {
     const H = this.H, E = this.E, x0 = H.x, e0 = E.x;
     this.struck = !!window.__bot;
     this.daring = this.time;
     this.unlesson();
-    if (!window.__bot) { this.h.hint('Tap to strike'); this.h.he.className = 'hint live low strike'; }
-    for (let t = 0, beat = 0; !this.struck && t < 9; t += .04) {
+    if (!window.__bot && !ready) { this.h.hint('Tap to strike'); this.h.he.className = 'hint live low strike'; }
+    for (let t = 0, beat = 0; !this.struck && t < (ready ? 1.1 : 9); t += .04) {
       yield [.04];
       const p = t / .62 % 1, pull = Math.min(1, t / 1.2);
       if (t / .62 >= beat) { beat++; sfx('boss_step', { vol: .25 + Math.min(.45, t * .12) }); this.shake.add(.05 + Math.min(.12, t * .02)); }
@@ -568,7 +569,7 @@ export class TowerView extends View {
       return;
     }
     yield* this.square();
-    yield* this.dare();
+    yield* this.dare(res.duel !== 'win');
     yield* this.clash(res.duel === 'win', res.margin, res.photo2);
     if (res.duel === 'win') { yield* this.beatHim(res); this.triumph(res); return; }
     yield* this.losesTo(res);
@@ -580,7 +581,7 @@ export class TowerView extends View {
   *last(res) {
     this.busy = null;
     yield* this.square();
-    yield* this.dare();
+    yield* this.dare(true);
     yield* this.clash(res.r === 'win', res.margin, res.photo2);
     if (res.r === 'win') { yield* this.beatHim(res); this.triumph(res); return; }
     yield* this.losesTo(res);
@@ -665,7 +666,7 @@ export class TowerView extends View {
       }
     } else {
       this.stuckShown = false;
-      if (aloud && lost && !this.starLost && !end) toast(`That order costs a star: from here ${full(rc)} is the most you can reach, and it takes ${full(L.goal)}. Undo is free.`, 5200);
+      if (aloud && lost && !this.starLost && !end) toast(`That costs a star: ${full(rc)} is the most you can reach from here. Undo is free.`, 5200);
     }
     this.starLost = lost;
   }
@@ -716,6 +717,7 @@ export class TowerView extends View {
   }
   onPick(q, offer) {
     const G = this.g;
+    root.querySelectorAll('.say').forEach(e => e.remove()); // what was said about the cards has no business in the next tower
     if (offer.back) {
       if (this.stood !== this.at) { this.num = G.st.n; this.raise(true); this.shownN = this.num; if (!G.over) callout('Back stairs', `${G.lives} left`, 'bad'); }
       else { this.place(false); this.st = G.st; this.num = G.st.n; }
