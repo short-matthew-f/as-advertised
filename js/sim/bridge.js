@@ -9,15 +9,19 @@ export { bridgeBot } from './bridge_bot.js';
 // mastery rungs; the rest is there from the start
 const LOCKED = new Set(['bounce', 'arc', 'locksmith', 'toy', 'twin', 'recruiter', 'pickgun', 'third']);
 // Difficulty. All of it is measured with tools/sim_bridge.mjs places; change one, run that again.
-const HARD0 = .97, HARD1 = .052; // how much harder each tier is
+const HARD0 = .97, HARD1 = .056; // how much harder each tier is
 const PACE0 = .4, PACE1 = 1.9; // and how much harder a run gets as it goes on
 const PLUS = .6; // size of the plus gates
 const JAR = 1.35; // how long a jar holds you in one place
-const CH = .06; // Rush earned per second of popping
+// Rush earned per second of popping. Early pops count for more, or the first Rush would come too late to learn from;
+// later tiers have more to pop, and two places have less than the rest.
+const CH = .075, CH_EARLY = 2.2, CH_BY = { popups: 1.1 }, CH_FIRST = 1.6;
+const EASE = .5, EASE_FOR = .42; // the opening is this much of a full one, and grows to full by this far into the run
+const MEET = .9; // a weaker island than the tier expects is met at this share of what it really has
 const BACK = .8; // how much of your extra strength comes back as a bigger flood. 1 would eat every upgrade
-const GOAL = 13.5; // the crew star, per tier
+const GOAL = 15; // the crew star, per tier
 // some rules leave you with more people than others. Star goals have to fit the level
-const GOAL_BY = { popups: 1.2, sale: 1.22, finale: 1.35, fine: .95, narrow: .92 };
+const GOAL_BY = { popups: 1.2, sale: 1.3, finale: 1.4, fine: .95, narrow: .92 };
 const NARROW = 3.15; // half width while the edges are gone. Everything on an outer lane can still be reached from here.
 
 export class BridgeSim {
@@ -70,15 +74,21 @@ export class BridgeSim {
   crewAt(p) {
     const a = 3 + this.d * .35; return a * ((33 + this.d * 10) / a) ** p;
   }
+  // What your island lends you is expected to grow with the tiers. If yours has not, you are met where you are:
+  // the number on the card is a promise that this can be won. Whatever you have beyond it is pure advantage.
+  get island() {
+    const t = this.o.tier; return Math.min(1 + .055 * t, this.power * MEET) + .055 * (this.d - t);
+  }
+  // How many people short of an ordinary start you are. The first gate makes that up, so nobody meets the first flood with two.
+  behind() { return this.wave > 1 ? 0 : Math.round(this.crewAt(0) - this.n); }
   // Plus gates follow the crew you have AND the crew you should have, so a bad minute can be mended and a good one does not run away.
   plus(f) { return Math.max(2, Math.round(PLUS * f * Math.sqrt(Math.max(2, this.n) * this.crewAt(this.progress)))); }
   // k seconds of firing, for somebody halfway between who you are and who you ought to be.
   // Only part of what your weapon and upgrades add comes back as a bigger flood (`back`): getting stronger has to feel stronger.
-  // The strength your island lends you is expected to grow with the tiers; whatever you have beyond that is pure advantage.
   load(k, solid = false, back = BACK) {
     const base = this.n * 4, gain = (solid ? this.solid * (1 + .28 * this.ally) : this.dps) / this.power / base, p = this.progress, should = 1 + (solid ? 2 : 9) * p;
-    const own = base * Math.max(.7, gain) ** back, want = this.crewAt(p) * 4 * should ** back, m = clamp(.25 + this.d * .025, .25, .5);
-    return (want * m + own * (1 - m)) * (1 + .055 * this.d) * k * (this.endless ? 1 + this.wave * .035 + Math.max(0, this.wave - 12) * .05 : 1);
+    const own = base * Math.max(.7, gain) ** back, want = this.crewAt(p) * 4 * Math.min(1, EASE + (1 - EASE) * p / EASE_FOR) * should ** back, m = clamp(.25 + this.d * .025, .25, .5);
+    return (want * m + own * (1 - m)) * this.island * k * (this.endless ? 1 + this.wave * .035 + Math.max(0, this.wave - 12) * .05 : 1);
   }
   room(type) {
     let c = ROOM[type]; for (const f of this.foes) if (f.type === type) c--; for (const q of this.q) if (q.type === type) c--; return Math.max(0, c);
@@ -150,6 +160,10 @@ export class BridgeSim {
     if (this.rushT > 0 || this.meter >= 1 || this.over) return;
     this.meter = Math.min(1, this.meter + k * (1 + (this.up.drum || 0))); if (this.meter >= 1) this.ev.push({ e: 'ready' });
   }
+  get perPop() {
+    const tier = this.o.tier, few = (CH_BY[this.twist] || 1) * (tier < 1 && !this.endless ? CH_FIRST : 1);
+    return CH / (HARD0 + tier * HARD1) * (1 + CH_EARLY * (1 - this.progress)) * few;
+  }
   startRush() {
     if (this.meter < 1 || this.rushT > 0 || this.over || this.offer) return false;
     this.meter = 0; this.rushes++; this.ev.push({ e: 'rush' });
@@ -190,7 +204,7 @@ export class BridgeSim {
       f.again = 1; f.down = 1.3; f.hp = f.max * .5; f.burn = 0; this.ev.push({ e: 'down', x: f.x, y: f.y }); return true;
     }
     f.dead = 1; this.pops++; this.ev.push({ e: 'pop', x: f.x, y: f.y, type: f.type, fire: how === 'fire' });
-    this.charge(CH * f.max / Math.max(1, this.load(1)));
+    this.charge(this.perPop * f.max / Math.max(1, this.load(1)));
     if (this.rng.chance(.07)) this.coins++;
     if (this.up.recruiter && ++this.recruits >= 30 / this.up.recruiter) {
       this.recruits = 0; this.gain(1); this.ev.push({ e: 'recruit', x: f.x, y: f.y });
@@ -260,7 +274,7 @@ export class BridgeSim {
   }
   hitBoard(b, d) {
     if (b.dead || b.drop > 0) return; b.hp -= d; b.fl = 1; if (b.hp > 0) return;
-    b.dead = 1; this.coins += 2; this.charge(.1); this.ev.push({ e: 'adclosed', b });
+    b.dead = 1; this.coins += 2; this.charge(.2); this.ev.push({ e: 'adclosed', b });
   }
 
   // ---------- firing ----------

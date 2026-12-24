@@ -9,7 +9,7 @@ export function bridgeBot(s, skill = 1) {
   if (s.offer) return s.take(skill >= 2 ? 0 : Math.floor(s._br.n() * s.offer.options.length)); // the starting weapon
   if (skill >= 1) rush(s, skill);
   // Reaction time: a new decision only every so often. Time, not frames, so it does not depend on the step.
-  if (s.t < (s._bt || 0)) return; s._bt = s.t + (skill >= 2 ? .05 : skill >= 1 ? .17 : .42);
+  if (s.t < (s._bt || 0)) return; s._bt = s.t + (skill >= 1 ? .17 : .42);
   s.tx = steer(s, skill);
 }
 
@@ -17,6 +17,12 @@ export function bridgeBot(s, skill = 1) {
 function rush(s, skill) {
   if (s.meter < 1 || s.rushT > 0) { s._rw = 0; return; }
   if (s.stairs) { if (s.stairs.t > -.6) s.startRush(); return; }
+  // Nobody leaves a glowing button alone for long: a few seconds, then on the next wave or row of pluses that comes into view.
+  if (s._rw > 4) {
+    let seen = 0; for (const f of s.foes) if (!f.cage && f.y < 30) seen++;
+    for (const g of s.gates) if (g.val > 1 && g.op !== '-' && g.y < 20) seen += 5;
+    if (s.boss || seen > 4) return s.startRush();
+  }
   // competent: soon after it is full, with something in front
   if (skill < 2) {
     s._rw = (s._rw || 0) + 1 / 60; const near = s.foes.filter(f => f.y < 16).length; if (s._rw > 2.5 && (near > 4 || s.boss)) s.startRush(); return;
@@ -39,10 +45,11 @@ function steer(s, skill) {
   const R = s.radius, lim = s.half - R * .55, sharp = skill >= 2, ok = skill >= 1, lead = s.twist === 'ice' && ok ? s.vx * (sharp ? .3 : .16) : 0, speed = s.twist === 'ice' ? 8 : 13;
   // the edge is shaking
   const toll = s.tolls.find(t => !t.used && t.y < 22), pick = toll && (toll.want ??= choose(s, toll, skill)), soon = s.edgeT > 7.7 ? 3.15 - R * .8 : 99;
-  // Will what is coming be dead before it gets here? If not, everything else can wait. Sharp players feel this early, others late.
+  // Will what is coming be dead before it gets here? If not, everything else can wait.
+  // Being sharp is choosing better, not choosing more often: a bot that thinks again twenty times a second dithers, and loses more.
   let hp = 0, eta = 9;
-  for (const f of s.foes) if (!f.cage && !(f.down > 0) && f.y < (sharp ? 24 : 14)) { hp += f.hp; eta = Math.min(eta, (f.y - R) / f.sp); }
-  const press = ok ? clamp(hp / Math.max(1, s.dps * (s.rushT > 0 ? 1.4 : .7)) - Math.max(0, eta) * (sharp ? .55 : .3), 0, 3) : 0;
+  for (const f of s.foes) if (!f.cage && !(f.down > 0) && f.y < 14) { hp += f.hp; eta = Math.min(eta, (f.y - R) / f.sp); }
+  const press = ok ? clamp(hp / Math.max(1, s.dps * (s.rushT > 0 ? 1.4 : .7)) - Math.max(0, eta) * .3, 0, 3) : 0;
   let best = 0, bs = -1e9;
   for (let x = -4.4; x <= 4.4; x += .4) {
     if (Math.abs(x) > lim + .2) continue; let v = -Math.abs(x - s.x) * .12;
