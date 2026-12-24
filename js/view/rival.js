@@ -69,8 +69,11 @@ export class RivalView extends View {
     const s = this.s, B = s.bossU, left = Math.max(0, s.need - s.taken), name = s.isCap ? CAPS[s.capI][0] : 'the big one';
     let mode = 'land', text = left === 1 ? '1 more square opens their flag' : `${left} more squares open their flag`, k = 0;
     if (s.keeper) text = left ? `Take ${left} more square${left > 1 ? 's' : ''}` : '';
+    if (s.isCap && left && B && !B.slp) {
+      const n = s.toShake(), him = s.capI === 1 ? 'her' : 'him'; text = s.firm() ? `Take ${n} more square${n > 1 ? 's' : ''} to shake ${him}` : `Now Charge ${him}`;
+    }
     if (!s.locked) { mode = 'flag'; text = 'Their flag is open. Bring it down'; k = s.flags[1].hp / s.flags[1].max; } else if (s.keeper && !left && B) {
-      mode = 'boss'; text = 'Now break ' + name; k = B.hp / B.max;
+      mode = 'boss'; text = !s.isCap ? 'Now break ' + name : s.capI === 1 ? 'Now finish her' : 'Now finish him'; k = B.hp / B.max;
     } else if (s.keeper && s.bossDown) text = `${s.isCap ? name : 'He'} is down. ` + text;
     if (s.over) { mode = 'flag'; k = s.over > 0 ? 0 : k; text = s.over > 0 ? 'It is all yours' : 'Your flag is down'; }
     const id = mode + text; if (id !== this.barS) { this.barS = id; this.barL.textContent = text; this.barE.className = 'rvbar live ' + mode; }
@@ -225,6 +228,15 @@ export class RivalView extends View {
       case 'tactic': if (window.__bot) callout(TACTICS[e.id].name, '', 'prize'); sfx('evolve', { vol: .6 }); break;
       case 'land': b.burst(x, .4, z, C.gold, 24, { v: 6, up: 8 }); this.rings.add(x, z, 3, C.gold, .6); sfx('splash'); break;
       case 'decoy': this.rings.add(x, z, 1.6, C.gold, .4); sfx('popup', { vol: .5 }); break;
+      case 'firm': // he cannot be hurt further until more of his land is gone
+        if (this.time < (this.firmT || 0)) break;
+        this.firmT = this.time + 1.1; L.pop('Firm', x, 2, z + .8, COL.white, 1, { life: .9 }); sfx('hit_wood', { vol: .5, rate: .7 });
+        if (once('rvfirm')) toast('Captains stand firm on their land. Take squares to shake them.', 4200);
+        break;
+      case 'shaken':
+        callout('Shaken!', e.n > 2 ? 'No land left to stand on' : 'Now a Charge will hurt', 'prize');
+        sfx('stagger'); this.shake.add(.35); this.rings.add(x, z, 3.2, C.gold, .6); b.burst(x, .6, z, 0xfff1d6, 16, { v: 6, up: 5 });
+        break;
       case 'prop': sfx('hit_wood', { vol: .4, gap: .1 }); break;
       case 'propdown': sfx('snap', { vol: .7 }); b.burst(x, .8, z, C.cream, 18, { v: 5 }); break;
       case 'meet': if (FIRST[e.kind] && once('rv_' + e.kind)) this.note(...FIRST[e.kind]); break;

@@ -251,7 +251,7 @@ export const CAPT = [
       if (B.stun > 0) return;
       c.next -= dt; c.guard -= dt;
       if (c.guard <= 0 && !G) { c.guard = 27 - st * 2; this.five(s, B); }
-      if (c.next <= 0) { c.next = 7.5 - st; c.left = st > 1 ? 3 : 1; c.gap = 0; if (st > 2) this.pan(s); }
+      if (c.next <= 0) { c.next = 7.5 - st; c.left = st > 1 ? 3 : 1; c.gap = 0; if (st > 2 && (c.pans = (c.pans || 0) + 1) % 3 === 1 && c.pans < 6) this.pan(s); }
       if (c.left > 0) {
         c.gap -= dt;
         if (c.gap <= 0) {
@@ -273,7 +273,7 @@ export const CAPT = [
     // stage three: one star for a square of yours, and it is his again
     pan(s) {
       const A = s.f.theirs.filter(q => !q.side && !q.done && s.units.filter(u => !u.side && s.f.at(u.x, u.y) === q).length < 3);
-      if (!A.length || s.taken <= s.need - 1) return;
+      if (!A.length || s.taken < 2) return;
       const q = s.r.pick(A);
       s.flip(q, 1);
       s.ev.push({ e: 'panned', x: q.x * CELL, y: q.y * CELL });

@@ -47,7 +47,11 @@ export function rivalBot(s, skill = 1) {
     return;
   }
   // the rules of the place may have something better to do
-  const extra = skill > 1 || s.r.n() < .7 ? s.rule.bot?.(s, skill, go) || s.cap?.bot?.(s, skill, go) : 0;
+  // a sharp player answers every trick, a competent one misses some of them
+  const trick = s.cs?.cast > 0 || s.cs?.phase === 2;
+  if (trick && !B.trick) B.miss = skill < 2 && s.r.n() < .4;
+  B.trick = trick;
+  const extra = trick && B.miss ? 0 : s.rule.bot?.(s, skill, go) || s.cap?.bot?.(s, skill, go);
   // 2. holding: wait for a full gather, then point at the thickest crowd and let go
   if (h.held) {
     B.hold += dt; const L = s.chargeLen + 1; let best = null, bv = 0; const N = skill > 1 ? 16 : 8;
@@ -56,7 +60,7 @@ export function rivalBot(s, skill = 1) {
       for (const u of foes) {
         const x = u.x - h.x, y = u.y - h.y, f = x * c + y * d, w = Math.abs(x * -d + y * c);
         if (f < -.5 || f > L || w > 1.7) continue;
-        v += u.boss ? (skill > 1 && (u.open || u.cast) ? 9 : 3) : u.slp ? .8 : 1 + (u.sh ? .7 : 0) + (u.fuse ? 1 : 0);
+        v += u.boss ? (skill > 1 && (u.open || u.cast) ? 9 : s.firm() ? .5 : 3) : u.slp ? .8 : 1 + (u.sh ? .7 : 0) + (u.fuse ? 1 : 0);
         if (skill > 1 && !u.boss && !s.f.at(u.x + c * 4.5, u.y + d * 4.5)) v += .6;
       }
       for (const p of s.props) if (p.foe) {
@@ -72,8 +76,8 @@ export function rivalBot(s, skill = 1) {
     if (best && bv >= 1.5) { h.mx = best[0] * .25; h.my = best[1] * .25; return; }
     if (B.hold > 3.4) { h.held = false; B.hold = 0; B.wait = 1; return; }
   } else B.wait -= dt;
-  const near = foes.filter(u => hyp(u.x - h.x, u.y - h.y) < 8.5), mates = crew.filter(u => hyp(u.x - h.x, u.y - h.y) < 8).length;
-  if (!h.held && B.wait <= 0 && mates > 2 && (near.length >= (skill > 1 ? 2 : 1) || near.some(u => u.boss)) && s.t > .8) { h.held = true; B.hold = 0; }
+  const near = foes.filter(u => hyp(u.x - h.x, u.y - h.y) < 8.5 && !(u.id === s.bossId && s.firm())), mates = crew.filter(u => hyp(u.x - h.x, u.y - h.y) < 8).length;
+  if (!h.held && B.wait <= 0 && mates > 2 && (near.length >= (skill > 1 ? 2 : 1) || near.some(u => u.boss && !s.firm())) && s.t > .8) { h.held = true; B.hold = 0; }
   if (extra) return;
   // 3. somebody is at your own flag
   const f0 = s.flags[0], thief = foes.find(u => hyp(u.x - f0.x, u.y - f0.y) < 4);

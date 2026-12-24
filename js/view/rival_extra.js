@@ -61,7 +61,7 @@ export class Extras {
       case 'sale': return s.st.earned ? `Earned here: ${s.st.earned} coins` : '';
       case 'afk': return s.gone > 0 ? `Owner back in ${clock(s.gone)}` : '';
       case 'terms':
-        { let a = 0, b = 0; for (const q of s.squares) if (q.side) b++; else a++; return `Help for the leader in ${clock(s.termT)}: ${a} to ${b}`; }
+        { const [a, b] = s.rule.tally(s); return `Help for the leader in ${clock(s.termT)}: ${a} to ${b}`; }
       case 'one': return B && s.taken < s.need ? 'He shrinks with every square' : '';
       case 'snooze': return B?.slp ? (c.noise > .66 ? 'He is stirring' : 'Shh') : B && c.mad > 0 ? 'He is awake. Keep away from him' : '';
       case 'coupon': return c.cast > 0 ? 'She is cashing in. Charge her!' : '';
@@ -77,10 +77,6 @@ export class Extras {
     const v = this.v, L = v.labels, b = v.bits, s = this.s, x = e.x, z = -e.y;
     switch (e.e) {
       case 'rouse': sfx('husk_groan', { vol: .6, gap: .3, rate: 1.2 }); L.pop('?', x, 2.4, z, COL.white, 1.3); break;
-      case 'noticed':
-        callout('They noticed', e.n + ' of them, all at once', 'bad');
-        sfx('husk_groan');
-        v.shake.add(.5); break;
       case 'noticed':
         callout('They noticed', e.n + ' of them, all at once', 'bad');
         v.shake.add(.5); break;
@@ -110,7 +106,7 @@ export class Extras {
         return true;
       case 'terms':
         if (e.side === 2) { callout('A draw', 'Nobody gets help'); break; }
-        callout(e.side ? 'They hold more land' : 'You hold more land', `${e.n} more for ${e.side ? 'them' : 'you'}`, e.side ? 'bad' : 'prize');
+        callout(e.side ? 'They hold more of it' : 'You hold more of it', `${e.n} more for ${e.side ? 'them' : 'you'}`, e.side ? 'bad' : 'prize');
         sfx(e.side ? 'gate_bad' : 'gate_good');
         v.rings.add(x, z, 4, e.side ? 0xb0508a : C.gold, .7);
         break;

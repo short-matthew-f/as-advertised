@@ -19,16 +19,24 @@ export const TWIST = {
     setup(s) { for (const u of s.units) if (u.side) { u.slp = 2; u.push = 0; } s.asleep = s.units.filter(u => u.slp).length; },
     step(s) {
       if (s.n % 6 || !s.asleep) return;
-      for (const q of s.f.theirs) if (q.p0 > 0) this.rouse(s, q.i);
-      if (!s.opened || !s.asleep) return;
-      s.ev.push({ e: 'noticed', n: s.asleep }); // the flag is open, and at last somebody looks up
-      for (const q of s.f.theirs) this.rouse(s, q.i);
-      for (const e of s.units) if (e.side) e.push = 1;
+      if (s.opened && s.asleep > 4) { // the flag is open, and at last the rest look up
+        s.ev.push({ e: 'noticed', n: s.asleep });
+        for (const e of s.units) if (e.side) e.push = 1;
+        this.look(s, () => true); return;
+      }
+      // whoever gets bumped looks up. His neighbour does not, and round the flag nobody does: they think they are safe there
+      const h = s.h, us = s.units.filter(u => !u.side && !u.dead);
+      this.look(s, e => e.post !== s.f.f1.i && ((h.dead <= 0 && hyp(e.x - h.x, e.y - h.y) < 1.1) || us.some(u => hyp(e.x - u.x, e.y - u.y) < .75)));
     },
-    rouse(s, i) {
-      let n = 0;
-      for (const e of s.units) if (e.slp && !e.dead && e.post === i) { e.slp = 0; e.stun = s.r.r(.1, .7); e.push = s.r.chance(.5) ? 1 : 0; n++; }
-      if (n) { s.asleep = s.units.filter(e => e.slp && !e.dead).length; const [x, y] = middle(s.f.sq[i]); s.ev.push({ e: 'rouse', n, x, y }); }
+    rouse(s, u) { this.look(s, e => hyp(e.x - u.x, e.y - u.y) < 1.2); },
+    flip(s, q, side) { if (!side) this.look(s, e => s.f.at(e.x, e.y) === q); },
+    look(s, who) {
+      let n = 0, first = null;
+      for (const e of s.units) {
+        if (!e.slp || e.dead || !who(e)) continue;
+        e.slp = 0; e.stun = s.r.r(.1, .7); e.push = s.r.chance(.5) ? 1 : 0; n++; first ??= e;
+      }
+      if (n) { s.asleep = s.units.filter(e => e.slp && !e.dead).length; s.ev.push({ e: 'rouse', n, x: first.x, y: first.y }); }
     },
   },
   // Every square pays when you take it, and they want it back just as badly
@@ -146,9 +154,9 @@ export const TWIST = {
   // Every half minute whoever holds more land gets help
   terms: {
     setup(s) { s.termT = 30; }, nowaves: 1,
-    lead(s) { let a = 0, b = 0; for (const q of s.squares) if (q.side) b++; else a++; return Math.sign(a - b); },
+    tally(s) { let b = 0; for (const q of s.f.theirs) if (q.side) b++; return [s.f.theirs.length - b, b]; }, // counted on their island only, or yours would settle it
     step(s, dt) {
-      s.termT -= dt; if (s.termT > 0) return; s.termT = 30; const w = this.lead(s), n = 3 + Math.floor(s.d / 3);
+      s.termT -= dt; if (s.termT > 0) return; s.termT = 30; const [a, b] = this.tally(s), w = a - b, n = 3 + Math.floor(s.d / 3);
       if (w > 0) {
         const [x, y] = middle(s.f.f0);
         for (let i = 0; i < n; i++) s.crew(x + s.r.r(-1.3, 1.3), y + s.r.r(-1.3, 1.3), 2);

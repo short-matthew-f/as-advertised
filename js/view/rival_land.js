@@ -73,13 +73,14 @@ export class Land {
       }
       if (q.done) fill.put(x, y + .112, z + 1.45, 0, .4, 0xfff1d6);
       const fresh = q.b || q.p;
+      const lit = !back && Math.abs(x - cam.x) < 3.6 * cam.k + 2 && Math.abs(z - cam.z) < 7.5 * cam.k + 2; // a shadow nobody can see still costs a draw call
       if (q.b) {
         const m = I.build(q.i, q.b.t, Math.min(5, q.b.l), x, y, z, back ? .95 : 1, 0, { ry: q.b.t === 'cannon' ? q.aim : 0 });
         m.rotation.z = roll;
-        m.castShadow = !back;
+        m.castShadow = lit;
         if (!back && (q.b.t === 'tent' || q.b.t === 'cannon' || q.b.t === 'forge')) flag.put(x - 1.5, y + .05, z - 1.35, Math.sin(time * 3 + q.i) * .16, 1, side ? 0x9c3a72 : 0xffb92e, 0, 1, 0, roll);
       }
-      else if (q.p) I.build(q.i, '@' + q.p, 1, x, y, z, .9);
+      else if (q.p) I.build(q.i, '@' + q.p, 1, x, y, z, .9).castShadow = lit;
       if (!fresh) {
         const h = (cellSeed(q) * 2654435761 >>> 0) % 7;
         if (h < 4 && q !== F.f1 && q !== F.f0 && !f) {
