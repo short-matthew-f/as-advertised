@@ -14,7 +14,7 @@ export const DT = 1 / 60, BELLS = 3, STAGES = 3;
 // b.d is how often a competent player gets it wrong before getting it right, measured by devtools/vault_rate.mjs.
 const ORDER = ['gas', 'bombs', 'key', 'slide']; // the order they turn up on the map
 const things = L => [L.fill.some(f => f[0] === 'P') && 'gas', L.bombs && 'bombs', L.key && 'key', L.slide && 'slide'].filter(Boolean);
-export const POOL = BOARDS.map((L, i) => ({ L, i, d: L.d ?? .5, things: things(L) })), USE = POOL.filter(b => !b.L.skip && b.i !== 6); // 6 is for the very first vault only: the first idea wins there
+export const POOL = BOARDS.map((L, i) => ({ L, i, d: L.d ?? .5, things: things(L) })), USE = POOL.filter(b => !b.L.skip && b.i !== 6 && b.d < 3); // 6 is for the very first vault only: the first idea wins there
 const near = (list, d, r, used) => { // the closest in difficulty that has not been used, with a little variety when there is plenty to choose from
   const free = list.filter(b => !used.has(b.i)).sort((a, b) => Math.abs(a.d - d) - Math.abs(b.d - d)), b = free[r.i(0, free.length > 12 ? 2 : 0)] || r.pick(list);
   used.add(b.i); return b;
@@ -34,7 +34,7 @@ const FIRST = [17, 4, 6];
 // ask: how many times the gold of a fair mix of cards the third star wants. Tuned with tools/sim_vault.mjs so that a sharp player gets it about every other time.
 // Every pair is a choice: see worth(). 51, 76, 77 and 80 have a second pocket that is a risk of its own: leave, or stay.
 const SETS = {
-  gas: { ask: 2.95, boards: [[49, 48], [47, 7], [51, 43]] },
+  gas: { ask: 2.95, boards: [[47, 48], [49, 7], [51, 43]] },
   bombs: { ask: 2.85, boards: [[53, 57], [55, 56], [80, 82]] },
   key: { ask: 2.8, boards: [[64, 74], [77, 29], [71, 86]] },
   slide: { ask: 2.8, boards: [[76, 67], [74, 68], [70, 73]] }, // the last vault has all of it
@@ -48,30 +48,35 @@ export function plan(o) {
   const met = ORDER.filter((_, i) => (o.region ?? 0) > i + 1);
   const list = USE.filter(b => !b.L.stay && b.things.every(q => met.includes(q)));
   // the plain ones choose first: the road everybody can take has to fit. Then a meaner one beside each.
-  for (let k = 0; k < STAGES; k++) out.push({ plain: near(list, wish(tier, k, false), r, used), marked: null });
+  const solid = list.filter(b => worth(b, 1, POT[1]) >= 15); // not the ones where a fair player loses more than there is to win
+  for (let k = 0; k < STAGES; k++) out.push({ plain: near(solid, wish(tier, k, false), r, used), marked: null });
   const g = r.i(0, STAGES - 1), deep = USE.filter(b => b.L.stay); out[g].plain = near(deep, 0, r, used); // one with a second pocket in every visit
   for (const [k, q] of out.entries()) {
     const free = b => !used.has(b.i), meaner = list.filter(b => b.d > q.plain.d + .2), even = meaner.filter(b => fair(q.plain, b, k));
-    q.marked = near(even.some(free) ? even : meaner.some(free) ? meaner : list, wish(tier, k, true), r, used);
+    if (even.some(free)) { q.marked = near(even, wish(tier, k, true), r, used); continue; }
+    const off = b => Math.abs(worth(b, 2, POT[k]) / Math.max(8, worth(q.plain, 1, POT[k])) - 1.2); // nothing fits: the closest there is
+    q.marked = list.filter(b => free(b) && b !== q.plain).sort((a, b) => off(a) - off(b))[0]; used.add(q.marked.i);
   }
   return out;
 }
 
+const NUM = ['no', 'One', 'Two', 'Three', 'Four', 'Five', 'Six'];
 // What is meaner about one board than about the one beside it, in the words of somebody standing in front of both. The worst two.
 export function meaner(L, than) {
   const [q, p] = [L, than].map(B => {
     const over = (x, y, list) => list.some(f => f[1] < x + 1 && f[3] > x - 1 && f[2] < y), lava = B.fill.filter(f => f[0] === 'L');
     return {
       bombs: (B.bombs || []).length, above: (B.bombs || []).filter(b => over(b[0], b[1], B.fill.filter(f => f[0] === 'G'))).length, husks: (B.husks || []).length,
-      gas: B.fill.some(f => f[0] === 'P') ? 1 : 0, lock: B.key ? 1 : 0, slide: Object.keys(B.slide || {}).length, pins: B.pins.length,
+      gas: B.fill.some(f => f[0] === 'P') ? 1 : 0, trap: B.trap || 0, wet: B.fill.some(f => f[0] === 'W') ? 0 : 1, long: String(B.sol).length,
+      top: lava.some(f => B.fill.some(g => g[0] === 'G' && g[1] < f[3] - 1 && g[3] > f[1] + 1 && g[2] < f[2])) ? 1 : 0, lock: B.key ? 1 : 0, slide: Object.keys(B.slide || {}).length, pins: B.pins.length,
       head: lava.some(f => f[1] < B.hero[0] && f[3] > B.hero[0]) ? 1 : 0, lava: lava.reduce((a, f) => a + (f[3] - f[1]) * (f[4] - f[2]), 0),
     };
   });
   const more = (k, one, again) => q[k] > p[k] && (p[k] ? again : one), n = q.pins - p.pins;
   return [
     more('above', 'a bomb over the gold', 'one more bomb') || more('bombs', 'a bomb', 'one more bomb'), more('husks', q.husks > 1 ? 'two husks' : 'a husk', 'one more husk'),
-    more('gas', 'gas'), more('lock', 'a padlock'), more('slide', 'a sliding pin', 'one more sliding pin'), more('head', 'lava over your head'),
-    n > 0 && (n > 1 ? 'more pins' : 'one pin more'), q.lava > p.lava * 1.25 && 'more lava', 'a nastier order',
+    more('trap', `${(NUM[q.trap] || '').toLowerCase()} deadly pin${q.trap > 1 ? 's' : ''}`, `${(NUM[q.trap] || '').toLowerCase()} deadly pins`), more('gas', 'gas'), more('lock', 'a padlock'), more('slide', 'a sliding pin', 'one more sliding pin'), more('head', 'lava over your head'), more('top', 'lava over the gold'),
+    n > 0 && (n > 1 ? 'more pins' : 'one pin more'), q.lava > p.lava * 1.25 && 'more lava', more('wet', 'no water'), more('long', '', 'a longer way'), 'a nastier order',
   ].filter(Boolean).slice(0, 2).filter((w, i, all) => w !== 'a nastier order' || all.length < 2);
 }
 
@@ -103,8 +108,9 @@ export class HeistSim {
     this.offerBoards(s.plain, s.marked);
   }
   offerBoards(plain, marked, again) {
-    const gold = b => (b.v ||= new VaultSim(b.L)).gold;
-    const card = (b, x) => ({ id: x ? 'marked' : 'plain', name: x ? 'The marked one' : 'The plain one', text: x ? `${gold(b)} gold, counted twice. Meaner: ${meaner(b.L, plain.L).join(', ')}` : `${gold(b)} gold. The kinder one`, tag: x ? 'x2 gold' : '', b, x });
+    // only gold that can really be had, and of that the part that is a risk of its own by itself
+    const gold = b => b.L.door ? `${b.L.door} gold, and ${b.L.get - b.L.door} more if you dare` : `${b.L.get || new VaultSim(b.L).gold} gold`;
+    const card = (b, x) => ({ id: x ? 'marked' : 'plain', name: x ? 'The marked one' : 'The plain one', text: x ? `${gold(b)}, counted twice. Meaner: ${meaner(b.L, plain.L).join(', ')}` : gold(b) + (b.L.trap ? `. ${NUM[b.L.trap]} deadly pin${b.L.trap > 1 ? 's' : ''}` : '. The kinder one'), tag: x ? 'x2 gold' : '', b, x });
     const left = this.hung - this.bells, bells = left > 1 ? `${left} bells left` : 'One bell left, then you are caught';
     this.offer = {
       title: again ? 'Again, or swap?' : ['Which one first?', 'Which one next?', 'Last one. Which?'][this.stage],

@@ -255,6 +255,7 @@ input[type=range]{width:46%;accent-color:var(--teal);height:28px;touch-action:pa
 /* pop-ups go into the gap between the board and the pot (--vgap, set by the view): the bells and the x2 signs stay free */
 #ui:has(.hud.vt) .toast{top:var(--vgap,62%);width:max-content;max-width:90vw;font-size:15px;padding:9px 14px}
 #ui:has(.hud.vt) .callout{top:var(--vgap,62%)}
+#ui:has(.hud.vt) .big{top:var(--vgap,62%);font-size:34px}
 #ui:has(.hud.vt):has(.toast) .callout{top:calc(var(--vgap,62%) + 52px)}
 #ui:has(.hud.vt):has(.toast) .hint.vlt{visibility:hidden}
 /* two boards side by side, big enough to read the puzzle before choosing it */

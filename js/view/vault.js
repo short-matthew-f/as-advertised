@@ -26,7 +26,7 @@ const TEACH = {
   slide: 'Violet pins slide. Tap to send one across, tap again to bring it back.',
 };
 // A white lamp in the shaft, whatever the sky is doing outside: gold has to look like gold, and nothing like lava.
-const tint = (c, k) => k > 0 ? new T.Color(c).lerp(new T.Color(0xff5a14), k * .8).getHex() : c;
+const tint = (c, k) => k > 0 ? new T.Color(c).lerp(new T.Color(0xff2a08), k * .9).getHex() : c;
 const white = (c, k) => new T.Color(c).lerp(new T.Color(0xfff6e6), k).getHex();
 
 export class VaultView extends View {
@@ -40,7 +40,10 @@ export class VaultView extends View {
     const s = this.s = new HeistSim(one ? { ...o, boards: one.split(',').map(i => POOL[+i]) } : o);
     this.acc = 0; this.fly = []; this.lost = []; this.gone = 0; this.held = null; this.shown = 0; this.bump = 0; this.tilt = 0; this.ring = [0, 0, 0]; this.oy = 0; this.depth = 0; this.px = 10; this.py = POTY; this.pinShake = {};
     this.build(); this.gui();
-    if (s.easy) this.brief(o.name || 'The Vault', `Stars: open three boards, no disasters, ${s.par} gold home`); // elsewhere the first pair of cards says it, and nothing lands on the board
+if (s.easy) { // elsewhere the first pair of cards says what the stars are for
+      this.brief(o.name || 'The Vault', 'Three boards, one pot');
+      if (!this.demo) setTimeout(() => !this.dead && !this.paused && !s.falls && s.stage < 1 && toast(`Three stars: open all three, no disasters, ${s.par} gold home.`, 3200), 2300);
+    }
     if (Math.random() < .3) setTimeout(() => !this.dead && !this.paused && voice('ann_27'), 2600);
   }
 
@@ -93,7 +96,7 @@ export class VaultView extends View {
     input.mode = 'tap'; this.ask(s); if (this.choosing) { this.dress(); this.leave(); }
     if (live && !window.__bot) s.phase === 'drop' ? this.dv?.control(input) : this.control();
     // the door is open and nothing can go wrong: no need to watch every coin roll
-    const quick = s.phase === 'board' && s.b.open && !s.choice; this.acc += k * (quick ? 2 : 1); let n = 0; const most = quick ? 8 : 4;
+    const quick = s.phase === 'board' && s.b.open && !s.choice && !s.job; this.acc += k * (quick ? 2 : 1); let n = 0; const most = s.job ? 2 : quick ? 8 : 4; // looking ahead costs time, a slow phone must not fall behind over it
     while (this.acc >= DT && n++ < most) { this.acc -= DT; if (window.__bot) vaultBot(s, window.__bot); s.update(); }
     if (n >= most) this.acc = 0;
     if (s.ev.length) { const ev = s.ev.slice(); s.ev.length = 0; for (const e of ev) this.event(e); }
@@ -181,7 +184,7 @@ export class VaultView extends View {
   }
   on_bell(e) { this.ring[e.n - 1] = 1.6; setTimeout(() => !this.dead && sfx('toll', { rate: .8 + e.n * .1 }), 350); drive(e.n / this.s.hung); }
   on_caught() { callout('Caught', 'that was the last bell', 'bad'); this.ring = [2.4, 2.4, 2.4]; for (const t of [500, 800, 1100]) setTimeout(() => !this.dead && sfx('toll', { rate: 1.1 }), t); sfx('door_bang'); this.hurtFx = 1; drive(1); }
-  on_drop(e) { this.h.set('b', 'Drop', 1); this.h.bar(null); this.againBtn.remove(); this.tipBtn?.remove(); this.shown = e.gold; this.leave(); this.dv = new DropView(this, this.s.d); this.oy = -LIFT; this.ride = RIDE * 1.4; sfx('door_creak', { vol: .5 }); theme('drop'); }
+  on_drop(e) { this.h.box.classList.remove('vt'); this.h.set('b', 'Drop', 1); this.h.bar(null); this.againBtn.remove(); this.tipBtn?.remove(); this.shown = e.gold; this.leave(); this.dv = new DropView(this, this.s.d); this.oy = -LIFT; this.ride = RIDE * 1.4; sfx('door_creak', { vol: .5 }); theme('drop'); }
 
   // ---------- drawing ----------
   draw(dt, k) {
@@ -228,8 +231,8 @@ export class VaultView extends View {
     }
     const q = s.hero, won = this.s.phase === 'won' && cur;
     const hot = b => Math.min(1, (b.warm || 0) / COOK), shiver = b => Math.sin(t * 50) * .09 * hot(b); // lava overhead: you see it coming
-    if (!q.dead) this.hero.put(q.x + shiver(q), q.y + y + (won ? Math.abs(Math.sin(t * 7)) * .9 : s.open && cur ? Math.abs(Math.sin(t * 5)) * .35 : 0), .95, won ? t * 5 : 0, 1.55, tint(0xffc23d, hot(q)), hot(q) * .12, 1 + Math.sin(t * 2.4) * .02);
-    for (const k of s.husks) if (!k.dead) this.hk.hop(k.x + shiver(k), .95, k.dir ? k.dir * 1.57 : 0, 1.5, tint(0x8a3463, hot(k)), k.ph || t * .4, !!k.dir, hot(k) * .15, k.y + y);
+    if (!q.dead) this.hero.put(q.x + shiver(q), q.y + y + (won ? Math.abs(Math.sin(t * 7)) * .9 : s.open && cur ? Math.abs(Math.sin(t * 5)) * .35 : 0), .95, won ? t * 5 : 0, 1.55, tint(0xffc23d, hot(q)), 0, 1 + Math.sin(t * 2.4) * .02);
+    for (const k of s.husks) if (!k.dead) this.hk.hop(k.x + shiver(k), .95, k.dir ? k.dir * 1.57 : 0, 1.5, tint(0x8a3463, hot(k)), k.ph || t * .4, !!k.dir, 0, k.y + y);
     for (const b of s.things) {
       b.roll = (b.roll || 0) - (b.x - (b.lx ?? b.x)) / b.r; b.lx = b.x;
       if (b.k === 'bomb') this.bomb.put(b.x, b.y + y, .15, 0, 1 + Math.max(0, Math.sin(t * 5)) * .02, 0xffffff, 0, 1, 0, b.roll);
@@ -267,6 +270,7 @@ export class VaultView extends View {
     this.h.bar(q.gold / Math.max(1, b.need), b.over < 0 ? 'Gone' : full && hk ? 'Enough gold. Now deal with the husk' : !full ? `Gold ${q.gold} of ${b.need}` : s.choice ? `${q.gold} gold, door open. Up to ${s.sight.gain} more` : `${q.gold} gold. That is enough`);
     if (s.marked) { L.text('×2', bd.x0 + .4, bd.y1 + 1.9 + y, 1, 2.3, 0xffd23d); L.text('×2', bd.x1 - .4, bd.y1 + 1.9 + y, 1, 2.3, 0xffd23d); }
     if (!q.dead && s.phase === 'board' && q.gold > 0) L.text(q.gold, q.x, q.y + 2.7 + y, 1, 1.1, full ? COL.prize : COL.coin);
+    if (q.warm > .15 && !b.over) L.text('!', q.x + 1.5, q.y + 3.1 + y + Math.sin(t * 14) * .2, 2, 1.9, 0xff5a3c);
     if (full && hk) for (const k of b.husks) if (!k.dead) L.text('!', k.x, k.y + 3.1 + y + Math.sin(t * 6) * .2, 1, 1.6, COL.bad);
     // who is who, the first time: a name and a few words, until the first pin goes
     const who = (key, f, name, line) => { // one after the other, they often stand side by side
