@@ -93,7 +93,7 @@ if (mode === 'picks' || mode === 'guns') {
   // Every booth offers the same thing after the first is taken, so only the forced upgrade differs.
   if (mode === 'picks') {
     line('nothing', s => { for (const t of s.tolls) if (t.y < 1) t.used ||= 'x'; });
-    for (const u in UPS)
+    for (const u in UPS) if (!process.env.ONLY || process.env.ONLY.split(',').includes(u))
       line(u, s => { if (!s.forced && s.tolls.length) { s.forced = 1; s.giveUp(u); } for (const t of s.tolls) if (t.y < 1) t.used ||= 'x'; });
   }
   else for (const w in WEAPONS) if (!process.env.ONLY || process.env.ONLY.split(',').includes(w)) for (const evo of [0, 1]) line(evo ? EVO[w].name : WEAPONS[w].name, s => { if (s.t < 18) return; for (const j of s.jars) if (j.prize.t === 'weapon') j.prize = { t: 'level' }; for (const t of s.tolls) if (t.y < 1) t.used ||= 'x'; if (s.w.id !== w || !!s.up[WEAPONS[w].evo] !== !!evo) { s.up = evo ? { [WEAPONS[w].evo]: 1 } : {}; s.w = { id: w, lv: s.w.lv }; s.arm(); } });

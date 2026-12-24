@@ -8,7 +8,7 @@ const small = n => Math.max(1, Math.round(n / 22)); // the little +1s in a row
 export const BEATS = {
   // ---------- breath ----------
   gates(s, c) {
-    const big = s.plus(c.r.r(.42, .62)), little = Math.max(1, Math.round(big * .35)), red = c.d >= 2 && !s.o.demo && s.twist !== 'fine' && c.r.chance(.35);
+    const big = Math.max(s.plus(c.r.r(.42, .62)), s.beat < 1 ? s.behind() : 0), little = Math.max(1, Math.round(big * .35)), red = c.d >= 2 && !s.o.demo && s.twist !== 'fine' && c.r.chance(.35);
     const pair = s.pairId = (s.pairId || 0) + 1; // the pair may trade numbers on "Subject to change"
     s.gate(c.side * 2.5, 4.8, '+', big, 0, { pair });
     if (red) s.gate(-c.side * 2.5, 4.8, '-', Math.max(1, Math.round(little * .8)), 0, { pair }); else s.gate(-c.side * 2.5, 4.8, '+', little, 0, { pair });
