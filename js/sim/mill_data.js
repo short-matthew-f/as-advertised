@@ -2,7 +2,7 @@
 export const DT = 1 / 60;      // the rules move in steps of this size, whatever the screen does
 export const TPS = 24;         // clock ticks a second at normal tempo: 120 beats a minute, 12 ticks to a beat
 export const BEAT = 12;
-export const FULL_TEMPO = 1.3; // a floor without a gap runs faster
+export const FULL_TEMPO = 4 / 3; // a floor without a gap runs faster, and still lands on the sixteenths of the music
 export const RUSH_TEMPO = 2;
 export const TRAY = 3;         // places for machines that are not on the floor
 

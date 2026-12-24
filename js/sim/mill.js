@@ -380,7 +380,7 @@ export class MillSim {
     if (this.soon > 0 && (this.soon -= dt) <= 0) this.finale();
     if (this.volley > 0) {
       this.volley -= dt;
-      if (this.volley <= 0 || (this.volley < 1.5 && this.crew.every(c => c.bag.length >= 2 || !CREW[c.k].wants))) {
+      if (this.volley <= 0 || (this.volley < 1.45 && this.crew.every(c => c.bag.length >= 2 || !CREW[c.k].wants))) {
         this.volley = 0; this.fury = 3;
         this.loose = 1; this.ev.push({ e: 'volley' });
       }

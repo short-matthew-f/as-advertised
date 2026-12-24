@@ -284,7 +284,7 @@ export class MillView extends View {
       if (bot) millBot(s, window.__bot, k);
       this.button(bot);
       s.pace = Math.min(4, dt / k); // the picture may run slowly, a held thumb does not
-      s.update(k);
+      s.update(k * this.band.lock());
     }
     if (s.ev.length) {
       const ev = s.ev.slice(); s.ev.length = 0;
@@ -321,7 +321,7 @@ export class MillView extends View {
     b.classList.toggle('hot', s.rushing && hot);
     b.classList.toggle('rest', !s.rushing && s.cool > 0);
     this.h.act(s.rushing ? (hot ? 'Let go!' : 'Hold') : 'Rush');
-    if (s.rushing) this.band.kettle(s.heat);
+    if (s.rushing) this.band.hold(s.heat, RUSH); else if (this.band.bell || this.band.pot) this.band.letGo();
   }
   // The cards stand at the top, so that the floor they are meant for stays in sight. Each shows its shape in squares.
   offerCards() {
@@ -413,18 +413,16 @@ export class MillView extends View {
   on_wave(e) {
     this.run = 0;
     if (e.w > 1 && !e.last) { big('Wave ' + e.w, 'of ' + e.of); sfx('horn', { vol: .6 }); }
-    drive(Math.min(.5, e.w * .1));
   }
   on_clear(e) {
     if (!e.grow) callout('Clear!', '', 'prize'); sfx('confirm');
-    drive(0);
   }
 
   // ---------- the button ----------
   on_rush() { sfx('charge', { rate: 1.3, vol: .6 }); }
   on_puff() { sfx('back', { vol: .3, rate: .7 }); }
   on_big(e) {
-    this.band.boom(e.gold);
+    this.band.boom(e.gold, e.load);
     this.shake.add(e.gold ? .5 : .25);
     this.punch(e.gold ? .5 : .2);
     this.gunKick = 1;
@@ -439,7 +437,7 @@ export class MillView extends View {
     this.labels.pop(text, a.x, a.y, a.z, good ? GOLD : COL.me, good ? .42 : .34, { life: .9, up: .4 });
   }
   on_burst(e) {
-    sfx('door_burst'); this.shake.add(.5);
+    this.band.burst(); this.shake.add(.5);
     this.hurtFx = .1;
     if (e.p) {
       const a = this.centre(e.p, .6);
@@ -463,16 +461,16 @@ export class MillView extends View {
     this.shake.add(1); this.punch(.7);
     this.stop(.07);
     this.rings.add(e.f.x, -e.f.y, 6, RED, .7); this.rings.add(e.f.x, -e.f.y, 10, RED, 1);
-    sfx('drum_big', { rate: .8 }); sfx('spill');
-    sfx('door_burst', { vol: .6 });
+    this.band.stomp(e.first);
     for (const c of this.s.crew) c.jump = 1.4;
     callout(e.first ? 'Belt emptied!' : 'Empty again!', '', 'bad');
     this.teach.stomped(e);
   }
   on_volunteers(e) {
-    sfx('gate_good', { vol: .7 });
+    sfx('gate_good', { vol: .4 });
     root.querySelectorAll('.callout').forEach(q => q.remove());
     callout(e.n + ' volunteers!', 'with empty hands', 'prize');
+    if (this.s.last) this.band.say('ann_44');
   }
   // What the big shot swallows flies to it off the belt.
   on_load(e) {
