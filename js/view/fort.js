@@ -35,7 +35,8 @@ export class FortView extends View {
     this.marks = new Marks(this.camera); this.mendT = 0;
     if (s.twist === 'night') { this.night = new Night(this.scene); this.rig.sun.intensity *= .8; }
     h.box.classList.add('ft'); h.pill('c', 'coin', s.h.stack); h.pill('w', 'wave', '');
-    if (!s.endless) h.pill('t', 'star', '');
+    this.stars = !s.endless && !o.waves; // the endless fort and the last one of all are not marked out of three
+    if (this.stars) h.pill('t', 'star', '');
     h.gap(); this.pauseBtn();
     h.bar(1, 'The Hearth'); h.action('Wave 1<br>now', input);
     this.tipT = S.seen.fort ? 99 : 0;
@@ -193,7 +194,7 @@ export class FortView extends View {
       case 'clear':
         sfx('confirm'); drive(0);
         if (!s.owed) toast('Clear. Coins by the hearth.');
-        if (e.w === 1 && !s.endless) this.tip('stars', 'Two more stars up there: beat the clock, and keep the hearth above its mark', 8);
+        if (e.w === 1 && this.stars) this.tip('stars', 'Two more stars up there: beat the clock, and keep the hearth above its mark', 8);
         break;
       case 'sneak':
         callout('Behind you', 'they came over the back fence', 'bad');
@@ -816,7 +817,8 @@ export class FortView extends View {
       }
       if (s.owed && off < .5) {
         this.hoop.put(x, .08, z, 0, 1.75 + Math.sin(t * 5) * .1, 0x9ff5ec);
-        L.text(s.owed > 1 ? 'TAKE ' + s.owed : 'TAKE ONE', x, 3.1, z, .62, COL.prize);
+        const str = s.owed > 1 ? 'TAKE ' + s.owed : 'TAKE ONE', at = this.fit(str, .62, x, 3.1, z);
+        if (at) L.text(str, at.x, at.y, at.z, .62, COL.prize);
       }
       } else { if (this.$cart) this.$cart.visible = false;
       if (this.stockM) this.stockM.visible = false;
@@ -923,7 +925,7 @@ export class FortView extends View {
     return Math.hypot((v.x + 1) / 2 * W - (left ? 64 : W - 64), (1 - v.y) / 2 * H - (H - 78)) < 82;
   }
   drawGoals(U) { // the other two stars, kept in sight: the time left for one, a mark on the hearth's bar for the other
-    const s = this.s; if (s.endless) return;
+    const s = this.s; if (!this.stars) return;
     const left = s.par() - s.t, t = Math.floor(Math.max(0, left > 0 ? Math.ceil(left) : s.t));
     U.set('t', Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'));
     if (!this.notch) { U.p.t.e.classList.add('ftime'); this.notch = el('u', 'fnotch'); U.br.querySelector('.bar').append(this.notch); }
