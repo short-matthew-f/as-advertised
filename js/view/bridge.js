@@ -244,7 +244,7 @@ const ON = {
   },
   swap() { sfx('flip'); this.shout('Swapped', '', 'bad', 0); },
   close(e, s) {
-    this.labels.pop('Close! ' + e.cm + ' cm', s.x, 5.6, 0, 0xffe27a, .85, { jit: 0, life: 1.1 });
+    this.labels.pop('Close! ' + e.cm + ' cm', s.x, Math.max(5.6, (this.numY || 0) + 1.9), 0, 0xffe27a, .85, { jit: 0, life: 1.1 });
     this.rings.add(s.x, 0, 2.6, 0xffe27a, .35); sfx('streak', { vol: .6, rate: 1.1 });
     this.stop(.05);
   },

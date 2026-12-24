@@ -194,7 +194,7 @@ function guests(V, dt, gold) {
   }
 }
 function crewWords(V, dt, cold) { // the number, and what stands between it and trouble
-  const s = V.s, L = V.labels, R = s.radius, top = 2.5 + R * .5 + (s.toy ? 2.4 : 0); V.show = damp(V.show, s.n, 14, dt);
+  const s = V.s, L = V.labels, R = s.radius, top = V.numY = 2.5 + R * .5 + (s.toy ? 2.4 : 0); V.show = damp(V.show, s.n, 14, dt);
   if (s.n > 0) L.text(fmt(Math.round(V.show)), s.x, top, -R * .4, 1.35 + Math.min(.5, s.n / 260), cold ? 0xbfefff : COL.me);
   if (s.shield) L.text('+' + s.shield, s.toy ? s.x - 1.9 : s.x, s.toy ? 2 : top - 1, s.toy ? -R * .8 - 1.3 : .4, .7, COL.prize);
   if (V.lossT && (V.lt = (V.lt || 0) + dt) > .35) { L.pop('-' + V.lossT, s.x, 2.2, .5, COL.bad, .8); V.lossT = 0; V.lt = 0; }
