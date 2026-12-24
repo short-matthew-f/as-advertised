@@ -2,12 +2,13 @@
 import { clamp } from '../core/rng.js';
 import { BOSSES, LANE } from './bridge_data.js';
 
+const BS = +(globalThis.process?.env.BS || 22);
 const slamShare = s => .22 + Math.min(.2, s.d * .012); // how much of the crew a slam takes
 const warn = s => Math.max(.95, 1.45 - s.d * .03) + (s.twist === 'ice' ? .4 : 0); // time to get out of the way; sliding needs more
 
 export function enterBoss(s, o = {}) {
   const first = s.queue.length > 0, id = first ? s.queue[0] : (s.o.boss ?? s.o.region ?? 0) % 5, b = BOSSES[id];
-  const hp = s.load(s.d < 1 ? 9 : 14 + s.d * .2, true, .9) * (first ? .55 : s.twist === 'finale' ? .85 : 1), left = s.bossLeft ?? 1;
+  const hp = s.load(s.d < 1 ? 13 : BS + s.d * .25, true, .9) * (first ? .55 : s.twist === 'finale' ? .85 : 1), left = s.bossLeft ?? 1;
   s.boss = { ...b, x: 0, y: 48, hp: hp * left, max: hp, st: 'in', stage: 1, mark: 0, marks: b.id === 'pass' ? [.8, .6, .4, .2] : [2 / 3, 1 / 3], tm: 0, atk: 1.4, i: 0, seen: 0, fl: 0, visit: o.visit, hold: o.visit ? 17 : 15 };
   s.ev.push({ e: 'boss', b: s.boss, first: !s.met, again: !!s.met, visit: !!o.visit }); s.met = 1;
 }
@@ -26,9 +27,9 @@ function stagger(s, b) {
   s.zones = s.zones.filter(z => z.hit); s.bolts.length = 0; s.frost.length = 0; s.ev.push({ e: 'stagger', stage: b.stage, x: b.x, y: b.y, pass, mark: b.mark });
   if (pass) { // a tier unlocked: one is a reward, one is a bill. Both are readable in time.
     const g = s.rng.chance(.5) ? 1 : -1, free = s.rng.chance(.5);
-    s.gate(g * 2.5, 4.8, '+', s.plus(.36), .2, { y: 22, wrap: free ? 'Free' : 'Premium' });
+    s.gate(g * 2.5, 4.8, '+', s.plus(.24), .2, { y: 22, wrap: free ? 'Free' : 'Premium' });
     s.gate(-g * 2.5, 4.8, '-', Math.max(1, s.plus(.22)), .2, { y: 22, wrap: free ? 'Premium' : 'Free' });
-  } else s.gate(s.rng.pick([-LANE, 0, LANE]), 3, '+', s.plus(.42), .2, { y: 17 });
+  } else s.gate(s.rng.pick([-LANE, 0, LANE]), 3, '+', s.plus(.3), .2, { y: 17 });
 }
 
 export function bossStep(s, dt) {

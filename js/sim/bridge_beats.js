@@ -12,7 +12,7 @@ export const BEATS = {
     const pair = s.pairId = (s.pairId || 0) + 1; // the pair may trade numbers on "Subject to change"
     s.gate(c.side * 2.5, 4.8, '+', big, 0, { pair });
     if (red) s.gate(-c.side * 2.5, 4.8, '-', Math.max(1, Math.round(little * .8)), 0, { pair }); else s.gate(-c.side * 2.5, 4.8, '+', little, 0, { pair });
-    s.horde(0, 6, 1.5 * c.hard, 'grunt', 1.7);
+    s.horde(0, 6, 1.9 * c.hard, 'grunt', 1.7);
     return 5.4;
   },
   logs(s, c) {
@@ -31,25 +31,25 @@ export const BEATS = {
   },
   jar(s, c) {
     s.jar(c.side * LANE, 3.2 * c.hard);
-    s.horde(-c.side * 2, 5, 4 * c.hard, 'grunt', 1);
-    if (c.d > 2) s.horde(-c.side * 3, 3, .9 * c.hard, 'runner', 5);
+    s.horde(-c.side * 2, 5, 3.1 * c.hard, 'grunt', 1);
+    if (c.d > 2) s.horde(-c.side * 3, 3, .6 * c.hard, 'runner', 5);
     return 10;
   },
   shootgate(s, c) { // one small sure thing, one that pays if you stand there and shoot
     s.gate(c.side * 2.5, 4.8, '±', -Math.max(1, Math.round(s.plus(.6))), 0, { grow: 1 });
     s.gate(-c.side * 2.5, 4.8, '+', Math.max(1, Math.round(s.plus(.12))));
-    s.horde(0, 5, 1.6 * c.hard, 'grunt', 3.2);
+    s.horde(0, 5, 2.4 * c.hard, 'grunt', 3.2);
     return 6.4;
   },
   cage(s, c) { // your people, being carried off
     s.cage(c.side * 1.8, 2.4 * c.hard);
-    s.horde(-c.side * 2.6, 4.4, 3.4 * c.hard, 'grunt', 1.4);
+    s.horde(-c.side * 2.6, 4.4, 3 * c.hard, 'grunt', 1.4);
     return 9.5;
   },
   popup(s, c) { // the advert stands in front of the thing you want
     s.board(c.side, .1);
-    s.jar(c.side * 3.2, 2.5 * c.hard, .6);
-    s.horde(c.side * 2.2, 4.6, 2.4 * c.hard, 'grunt', 1.4);
+    s.jar(c.side * 3.2, 3 * c.hard, .6);
+    s.horde(c.side * 2.2, 4.6, 3.4 * c.hard, 'grunt', 1.4);
     for (let i = 0; i < 8; i++) s.gate(-c.side * LANE, 2.9, '+', small(c.n), 1 + i * .8, { small: 1 });
     return 10.5;
   },
@@ -69,20 +69,20 @@ export const BEATS = {
     return 9.6;
   },
   elite(s, c) {
-    s.horde(0, 8, 3.8 * c.hard, 'brute', .3);
-    s.horde(0, 8, 1.6 * c.hard, 'grunt', 2.6);
+    s.horde(0, 8, 2.8 * c.hard, 'brute', .3);
+    s.horde(0, 8, 1.8 * c.hard, 'grunt', 2.6);
     s.gate(c.side * LANE, 2.8, '+', s.plus(.4), 3.4);
     return 9;
   },
   bombs(s, c) {
-    s.horde(0, 8, 3.5 * c.hard, 'grunt', .2);
+    s.horde(0, 8, 4.3 * c.hard, 'grunt', .2);
     s.horde(0, 7, .5, 'bomber', 1);
     s.jar(c.side * LANE, 2.8 * c.hard, 2.6);
     return 10;
   },
   rush(s, c) { // runners
-    s.horde(0, 9, 2.7 * c.hard, 'runner', .3);
-    s.horde(0, 9, 2 * c.hard, 'runner', 3);
+    s.horde(0, 9, 1.7 * c.hard, 'runner', .3);
+    s.horde(0, 9, 1.4 * c.hard, 'runner', 3.2);
     s.gate(c.side * LANE, 2.8, '+', s.plus(.42), 2);
     return 7.6;
   },

@@ -7,7 +7,7 @@ export { W, WEAPONS, EVO, FOES, UPS, BOSSES, RUSH, STEPS } from './bridge_data.j
 export { bridgeBot } from './bridge_bot.js';
 
 const LOCKED = new Set(['bounce', 'arc', 'locksmith', 'toy', 'twin', 'recruiter', 'pickgun', 'third']); // mastery rungs; the rest is there from the start
-const HARD0 = +(globalThis.process?.env.H0 || 1), HARD1 = +(globalThis.process?.env.H1 || .05), PLUS = +(globalThis.process?.env.PL || .6), PACE0 = +(globalThis.process?.env.P0 || .35), PACE1 = +(globalThis.process?.env.P1 || 1.6), BACK = +(globalThis.process?.env.BK || .8);
+const HARD0 = +(globalThis.process?.env.H0 || .92), HARD1 = +(globalThis.process?.env.H1 || .068), PLUS = +(globalThis.process?.env.PL || .6), PACE0 = +(globalThis.process?.env.P0 || .4), PACE1 = +(globalThis.process?.env.P1 || 1.9), JAR = +(globalThis.process?.env.JR || 1.35), CH = +(globalThis.process?.env.CH || .06), BACK = +(globalThis.process?.env.BK || .8);
 const NARROW = 3.15; // half width while the edges are gone. Everything on an outer lane can still be reached from here.
 
 export class BridgeSim {
@@ -56,7 +56,7 @@ export class BridgeSim {
   // Only part of what your weapon and upgrades add comes back as a bigger flood (`back`): getting stronger has to feel stronger.
   // The strength your island lends you is expected to grow with the tiers; whatever you have beyond that is pure advantage.
   load(k, solid = false, back = BACK) {
-    const base = this.n * 4, gain = (solid ? this.solid : this.dps) / this.power / base, p = this.progress, should = 1 + (solid ? 2 : 9) * p;
+    const base = this.n * 4, gain = (solid ? this.solid * (1 + .28 * this.ally) : this.dps) / this.power / base, p = this.progress, should = 1 + (solid ? 2 : 9) * p;
     const own = base * Math.max(.7, gain) ** back, want = this.crewAt(p) * 4 * should ** back, m = clamp(.25 + this.d * .025, .25, .5);
     return (want * m + own * (1 - m)) * (1 + .055 * this.d) * k * (this.endless ? 1 + this.wave * .035 + Math.max(0, this.wave - 12) * .05 : 1);
   }
@@ -67,7 +67,7 @@ export class BridgeSim {
     if (this.d < 1 && !this.endless && !this.boss) sec *= this.beat < 1 ? .4 : this.beat < 3 ? .7 : 1; // the very first ones are for learning
     if (this.twist === 'renew') sec *= .74; // they come twice
     const f = FOES[type], hp = f.hp * this.hpk(), want = this.load(sec), room = Math.min(this.room(type), type === 'brute' ? 5 : Math.round(5 + this.n * 1.55), 130); if (room < 1) return;
-    const cnt = Math.min(room, Math.max(3, Math.round(want / hp))), per = clamp(want / cnt, hp * .7, hp * 9);
+    const cnt = Math.min(room, Math.max(3, Math.round(want / hp))), per = Math.max(want / cnt, hp * .7);
     const rows = Math.max(1, Math.floor(wd / (f.r * 2.05)));
     for (let i = 0; i < cnt; i++) {
       const row = Math.floor(i / rows), c = i % rows, px = x + (c - (rows - 1) / 2) * f.r * 2.05 + this.rng.r(-.12, .12);
@@ -75,7 +75,7 @@ export class BridgeSim {
     }
   }
   gate(x, w, op, val, delay = 0, o = {}) { this.q.push({ at: this.t + delay, k: 'gate', x, w, op, val, ...o }); }
-  jar(x, sec, delay = 0) { this.jarsAll++; this.q.push({ at: this.t + delay, k: 'jar', x, sec }); }
+  jar(x, sec, delay = 0) { sec *= JAR; this.jarsAll++; this.q.push({ at: this.t + delay, k: 'jar', x, sec }); }
   log(delay, y = 46) { this.q.push({ at: this.t + delay, k: 'log', y }); }
   board(side, delay = 0) { this.q.push({ at: this.t + delay, k: 'board', side }); }
   cage(x, sec) { this.q.push({ at: this.t, k: 'cage', x, sec }); }
@@ -152,7 +152,7 @@ export class BridgeSim {
   kill(f, how) {
     if (this.twist === 'renew' && !f.again && !f.cage && how !== 'fire' && !this.rushT) { f.again = 1; f.down = 1.3; f.hp = f.max * .5; f.burn = 0; this.ev.push({ e: 'down', x: f.x, y: f.y }); return true; }
     f.dead = 1; this.pops++; this.ev.push({ e: 'pop', x: f.x, y: f.y, type: f.type, fire: how === 'fire' });
-    this.charge(.036 * f.max / Math.max(1, this.load(1)));
+    this.charge(CH * f.max / Math.max(1, this.load(1)));
     if (this.rng.chance(.07)) this.coins++;
     if (this.up.recruiter && ++this.recruits >= 30 / this.up.recruiter) { this.recruits = 0; this.gain(1); this.ev.push({ e: 'recruit', x: f.x, y: f.y }); }
     if (f.burn > 0) for (const o of this.foes) if (!o.dead && o !== f && (o.x - f.x) ** 2 + (o.y - f.y) ** 2 < 1.7) this.ignite(o, f.max * .5);
@@ -337,13 +337,13 @@ export class BridgeSim {
   }
   beats() {
     if (this.t < this.next || (this.boss && !this.boss.visit)) return; let b; this.beat++;
-    if (this.endless) { this.wave++; this.d = this.o.tier + this.wave * .22; b = endlessBeat(this); } else b = this.plan[this.beat]; if (!b) return;
+    if (this.endless) { this.wave++; this.d = this.o.tier + this.wave * .22; b = endlessBeat(this); } else b = this.plan[this.beat]; if (!BEATS[b]) return;
     this.side = this.rng.chance(.68) ? -this.side : this.side; const n = Math.max(this.n, 2), c = { r: this.rng, d: this.d, n, side: this.side, hard: this.hard }; this.beatId = b; this.ev.push({ e: 'beat', b });
     const len = BEATS[b](this, c); if (len < 1e8) this.next = this.t + len;
     if (this.twist === 'popups' && !this.o.demo) { const where = { stream: -this.side, jar: this.side, flood: -this.side, signature: -this.side, elite: -this.side }[b]; if (where) this.board(where, b === 'jar' ? .4 : 1.2); }
     if (this.twist === 'narrow' && ['flood', 'stream', 'elite', 'bombs', 'jar', 'rush', 'signature'].includes(b) && this.edgeT <= 0) this.edgeT = 9.6;
   }
-  get hard() { return (HARD0 + this.d * HARD1) * (PACE0 + PACE1 * this.progress); } // a run gets harder as well as a sea
+  get hard() { return (HARD0 + this.d * HARD1) * (PACE0 + .5 * this.progress + PACE1 * this.progress ** 2); } // a run gets harder as well as a sea
   twists(dt) {
     if (this.twist === 'narrow') { // shake for 1.8 s, gone for 6, back again
       if (this.boss && this.edgeT <= 0 && this.boss.st === 'fight' && (this.edgeW = (this.edgeW || 0) + dt) > 7) { this.edgeT = 9.6; this.edgeW = 0; }
@@ -405,7 +405,7 @@ export class BridgeSim {
       if (rush) { this.kill(f, 'rush'); this.ev.push({ e: 'trample', x: f.x, y: f.y }); continue; }
       f.dead = 1; this.ev.push({ e: 'clash', x: f.x, y: Math.max(.2, f.y), type: f.type });
       if (f.type === 'bomber') this.lose(3 + this.n * .06, 'bomb');
-      else this.lose(FOES[f.type].bite * (f.type === 'brute' ? Math.max(1, f.hp / f.max) : 1) * (1 + this.d * .03) * (1 + this.n / 110), f.type);
+      else this.lose(FOES[f.type].bite * Math.max(.75, this.n / 140) * (1 + this.d * .02), f.type);
       if (this.over) return;
     }
   }
