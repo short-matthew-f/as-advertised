@@ -126,7 +126,7 @@ export class FortSim {
   hpk() { // how tough they are: early waves barely change with the tier, late ones a great deal
     const K = this.o.K || {}, d = this.d, at = this.wave + (this.o.waves ? 1.2 : 0); // the finale's fort is short, so it starts further in
     const w = this.phase === 'push' ? at * (K.p ?? .5) : at, deep = this.endless ? 1 + (w / 7) ** 2 : 1; // endless does have to end
-    const late = (K.q ?? .09) * Math.min(1, .4 + d * .2) * (this.endless ? .4 : 1); // the first fort forgives almost anything
+    const late = (K.q ?? .09) * Math.min(1, .1 + d * .35) * (this.endless ? .4 : 1); // the first fort forgives almost anything
     const tier = (K.d ?? .25) * Math.sqrt(d) + Math.max(0, d - 7) * .1; // climbs quickly through the first seas, then levels off, then the last one bites
     // half price for you, so a fifth more for them. On the clock there is no rest, so they are softer
     const rule = this.twist === 'flash' ? 1.2 : this.twist === 'clock' ? .74 : 1;
