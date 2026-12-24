@@ -4,7 +4,7 @@ import { Rng, clamp } from '../core/rng.js';
 import { DT, TPS, BEAT, FULL_TEMPO, RUSH_TEMPO, TRAY, MACHINES, CREW, FOES, BOSSES, FIELD, makes, helps } from './mill_data.js';
 import { Floor, alike, base, cellsOf, turns, halted, lastPiece, solve } from './mill_floor.js';
 import { Belt, SPEED, EDGE } from './mill_belt.js';
-import { planWaves, makeOffer, applyOption, growFloor, flood, untaught } from './mill_waves.js';
+import { planWaves, makeOffer, applyOption, growFloor, flood, untaught, anyGift } from './mill_waves.js';
 import { LEVELS, OPEN } from './mill_levels.js';
 import { TRICKS, creep, thaw } from './mill_boss.js';
 import { nightfall, nightStep } from './mill_night.js';
@@ -37,11 +37,15 @@ export class MillSim {
     f.tray = TRAY; this.belt = new Belt(L.w, L.h);
     for (const k in L.crew) this.hire(k, L.crew[k]);
     this.waves = planWaves(this); this.next = this.waves[0]; this.changed();
-    for (const k of L.start) this.deliver(k);
+    for (const k of L.start) this.deliver(k); if (this.has('spare') && !this.first) this.deliver('grease');
     this.line();
     this.sent = [0, 0]; // the wave that got something down the hook last, and how many times
     this.ev.length = 0; this.ev.push({ e: 'deliver', p: f.p[0] });
   }
+
+  // One of the eight rungs of this game's mastery (data/mastery.js): earned, or not in there.
+  has(k) { return !!this.un?.includes(k); }
+  bagOf(c) { return CREW[c.k].bag + (this.has('bags') ? 2 : 0); }
 
   // ---------- machines ----------
   machine(k, lv = 1, c) {
@@ -84,7 +88,7 @@ export class MillSim {
       this.ev.push({ e: 'full', first: this.fulls === 1, surge: go });
       if (go && this.last && !this.flooded) this.sendFlood(44);
       if (go) {
-        this.surgeAt = this.t + 20; this.surge = 3;
+        this.surgeAt = this.t + 20; this.surge = this.has('overtime') ? 4.5 : 3;
         for (const p of f.on()) if (p.rate) { p.rate *= 3; p.n = Math.floor(this.clock * p.rate + p.phase); }
         if (this.night) this.night.blast = 1.1; else if (this.foes.some(q => !q.idle)) this.volley = 2.6;
       }
@@ -192,11 +196,11 @@ export class MillSim {
     }
     this.rushing = false; const h = this.heat;
     this.heat = 0; if (h < .2) return this.ev.push({ e: 'puff' });
-    const gold = h >= RUSH.gold; this.cool = (gold ? RUSH.quick : RUSH.cool) * (this.night ? .4 : 1);
+    const gold = h >= RUSH.gold; this.cool = (gold ? RUSH.quick * (this.has('wind') ? .6 : 1) : RUSH.cool) * (this.night ? .4 : 1);
     if (gold) { this.golds++; this.boss && thaw(this); }
     const load = this.volley > 0 ? 0 : this.swallow(gold ? 1 : .4);
     const pow = Math.max(3, this.st.base) * (gold ? 1 : .55) * h + load * .35;
-    this.balls.push({ x: this.thick(), y: .3, r: .7 + .4 * h + Math.min(gold ? .9 : .4, load * .022), gold, load, pow: pow * this.power, hit: new Set() });
+    this.balls.push({ x: this.thick(), y: .3, r: .7 + .4 * h + Math.min(gold ? .9 : .4, load * .022), gold, load, pow: pow * this.power * (gold && this.has('plate') ? 1.4 : 1), hit: new Set() });
     this.ev.push({ e: 'big', gold, h, load });
   }
   // The big shot is made of what lies on the belt just then, so nothing that was made too much is made for nothing.
@@ -258,7 +262,7 @@ export class MillSim {
     const B = this.belt, i = B.index(B.H + c.u * B.W);
     for (const k of [0, -1, 1]) {
       const j = (i + k + B.n) % B.n, q = B.slots[j];
-      if (!q || q.air > 0 || q.k !== w.wants || (q.side != null && q.side !== c.side) || c.bag.length + q.n > w.bag + 1) continue;
+      if (!q || q.air > 0 || q.k !== w.wants || (q.side != null && q.side !== c.side) || c.bag.length + q.n > this.bagOf(c) + 1) continue;
       B.slots[j] = null; for (let a = 0; a < q.n; a++) c.bag.push(q);
       if (c.empty > .5) this.ev.push({ e: 'armed', c }); c.empty = 0; c.had = 1;
       c.wait = .11; this.ev.push({ e: 'pick', c, q, j });
@@ -294,7 +298,8 @@ export class MillSim {
     if (this.L.halves && g.k !== 'boss') f.side = +(f.x > 0); // everybody keeps to one side of the line
     this.foes.push(f);
     if (g.k === 'boss') {
-      this.boss = f; f.B = BOSSES[this.o.boss ?? this.o.region ?? 0];
+      f.b = g.b ?? this.o.boss ?? this.o.region ?? 0;
+      this.boss = f; f.B = BOSSES[f.b];
       f.did = 0; f.act = 0;
       this.ev.push({ e: 'boss', f });
     }
@@ -355,9 +360,17 @@ need(L = this.phase === 'wave' ? this.queue : this.next || [], foes = this.foes)
     if (f.hp <= .001) {
       f.hp = 0; this.pops++;
       this.ev.push({ e: 'pop', f, x: f.x, y: f.y, k: f.k, big: o.big });
-      if (f.k === 'boss') { this.floor.off.clear(); this.won(); }
+      if (f.k === 'boss') this.fallen(f);
     }
     return got;
+  }
+  // He takes everything of his with him: ice, padlocks, pages, and what he stole.
+  fallen(f) {
+    if (this.over) return; const F = this.floor; F.off.clear();
+    F.lids = F.lids.filter(q => q.kind !== 'page'); F.cover();
+    thaw(this); this.changed();
+    if (f.mine) { this.give(f.mine); f.mine = null; }
+    if (this.endless) this.boss = null; this.won();
   }
   land(q) {
     const f = q.f;
@@ -433,7 +446,7 @@ need(L = this.phase === 'wave' ? this.queue : this.next || [], foes = this.foes)
     }
     if (this.L.halves && (this.leanT = (this.leanT || 0) - dt) <= 0) { this.leanT = .5; this.leaning(); }
     if (this.boss) creep(this, dt); if (this.night) nightStep(this, dt);
-    if (this.L.junk) lidStep(this, dt);
+    if (this.L.junk || this.floor.lids.length) lidStep(this, dt);
     if (this.L.scroll && this.phase === 'wave' && !this.night) {
       const was = this.slideT ??= this.L.scroll; this.slideT -= dt;
       if (was > 4 && this.slideT <= 4) this.ev.push({ e: 'slidesoon' });
@@ -620,7 +633,7 @@ need(L = this.phase === 'wave' ? this.queue : this.next || [], foes = this.foes)
       this.wt += dt;
       while (this.queue.length && this.queue[0].at <= this.wt) this.spawn(this.queue.shift());
       // something comes down the hook in the middle of a wave: [seconds, machine], or several of them
-      const gifts = [(this.first ? GIFTS : this.L.gifts)?.[this.wave] || []].flat(2), g = this.sent[0] === this.wave ? this.sent[1] : 0;
+      const gifts = [this.L.all ? [9, anyGift] : (this.first ? GIFTS : this.L.gifts)?.[this.wave] || []].flat(2), g = this.sent[0] === this.wave ? this.sent[1] : 0;
       if (gifts.length > g * 2 && this.wt > gifts[g * 2] && !this.hand) {
         this.sent = [this.wave, g + 1]; const w = gifts[g * 2 + 1], k = typeof w === 'function' ? w(this) : w;
         this.deliver(k, 1, { r: untaught(this, k) });
@@ -635,7 +648,7 @@ need(L = this.phase === 'wave' ? this.queue : this.next || [], foes = this.foes)
       }
     } else if (this.phase === 'rest' && !this.hand && (this.rest -= dt) <= 0) {
       if (this.wave >= this.waves.length) return this.won();
-      this.wall = Math.min(100, this.wall + 15); this.phase = 'offer';
+      this.wall = Math.min(100, this.wall + (this.has('planks') ? 25 : 15)); this.phase = 'offer';
       this.offer = makeOffer(this); if (!this.offer) this.beginWave();
     }
   }

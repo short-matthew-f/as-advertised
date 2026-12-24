@@ -43,7 +43,7 @@ export function lidStep(s, dt) {
 export function toss(s, id) {
   const F = s.floor, i = F.lids.findIndex(q => q.id === id && q.on); if (i < 0) return null;
   const q = F.lids.splice(i, 1)[0]; F.cover(); s.changed(); s.tossed = (s.tossed || 0) + 1;
-  const page = q.kind === 'page' && s.boss, h = s.L.waves?.[Math.max(0, s.wave - 1)]?.h || 2;
+  const page = q.kind === 'page' && s.boss, h = s.L.waves?.[Math.max(0, s.wave - 1)]?.h || 2; // about two small ones' worth
   s.balls.push({ junk: 1, kind: q.kind, say: q.say, x: page ? s.boss.x : s.thick(), y: .2, r: .95, pow: page ? s.boss.max * .012 : h * 2.2 * s.power, hit: new Set() });
   s.ev.push({ e: 'tossed', q }); return q;
 }

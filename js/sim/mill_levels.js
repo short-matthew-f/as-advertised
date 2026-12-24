@@ -70,5 +70,21 @@ export const LEVELS = {
     ],
   },
 };
-// Without a twist and past the first sea (endless, daily, the finale): everything is on.
-export const OPEN = { w: 4, h: 4, merge: 1, grow: 1, start: ['press', 'press', 'bellows'], crew: { gunner: 3 }, makes: ['press', 'fletcher', 'oven'], helps: ['bellows', 'stamp', 'furnace', 'grease'], team: ['archer', 'baker'], drum: 1 };
+// Without a twist and past the first sea (endless, daily, the finale): everything is on, and the waves are drawn, not written.
+export const OPEN = {
+  all: 1, w: 4, h: 4, merge: 1, grow: 1, drum: 1, keep: 90, start: ['press', 'press', 'bellows'], crew: { gunner: 4 },
+  makes: ['press', 'fletcher', 'oven'], helps: ['bellows', 'stamp', 'furnace', 'grease'], team: ['archer', 'baker'],
+};
+const FORM = [
+  () => [G(2, 28), R(1.4, 16, 8)], () => [G(2, 28), S(.8, 18, 6)], () => [R(3.6, 26), G(1.2, 28)], () => [G(1.6, 28), B(3, 6, 7)],
+  () => [S(1.5, 24), R(1.8, 18, 6)], () => [G(2.6, 30), B(4, 5, 5)], () => [R(2.6, 26), S(1, 20, 5), B(2, 8, 9)],
+];
+// How much a small husk takes in wave i. Quickly at first, as the floor fills up, then steadily: an endless run ends when the floor
+// is full and joined up and they still get tougher.
+const tough = i => 2.2 * 1.4 ** Math.min(i, 5) * 1.33 ** Math.max(0, i - 5);
+export function drawn(r, i, o) {
+  if (!i) return { h: tough(0) * o.k, L: [G(2, 26)] };
+  // endless: one of the five every fifth wave. A day: he comes last
+  const boss = o.endless ? i % 5 === 4 : i === o.n - 1;
+  return { h: tough(i) * o.k * (boss ? .8 : 1), boss: boss && o.endless ? ((o.boss ?? 0) + (i - 4) / 5) % 5 : undefined, L: boss ? [BOSS(300), G(1.8, 70, 1), R(1.8, 40, 14)] : r.pick(FORM)() };
+}
