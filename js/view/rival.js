@@ -296,7 +296,7 @@ export class RivalView extends View {
         if (s.locked) this.say.shout('He rolls!', 'And he is still asleep', 'prize'); break;
       case 'bounce':
         sfx('snap'); sfx('boss_step'); this.stop(.1); this.shake.add(.8); this.punch(.8); b.burst(x, 1.2, z, C.wood, 24, { v: 8, up: 7 });
-        this.say.shout('He bounced!', 'Now he rolls at your flag. Send him back', 'bad', 3); this.warned = this.time; break;
+        this.say.shout('He bounced!', 'Now he rolls at your flag. Send him back', 'bad', 4); this.warned = this.time; break;
       case 'over': sfx('boss_roar', { vol: .5, rate: .7 }); if (e.self) this.say.shout('Kevin turns over', 'All by himself', 'prize', 3); break;
       case 'sent': this.say.shout('Sent back!', 'He did not notice', 'prize', 4); break;
       case 'flat': b.burst(x, .3, z, 0xe8d2b0, 8, { v: 4 }); sfx('husk_pop', { vol: .5, gap: .04, rate: .7 }); break;
