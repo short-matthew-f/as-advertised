@@ -27,6 +27,7 @@ export class QuestGame {
     const U = k => this.un.includes(k);
     if (this.un.length) M = { ...M, memo: null, purse: U('purse') ? 2 : 0, shy: U('shy') ? 1 : 0, spots: U('four') ? M.spots.map(q => q.gear ? { ...q, gear: Object.keys(GEAR) } : q) : M.spots };
     if (!this.wave) have |= (U('shield') ? HAVE.shield : 0) | (U('two') ? HAVE.two : 0);
+    if (this.o.endless) M = { ...M, memo: null }; // what is remembered there is any way that wins, not the best one
     this.M = M;
     this.st = fresh(M, have);
     this.hist = [];
@@ -103,13 +104,15 @@ export class QuestGame {
     return this.keep(q);
   }
   // What was worked out about a map once is kept with the map: after an undo the answer is there at once.
-  get at() { const s = this.st; return [s.n, s.at, s.a, s.b, s.keys, s.coins, s.g, s.p, s.pend, s.camp, s.hs, s.h, s.m, s.hk, s.hs2, s.h2, s.m2, s.hk2, s.hold, s.c].join(); }
-  known() { const p = this.M.memo?.get(this.at); return p ? this.planned = { ...p, st: this.st } : null; }
+  key(s) { return [s.n, s.at, s.a, s.b, s.keys, s.coins, s.g, s.p, s.pend, s.camp, s.hs, s.h, s.m, s.hk, s.hs2, s.h2, s.m2, s.hk2, s.hold, s.c].join(); }
+  known() { const p = this.M.memo?.get(this.key(this.st)); return p ? this.planned = { ...p, st: this.st } : null; }
   keep(q) {
     this.planned = { st: this.st, n: q.best, route: q.route(), work: q.count };
-    (this.M.memo ||= new Map()).set(this.at, this.planned);
+    (this.M.memo ||= new Map()).set(this.key(this.st), this.planned);
     return this.planned;
   }
+  // The most anybody can ring with here, with what practice gives you counted in.
+  get most() { return Math.max(this.M.best, this.M.memo?.get(this.key(this.hist[0] || this.st))?.n || 0, this.st.n); }
   stuck() { return !this.over && !this.plan().n; }
   why() { return reason(this.M, this.st); }
   hint() {
@@ -129,7 +132,7 @@ export class QuestGame {
     if (this.o.endless) return { wave: this.wave, win: false, stars: 0, bonus: 0, facts: [{ k: 'maps', t: 'Maps in a row', v: this.wave }] };
     return {
       win, n: s.n, clean, stars: win ? 1 + (clean ? 1 : 0) + (near ? 1 : 0) : 0, bonus: s.coins + (this.bonus || 0),
-      crit: [['Beat him', win], ['No falls and no hints', clean], [`Get to ${M.goal.toLocaleString('en')} or more (you ${win ? 'had' : 'have'} ${s.n.toLocaleString('en')}, best possible ${Math.max(M.best, s.n).toLocaleString('en')})`, near]],
+      crit: [['Beat him', win], ['No falls and no hints', clean], [`Get to ${M.goal.toLocaleString('en')} or more (you ${win ? 'had' : 'have'} ${s.n.toLocaleString('en')}, best possible ${this.most.toLocaleString('en')})`, near]],
       facts: [{ k: 'number', t: 'Biggest number', v: win ? s.n + bossNow(M, s) : null }, { k: 'catch', t: 'Biggest catch', v: Math.max(s.cat, win ? bossNow(M, s) : 0) || null }],
     };
   }

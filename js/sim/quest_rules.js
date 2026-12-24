@@ -232,6 +232,7 @@ function his(M, o, w, bitten) {
   if (y !== o.at) {
     const v = morsel(M, o, y, o[q.m]);
     if (v) { o[q.ate] = y; o[q.bite] = v; o[q.m] += v; mark(o, y); }
+    if (runs && o.n <= o[q.m]) { o[q.turned] = -1; o[q.hk] = 0; } // on his way to the big one he ate enough to stop running
   }
   if (y === o.at && has(o, 'bait')) { o.g &= ~HAVE.bait; o.fed = w + 1; o.hold = CHEW; return; }
   o[q.h] = y;

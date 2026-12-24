@@ -59,7 +59,8 @@ export class QuestView extends View {
     this.ending = this.won = this.met = this.turned = this.fallen = this.stuckShown = this.starLost = this.ended = false;
     this.dares = this.taps = 0;
     this.cleanWas = undefined;
-    this.planFor = this.wantHint = null;
+    this.planFor = { st: this.g.st }; // so that the most there is to get is known from the start
+    this.wantHint = null;
     this.head();
     this.ready();
     this.script = this.intro();
@@ -135,7 +136,7 @@ export class QuestView extends View {
     this.rule = box.querySelector('.qrule');
     this.sg.innerHTML = end ? `${g('map', 18)}<span>Map <b>${this.g.wave + 1}</b></span>` : `${g('star', 18)}<span>Get to <b>${full(this.M.goal)}</b></span>`;
     this.cl.innerHTML = end ? `${g('heart', 18)}<span>Three falls and out</span>` : `${g('star', 18)}<span>No falls, no hints</span>`;
-    this.sg.onclick = () => { sfx('tap'); this.tell(end ? 'Beat him, take one thing along, and on to the next map.' : `A star for ${full(this.M.goal)} or more before you ring his bell. Nobody can get to more than ${full(this.M.best)} here without a fall.`, 4600); };
+    this.sg.onclick = () => { sfx('tap'); this.tell(end ? 'Beat him, take one thing along, and on to the next map.' : `A star for ${full(this.M.goal)} or more before you ring his bell. ${full(this.g.most)} is the most there is to get here without a fall.`, 4600); };
     this.cl.onclick = () => { sfx('tap'); this.tell(end ? 'He may catch you three times on the whole road. Undo is free.' : 'A star for no falls and no hints. Undo is free and costs nothing.', 4600); };
     h.action('Hold:<br>map', input).addEventListener('pointerdown', e => { const r = root.getBoundingClientRect(); this.actAt = [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; });
     this.measure();
@@ -505,9 +506,10 @@ export class QuestView extends View {
       const need = Math.max(NEAR, (hi - lo) / .3, (b - a + 3) / this.wide);
       if (need < NEAR * 1.42) {
         d = Math.min(need, NEAR * 1.42);
-        const side = this.wide * d / 2 - 1.5;
-        x = b - side > a + side ? clamp((a + b) / 2, H.x - side + 2.1, H.x + side - 2.1) : clamp(x, b - side, a + side); // if only one of them fits, it is you, and nearer to us the picture is narrower
         z = hi - .145 * d > lo + .155 * d ? (lo + hi) / 2 : clamp(z, hi - .145 * d, lo + .155 * d);
+        // Whoever stands nearer to us has less room beside him. If only one of the two fits, it is you.
+        const room = q => this.wide / 2 * (d - (q.z - z) * Math.cos(TILT)) - 1.5, [l, r] = H.x < E.x ? [H, E] : [E, H], most = l.x + room(l), least = r.x - room(r);
+        x = least > most ? clamp((a + b) / 2, H.x - room(H), H.x + room(H)) : clamp(x, least, most);
       }
     }
     if (this.shotAt) ({ x, y, z, d } = this.shotAt);
