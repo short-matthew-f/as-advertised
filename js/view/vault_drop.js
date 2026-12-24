@@ -33,20 +33,31 @@ export class DropView {
     sc.add(G); this.show = 0; this.jolt = 0; this.pour = 0; this.told = 0; this.x5 = 0;
     v.teach('vdrop', 'Slide your thumb to aim the pot. Let go to pour.', 12);
   }
+  // Which pour this is, and how far it is to the star.
+  pill() {
+    const d = this.d, v = this.v, n = Math.min(d.hands.length, d.hand + (d.queue || d.coins.length ? 0 : 1)); v.h.set('b', `Pour ${Math.max(1, n)}/${d.hands.length}`);
+    const has = Math.round(this.show); v.h.set('goal', `${has}/${v.s.par}`);
+    if (has >= v.s.par && !this.star) { this.star = 1; sfx('star'); v.h.p.goal.e.classList.add('got', 'bump'); v.punch(.3); }
+  }
   // ---------- thumb ----------
   control(input) {
     const d = this.d, v = this.v; if (v.ride > 0) { input.taps.length = 0; this.held = false; return; }
-    const at = px => v.camera.position.x + (px - .5) * 2 * Math.tan(16 * Math.PI / 180) * v.camera.aspect * v.camera.position.z;
+    const at = px => this.under(px);
     if (input.down) { d.aim(at(input.px)); this.held = true; this.go = false; }
-    else if (this.held) { this.held = false; this.go = d.ready; }
+    else if (this.held) { this.held = false; d.aim(at(input.px)); this.go = d.ready; } // where the thumb left the glass, not where it was a frame before
     else if (input.taps.length) { d.aim(at(input.taps[0].x)); this.go = d.ready; }
-    if (this.go && Math.abs(d.x - d.tx) < .3) { this.go = false; d.pour(); }
+    if (this.go && Math.abs(d.x - d.tx) < .02) { this.go = false; d.pour(); }
+  }
+  // What stands under the thumb, on the plane of the pot. The camera sways a little and looks to the middle, so it has to be asked.
+  under(px) {
+    const c = this.v.camera, p = (this.ray ||= new T.Vector3()), o = c.position; c.updateMatrixWorld();
+    p.set(px * 2 - 1, .55, .5).unproject(c).sub(o); return o.x + p.x * (1 - o.z) / p.z;
   }
   // ---------- camera and pot ----------
   late() { const d = this.d; return d.hand >= d.hands.length && !d.queue && d.coins.length > 0 && d.coins.length <= 4 && d.coins.every(c => c.y < LOW + 5.5); }
   frame() {
     const f = { cx: 10, w: X1 - X0 + 2.6, top: RAIL + 7, low: CHEST - 2, my: 5.2 };
-    if (this.late()) { const c = this.d.coins.reduce((a, b) => a.y > b.y ? a : b); return { ...f, cx: clamp(c.x, 6, 14), my: Math.max(3.5, c.y * .8), zoom: .62, k: 2.6 }; }
+    if (this.late()) { return { ...f, my: 4.6, zoom: .9, k: 2.6 }; } // closer, but every cup and the whole chest stay in the picture
     return f;
   }
   potX() { return this.d.x; } potY() { return RAIL + 1.5 + (this.v.ride > 0 ? this.v.oy * .0 : 0); } size() { return .8; }
@@ -55,7 +66,7 @@ export class DropView {
   // ---------- events ----------
   event(e) {
     const v = this.v, d = this.d, L = v.labels, y = v.oy;
-    if (e.e === 'pour') { sfx('spill', { vol: .5, rate: 1.2 }); this.pour = .7; v.h.hint(''); if (e.free) callout('One on the house', '', 'prize'); this.x5 = 0; }
+    if (e.e === 'pour') { this.pill(); sfx('spill', { vol: .5, rate: 1.2 }); this.pour = .7; v.h.hint(''); if (e.free) callout('One on the house', '', 'prize'); this.x5 = 0; }
     if (e.e === 'peg') {
       // it climbs as the handful goes down: two octaves over about two hundred rings
       if (v.time - (this.rang || 0) > .026) { this.rang = v.time; this.beatN = (this.beatN || 0) + 1; ring(Math.min(9, Math.floor(e.n / 20)) + RUN[this.beatN % 4], .5); }
@@ -84,6 +95,7 @@ export class DropView {
     for (const c of this.cups) { const q = c.q; c.hot = Math.max(0, c.hot - dt * 3); c.m.position.set(q.x, c.hot * .12, 0); c.m.scale.x = q.w / CUP; const cx = q.x + q.w / 2, a = clamp((Math.min(cx - X0, X1 - cx) + .2) / 1.3, 0, 1); if (a > 0) L.text('×' + q.v, cx, .95 + y + c.hot * .3, 1.2, (q.v === 5 ? 1.75 : 1.25) + c.hot * .45, WORD[q.v], a); }
     if (d.moves) { // three arrows fill up towards the next step of the belt
       this.arr.begin(); const u = 1 - d.toBeat / d.beat; for (let i = 0; i < 3; i++) { const on = u > (i + 1) / 4 || d.moving, j = d.dir > 0 ? i : 2 - i; this.arr.put(10 + (j - 1) * 1.5, -1.75 + y, 1, 0, 1 + (on ? .15 : 0) + (d.moving ? this.jolt * .4 : 0), on ? 0xffc23d : 0x574a63, d.moving ? .3 : 0); } this.arr.end();
+      if (!S.seen.varrow) { if (d.hand > 1) S.seen.varrow = 1; else if (v.ride <= 0) L.text('Arrows full: cups move', 10, -3.1 + y, 2, 1.05, COL.white); }
     }
     const C1 = v.coin; for (const c of d.coins) C1.put(c.x, c.y + y, c.z, c.id + t * 6, 1.8, 0xffffff, 0, 1, 1.45);
     for (const c of d.landed) { const q = c.q, x = q.x + .5 + c.k * (q.w - 1); if (x < X0 + .3 || x > X1 - .3) continue; C1.put(x, .3 + Math.min(1.9, (c.n - 1) * .085) + y, c.z, c.n, 1.8, 0xffffff, Math.max(0, .5 - (d.t - c.t)), 1, .3 + (c.n % 4) * .3); }
@@ -96,7 +108,7 @@ export class DropView {
     // sacks still to come
     const left = d.hands.length - d.hand; this.sacks.begin(); for (let i = 0; i < left; i++) this.sacks.put(X0 + 1 + i * 1.5, RAIL + 5.7 + y + Math.sin(t * 2 + i) * .06, 1, 0, 1, 0xffffff); this.sacks.end();
     // the number everything is about
-    const goal = d.total; this.show = Math.abs(goal - this.show) < .6 ? goal : this.show + (goal - this.show) * Math.min(1, dt * 14); this.jump = Math.max(0, (this.jump || 0) - dt * 6);
-    if (v.ride <= .3) { L.text(Math.round(this.show), 10, CHEST + 2 + y, 4.6, 3 + this.jump * .35, COL.coin); if (d.hand < d.hands.length) L.text(Math.max(1, Math.round(d.n * d.hands[d.hand].each)), d.x, RAIL + 2.7 + y, 4, 1.35, COL.white); }
+    this.pill(); const goal = d.total; this.show = Math.abs(goal - this.show) < .6 ? goal : this.show + (goal - this.show) * Math.min(1, dt * 14); this.jump = Math.max(0, (this.jump || 0) - dt * 6);
+    if (v.ride <= .3) { L.text(Math.round(this.show), 10, CHEST + 2 + y, 4.6, 3 + this.jump * .35, COL.coin); if (d.hand < d.hands.length) { L.text(Math.max(1, Math.round(d.n * d.hands[d.hand].each)), d.x, RAIL + 2.7 + y, 4, 1.35, COL.white); } }
   }
 }

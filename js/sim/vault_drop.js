@@ -65,7 +65,7 @@ export class DropSim {
     const b = this.moves ? Math.floor(this.t / this.beat) : 0;
     this.t += DT; this.roll();
     if (this.moves && Math.floor(this.t / this.beat) !== b) this.ev.push({ e: 'beat' });
-    this.x += clamp(this.tx - this.x, -30 * DT, 30 * DT); // the pot is quick, but it is not on your thumb
+    if (!this.queue) this.x += clamp(this.tx - this.x, -30 * DT, 30 * DT); // the pot is quick, but it is not on your thumb. While it pours it stands still
     if (this.queue) {
       this.next -= DT;
       if (this.next <= 0) { const r = this.r; this.next = .028; this.queue--; this.coins.push({ x: this.x + r.r(-.3, .3), y: RAIL - .4, vx: r.r(-.4, .4), vy: -2, h: this.cur, v: this.cur.each, id: ++this.ids, last: null, z: r.r(-.3, .3) }); }

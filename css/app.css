@@ -272,6 +272,13 @@ input[type=range]{width:46%;accent-color:var(--teal);height:28px;touch-action:pa
 #ui:has(.hud.vt) .toast{top:var(--vgap,62%);width:max-content;max-width:90vw;font-size:15px;padding:9px 14px}
 #ui:has(.hud.vt) .callout{top:var(--vgap,62%)}
 #ui:has(.hud.vt) .big{top:var(--vgap,62%);font-size:34px}
+/* the count after a board, line by line */
+.vtally{position:absolute;left:50%;top:var(--vgap,62%);transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:4px 14px;width:min(92vw,380px);pointer-events:none;color:#fff1d6;text-shadow:0 2px 0 #2b1626,0 0 6px #2b1626}
+.vtally span{display:flex;flex-direction:column;align-items:center;line-height:1.05;animation:bump .3s}.vtally b{font-size:25px;font-weight:900}.vtally small{font-size:13px;font-weight:700}
+.vtally .sum{flex-basis:100%}.vtally .sum b{font-size:38px;color:#ffd23d}.vtally span:only-child b{font-size:38px;color:#ffd23d}
+.vtally.out{opacity:0;transition:opacity .25s}
+.pill.vgoal.got{background:#ffc23d;color:#2b1626}
+#ui:has(.hud.vt):has(.vtally) .callout{top:calc(var(--vgap,62%) - 74px)}
 #ui:has(.hud.vt):has(.toast) .callout{top:calc(var(--vgap,62%) + 52px)}
 #ui:has(.hud.vt):has(.toast) .hint.vlt{visibility:hidden}
 /* two boards side by side, big enough to read the puzzle before choosing it */
@@ -280,9 +287,9 @@ input[type=range]{width:46%;accent-color:var(--teal);height:28px;touch-action:pa
 .pick.vault .pcard{flex-direction:column;align-items:center;text-align:center;gap:8px;padding:12px 8px 13px}
 .pick.vault .vb{width:100%;height:auto;max-height:38vh;filter:drop-shadow(0 4px 3px #0004)}
 .pick.vault .pcard>span{margin-top:auto}
-.pick.vault .pcard b{font-size:18px}
+.pick.vault .pcard b{font-size:18px}.pick.vault .pcard>span{display:flex;flex-direction:column;align-items:center;gap:4px}.pick.vault .vr{max-width:100%;height:22px}
 .pick.vault .crit{grid-column:1/-1;margin:2px auto 0;font-size:14px}
-.hint.vlt{width:88vw}
+.hint.vlt{width:88vw}.hint.stars3{line-height:1.5}.hint.stars3 .g{vertical-align:-3px}
 #ui:has(.say) .hint.vlt{bottom:calc(var(--sb) + 46px)} /* the rule stays readable while somebody talks */
 #ui:has(.act) .hint.vlt{left:16px;transform:none;width:calc(100% - 142px);text-align:left}
 #ui:has(.act.left) .hint.vlt{left:auto;right:16px;text-align:right}
