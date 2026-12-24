@@ -3,9 +3,9 @@
 export const CHOSEN = {
   1035: [102788, 1981],
   1142: [1110, 3618, .4, .86],
-  1214: [659, 4088, .33, .9],
-  1335: [605, 3168, .5, .95],
-  1414: [7062, 5034, .45, .74],
+  1214: [659, 4088, .75, .95],
+  1335: [644, 3084, .75, .975],
+  1414: [7062, 5034, .55, .74],
 };
 // BANK: for the endless road and the map of the day, by layout: [seed, the most, his share, the star's].
 export const BANK = {

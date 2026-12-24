@@ -87,7 +87,7 @@ export const BELL = {
       this.num = mine += got;
       this.g.spilt += slice - got;
       H.puff = miss ? .5 : 1.4;
-      this.words.pop('+' + num(got), H.x + 1.8, H.y + 1.2, H.z + 1.4, COL.good, miss ? .8 : 1.15, { life: 1, jit: 0 });
+      this.words.pop('+' + num(got), H.x + 1.2, H.y + 1.2, H.z + 1.4, COL.good, (miss ? .6 : .85) * fit(num(got)), { life: 1, jit: 0 });
       sfx(miss ? 'number_up' : 'number_big', { rate: 1 + i * .1, vary: 0 });
       B.puff = -.6;
       this.scatter(k);

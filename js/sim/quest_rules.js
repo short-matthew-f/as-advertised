@@ -157,7 +157,7 @@ function take(M, s, o, j, q) {
 }
 // The cards at a camp. Bait is for him: once he is gone there is a packed lunch in its place, and what it is worth is written on it.
 export const cards = (M, s) => M.spots[s.pend].gear.map(g => g === 'bait' && s.hs === 2 && s.hs2 !== 1 ? 'lunch' : g);
-export const LUNCH = ['Packed lunch', n => `<b>+${n.toLocaleString('en')}</b>, right now`];
+export const LUNCH = ['Packed lunch', n => `+${n.toLocaleString('en')}, right now`];
 // The choice at a camp. It takes no time.
 export function pick(M, s, i) {
   const g = cards(M, s)[i], o = { ...s, ...QUIET, pend: -1 };

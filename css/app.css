@@ -321,7 +321,7 @@ input[type=range]{width:46%;accent-color:var(--teal);height:28px;touch-action:pa
 /* words go under the road, beside the button; shouts go above it, under the counters */
 #ui:has(.hud.qs) .goal{width:calc(100vw - 16px);max-width:none}
 #ui:has(.hud.qs) .toast,#ui:has(.hud.qs) .hint.lesson{top:auto;left:14px;right:14px;bottom:calc(var(--sb) + 18px);transform:none;width:auto;max-width:none;padding:10px 14px;border-radius:17px;background:#1a2f38f0;font-size:15px;line-height:1.28;text-align:left;text-shadow:none;text-wrap:pretty}
-#ui:has(.hud.qs) .hint.lesson b{color:#ffd86b}#ui:has(.hud.qs) .hint.lesson b.bad{color:#ff9cc4}
+#ui:has(.hud.qs) .hint.lesson b{color:#ffd86b}#ui:has(.hud.qs) .hint.lesson b.bad{color:#ff9cc4}#ui:has(.hud.qs) .hint.lesson b.dim{color:#cfc3d8}
 #ui:has(.hud.qs):has(.toast) .hint.lesson{visibility:hidden}
 #ui:has(.hud.qs):has(.lesson) .say,#ui:has(.hud.qs):has(.toast) .say,#ui:has(.hud.qs):has(.bossin) .say{display:none}
 #ui:has(.hud.qs) .callout{top:calc(var(--st) + 128px)}

@@ -62,6 +62,7 @@ export class QuestView extends View {
     this.planFor = { st: this.g.st }; // so that the most there is to get is known from the start
     this.wantHint = this.gone2 = this.come = this.undoAt = null;
     this.todo = [];
+    this.again = new Set();
     this.mapOn = this.walking = this.held = false;
     this.head();
     this.ready();
@@ -290,7 +291,10 @@ export class QuestView extends View {
       return res;
     }
     if (!S.seen.quest) S.seen.quest = 1;
-    if (this.taught && this.time - this.taughtAt < 1.2) delete S.seen['q_' + this.taught]; // nobody can have read that: say it again some time
+    if (this.taught && this.time - this.taughtAt < 1.2 && !this.again.has(this.taught)) { // nobody can have read that: say it once more
+      this.again.add(this.taught);
+      delete S.seen['q_' + this.taught];
+    }
     this.taught = '';
     this.lesson('');
     this.hush();
@@ -467,7 +471,7 @@ export class QuestView extends View {
     const s = this.now, M = this.M, see = this.see, ask = see.findIndex(q => q.kind === 'ask' && q.p.ask === 'pay');
     if (root.querySelector('.toast') || this.h.ht) return;
     const E = this.E, q = him(s, E.w);
-    if (see.some(q => q.dead && q.kind !== 'road') && this.once('dead', 'A <b>broken ring</b> is a dead end: from there nobody can win any more. Tap it and I say why.')) return;
+    if (see.some(q => q.dead && q.kind !== 'road') && this.once('dead', 'A <b class="dim">broken ring</b> is a dead end: from there nobody can win any more. Tap it and I say why.')) return;
     if (running(s) && !hunting(s) && q.on) { // never told to tap somebody you cannot get at
       const j = see[q.h].kind === 'go' ? -1 : between(M, s, q.h), v = j >= 0 && M.spots[j].k === 'foe' ? value(M, s, j) : 0;
       if (see[q.h].kind === 'go' && this.once('chase', `He has <b>${num(q.m)}</b> and you have <b>${num(s.n)}</b>. Tap him.`)) return;
