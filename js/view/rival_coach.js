@@ -1,10 +1,18 @@
 // Everything that shows a gather: the lesson at the button for somebody who does not Charge yet, the ring that fills on
-// the button and round your feet, and your own outline when a crowd or a captain stands in front of you.
+// the button and round your feet, and you yourself when a crowd or a captain stands in front of you.
 import { T, S } from './base.js';
 import { el, root } from '../ui/ui.js';
 import { REACH } from '../sim/rival.js';
 
+const GOLD = 0xffc23d;
 const FACE = { kevin: 'Face Kevin', flag: 'Face their flag', foe: 'Face them' };
+
+// the hero's shape with his colour already in it: the plain material knows nothing about dyed clothes
+function dyed(from) {
+  const g = new T.BufferGeometry(), c = from.attributes.color.clone(), dye = from.attributes.aTint, gold = new T.Color(GOLD).multiplyScalar(1.4);
+  for (let i = 0; i < c.count; i++) if (dye.getX(i)) c.setXYZ(i, c.getX(i) * gold.r, c.getY(i) * gold.g, c.getZ(i) * gold.b);
+  g.setAttribute('position', from.attributes.position); g.setAttribute('color', c); g.setIndex(from.index); return g;
+}
 
 export class Coach {
   constructor(scene, button, hero) {
@@ -13,9 +21,9 @@ export class Coach {
     const N = this.N = 72, g = new T.RingGeometry(REACH - .3, REACH, N, 1, Math.PI / 2, -Math.PI * 2).rotateX(-Math.PI / 2);
     this.ring = new T.Mesh(g, new T.MeshBasicMaterial({ color: 0xffc23d, transparent: true, opacity: .9, depthWrite: false, side: T.DoubleSide }));
     this.ring.renderOrder = 2; this.ring.visible = false; this.ring.frustumCulled = false; scene.add(this.ring);
-    // drawn before you and only where something is nearer than you are: that part of you shows as a plain shape
+    // drawn before you and only where something is nearer than you are: you show through it, in your own colours
     hero.m.renderOrder = 6;
-    this.ghost = new T.Mesh(hero.m.geometry, new T.MeshBasicMaterial({ color: 0xfff1d6, depthFunc: T.GreaterDepth, depthWrite: false }));
+    this.ghost = new T.Mesh(dyed(hero.m.geometry), new T.MeshBasicMaterial({ color: 0xd8d4cc, vertexColors: true, depthFunc: T.GreaterDepth, depthWrite: false }));
     this.ghost.renderOrder = 5; this.ghost.frustumCulled = false; this.ghost.matrixAutoUpdate = false; this.ghost.visible = false; scene.add(this.ghost);
     this.hero = hero;
   }

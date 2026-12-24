@@ -224,7 +224,9 @@ export class RivalView extends View {
         } break;
       case 'clank': sfx('hit_wood', { vol: .4, gap: .25, rate: 1.8 }); break;
       case 'ouch': sfx('hurt', { vol: .5, gap: .2 }); this.shake.add(.12); this.hurtFx = Math.min(.4, this.hurtFx + .12); break;
-      case 'herodown': this.say.shout('You are down', s.left() ? 'Your crew fights on. Back in five' : 'Back in five. Your flag has to hold', 'bad', 3); sfx('die'); break;
+      case 'herodown':
+        sfx('die'); if (!s.doomed) this.say.shout('You are down', s.left() ? 'Your crew fights on. Back in five' : 'Back in five. Your flag has to hold', 'bad', 3);
+        break;
       case 'back': this.rings.add(x, z, 2, C.gold, .5); sfx('confirm'); break;
       case 'flip':
         this.land.flip(e.q, e.side);
@@ -251,11 +253,11 @@ export class RivalView extends View {
         break;
       case 'arrive': b.burst(x, .4, z, C.plum, 7, { v: 3, up: 4 }); sfx('husk_groan', { vol: .35, gap: .4, rate: 1.2 }); break;
       case 'stand':
-        this.say.shout('Last stand!', `Everybody still at home: ${e.n} more. There is nobody after them`, 'huge', 4);
+        this.say.shout('Last stand!', `The last ${e.n} come running. After them, nobody`, 'huge', 4);
         sfx('horn', { vol: .8, rate: 1.3 }); sfx('gate_good'); drive(1);
         this.rings.add(x, z, 9, C.gold, .9); this.shake.add(.4); b.burst(x, .5, z, C.gold, 30, { v: 7, up: 8 });
         break;
-      case 'closed': this.say.shout('Nobody else is coming', 'Not for them, not for you. Finish it', '', 2); sfx('horn', { vol: .6, rate: .7 }); break;
+      case 'closed': this.say.shout('The tents are empty', 'Theirs and yours. Finish it', '', 2); sfx('horn', { vol: .6, rate: .7 }); break;
       case 'doomed': this.say.shout('It is lost', 'They are all at your flag', 'bad', 5); sfx('boss_roar', { vol: .7 }); break;
       case 'join': b.burst(x, .7, z, C.gold, 16, { v: 5, up: 7, glow: .6 }); this.rings.add(x, z, 1.8, C.gold, .5); sfx('gate_good', { vol: .4, gap: .08, rate: 1.3 }); break;
       case 'crack':
@@ -287,7 +289,7 @@ export class RivalView extends View {
       case 'land': b.burst(x, .4, z, C.gold, 24, { v: 6, up: 8 }); this.rings.add(x, z, 3, C.gold, .6); sfx('splash'); break;
       case 'decoy': this.rings.add(x, z, 1.6, C.gold, .4); sfx('popup', { vol: .5 }); break;
       case 'firm': // he cannot be hurt further until more of his land is gone
-        if (this.time < (this.firmT || 0)) break;
+        if (this.time < (this.firmT || 0) || s.bossDown || !s.locked) break;
         this.firmT = this.time + 5; sfx('hit_wood', { vol: .7, rate: .6 });
         this.say.shout(`Take ${s.capI === 1 ? 'her' : 'his'} land first`, `${s.toShake()} more square${s.toShake() > 1 ? 's' : ''}, then it will hurt`, 'bad', 2);
         break;
@@ -308,7 +310,7 @@ export class RivalView extends View {
         b.burst(x, 1, z, C.gold, 50, { v: 9, up: 9 });
         sfx('jar_burst');
         sfx('number_big');
-        this.say.shout(e.cap ? 'Captain down!' : 'The big one is down', (e.n ? `${e.n} of them join you, the rest drop everything. ` : '') + (s.flags[1].hp < s.flags[1].max && !e.n ? 'Their flag cracks' : ''), 'huge', 4);
+        this.say.shout(e.cap ? 'Captain down!' : 'The big one is down', e.n ? `${e.n > 1 ? e.n + ' of them join' : 'One of them joins'} you. The rest drop everything` : 'Their flag cracks', 'huge', 4);
         this.late.push([.5, () => { const f = s.flags[1]; sfx('snap'); b.burst(f.x, 1.4, -f.y, C.wood, 24, { v: 7, up: 6 }); this.rings.add(f.x, -f.y, 3, C.gold, .6); }]);
         break;
       case 'stage':

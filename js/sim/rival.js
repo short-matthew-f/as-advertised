@@ -214,7 +214,9 @@ export class RivalSim {
   // Five, and two and a half for each of you: whoever is few is met by few
   room() {
     const held = this.squares.reduce((n, q) => n + q.side, 0) / this.goal, due = (this.due || []).reduce((n, w) => n + w.n, 0);
-    return Math.round(Math.min(this.foeCap * clamp(.25 + .75 * held, .35, 1.2), 5 + 2.5 * this.left())) - this.awake() - due;
+    // by the land they hold, but never an empty island for a big crew, and never a flood against a small one
+    const n = Math.max(this.foeCap * clamp(.25 + .75 * held, .35, 1.2), Math.min(this.foeCap, this.left() * .45));
+    return Math.round(Math.min(n, 5 + 2.5 * this.left())) - this.awake() - due;
   }
   // the islands meet: whoever stands at the edge is thrown back
   crash() {
@@ -668,7 +670,7 @@ export class RivalSim {
       u.stun = Math.max(u.stun, SHOCK); u.limp = this.t + SHOCK; u.sh = 0; u.fuse = 0; u.guardOf = 0;
     });
     this.waveT = Math.max(this.waveT, SHOCK + 4); f.hp = Math.max(f.max * .2, f.hp - f.max * .25);
-    this.need = Math.max(1, Math.min(this.need, Math.max(this.taken, this.need - 2)));
+    this.need = Math.max(1, Math.min(this.need, Math.max(this.taken, this.need - 1)));
     return n;
   }
   burst(u) { u.fuse = 0; this.drop(u); this.st.pops++; this.blast(u.x, u.y, 2.3, 26 * (1 + this.d * .08) * this.foe, -1); }
@@ -822,7 +824,7 @@ export class RivalSim {
           q.tt = q.home ? 9 : 14; if (mine < this.n0 * 1.05 + 1) { this.crew(x, y, this.d > 7 ? 2 : 1); this.ev.push({ e: 'help', side: 0, x, y }); }
         }
       }
-      if (q.b.t === 'cannon' && awake && !(q.side && this.d < 1)) this.gun(q, dt, 11, 3.4 - .4 * Math.min(3, q.b.l));
+      if (q.b.t === 'cannon' && awake && !(q.side && this.d < 1)) this.gun(q, dt, 9.5, 3.4 - .4 * Math.min(3, q.b.l));
     }
     if (awake) for (const q of this.shore) this.gun(q, dt, 34, 7.5);
     // tents further back: people walk in

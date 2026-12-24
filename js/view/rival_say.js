@@ -9,7 +9,7 @@ export class Say {
   shout(title, sub = '', cls = '', p = cls === 'bad' || cls === 'huge' ? 2 : 1, wide = 0) {
     const a = this.on;
     if (a && !a.line && (p < a.p || p === a.p && this.t < a.from + .9)) return false;
-    if (a?.line && this.t < a.from + 2) this.q.unshift(a.line); // cut short: say it again later
+    if (a?.line && this.t < a.from + 1.6 && !a.line.cut) { a.line.cut = 1; this.q.unshift(a.line); } // cut short: say it again later, once
     root.querySelectorAll('.toast').forEach(e => e.remove());
     if (this.last) this.last.life = 0;
     this.on = { p, from: this.t, till: this.t + (wide ? 1.9 : 1.5), wide };
