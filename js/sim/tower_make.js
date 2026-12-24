@@ -29,6 +29,9 @@ const LUCK = t => t < 1 ? .6 : t < 3 ? .38 : t < 5 ? .22 : t < 7 ? .12 : t < 9 ?
 /* Two promises. The last tap in a tower is never a loss you were always going to take: the best way through has the ÷ behind
    it before the end, and so do most others. And there is at least one room that looks good and leads nowhere (survey: real). */
 const SOUR = .34, endsSour = (T, q) => T.rooms[q.i].k === 'div';
+// The same for whoever arrives with another number than the one the tower was priced for (also: some of those numbers).
+// If every way out had the ÷ last, so would the best one, and that is quick to ask.
+const forced = (T, also = []) => T.rooms.some(q => q.k === 'div') && also.some(n => { const b = bestOf(T, fresh(T, n)); return b && endsSour(T, b); });
 export function makeTower(r, n0, size, tier, o = {}) {
   let spare = null, off = Infinity, looks = o.twist === 'funnel' ? 24 : 700; // spare: the nearest miss that still keeps both promises. A funnel is slow to look through
   const keep = (T, look, path) => withChest(r, Object.assign(T, { start: n0, luck: look.luck, traps: look.traps, path }), n0, o);
@@ -47,7 +50,7 @@ export function makeTower(r, n0, size, tier, o = {}) {
     const miss = Math.max(0, lo - look.traps, look.traps - hi) + Math.max(0, look.luck - most) * 10;
     if (miss >= off) continue;
     const b = top(search(T, s0, false, true)); // and it must work without guessing what is behind a curtain
-    if (!b || endsSour(T, b)) continue;
+    if (!b || endsSour(T, b) || forced(T, o.also)) continue;
     if (!miss) return keep(T, look, pathOf(b));
     spare = [T, look, pathOf(b)];
     off = miss;
@@ -155,15 +158,16 @@ export function makeDuel(r, n0, size, tier, o = {}) {
 export const DUELS = 2; // from this tier he waits in the last tower instead of on top of it
 export function build(o) {
   const r = new Rng(o.seed), tier = o.tier, un = o.un, cnt = tier < 1 ? 2 : 3, L = { towers: [], shelves: [], start: r.i(3, 6), tier, twist: o.twist, bargain: !!(un?.includes('bargain') ?? 1) };
-  let n = L.start;
+  let n = L.start, also = [];
   for (let i = 0; i < cnt; i++) {
     const last = i === cnt - 1, size = Math.min(8, 4 + (tier < 1 ? i : Math.floor(tier / 3) + Math.min(2, i)));
-    const T = (last && tier >= DUELS) || o.twist === 'duel' ? makeDuel(r, n, o.twist === 'duel' ? (i ? 6 + i : r.i(5, 6)) : Math.min(8, size + 1), tier, o) : makeTower(r, n, size, tier + i * .4 | 0, { ...o, tier });
+    const T = (last && tier >= DUELS) || o.twist === 'duel' ? makeDuel(r, n, o.twist === 'duel' ? (i ? 6 + i : r.i(5, 6)) : Math.min(8, size + 1), tier, o) : makeTower(r, n, size, tier + i * .4 | 0, { ...o, tier, also });
     if (!T) return null;
     L.towers.push(T);
     // The next one is priced for a good finish of this one, not only for the very best.
     const all = totals(T, [n], 0, 0);
     n = all[Math.floor((all.length - 1) * (tier < 2 ? .5 : o.twist === 'duel' ? .4 : tier < 6 ? .3 : tier < 9 ? .12 : .05))];
+    also = [.1, .3, .5, .7, .9].map(q => all[Math.floor((all.length - 1) * q)]).filter(q => q !== n);
     if (!n || all[0] > (o.twist === 'funnel' ? 4e6 : 5e5)) return null;
   }
   return L;
