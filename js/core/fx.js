@@ -12,7 +12,7 @@ export class Rings { // expanding ground rings
   update(dt) { for (const o of this.m) if (o.m.visible) { o.t += dt / o.d; if (o.t >= 1) { o.m.visible = false; continue; } const k = 1 - (1 - o.t) ** 3; o.m.scale.setScalar(.2 + o.r * k); o.m.material.opacity = (1 - o.t) * o.a; } }
 }
 // ---------- floating numbers: one draw call, painted digits ----------
-const GL = '0123456789+-×÷.,%?!/ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz ♥★\'&:'; const COLS = 10, CELL = 96; let atlas;
+const GL = '0123456789+-×÷.,%?!/ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz ♥★\'&:=>'; const COLS = 10, CELL = 96; let atlas;
 function makeAtlas() {
   const rows = Math.ceil(GL.length / COLS), cv = document.createElement('canvas'); cv.width = COLS * CELL; cv.height = rows * CELL; const x = cv.getContext('2d'); x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; x.font = `900 70px ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold",Nunito,system-ui,sans-serif`;
   const w = {}; [...GL].forEach((ch, i) => { const cx = (i % COLS + .5) * CELL, cy = (Math.floor(i / COLS) + .53) * CELL; x.lineWidth = 16; x.strokeStyle = '#ff0000'; x.strokeText(ch, cx, cy); x.globalCompositeOperation = 'source-over'; x.fillStyle = '#ffff00'; x.fillText(ch, cx, cy); w[ch] = { i, w: ch === ' ' ? .3 : Math.min(.95, x.measureText(ch).width / 70) }; });

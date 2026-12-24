@@ -4,7 +4,7 @@ import { C } from '../core/kit.js';
 import { bake } from './fort_props.js';
 import { scenery, Rng } from './props.js';
 import { hash } from '../core/rng.js';
-import { DECO, build, boatGeo } from './quest_models.js';
+import { DECO, build, boatGeo, buoyGeo } from './quest_models.js';
 
 export const CU = 2.45, RV = 3.3; // one column to the side, one row up the map
 export const px = c => c * CU, pz = r => -r * RV;
@@ -14,18 +14,29 @@ function noise(x, y) {
   const i = Math.floor(x), j = Math.floor(y), u = smooth(0, 1, x - i), v = smooth(0, 1, y - j);
   return (h2(i, j) * (1 - u) + h2(i + 1, j) * u) * (1 - v) + (h2(i, j + 1) * (1 - u) + h2(i + 1, j + 1) * u) * v;
 }
-const ROAD = [0xe3bd80, 0xb97a48, 0xc9d3da, 0x8a759f, 0x7d5148], EDGE = [0xb98a55, 0x8f5a35, 0x98a9b8, 0x5f4d75, 0x54322e];
+// What stands in the gaps between the roads, for each part of each map.
+const DRESS = {
+  first: [['crates', 'fence', 'crates'], ['hutA', 'hutB', 'field', 'hutC', 'well', 'hay', 'hutA', 'field'], ['lamp', 'flag', 'lamp']],
+  toll: [['crates', 'coins', 'fence'], ['mill', 'hutB', 'coins', 'field', 'mill', 'hutA', 'barrels'], ['lamp', 'coins', 'flag']],
+  snow: [['logs', 'fence', 'crates'], ['snowman', 'hutC', 'logs', 'hutB', 'snowman', 'well', 'logs'], ['lamp', 'snowman', 'lamp']],
+  wanted: [['barrels', 'board', 'crates'], ['board', 'hutC', 'barrels', 'well', 'board', 'hutB'], ['board', 'lamp', 'flag']],
+  pair: [['crates', 'funnel', 'fence'], ['funnel', 'sign', 'hutC', 'funnel', 'sign', 'barrels'], ['sign', 'lamp', 'flag']],
+};
+const ROAD = [0xe3bd80, 0xb97a48, 0xc9d3da, 0x9a84b0, 0xb9765c], EDGE = [0xb98a55, 0x8f5a35, 0x98a9b8, 0x5f4d75, 0x743f36];
 
 export class Land {
-  constructor(M, R, region) {
+  // fixed: buildings with a place of their own [{ geo, x, z, s }]. They go into the same draw call as everything else that never moves.
+  constructor(M, R, region, fixed = () => []) {
     this.M = M;
     this.pts = M.spots.map(q => ({ x: px(q.c), z: pz(q.r) }));
     this.steps = M.areas.slice(1).map(a => a.r0 - .5); // where the road climbs to the next area
     this.segs = M.roads.map(([a, b]) => [this.pts[a], this.pts[b]]);
+    this.islets = (M.ferry || []).map(([, b]) => this.pts[b]); // only a boat goes there
     this.top = Math.max(...M.spots.map(q => q.r));
     this.group = new T.Group();
     this.ground(R, region);
     this.roads(region);
+    this.fixed = fixed(this);
     this.dress(R, region);
   }
   // Height of the ground: a step up between areas, and a last one in front of his gate.
@@ -45,11 +56,15 @@ export class Land {
     const g = this.pts[this.M.gate]; // his yard behind the gate needs room
     return Math.min(d, Math.max(0, Math.hypot((x - g.x) * .8, z - g.z + 2.4) - 2.2));
   }
-  shore(x, z) { return 2.75 + (noise(x * .34 + 7, z * .34) - .5) * 1.9 - this.off(x, z); } // more than 0: land
+  shore(x, z) { // more than 0: land
+    let t = 2.75 + (noise(x * .34 + 7, z * .34) - .5) * 1.9 - this.off(x, z);
+    for (const p of this.islets) { const d = Math.hypot(x - p.x, z - p.z); t = d < 3.6 ? Math.max(Math.min(t, d - 2.6), 1.9 - d) : t; }
+    return t;
+  }
   ground(R, region) {
     const S = .5, xs = this.pts.map(p => p.x), x0 = Math.min(...xs) - 5, x1 = Math.max(...xs) + 5, z0 = pz(this.top) - 8, z1 = 5;
     const nx = Math.ceil((x1 - x0) / S), nz = Math.ceil((z1 - z0) / S), P = [], K = [], keep = [], ix = [];
-    const c = new T.Color(), a = new T.Color(R.land), b = new T.Color(R.landD), sand = new T.Color(region > 1 ? R.landD : C.sand), side = new T.Color(R.side), wet = new T.Color(R.side).multiplyScalar(.7);
+    const c = new T.Color(), a = new T.Color(R.land), b = new T.Color(R.landD).lerp(a, region > 3 ? .55 : 0), sand = new T.Color(region > 1 ? R.landD : C.sand), side = new T.Color(R.side), wet = new T.Color(R.side).multiplyScalar(.7);
     for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
       const x = x0 + i * S, z = z0 + j * S, t = this.shore(x, z), y = this.y(z), d = this.off(x, z);
       const hill = smooth(1.3, 2.4, d) * (noise(x * .7, z * .7) * .55 - .08) * smooth(.5, 1.3, t) - .2 * (1 - smooth(.6, 1.05, d)) * smooth(.3, 1, t); // and it dips a little under the roads, which lie on top
@@ -95,20 +110,22 @@ export class Land {
   }
   // Houses in the village, crates on the beach, lamps in his square; trees and stones along the edge. Never between you and a number.
   dress(R, region) {
-    const M = this.M, r = new Rng(hash(M.seed + 'q')), tall = [], low = [], geo = f => build(f), s0 = [0, 1, 2].map(i => scenery(region, i));
-    const G = { hutA: geo(k => DECO.hut(k, C.red)), hutB: geo(k => DECO.hut(k, C.teal)), hutC: geo(k => DECO.hut(k, 0xb277d6)), well: geo(DECO.well), field: geo(DECO.field), crates: geo(DECO.crates), fence: geo(DECO.fence), hay: geo(DECO.hay), lamp: geo(DECO.lamp), flag: geo(DECO.flag) };
+    const M = this.M, r = new Rng(hash(M.seed + 'q')), tall = [], low = [], s0 = [0, 1, 2].map(i => scenery(region, i));
+    const HUT = { hutA: C.red, hutB: C.teal, hutC: 0xb277d6 }, made = {}, G = name => made[name] ||= build(k => HUT[name] ? DECO.hut(k, HUT[name]) : DECO[name](k));
     const put = (g, x, z, o = {}) => (o.low ? low : tall).push({ geo: g, x, y: this.y(z) - .02, z, ...o });
-    const LIST = [['crates', 'fence', 'crates'], ['hutA', 'hutB', 'field', 'hutC', 'well', 'hay', 'hutA', 'field'], ['lamp', 'flag', 'lamp']];
+    const LIST = DRESS[M.layout] || DRESS.first, near = (x, z) => this.fixed.some(o => Math.hypot(o.x - x, (o.z - z) * .8) < 1.9);
     const bag = LIST.map(l => r.shuffle([...l]));
     for (let row = 1; row <= this.top; row++) for (let c = -4; c <= 4; c++) {
       if ((c + row) % 2 === 0) continue; // spots stand on the even ones, so these are the gaps between roads
       const x = px(c), z = pz(row), d = this.off(x, z);
-      if (d < 1.5 || this.shore(x, z) < 1.1) continue;
+      if (d < 1.5 || this.shore(x, z) < 1.1 || near(x, z)) continue;
       const area = M.areas.filter(a => row >= a.r0 - .4).length - 1, name = bag[area].pop();
       if (!name) { bag[area] = r.shuffle([...LIST[area]]); continue; }
-      put(G[name], x, z, { ry: r.pick([.785, -.785]) * (name === 'field' || name === 'fence' ? 1 : .6), s: name.startsWith('hut') ? 1.02 : 1 });
+      put(G(name), x, z, { ry: r.pick([.785, -.785]) * (name === 'field' || name === 'fence' ? 1 : name === 'mill' || name === 'board' || name === 'sign' ? .3 : .6), s: name.startsWith('hut') ? 1.02 : 1 });
     }
-    const taken = [...tall], h = this.pts[M.him.from], clear1 = (x, z) => Math.hypot(x - h.x, (z - h.z) * .7) > 2.5; // his booth must be seen
+    const booths = M.him.map(q => this.pts[q.from]), clear1 = (x, z) => booths.every(h => Math.hypot(x - h.x, (z - h.z) * .7) > 2.5) && !near(x, z); // his booth must be seen
+    for (const o of this.fixed) tall.push({ y: this.y(this.pts[o.i]?.z ?? o.z), ...o });
+    const taken = [...tall];
     for (let i = 0; i < 900 && tall.length < 62; i++) {
       const p = r.pick(this.pts), a = r.r(0, 6.283), q = r.r(1.7, 4.4), x = p.x + Math.cos(a) * q, z = p.z + Math.sin(a) * q, d = this.off(x, z), k = r.chance(.62) ? 0 : 1;
       if (d < (k ? 1.35 : 1.75) || this.shore(x, z) < .75 || !clear1(x, z) || taken.some(o => Math.hypot(o.x - x, o.z - z) < 1.5)) continue;
@@ -126,6 +143,10 @@ export class Land {
     }
     const s = this.pts[M.start];
     tall.push({ geo: boatGeo(), x: s.x + 1.9, y: -1.02, z: s.z + 3.5, ry: .7, rz: .05, s: 1.05 });
+    for (const [a, b] of M.ferry || []) { // the way over the water
+      const p = this.pts[a], q = this.pts[b];
+      for (let i = 0; i < 4; i++) { const u = .42 + i * .11; low.push({ geo: buoyGeo(), x: p.x + (q.x - p.x) * u, y: -1.2, z: p.z + (q.z - p.z) * u, low: 1 }); }
+    }
     this.tall = tall;
     this.low = low;
   }

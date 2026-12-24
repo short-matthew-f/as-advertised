@@ -5,7 +5,7 @@ import { clamp } from '../core/rng.js';
 const v = new T.Vector3(), TALL = 1.05, UP = Math.cos(.8); // height of a line for each unit of size; how much of a step up is seen from this angle
 const wide = str => { let w = 0; for (const c of str) w += c === '1' || c === '!' || c === ' ' ? .42 : /[0-9+×?\-]/.test(c) ? .64 : /[A-Zmw]/.test(c) ? .8 : .6; return w; };
 export class Words {
-  constructor(labels, cam) { this.L = labels; this.cam = cam; this.list = []; this.pops = []; this.n = 0; }
+  constructor(labels, cam) { this.L = labels; this.cam = cam; this.list = []; this.pops = []; this.n = 0; this.top = 82; } // top: where the counters end
   begin(dt) {
     this.n = 0;
     let j = 0;
@@ -35,11 +35,12 @@ export class Words {
       v.applyMatrix4(this.cam.projectionMatrix);
       let x = (v.x + 1) / 2 * W, y = (1 - v.y) / 2 * H, a = q.alpha;
       const w = wide(q.str) * size * px / 2, h = TALL * size * px / 2, x0 = x, y0 = y;
-      if (q.rank < 7) a *= clamp((y - h * .7 - 82) / 22, 0, 1) * (hush && y > 100 && y < 250 ? .12 : 1);
+      if (q.rank < 7) a *= clamp((y - h * .7 - this.top) / 22, 0, 1) * (hush && y > this.top + 10 && y < this.top + 170 ? .12 : 1);
       const lost = q.rank > 1 ? 14 : w; // whoever is off the edge has a badge there instead
       if (x < -lost || x > W + lost || y < -40 || y > H + 40) continue;
       if (q.rank > 1 && w * 2 < W) x = clamp(x, w + 5, W - w - 5);
-      if (q.rank >= 8) y = Math.max(y, 112 + h);
+      if (q.rank >= 8) y = Math.max(y, this.top + 28 + h);
+      if (q.rank >= 8 && hush && y > this.top + 40 && y - h < this.top + 118) y = this.top + 118 + h; // the two that matter step down instead
       for (let k = 0; k < 3; k++) { // up, just above whatever is in the way
         const o = put.find(o => Math.abs(o.x - x) < o.w + w - 2 && Math.abs(o.y - y) < (o.h + h) * .86);
         if (!o) break;

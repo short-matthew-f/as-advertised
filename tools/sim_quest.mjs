@@ -1,43 +1,42 @@
 // Balance of the Quest: every place with its real tier, seed and twist, three kinds of player, many times over.
-// node tools/sim_quest.mjs [runs] [tier]
-const { QuestGame, QuestBot, playStep, mapOf, replay, clear } = await import('../js/sim/quest.js');
+// First the proof is done again: what is stored about a map must be what the search still finds.
+// node tools/sim_quest.mjs [runs] [tier] · BANK=1 also proves every map of the endless road and the map of the day
+const { QuestGame, QuestBot, playStep, mapOf, makeMap, solve, replay, story, reason, trap, bossNow, bankSize, bankMap, LAYOUTS } = await import('../js/sim/quest.js');
 const N = +(process.argv[2] || 200), only = process.argv[3];
-const PLACES = [{ tier: 1, seed: 1035, region: 0, name: 'My Grandma Passed This' }];
+const PLACES = [
+  { tier: 1, seed: 1035, region: 0, twist: '', name: 'My Grandma Passed This' },
+  { tier: 3, seed: 1142, region: 1, twist: 'toll', name: '99% Take the Wrong Road' },
+  { tier: 5, seed: 1214, region: 2, twist: 'snow', name: 'Roads Closing Soon' },
+  { tier: 9, seed: 1335, region: 3, twist: 'wanted', name: 'Wanted, Conditions Apply' },
+  { tier: 11, seed: 1414, region: 4, twist: 'pair', name: 'The Conversion Funnel' },
+];
 const pc = x => (x * 100).toFixed(0).padStart(3) + '%', med = a => a.sort((x, y) => x - y)[a.length >> 1] ?? 0;
+let bad = 0;
+const prove = (M, name) => {
+  const s = solve({ ...M }), r = s.route && replay(M, s.route), ok = s.n === M.best && r?.won && r.n === M.best && M.best > M.goal && M.goal > M.boss;
+  if (!ok) bad++;
+  return `${ok ? 'proved' : 'NOT PROVED'} ${name}: best ${M.best}${ok ? '' : ` (found ${s.n}, replayed ${r?.n})`}, star ${M.goal}, boss ${M.boss}, him ${M.him.map(h => h.n).join(' and ')}, ${s.states ?? '?'} states`;
+};
 for (const p of PLACES) {
   if (only && +only !== p.tier) continue;
-  const M = mapOf(p), r = replay(M, M.route);
-  console.log(`t${p.tier} ${p.name}: ${M.spots.length} spots, boss ${M.boss}, him ${M.him.n}, best ${M.best} (replayed ${r?.won ? r.n : 'FAILED'}), goal ${M.goal}, ${M.work} states`);
-  // The obvious way to play: always the biggest number to be had without being caught, and the bell when nothing else is left.
-  for (const [name, ring] of [['greedy', false], ['greedy, rings as soon as it wins', true]]) {
-    const g = new QuestGame({ ...p, un: [] });
-    for (let k = 0; k < 80 && !g.over; k++) {
-      const all = M.spots.map((q, i) => ({ i, p: g.look(i) })).filter(q => !q.p.why && !q.p.caught && q.i !== g.st.at), bell = all.find(q => q.i === M.gate);
-      const best = all.filter(q => q.i !== M.gate && q.p.got > 0).sort((a, b) => b.p.after - a.p.after || a.p.k - b.p.k)[0] || all.filter(q => q.i !== M.gate && !clear(M, g.st, q.i)).sort((a, b) => a.p.k - b.p.k)[0];
-      const go = (ring && bell) || best || bell;
-      if (!go || g.tap(go.i).r !== 'ok') break;
-    }
-    console.log(`  ${name}: ${g.over > 0 ? `rings with ${g.st.n} (${pc(g.st.n / M.best)} of best)` : `stuck at ${g.st.n}, him ${g.st.m || M.him.n}, spots left ${M.spots.filter((q, i) => !['empty', 'gate'].includes(q.k) && !g.look(i).path && i !== g.st.at).length}`}`);
-  }
+  const M = mapOf(p);
+  console.log(prove(M, `t${p.tier} ${p.name}`));
   for (const skill of [0, 1, 2]) {
     let win = 0, three = 0, falls = 0, undos = 0;
-    const taps = [], steps = [], ends = [], hunted = [], close = [], turnAt = [], tight = [];
+    const taps = [], ends = [], hunted = [], tight = [];
     for (let i = 0; i < N; i++) {
       const g = new QuestGame({ ...p, un: [] }), b = new QuestBot(skill, i + 1);
       let k = 0, h = 0;
-      while (!g.over && k < 400) {
-        const was = g.st;
-        if (!playStep(g, b)) break;
-        k++;
-        if (g.st.hs === 1 && g.st.n <= g.st.m) h++;
-        if (was.hs === 1 && was.n <= was.m && (g.st.hs === 2 || g.st.n > g.st.m)) turnAt.push(k);
-      }
+      while (!g.over && k++ < 400 && playStep(g, b)) if (g.st.hs === 1) h++;
       const q = g.result();
-      if (q.win) { win++; ends.push(q.n); taps.push(k); steps.push(g.st.t); hunted.push(h); tight.push(q.n / M.best); }
+      if (q.win) { win++; ends.push(q.n / M.best); taps.push(k); hunted.push(h); tight.push(q.n / bossNow(M, g.st)); }
       if (q.stars === 3) three++;
       falls += g.falls;
       undos += g.undos;
     }
-    console.log(`  skill ${skill}: wins ${pc(win / N)}  three stars ${pc(three / Math.max(1, win))} of wins  ends with ${med(ends)} (${pc(med(tight))} of best)  taps ${med(taps)}  steps ${med(steps)}  hunted for ${med(hunted)} taps, turned at tap ${med(turnAt)}  falls ${(falls / N).toFixed(2)}  undos ${(undos / N).toFixed(1)}`);
+    console.log(`  skill ${skill}: wins ${pc(win / N)}  three stars ${pc(three / Math.max(1, win))} of wins  ends at ${pc(med(ends))} of best, ${med(tight).toFixed(2)} times him  taps ${med(taps)}, hunted for ${med(hunted)}  falls ${(falls / N).toFixed(2)}  undos ${(undos / N).toFixed(1)}`);
   }
 }
+if (process.env.BANK) for (const name of LAYOUTS) for (let k = 0; k < bankSize(name); k++) console.log(prove(bankMap(name, k, 0), `${name} ${k}`));
+console.log(bad ? `${bad} NOT PROVED` : 'every map proved');
+process.exit(bad ? 1 : 0);

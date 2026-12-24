@@ -6,156 +6,259 @@ export const KIND = {
   food: { gift: 1 }, //      adds n
   sword: { gift: 1 }, //     multiplies you by n
   key: {}, //                opens one door
-  door: {}, //               needs a key; what is behind it (prize) can be seen from outside
+  door: {}, //               needs a key; what is behind it (prize) can be seen from outside: food, a sword, or somebody who comes along
   chest: {}, //              coins, no number
   hat: {}, //                look at a hat once, and he follows you
+  camp: {}, //               choose one of three things to carry, and from now on a fall brings you back here
   gate: {}, //               the bell. Whoever you left alive joins the one behind it
 };
 export const MAX = 60; // spots on one map: two words of thirty bits
 
+// What you carry and who walks with you. One bit each, all exact, none of them a trap.
+export const HAVE = { spoon: 1, two: 2, bait: 4, shield: 8, goose: 16, baker: 32, fisher: 64, book: 128 };
+export const GEAR = {
+  spoon: ['Big spoon', 'Everyone you beat is worth 15% more'],
+  two: ['Two-handed sword', 'The next sword triples you'],
+  bait: ['Bait', 'Once, when he gets you, he takes this instead, and chews for three steps'],
+  shield: ['Shield', 'Once, push past somebody too big. He goes home, you get nothing for him'],
+};
+export const MATE = {
+  goose: ['Goose', 'Every third step he takes, she bites him and he stays put'],
+  baker: ['Baker', 'All food is worth half as much again'],
+  fisher: ['Fisher', 'She rows you over the water. He cannot swim'],
+  book: ['Bookkeeper', 'A coin for everybody you beat'],
+};
+export const has = (s, k) => s.g & HAVE[k];
+
 /* A state is everything that can differ between two moments of the same map:
-   n your number · at your spot · a, b spots that are done with (two words) · keys · coins · t steps walked ·
-   hs him: 0 not seen, 1 on the map, 2 caught · h his spot · m his number · hk steps he has run · hold turns he stands still.
+   n your number · at your spot · a, b spots that are done with (two words) · keys · coins · t steps walked · g what you have ·
+   p which blockers you have paid · camp where a fall takes you · pend a camp where you still have to choose ·
+   hs him: 0 not seen, 1 on the map, 2 gone · h his spot · m his number · hk steps he has run · and hs2, h2, m2, hk2 for a second one ·
+   hold steps they stand still · c steps the goose has counted.
    step() never changes a state, it returns a new one. That is what makes undo free and the solver honest.
-   What just happened rides along for the picture: got, ate (a spot he emptied), nab, caught, turned, met, won. */
-export const fresh = M => ({ n: M.n, at: M.start, a: 0, b: 0, keys: 0, coins: 0, t: 0, hs: 0, h: -1, m: 0, hk: 0, hold: 0, camp: M.start, got: 0, ate: -1, bite: 0, nab: 0, caught: 0, turned: 0, met: 0, won: 0, trip: 0, cat: 0 });
+   What just happened rides along for the picture: got, ate and bite (a spot he emptied), nab, caught, turned, trip (each with a 2 for the
+   second one), met, won, swal (one of them ate the other), fed (the bait), paid, push (the shield), peck (the goose), cat (biggest catch). */
+const QUIET = { got: 0, ate: -1, bite: 0, nab: 0, caught: 0, turned: 0, trip: 0, ate2: -1, bite2: 0, turned2: 0, trip2: 0, met: 0, won: 0, swal: 0, fed: 0, paid: 0, push: 0, peck: 0 };
+export const fresh = (M, g = 0) => ({ n: M.n, at: M.start, a: 0, b: 0, keys: 0, coins: M.purse || 0, t: 0, g: g | (M.have || 0), p: 0, camp: M.start, pend: -1, hs: 0, h: -1, m: 0, hk: 0, hs2: 0, h2: -1, m2: 0, hk2: 0, hold: 0, c: 0, cat: 0, ...QUIET });
+// A copy with nothing happened yet. Written out in full because the solver makes hundreds of thousands of them.
+const copy = s => ({ n: s.n, at: s.at, a: s.a, b: s.b, keys: s.keys, coins: s.coins, t: s.t, g: s.g, p: s.p, camp: s.camp, pend: -1, hs: s.hs, h: s.h, m: s.m, hk: s.hk, hs2: s.hs2, h2: s.h2, m2: s.m2, hk2: s.hk2, hold: s.hold, c: s.c, cat: s.cat, got: 0, ate: -1, bite: 0, nab: 0, caught: 0, turned: 0, trip: 0, ate2: -1, bite2: 0, turned2: 0, trip2: 0, met: 0, won: 0, swal: 0, fed: 0, paid: 0, push: 0, peck: 0 });
+// The names of his part of the state, for the first of them and the second.
+const MEN = [{ hs: 'hs', h: 'h', m: 'm', hk: 'hk', ate: 'ate', bite: 'bite', turned: 'turned', trip: 'trip' }, { hs: 'hs2', h: 'h2', m: 'm2', hk: 'hk2', ate: 'ate2', bite: 'bite2', turned: 'turned2', trip: 'trip2' }];
+export const him = (s, w) => ({ on: s[MEN[w].hs] === 1, h: s[MEN[w].h], m: s[MEN[w].m], runs: s[MEN[w].hs] === 1 && s.n > s[MEN[w].m] });
 
 export const done = (s, i) => (i < 30 ? s.a >> i : s.b >> i - 30) & 1;
 const mark = (o, i) => { if (i < 30) o.a |= 1 << i; else o.b |= 1 << i - 30; };
+const bits = x => { x -= x >> 1 & 0x55555555; x = (x & 0x33333333) + (x >> 2 & 0x33333333); return (x + (x >> 4) & 0x0f0f0f0f) * 0x01010101 >> 24; };
+export const gone = s => bits(s.a) + bits(s.b); // the clock of the snow and of the posters: walking about never costs time
 // Road you can simply walk over: nothing stands there.
 export const clear = (M, s, i) => M.spots[i].k === 'empty' || !!done(s, i);
 export const value = (M, s, i) => M.spots[i].n || 0;
-export const hunting = s => s.hs === 1 && s.n <= s.m; // a tie is his
-export const running = s => s.hs === 1 && s.n > s.m;
+export const hunting = s => s.hs === 1 && s.n <= s.m || s.hs2 === 1 && s.n <= s.m2; // a tie is his
+export const running = s => s.hs === 1 && s.n > s.m || s.hs2 === 1 && s.n > s.m2;
+const manAt = (s, i) => s.hs === 1 && s.h === i ? 0 : s.hs2 === 1 && s.h2 === i ? 1 : -1;
+
+// ---------- the rules of the places ----------
+export const SNOW = 3; //   snow: after every third one gone, the next road shuts
+export const WANT = 3; //   wanted: after every third one gone, the next poster
+export const shut = (M, s) => M.snow ? Math.min(M.snow.length, gone(s) / SNOW | 0) : 0; // how many roads are shut
+export const toShut = s => SNOW - gone(s) % SNOW;
+export const toPaste = s => WANT - gone(s) % WANT;
+// Who is on the poster now (or d posters on). -1: nobody, or he is gone already.
+export function wanted(M, s, d = 0) {
+  const i = M.posters?.[(gone(s) / WANT | 0) + d];
+  return i === undefined || done(s, i) ? -1 : i;
+}
+export const REWARD = 3;
+const worth = (M, s, i) => value(M, s, i) * (wanted(M, s) === i ? REWARD : 1);
+export const paid = (M, s, i) => M.toll && M.spots[i].across ? s.p >> M.bars.indexOf(i) & 1 : 0;
+export const price = s => 1 + bits(s.p); // every bar costs one coin more than the last
+// The roads from spot x: for you, and for him (he does not row).
+export const near = (M, s, x) => M.you[shut(M, s) * 2 + (s.g & HAVE.fisher ? 1 : 0)][x];
+const nearHim = (M, s, x) => M.you[shut(M, s) * 2][x];
+// May you walk over it as it is? A bar that is paid for stays up for you.
+export const open = (M, s, i) => clear(M, s, i) || !!paid(M, s, i) && s.n <= value(M, s, i);
 
 // Everyone still standing, and him if he is about: when the bell rings they all walk up to the gate.
 export function left(M, s) {
-  let v = s.hs === 1 ? s.m : 0;
+  let v = (s.hs === 1 ? s.m : 0) + (s.hs2 === 1 ? s.m2 : 0);
   for (const i of M.foes) if (!done(s, i)) v += value(M, s, i);
   return v;
 }
 export const bossNow = (M, s) => M.boss + left(M, s);
 
-// Why you cannot step on spot j from next to it. '' when you can.
+// Why you cannot step on spot j from next to it. '' when you can. 'pay' and 'push': you can, but it is asked about first.
 export function why(M, s, j) {
-  if (s.hs === 1 && s.h === j) return s.n > s.m ? '' : 'him';
-  if (clear(M, s, j)) return '';
+  const w = manAt(s, j);
+  if (w >= 0) return s.n > s[MEN[w].m] ? '' : 'him';
+  if (open(M, s, j)) return '';
   const q = M.spots[j];
-  if (q.k === 'foe') return s.n > value(M, s, j) ? '' : 'big';
+  if (q.k === 'foe') {
+    if (s.n > value(M, s, j)) return '';
+    if (M.toll && q.across && s.coins >= price(s)) return 'pay';
+    return has(s, 'shield') ? 'push' : 'big';
+  }
   if (q.k === 'door') return s.keys > 0 ? '' : 'locked';
   if (q.k === 'gate') return s.n > bossNow(M, s) ? '' : 'short';
   return '';
 }
+export const asks = w => w === 'pay' || w === 'push';
 
-// One step along a road, and then his. Returns null if you cannot.
-export function step(M, s, j) {
-  if (!M.next[s.at].includes(j) || why(M, s, j)) return null;
-  const o = { ...s, at: j, t: s.t + 1, got: 0, ate: -1, bite: 0, nab: 0, turned: 0, met: 0, trip: 0 };
-  const was = s.hs === 1 && s.n > s.m;
-  if (s.hs === 1 && s.h === j) { // got him
-    o.n += s.m;
-    o.nab = 1;
-    o.cat = s.m;
-    o.hs = 2;
-    o.h = -1;
+// One step along a road, and then theirs. Returns null if you cannot. ok: yes, pay (or push).
+export function step(M, s, j, ok) {
+  const w = why(M, s, j);
+  if (w && !(ok && asks(w)) || !near(M, s, s.at).includes(j)) return null;
+  const o = copy(s), man = manAt(s, j);
+  o.at = j;
+  o.t++;
+  if (man >= 0) { // got him
+    o.n += s[MEN[man].m];
+    o.nab = man + 1;
+    o.cat = Math.max(o.cat, s[MEN[man].m]);
+    o[MEN[man].hs] = 2;
+    o[MEN[man].h] = -1;
   }
-  if (!clear(M, s, j)) {
+  if (w === 'pay') {
+    o.coins -= price(s);
+    o.p |= 1 << M.bars.indexOf(j);
+    o.paid = 1;
+  } else if (w === 'push') {
+    o.g &= ~HAVE.shield;
+    o.push = 1;
+    mark(o, j);
+  } else if (!open(M, s, j)) {
     const q = M.spots[j];
     if (q.k === 'gate') { o.won = 1; return o; }
-    take(o, q.k === 'door' ? q.prize : q);
+    take(M, s, o, j, q.k === 'door' ? q.prize : q);
     if (q.k === 'door') o.keys--;
     mark(o, j);
-    if (q.k === 'hat' && s.hs === 0) { o.hs = 1; o.h = M.him.from; o.m = M.him.n; o.met = 1; }
+    if (q.k === 'camp') { o.camp = j; o.pend = j; }
+    if (q.k === 'hat' && s.hs === 0) {
+      o.met = 1;
+      M.him.forEach((q, i) => { o[MEN[i].hs] = 1; o[MEN[i].h] = q.from; o[MEN[i].m] = q.n; });
+    }
   }
   o.got = o.n - s.n;
-  if (o.hs === 1 && !o.met) {
-    const now = o.n > o.m;
-    if (now !== was) { o.turned = now ? 1 : -1; o.hk = 0; }
-    his(M, o);
-  }
+  if (!o.met) theirs(M, s, o);
   return o;
 }
-function take(o, q) {
-  if (q.k === 'foe' || q.k === 'food') o.n += q.n;
-  else if (q.k === 'sword') o.n *= q.n;
+function take(M, s, o, j, q) {
+  if (q.k === 'foe') {
+    const v = worth(M, s, j);
+    o.n += has(s, 'spoon') ? Math.ceil(v * 1.15) : v;
+    if (has(s, 'book')) o.coins++;
+  } else if (q.k === 'food') o.n += has(s, 'baker') ? Math.ceil(q.n * 1.5) : q.n;
+  else if (q.k === 'sword') {
+    o.n *= has(s, 'two') ? q.n + 1 : q.n;
+    o.g &= ~HAVE.two;
+  } else if (q.k === 'mate') o.g |= HAVE[q.who];
   else if (q.k === 'key') o.keys++;
   else if (q.k === 'chest') o.coins += q.n;
 }
+// The choice at a camp. It takes no time.
+export const pick = (M, s, i) => ({ ...s, ...QUIET, pend: -1, g: s.g | HAVE[M.spots[s.pend].gear[i]] });
 
 // ---------- him ----------
 const D = new Int16Array(MAX), Q = new Int16Array(MAX);
 // Steps from spot x to everywhere, over spots that pass. Fills D, -1 where there is no way.
-function flood(M, x, pass) {
+function flood(M, s, x, pass) {
   D.fill(-1);
   D[x] = 0;
   Q[0] = x;
-  for (let i = 0, n = 1; i < n; i++) for (const y of M.next[Q[i]]) if (D[y] < 0 && pass(y)) { D[y] = D[Q[i]] + 1; Q[n++] = y; }
+  for (let i = 0, n = 1; i < n; i++) for (const y of nearHim(M, s, Q[i])) if (D[y] < 0 && pass(y)) { D[y] = D[Q[i]] + 1; Q[n++] = y; }
 }
-// He plays by your rules: he goes past anybody smaller than himself, by eating them. Locks and bigger people stop him.
-const edible = (M, s, i) => { const q = M.spots[i]; return clear(M, s, i) || q.k === 'food' || q.k === 'sword' || q.k === 'hat' || q.k === 'key' || q.k === 'chest' || q.k === 'foe' && value(M, s, i) < s.m; };
-const morsel = (M, s, i) => { if (clear(M, s, i)) return 0; const q = M.spots[i]; return q.k === 'foe' || q.k === 'food' ? value(M, s, i) : q.k === 'sword' ? s.m * (q.n - 1) : 0; };
+// He plays by your rules: he goes past anybody smaller than himself, by eating them. Locks and bigger people stop him, and he never pays.
+const edible = (M, s, i, m) => { const q = M.spots[i]; return clear(M, s, i) || q.k === 'food' || q.k === 'sword' || q.k === 'hat' || q.k === 'key' || q.k === 'chest' || q.k === 'camp' || q.k === 'foe' && value(M, s, i) < m; };
+const morsel = (M, s, i, m) => { if (clear(M, s, i)) return 0; const q = M.spots[i]; return q.k === 'foe' ? worth(M, s, i) : q.k === 'food' ? q.n : q.k === 'sword' ? m * (q.n - 1) : 0; };
 // The spot he goes to next: towards you by the shortest road (of two, the one with more to eat), or away from you as far as he can.
-export function his1(M, s) {
-  if (s.hs !== 1 || s.hold > 0) return s.h;
-  if (s.n <= s.m) {
-    flood(M, s.at, y => edible(M, s, y));
-    let best = s.h, d = 1e4, b = -1;
-    for (const y of M.next[s.h]) {
+export function his1(M, s, w = 0) {
+  const at = s[MEN[w].h], m = s[MEN[w].m];
+  if (s[MEN[w].hs] !== 1 || s.hold > 0) return at;
+  let best = at;
+  if (s.n <= m) {
+    flood(M, s, s.at, y => edible(M, s, y, m));
+    let d = 1e4, b = -1;
+    for (const y of nearHim(M, s, at)) {
       if (D[y] < 0) continue;
-      const v = morsel(M, s, y);
+      const v = morsel(M, s, y, m);
       if (D[y] < d || D[y] === d && v > b) { best = y; d = D[y]; b = v; }
     }
     return best;
   }
-  flood(M, s.at, y => clear(M, s, y));
-  let best = s.h, d = D[s.h];
-  for (const y of M.next[s.h]) if (y !== s.at && clear(M, s, y) && D[y] >= d) { best = y; d = D[y] + .5; }
+  flood(M, s, s.at, y => clear(M, s, y));
+  let d = D[at];
+  for (const y of nearHim(M, s, at)) if (y !== s.at && clear(M, s, y) && D[y] >= d) { best = y; d = D[y] + .5; }
   return best;
 }
-export const LEGS = 3; // running, he falls over his own feet every third step: that is why you always catch him
-function his(M, o) {
+export const LEGS = 3; //   running, he falls over his own feet every third step: that is why you always catch him
+export const PECK = 3; //   hunting you with the goose about, every third step he stays where he is
+export const CHEW = 3; //   steps he stands still after a fall, or over the bait
+function theirs(M, s, o) {
+  for (let w = 0; w < 2; w++) {
+    const q = MEN[w];
+    if (o[q.hs] !== 1) continue;
+    const was = s.n > s[q.m], now = o.n > o[q.m];
+    if (now !== was) { o[q.turned] = now ? 1 : -1; o[q.hk] = 0; }
+  }
+  if (o.hs !== 1 && o.hs2 !== 1) return;
   if (o.hold > 0) { o.hold--; return; }
-  if (o.n > o.m) {
-    o.hk = (o.hk + 1) % LEGS;
-    if (!o.hk) { o.trip = 1; return; }
-    o.h = his1(M, o);
+  let bitten = false;
+  if (has(o, 'goose') && hunting(o)) { o.c = (o.c + 1) % PECK; bitten = !o.c; if (bitten) o.peck = 1; }
+  for (let w = 0; w < 2 && !o.caught; w++) if (o[MEN[w].hs] === 1) his(M, o, w, bitten);
+}
+function his(M, o, w, bitten) {
+  const q = MEN[w], from = o[q.h], runs = o.n > o[q.m];
+  if (runs) {
+    o[q.hk] = (o[q.hk] + 1) % LEGS;
+    if (!o[q.hk]) { o[q.trip] = 1; return; }
+  } else if (bitten) return;
+  const y = his1(M, o, w);
+  if (y === from) return;
+  const other = MEN[1 - w];
+  if (o[other.hs] === 1 && o[other.h] === y) { // they meet, and the bigger one eats the other
+    const [big, small] = o[q.m] >= o[other.m] ? [w, 1 - w] : [1 - w, w], b = MEN[big], ran = o.n > o[b.m];
+    o[b.m] += o[MEN[small].m];
+    o[b.h] = y;
+    o[MEN[small].hs] = 2;
+    o[MEN[small].h] = -1;
+    o.swal = big + 1;
+    if (ran && o.n <= o[b.m]) { o[b.turned] = -1; o[b.hk] = 0; }
     return;
   }
-  const y = his1(M, o);
-  if (y === o.h) return;
-  if (y !== o.at) {
-    const v = morsel(M, o, y);
-    if (v) { o.ate = y; o.bite = v; o.m += v; mark(o, y); }
+  if (!runs && y !== o.at) {
+    const v = morsel(M, o, y, o[q.m]);
+    if (v) { o[q.ate] = y; o[q.bite] = v; o[q.m] += v; mark(o, y); }
   }
-  o.h = y;
-  if (y === o.at) o.caught = 1;
+  if (y === o.at && has(o, 'bait')) { o.g &= ~HAVE.bait; o.fed = w + 1; o.hold = CHEW; return; }
+  o[q.h] = y;
+  if (y === o.at) o.caught = w + 1;
 }
-// Caught: a quarter lighter, back to the last camp, while he writes it all down for three turns.
-export const FALL_HOLD = 3;
-export const fall = (M, s) => ({ ...s, n: Math.max(1, s.n - Math.ceil(s.n / 4)), at: s.camp, caught: 0, hold: FALL_HOLD, got: 0, ate: -1, bite: 0, turned: 0, nab: 0, met: 0, trip: 0 });
+// Caught: a quarter lighter, back to the last camp, while he writes it all down for three steps.
+export const fall = (M, s, hold = CHEW) => ({ ...s, ...QUIET, n: Math.max(1, s.n - Math.ceil(s.n / 4)), at: s.camp, hold });
 
 // ---------- a tap ----------
-const where = s => s.at + 64 * (s.h + 1) + 4096 * s.hk + 16384 * s.hold + 65536 * s.m;
+const where = s => { const k = s.at + 64 * (s.h + 1) + 4096 * s.hk + 16384 * s.hold + 65536 * s.c + 262144 * s.m; return s.hs2 ? k + '/' + s.h2 + ',' + s.hk2 + ',' + s.m2 : k; };
 /* Everything a tap on spot i would do, before it is done: the one source for the sum in the preview, the ring round the spot,
-   the warning and the film. why: '' or the reason it cannot be; path: the states you go through; caught: he gets you on the way. */
+   the warning and the film. why: '' or the reason it cannot be; ask: 'pay' or 'push'; path: the states you go through;
+   caught: he gets you on the way. */
 export function peek(M, s, i) {
-  const him = s.hs === 1 && s.h === i, q = M.spots[i];
-  if (him && s.n <= s.m) return { why: 'him', by: s.m - s.n + 1 };
+  const man = manAt(s, i), q = M.spots[i];
+  if (man >= 0 && s.n <= s[MEN[man].m]) return { why: 'him', by: s[MEN[man].m] - s.n + 1 };
   if (i === s.at) return { why: 'here' };
-  const w = why(M, s, i), goal = him ? o => o.nab : (o, j) => j === i;
+  const w0 = why(M, s, i), ask = asks(w0) ? w0 : '', w = ask ? '' : w0, goal = man >= 0 ? o => o.nab === man + 1 : (o, j) => j === i;
   // The shortest way there that he does not spoil; failing that, the shortest way.
   const seen = new Set([where(s)]);
-  let line = [{ s, from: null }], bad = null, near = 0;
+  let line = [{ s, from: null }], bad = null, close = 0;
   for (let d = 0; line.length && d < 60; d++) {
     const next = [];
-    for (const x of line) for (const j of M.next[x.s.at]) {
-      if (!him && j === i) { near = 1; if (w && why(M, x.s, j)) continue; }
-      if (j !== i && !clear(M, x.s, j)) continue;
-      const o = step(M, x.s, j);
+    for (const x of line) for (const j of near(M, x.s, x.s.at)) {
+      const last = man < 0 && j === i;
+      if (last) { close = 1; if (w && why(M, x.s, j)) continue; }
+      if (!last && !open(M, x.s, j)) continue;
+      const o = step(M, x.s, j, last && ask);
       if (!o) continue;
       const y = { s: o, from: x };
       if (o.caught) { bad ||= y; continue; }
-      if (goal(o, j)) return { why: '', path: trail(y), after: o, steps: d + 1, got: o.n - s.n, k: q.k };
+      if (goal(o, j)) return { why: '', ask, path: trail(y), after: o, steps: d + 1, got: o.n - s.n, k: q.k };
       const key = where(o);
       if (seen.has(key)) continue;
       seen.add(key);
@@ -163,18 +266,25 @@ export function peek(M, s, i) {
     }
     line = next;
   }
-  if (w) return near ? { why: w, by: w === 'big' ? value(M, s, i) - s.n + 1 : w === 'short' ? bossNow(M, s) - s.n + 1 : 0 } : { why: 'far' };
-  if (bad) return { why: '', path: trail(bad), after: bad.s, steps: 0, caught: 1, k: q.k };
-  return { why: near || him ? 'blocked' : 'far' }; // blocked: he stands in the way
+  if (w) return close ? { why: w, by: w === 'big' ? value(M, s, i) - s.n + 1 : w === 'short' ? bossNow(M, s) - s.n + 1 : 0 } : { why: 'far' };
+  if (bad) return { why: '', ask, path: trail(bad), after: bad.s, steps: 0, caught: 1, k: q.k };
+  return { why: close || man >= 0 ? 'blocked' : 'far' }; // blocked: he stands in the way
 }
 const trail = y => { const p = []; for (; y; y = y.from) p.push(y.s); return p.reverse(); };
 
 // Fill in what the rules look up all the time.
 export function seal(M) {
-  if (M.spots.length > MAX) throw new Error('too many spots');
-  M.next = M.spots.map(() => []);
-  for (const [x, y] of M.roads) { M.next[x].push(y); M.next[y].push(x); }
+  const N = M.spots.length, net = (shutN, ferry) => {
+    const o = M.spots.map(() => []), off = (M.snow || []).slice(0, shutN);
+    for (const [x, y] of [...M.roads, ...(ferry ? M.ferry || [] : [])]) if (!off.some(([p, q]) => p === x && q === y)) { o[x].push(y); o[y].push(x); }
+    return o;
+  };
+  if (N > MAX) throw new Error('too many spots');
+  M.you = [];
+  for (let k = 0; k <= (M.snow?.length || 0); k++) M.you.push(net(k, 0), net(k, 1));
+  M.next = M.you[0];
   M.foes = M.spots.filter(q => q.k === 'foe').map(q => q.id);
+  M.bars = M.spots.filter(q => q.across).map(q => q.id);
   M.start = M.spots.findIndex(q => q.start);
   M.gate = M.spots.findIndex(q => q.k === 'gate');
   M.hat = M.spots.findIndex(q => q.k === 'hat');

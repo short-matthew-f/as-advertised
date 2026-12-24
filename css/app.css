@@ -298,18 +298,22 @@ input[type=range]{width:46%;accent-color:var(--teal);height:28px;touch-action:pa
 .qmark svg{width:23px;height:23px;flex:none}.qmark b{font-size:17px;line-height:1;font-weight:900;color:#fff}
 .qmark i{position:absolute;left:50%;top:50%;width:0;height:0}.qmark i:after{content:"";position:absolute;left:20px;top:-9px;border:9px solid transparent;border-left:12px solid #ffc4d8;border-right:0}
 .qmark.good{background:#4d8a2ff0;box-shadow:inset 0 0 0 2.5px #e2ffc4,0 3px 7px #0007}.qmark.good i:after{border-left-color:#e2ffc4}
+.qmark.mine{background:#ffc23df2;box-shadow:inset 0 0 0 2.5px #fff1c4,0 3px 7px #0007}.qmark.mine b{color:#2b1626}.qmark.long svg{display:none}.qmark.long b{font-size:13px}.qmark.mine i:after{border-left-color:#ffc23d}
+/* the rule of the place, under the stars */
+.qrule{margin:6px auto 0;width:max-content;max-width:calc(100vw - 28px);padding:5px 13px;border-radius:13px;background:#1a2f38e0;color:#ffe9c4;font-size:13.5px;line-height:1.2;font-weight:700}.qrule b{color:#ffd86b}
 /* words go under the road, beside the button; shouts go above it, under the counters */
 #ui:has(.hud.qs) .goal{width:calc(100vw - 16px);max-width:none}
 #ui:has(.hud.qs) .toast,#ui:has(.hud.qs) .hint.lesson{top:auto;left:14px;right:124px;bottom:calc(var(--sb) + 26px);transform:none;width:auto;max-width:none;padding:10px 14px;border-radius:17px;background:#1a2f38f0;font-size:15px;line-height:1.28;text-align:left;text-shadow:none;text-wrap:pretty}
-#ui:has(.hud.qs) .hint.lesson b{color:#ffd86b}
+#ui:has(.hud.qs) .hint.lesson b{color:#ffd86b}#ui:has(.hud.qs) .hint.lesson b.bad{color:#ff9cc4}
 #ui:has(.hud.qs):has(.act.left) .toast,#ui:has(.hud.qs):has(.act.left) .hint.lesson{left:124px;right:14px}
 #ui:has(.hud.qs):has(.toast) .hint.lesson{visibility:hidden}
 #ui:has(.hud.qs):has(.lesson) .say,#ui:has(.hud.qs):has(.toast) .say,#ui:has(.hud.qs):has(.bossin) .say{display:none}
-#ui:has(.hud.qs) .callout{top:calc(var(--st) + 118px)}
+#ui:has(.hud.qs) .callout{top:calc(var(--st) + 128px)}
 #ui:has(.hud.qs) .big{top:auto;bottom:calc(var(--sb) + 138px)}
 #ui:has(.hud.qs):has(.callout) .qmark,#ui:has(.hud.qs):has(.bossin) .qmark,#ui:has(.hud.qs):has(.big) .qmark{opacity:0}
-#ui:has(.hud.qs) .bossin>div{top:auto;bottom:9%}
-#ui:has(.hud.qend) .big{top:calc(var(--st) + 118px);bottom:auto}
-#ui:has(.hud.qs) .hint.strike{bottom:calc(var(--sb) + 42px);left:30px;right:140px;width:auto;transform:none;padding:9px 20px;border-radius:22px;background:#2b1626e6;color:#ffd86b}
+#ui:has(.hud.qs) .bossin>div{top:auto;bottom:9%}#ui:has(.hud.qs):has(.bossin) .act{opacity:0;pointer-events:none}
+#ui:has(.hud.qend) .big{top:calc(var(--st) + 128px);bottom:auto}#ui:has(.hud.qend) .qrule{display:none!important}
+#ui:has(.hud.qs) .hint.strike{bottom:calc(var(--sb) + 34px);left:20px;right:128px;width:auto;transform:none;padding:8px 14px;border-radius:18px;background:#2b1626e6;color:#ffd86b;font-size:17px;line-height:1.2}
+#ui:has(.hud.qmap) .hint.lesson,#ui:has(.hud.qmap) .toast{opacity:0}
 /* the way back, when there is no way on */
 .hud.qs .now{background:var(--gold);animation:qglow .5s infinite alternate}@keyframes qglow{to{box-shadow:0 0 0 6px #ffc23d70}}.hud.qs .now path{stroke:#2b1626}
