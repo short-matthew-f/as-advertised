@@ -275,3 +275,20 @@ input[type=range]{width:46%;accent-color:var(--teal);height:28px;touch-action:pa
 .rvbar .bar u{display:none;position:absolute;top:0;bottom:0;width:3px;background:#2b1626}.rvbar.boss .bar u{display:block;left:33.3%}.rvbar.boss .bar u+u{left:66.6%}
 .rvbar.flag span{color:#ffe27a}.rvbar small{display:block;white-space:nowrap;min-height:18px;margin-top:5px;font-size:14px}.rvbar small.alarm{color:#ff9dbb}
 .act.rvready{animation:rvready .36s infinite alternate;background:#ffe27a}@keyframes rvready{to{transform:scale(1.08)}}
+/*@quest*/
+/* who is off the edge: a face, a number, an arrow */
+.qmark{position:absolute;left:-46px;top:-18px;width:92px;height:36px;border-radius:18px;background:#a32c5cf0;box-shadow:inset 0 0 0 2.5px #ffc4d8,0 3px 7px #0007;display:flex;align-items:center;justify-content:center;gap:4px;pointer-events:none;will-change:transform}
+.qmark svg{width:23px;height:23px;flex:none}.qmark b{font-size:17px;line-height:1;font-weight:900;color:#fff}
+.qmark i{position:absolute;left:50%;top:50%;width:0;height:0}.qmark i:after{content:"";position:absolute;left:20px;top:-9px;border:9px solid transparent;border-left:12px solid #ffc4d8;border-right:0}
+.qmark.good{background:#4d8a2ff0;box-shadow:inset 0 0 0 2.5px #e2ffc4,0 3px 7px #0007}.qmark.good i:after{border-left-color:#e2ffc4}
+/* words go under the road, beside the button; shouts go above it, under the counters */
+#ui:has(.hud.qs) .goal{width:calc(100vw - 16px);max-width:none}
+#ui:has(.hud.qs) .toast,#ui:has(.hud.qs) .hint.lesson{top:auto;left:14px;right:124px;bottom:calc(var(--sb) + 26px);transform:none;width:auto;max-width:none;padding:10px 14px;border-radius:17px;background:#1a2f38f0;font-size:15px;line-height:1.28;text-align:left;text-shadow:none;text-wrap:pretty}
+#ui:has(.hud.qs) .hint.lesson b{color:#ffd86b}
+#ui:has(.hud.qs):has(.act.left) .toast,#ui:has(.hud.qs):has(.act.left) .hint.lesson{left:124px;right:14px}
+#ui:has(.hud.qs):has(.toast) .hint.lesson{visibility:hidden}
+#ui:has(.hud.qs):has(.lesson) .say,#ui:has(.hud.qs):has(.toast) .say,#ui:has(.hud.qs):has(.bossin) .say{display:none}
+#ui:has(.hud.qs) .callout{top:calc(var(--st) + 128px)}
+#ui:has(.hud.qs):has(.callout) .qmark,#ui:has(.hud.qs):has(.bossin) .qmark,#ui:has(.hud.qs):has(.big) .qmark{opacity:0}
+#ui:has(.hud.qs) .bossin>div{top:auto;bottom:20%}
+#ui:has(.hud.qs) .hint.strike{bottom:calc(var(--sb) + 150px)}
