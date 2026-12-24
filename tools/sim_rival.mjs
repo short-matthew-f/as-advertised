@@ -14,6 +14,7 @@ function options(base, i) {
   const o = { ...base, seed: base.seed + i * 17 };
   if (A.un === 'none') o.un = [];
   if (A.un === 'all') o.un = undefined;
+  if (A.un?.includes('+')) o.un = A.un.split('+').filter(Boolean); // un=+titan or un=fast+medic: exactly these
   if (A.twist === '0') o.twist = undefined;
   if (A.crew) o.crew = Math.max(1, Math.round(o.crew * +A.crew));
   if (A.pow) o.power *= +A.pow;
