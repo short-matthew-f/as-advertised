@@ -60,7 +60,7 @@ export function hitThing(s, t, d) {
   }
   if (t === c) {
     c.dead = 1; for (const f of s.foes) { f.dead = 1; s.ev.push({ e: 'pop', x: f.x, y: f.y, k: f.k, m: 1 }); }
-    s.over = 1; s.ev.push({ e: 'end', win: 1 });
+    s.lobs.length = 0; s.over = 1; s.ev.push({ e: 'end', win: 1 });
   }
 }
 // Where you may walk once the gate is open: the yard, the road out, and their camp when its gate is down.
