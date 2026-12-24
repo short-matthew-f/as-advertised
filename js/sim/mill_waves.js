@@ -105,7 +105,7 @@ export const flood = (s, n) => block(s.rng, 'runner', n, 0, { cols: 6, gap: .3, 
 
 // In the first level, until somebody has turned one, machines arrive lying the least useful way round: then turning is worth something.
 export function untaught(s, k) {
-  if (!s.first || s.wave < 1 || s.turned) return 0;
+  if (!s.first || s.wave < 1 || s.turned || (s.askew = (s.askew || 0) + 1) > 2) return 0; // twice is enough for somebody who never does
   const g = s.floor.clone(), q = s.machine(k), n = turns(q.c).length; s.ids--; g.p.push(q);
   let r = 0, low = 1e9;
   for (let i = 0; i < n; i++) { const v = gainOf(g, q, i); if (v < low - .01) { low = v; r = i; } }

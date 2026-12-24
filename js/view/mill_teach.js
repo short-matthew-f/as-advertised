@@ -62,7 +62,7 @@ export class Teach {
   // After every early release it says what was missing; after the first good one, what it was good for.
   rushed(e) {
     if (e.gold) {
-      if (!S.seen.mill_gold) this.once('gold', 'That was <b>everything on the belt</b> in one big shot', 4);
+      if (!S.seen.mill_gold) this.once('gold', '<b>The whole belt</b> in one big shot', 4);
       S.seen.mill_gold = 1; S.seen.mill_rush = 1; return;
     }
     if (this.early = (this.early || 0) + 1, this.early < 4) this.once('early', 'Hold on until the button turns <b>gold</b>', 4);

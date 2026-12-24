@@ -94,7 +94,9 @@ export class MillView extends View {
     this.fillC = new Crowd(G, K().box(1, .03, 1, C.white, tint).geo(), 30, { cast: false, mat: { glow: 1, alpha: .4 } });
     this.chev = new Crowd(G, K().box(.2, .05, .075, C.white, { x: .05, z: .055, ry: .75, ...tint }).box(.2, .05, .075, C.white, { x: .05, z: -.055, ry: -.75, ...tint }).geo(), 60, glow);
     this.goods = {}; this.bags = new Crowd(sc, goodsGeo.shot(), 130, { cast: false });
-    this.crewC = new Crowd(sc, gunnerGeo(), 16);
+    // people and husks stand on a plain dark disc: real shadows of a hundred of them would cost as much as all the rest
+    this.under = new Crowd(sc, K().cyl(.5, .5, .01, C.white, { seg: 10, ...tint }).geo(), 140, { cast: false, mat: { glow: 1, alpha: .3 } });
+    this.crewC = new Crowd(sc, gunnerGeo(), 16, { cast: false });
     this.guns = new Crowd(sc, gunGeo(), 16, { cast: false });
     this.plank = new Crowd(sc, K().box(.4, .62, .16, C.white, { y: .31, r: .05, tint: 1, shade: .2 }).geo(), 26, { recv: true });
     this.lampC = new Crowd(G, K().ball(.085, C.white, { tint: 1, seg: 8, rows: 6 }).geo(), 40, glow);
@@ -479,8 +481,8 @@ export class MillView extends View {
   }
   on_full(e) {
     this.fullAt = this.time; this.loaded = 0;
+    if (!e.surge) return this.band.put(3); // closed again after a move: a nod, not the whole fanfare
     this.band.full();
-    if (!e.surge) return;
     look.flash = .4; this.punch(.8);
     this.shake.add(.35);
     callout('Full floor!', 'everything runs faster', 'huge');
@@ -708,13 +710,13 @@ export class MillView extends View {
         this.labels.text('×' + fmt1(k), a.x, a.y, a.z, .4, k > 3.9 ? GOLD : COL.me);
       }
     }
-    const px = this.toPx(-.1, f.h + EDGE).x, in0 = Math.max(38, px), at = this.toGrid(S.set.left ? view.w - in0 : in0, this.toPx(0, f.h + EDGE).y, .1);
+    const px = this.toPx(-.1, f.h + EDGE).x, in0 = Math.max(48, px), at = this.toGrid(S.set.left ? view.w - in0 : in0, this.toPx(0, f.h + EDGE).y, .1);
     const m = this.world(at[0], .1, f.h + EDGE + .02), used = this.usedWas ?? 0; // never closer to the edge than the number is wide
     this.labels.text('★' + used + '/' + f.w * f.h, m.x, m.y, m.z, .3 + this.usedT * .25, s.st.full ? GOLD : COL.me, .95);
   }
   people(dt) {
     const s = this.s, Cw = this.crewC, G = this.guns, Bg = this.bags, t = this.time;
-    Cw.begin(); G.begin();
+    Cw.begin(); G.begin(); this.under.begin();
     Bg.begin();
     for (const c of s.crew) {
       const empty = c.empty > (c.had ? 3.4 : .4) && !this.party, z = this.crewZ(c), born = c.climb = Math.min(1, (c.climb ?? (s.t < 1 ? 1 : 0)) + dt * 2.2);
@@ -723,6 +725,7 @@ export class MillView extends View {
       const f = s.foes.length && !empty ? s.aim(c) : null, turn = f ? clamp(Math.atan2(f.x - c.x, f.y), -.5, .5) : 0;
       c.aimT = damp(c.aimT || 0, turn, 8, dt);
       const y = -1.2 * (1 - back(born)) + Math.max(0, Math.sin((c.jump || 0) * 3)) * .4 + (this.party ? Math.abs(Math.sin(t * 7 + c.id)) * .35 : empty ? Math.abs(Math.sin(t * 3 + c.id)) * .04 : 0), r = c.rot - c.aimT, back1 = (c.kick || 0) * .12;
+      this.under.put(c.x + .07, .05, z - .04, 0, .72 * born, 0x2a1408);
       Cw.put(c.x, y, z + back1, r, .95, C.gold, (c.nod || 0) * .15, 1 - (c.nod || 0) * .1, empty ? .06 : 0, empty ? Math.sin(t * 3 + c.id) * .07 : 0);
       const gx = Math.cos(r), gz = -Math.sin(r), fx = Math.sin(r), fz = Math.cos(r); // right hand and forwards
       G.put(c.x + gx * -.26 + fx * .12, y + (empty ? .3 : .5), z + gz * -.26 + fz * .12 + back1 * 1.6, r, 1.05, 0xffffff, 0, 1, empty ? .9 : -.05);
@@ -778,7 +781,7 @@ export class MillView extends View {
     this.lastOf(dt);
     for (const f of s.foes) {
       if (f.hp <= 0) continue;
-      const q = this.foes[f.k] ||= fresh(new Crowd(this.scene, f.k === 'boss' ? bossGeo(this.o.boss ?? this.o.region ?? 0) : husk(f.k), { boss: 1, grunt: 90 }[f.k] || 40)), bang = f.at0 && f.at > .85 ? .25 : 0;
+      const q = this.foes[f.k] ||= fresh(new Crowd(this.scene, f.k === 'boss' ? bossGeo(this.o.boss ?? this.o.region ?? 0) : husk(f.k), { boss: 1, grunt: 90 }[f.k] || 40, { cast: f.k === 'boss' || f.k === 'brute' })), bang = f.at0 && f.at > .85 ? .25 : 0;
       f.walk = (f.walk ?? f.w * 9) + live * (f.mv || f.idle ? f.sp * 2.4 : 1);
       if (f.k === 'boss') {
         const w = f.act > 0 ? 1.5 - f.act : 0, up = w > 0 && w < .95 ? Math.sin(w / .95 * Math.PI) * 1.5 : 0, sq = f.act > 0 && w > .95 ? 1 - .35 * Math.max(0, 1 - (w - .95) * 4) : 1;
@@ -786,10 +789,12 @@ export class MillView extends View {
         this.number(f, f.s * .5 + up, .8);
         continue;
       }
+      if (f.k !== 'brute') this.under.put(f.x + .07, .04, -f.y + bang - .05, 0, f.s * .78, 0x101a10);
       q.hop(f.x, -f.y + bang, 0, f.s, HUSK[f.k], f.walk, f.mv || f.idle, f.fl * .6, 0, bang * 1.6);
       if (f.max > 10) this.number(f, f.s * 1.3 + .2, .55);
     }
     for (const q of Object.values(this.foes)) q.end();
+    this.under.end();
   }
   dispose() { this.hand.dispose(); super.dispose(); }
 }
