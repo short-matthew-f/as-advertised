@@ -127,7 +127,7 @@ input[type=range]{width:46%;accent-color:var(--teal);height:28px;touch-action:pa
 .stargoal{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:99px;padding:6px 14px 6px 10px;background:#1b3a42d9;color:#fff1d6;font:700 14px/1.2 inherit;font-family:inherit}.stargoal.lost{opacity:.6}.stargoal.lost span{text-decoration:line-through}
 
 /* ---------- choices, callouts, boss cards (shared by all six games) ---------- */
-.veil.pick{background:radial-gradient(circle at 50% 45%,#0b2a33b8,#071a20e8);align-items:center;justify-content:center}
+.veil.pick{background:linear-gradient(#071a20e8,#071a20e8) 0 0/100% var(--st) no-repeat,radial-gradient(circle at 50% 45%,#0b2a33b8,#071a20e8) 0 var(--st)/100% calc(100% - var(--st)) no-repeat; /* flat behind the header */align-items:center;justify-content:center}
 .picks{width:min(88vw,360px);display:grid;gap:12px;text-align:center}
 .picks h2{font-size:27px;line-height:1.05;text-shadow:0 3px 0 #0006;animation:deal .34s both}.picks .psub{font-size:15px;opacity:.85;margin:-6px 0 2px}
 .pcard{position:relative;display:flex;align-items:center;gap:12px;text-align:left;padding:11px 14px 11px 11px;min-height:92px;border-radius:22px;background:linear-gradient(#fff4dc,#f3dcb0);color:var(--ink);box-shadow:0 6px 0 #b98d4c,0 14px 24px #0006;animation:deal .34s both cubic-bezier(.2,.9,.3,1.25);pointer-events:auto}
