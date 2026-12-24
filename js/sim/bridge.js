@@ -99,6 +99,7 @@ export class BridgeSim {
     if (this.d < 1 && !this.endless && !this.boss) sec *= this.beat < 1 ? .4 : this.beat < 3 ? .6 : .6; // the very first ones are for learning
     // They come twice, and what stops that is Rush or fire. Nobody has either yet when a run begins.
     if (this.twist === 'renew') sec *= .56 + .18 * Math.min(1, this.progress / EASE_FOR);
+    if (this.twist === 'ice') sec *= .9; // half your shots go wide while you slide
     if (this.twist === 'narrow') sec *= .85; // and here there is less room to stand
     const f = FOES[type], hp = f.hp * this.hpk(), want = this.load(sec), room = Math.min(this.room(type), type === 'brute' ? 5 : Math.round(5 + this.n * 1.55), 130);
     if (room < 1) return;
