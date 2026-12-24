@@ -33,7 +33,7 @@ const HINTS = [
   [s => s.flood > 0, 'Stay on the slider: ×3, ×4, ×5!'],
   [s => s.boss?.stage === 1 && s.boss.st === 'fight', 'Get him down to half: the barrel breaks.', 5],
   [s => s.stock < 1 && !s.pouring && s.foes.some(f => f.x < 2.4), 'He is out of balls. Pour!', 20],
-  [s => s.foes.some(f => f.at) && s.fence.hp < s.fence.max * .92, 'They bite the fence. If it falls, you lose.'],
+  [s => s.foes.some(f => f.at) && s.fence.hp < s.fence.max * .97, 'They bite the fence. If it falls, you lose.'],
   [(s, v) => v.newRule === 'pins' && s.wave < 3, 'Hit all nine pins: every ball in the air doubles.', 12],
   [(s, v) => v.newRule === 'halves' && s.wave < 3, 'Gold half: he shoots it. Blue half: it mends the fence.', 12],
   [(s, v) => v.newRule === 'belt' && s.wave && s.wave < 4 && s.f.sockets.some(q => q.far && q.id), 'Your lower pieces ride to and fro. Aim ahead.', 12],

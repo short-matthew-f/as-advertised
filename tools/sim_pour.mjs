@@ -1,5 +1,5 @@
 // How hard the Pour really is.
-//   node game/tools/sim_pour.mjs [runs] [skills] [part of]     TIER=1  only that level    UN=all : everything unlocked too
+//   node game/tools/sim_pour.mjs [runs] [skills] [part of]     TIER=1  only that level    UN=all : everything unlocked too    UN=steps : every rung of the ladder
 //   MODE=picks : win rate for always taking one piece when it is offered (none may be a trap)
 //   MODE=run   : one run, line by line       EFF=1 : wave by wave
 import { PourSim, pourBot, PIECES, FENCE } from '../js/sim/pour.js';
@@ -36,5 +36,5 @@ if (process.argv[1].endsWith('sim_pour.mjs')) {
   const list = E.TIER ? places.filter(p => p.tier == E.TIER) : places, seeds = p => Array.from({ length: +N }, (_, k) => ({ ...p, seed: p.seed + k * 31 }));
   if (E.MODE === 'run') { const { s, r, t, log } = run({ ...list[0], seed: +(E.SEED || 1000) }, +skills); console.log(r, t.toFixed(1), log, s.f.sockets.map(q => q.id && q.id + q.n), 'caught', s.caught, 'lost', s.lost, 'poured', s.poured); }
   else if (E.MODE === 'picks') { let i = 0; for (const p of list) for (const id of Object.keys(PIECES)) if (i++ % of == part) for (const sk of skills.split(',')) table(`t${p.tier} likes ${id}`, seeds(p).map(o => ({ ...o, like: id, ...(E.UN === 'all' ? { un: ALL } : {}) })), +sk); }
-  else { let i = 0; for (const p of list) for (const [as, un] of E.UN === 'all' ? [['', []], [' +pieces', undefined], [' +all', ALL]] : [['', []]]) for (const sk of skills.split(',')) if (i++ % of == part) table(`t${p.tier} ${p.twist}${as}`, seeds(p).map(o => ({ ...o, un })), +sk); }
+  else { let i = 0; for (const p of list) for (const [as, un] of E.UN === 'steps' ? [1, 2, 3, 4, 5, 6, 7, 8].map(k => [' rung ' + k, ALL.slice(0, k)]) : E.UN === 'all' ? [['', []], [' +pieces', undefined], [' +all', ALL]] : [['', []]]) for (const sk of skills.split(',')) if (i++ % of == part) table(`t${p.tier} ${p.twist}${as}`, seeds(p).map(o => ({ ...o, un })), +sk); }
 }

@@ -17,8 +17,8 @@ const LOCKED = new Set(['funnel', 'hot', 'x5', 'pull']);
 // is cut to your own output on purpose: it is meant to reach the fence.
 const OWN = .55;
 const REF = d => d <= 1 ? .24 : .4 + d * .018;
-const RUSH = (d, q) => d <= 1 ? .62 + .42 * q : .87 + d * .027 + Math.max(0, d - 6) * .035; // how much of your own output the rush asks for. q: how good you are, 0 to 1
-const PATCH = d => d <= 1 ? 20 : 0;              // what he hammers back on after a wave
+const RUSH = (d, q) => d <= 1 ? .5 + .56 * q : .87 + d * .027 + Math.max(0, d - 6) * .035; // how much of your own output the rush asks for. q: how good you are, 0 to 1
+const PATCH = d => d <= 1 ? 35 : 0;              // what he hammers back on after a wave, once it is down to two thirds: small bites stay to be seen
 const BEST = d => d <= 1 ? 1.2 : .9;                              // but never more than this share of the board: whoever is better than that is simply better
 const REACHES = 6.2, BEHIND = 5;                  // seconds until runners bite, seconds of husks behind them
 const USUAL = [4, 4, 6.4, 9.5, 13, 21, 26], BUILT = .85; // what a field is usually worth by wave. Build better than that and part of it is yours to keep
@@ -33,7 +33,7 @@ export class PourSim {
     this.pours = []; this.pour = null; this.pourId = 0; this.best = 0; this.starred = false; this.last = 0;
     this.stock = 0; this.queue = []; this.gun = 0; this.shots = []; this.hatT = 0;
     this.foes = []; this.q = []; this.plan = null; this.wave = 0; this.waves = o.waves ?? 5; this.round = 0; this.state = 'rest'; this.rest = 1.1; this.ids = 0;
-    const w = got('spare') && o.un ? 125 : 100; this.fence = { hp: w, max: w, hit: -9 }; this.boss = null; this.toll = null; this.flood = 0; this.flooded = 0; this.floodFor = FLOOD + (got('barrel') && o.un ? 3 : 0);
+    const w = got('spare') && o.un ? 125 : 100; this.fence = { hp: w, max: w, hit: -9 }; this.boss = null; this.toll = null; this.flood = 0; this.flooded = 0; this.floodFor = FLOOD; this.rich = got('barrel') && o.un ? 1 : 0;
     this.offer = null; this.place = null; this.picks = 0;
     this.pops = 0; this.coins = 0; this.caught = 0; this.lost = 0; this.poured = 0; this.idle = 0; this.gears = 0;
     if (got('start') && o.un) this.set(this.f, 0, 'x2');
@@ -70,7 +70,7 @@ export class PourSim {
     if (!this.pouring) { if (c.n >= c.max && this.foes.length) this.idle += DT; this.out = 1; return; } // the first ball leaves at once
     this.out += (flood ? FLOODFLOW : c.flow) * DT; if (this.out < 1) return; this.out--;
     if (!this.pour) { this.pour = { id: ++this.pourId, n: 0, out: 0, lost: 0, flood }; this.pours.push(this.pour); this.ev.push({ e: 'pour', flood }); }
-    const p = this.pour, big = flood && this.d <= 1 && p.n % 6 === 5; // the first barrel anybody breaks has some big ones in it
+    const p = this.pour, big = flood && p.n % 6 >= 6 - (this.d <= 1) - this.rich; // the first barrel anybody breaks has some big ones in it, and so has everybody's at the top of the ladder
     if (!this.f.drop(c.x, p.n, { v: big ? 10 : 1, pour: p.id, wide: flood ? .7 : 0 })) return void this.ev.push({ e: 'drop', refused: 1 });
     if (!flood) c.n--; p.n++; this.poured += big ? 10 : 1; this.ev.push({ e: 'drop', flood });
     if (!flood && c.n < 1) { this.close(); c.swap = c.every; this.ev.push({ e: 'swap' }); }
@@ -224,7 +224,7 @@ export class PourSim {
     if (this.flood > 0) { this.flood -= dt; if (this.flood <= 0) { this.flood = 0; this.close(); this.cup.n = this.cup.max; this.cup.swap = 0; if (this.boss) this.ev.push({ e: 'dry' }); } }
     if (this.state === 'rest') { this.rest -= dt; if (this.rest <= 0) { if (this.wave >= this.waves * (this.round + 1)) { this.state = 'boss'; bossIn(this); } else this.start(); } return; }
     if (this.state === 'wave' && this.plan.i >= this.plan.n && !this.foes.length && !this.q.length) { this.state = 'clear'; this.rest = .75; this.ev.push({ e: 'clear', wave: this.wave });
-      const w = this.fence, k = Math.min(PATCH(this.d), w.max - w.hp); if (k >= 1) { w.hp += k; this.ev.push({ e: 'patch', k }); } return; }
+      const w = this.fence, k = Math.min(PATCH(this.d), w.max - w.hp); if (k >= 1 && w.hp < w.max * .66) { w.hp += k; this.ev.push({ e: 'patch', k }); } return; }
     if (this.state === 'clear') { this.rest -= dt; if (this.rest <= 0) this.choose(); }
     if (this.state === 'won') {
       this.rest -= dt; if (this.rest > 0) return;
