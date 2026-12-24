@@ -26,13 +26,6 @@ export const RELIC = {
 };
 const AHEAD = { wrap: ['+', '+'], loupe: ['curtain', 'curtains'], receipt: ['÷', '÷'], hourglass: ['of them', 'of them'], skeleton: ['lock', 'locks'], shoes: ['×', '×'] };
 const card = (L, ti, id) => { const n = AHEAD[id] && ahead(L, ti, id), t = AHEAD[id]; return { id, name: RELIC[id][0], text: RELIC[id][1], tag: n ? `${n} ${t[n > 1 ? 1 : 0]} ahead` : undefined }; };
-// One line about the tower behind the cards, so the choice is not made blind.
-function preview(T) {
-  const c = {}, W = { mul: '×', div: '÷', add: '+', grow: 'grower', thief: 'thief', lock: 'lock', bomb: 'bomb', veil: 'curtain', twin: 'twin', door: 'doorman' };
-  for (const r of T.rooms) if (W[r.k]) c[r.k] = (c[r.k] || 0) + 1;
-  const s = Object.entries(c).map(([k, n]) => W[k].length < 2 ? `${n > 1 ? n : 'one'} ${W[k]}` : n > 1 ? `${n} ${W[k]}s` : `a ${W[k]}`);
-  return `Next: ${T.rooms.length} rooms` + (T.duel ? ' and him' : '') + (s.length ? `${T.duel ? ',' : ''} with ${s.length > 1 ? s.slice(0, -1).join(', ') + ' and ' : ''}${s.at(-1)}` : '');
-}
 // A win by less than a tenth, or by one, is a photo finish. In a row they pay more.
 export const isPhoto = (n, v) => n - v <= 1 || (n - v) * 10 < n;
 export const photoPay = chain => Math.min(2 + chain, 6);
@@ -117,7 +110,7 @@ export class TowerGame {
     this.enterTower(ti, e);
     if (!shelf) return;
     this.st = { ...this.st, n: e.n }; // the rope ladder counts only once you go in
-    this.offer = { title: 'One for the road', sub: preview(this.L.towers[ti]), options: shelf.map(id => card(this.L, ti, id)), from: e };
+    this.offer = { title: 'One for the road', sub: 'For the tower ahead.', relic: 1, options: shelf.map(id => card(this.L, ti, id)), from: e };
   }
   take(k) {
     const f = this.offer, q = f?.options[k];
