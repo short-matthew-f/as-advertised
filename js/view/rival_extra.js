@@ -62,7 +62,7 @@ export class Extras {
       case 'afk': return s.gone > 0 ? `Owner back in ${clock(s.gone)}` : '';
       case 'terms':
         { const [a, b] = s.rule.tally(s); return `Help for the leader in ${clock(s.termT)}: ${a} to ${b}`; }
-      case 'one': return B && s.taken < s.need ? 'He shrinks with every square' : '';
+      case 'one': return B && s.angry ? 'He is losing his temper. Charge him over!' : B && s.taken < s.need ? 'He shrinks with every square' : '';
       case 'snooze': return B?.slp ? (c.noise > .66 ? 'He is stirring' : 'Shh') : B && c.mad > 0 ? 'He is awake. Keep away from him' : '';
       case 'coupon': return c.cast > 0 ? 'She is cashing in. Charge her!' : '';
       case 'clock':
@@ -88,6 +88,7 @@ export class Extras {
       case 'isback':
         callout('He is back', 'And he brought friends', 'bad'); sfx('boss_roar'); v.shake.add(.6); b.burst(x, 1, z, C.plum, 30, { v: 7 }); break;
       case 'resize': if (!e.up) { L.pop('Smaller', x, 3.4, z, COL.good, .9, { life: 1.1 }); sfx('stagger', { vol: .6, gap: .1, rate: 1.4 }); } break;
+      case 'angry': L.pop('!', x, 4.4, z, COL.bad, 1.6, { life: 1.2 }); sfx('boss_roar', { vol: .7, gap: .5 }); v.shake.add(.3); break;
       case 'timber':
         callout('Timber!', 'He is down. Hit him now', 'huge');
         sfx('boss_step');

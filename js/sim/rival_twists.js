@@ -93,9 +93,9 @@ export const TWIST = {
       if (!B) return;
       const k = 1 - s.taken / s.goal;
       B.r = .8 + 1.15 * k;
-      B.dmg = HARD.dmg(s.d) * (1.65 + 1 * k) * s.foe;
+      B.dmg = HARD.dmg(s.d) * (1.65 + 1 * k) * s.foe * (s.temper || 1);
       B.sp = 3.4 - 1.1 * k;
-      B.soft = 1 / (1 + 2.6 * k);
+      B.soft = (B.down ? 1 : .6) / (1 + 2.6 * k); // on his feet he hardly feels it: topple him first
     },
     flip(s, q, side) { this.size(s); const B = s.bossU; if (B) s.ev.push({ e: 'resize', x: B.x, y: B.y, up: side }); },
     // enough people hitting him in one Charge and over he goes. The smaller he is, the fewer it takes
@@ -106,20 +106,27 @@ export const TWIST = {
       B.open = 2.2;
       B.up = s.t + 9;
       B.down = 1;
+      s.temper = 1;
+      this.size(s);
       s.slT = Math.max(s.slT, 4);
       s.ev.push({ e: 'timber', x: B.x, y: B.y });
     },
     // his one move: up in the air, down on the thickest crowd. Then he has to get up again
     step(s, dt) {
       const B = s.bossU; if (!B) return;
-      if (B.down && B.stun <= 0) { B.down = 0; B.open = 0; }
+      if (B.down && B.stun <= 0) { B.down = 0; B.open = 0; this.size(s); }
+      // leave him on his feet for too long and he loses his temper: harder and harder, until somebody topples him
+      const angry = !B.down && s.t > (B.up || 9) + 7;
+      if (angry && !s.angry) s.ev.push({ e: 'angry', x: B.x, y: B.y });
+      s.angry = angry;
+      if (angry) { s.temper = Math.min(5, (s.temper || 1) + dt * .09); this.size(s); }
       if (B.air) {
         const q = B.air, k = Math.min(1, q.t / q.T);
         B.x = B.ax + (q.x - B.ax) * k;
         B.y = B.ay + (q.y - B.ay) * k;
         B.kx = B.ky = 0;
         B.stun = Math.max(B.stun, .1);
-        if (q.hit) { B.air = null; B.stun = 1.9; B.open = 1.7; B.down = 1; }
+        if (q.hit) { B.air = null; B.stun = 1.9; B.open = 1.7; B.down = 1; this.size(s); }
         return;
       }
       if (B.stun > 0) return;

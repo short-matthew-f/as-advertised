@@ -69,7 +69,7 @@ export class RivalView extends View {
     const s = this.s, B = s.bossU, left = Math.max(0, s.need - s.taken), name = s.isCap ? CAPS[s.capI][0] : 'the big one';
     let mode = 'land', text = left === 1 ? '1 more square opens their flag' : `${left} more squares open their flag`, k = 0;
     if (s.keeper) text = left ? `Take ${left} more square${left > 1 ? 's' : ''}` : '';
-    if (s.isCap && left && B && !B.slp) {
+    if (s.isCap && left && B && !B.slp && (s.shook || s.firm())) {
       const n = s.toShake(), him = s.capI === 1 ? 'her' : 'him'; text = s.firm() ? `Take ${n} more square${n > 1 ? 's' : ''} to shake ${him}` : `Now Charge ${him}`;
     }
     if (!s.locked) { mode = 'flag'; text = 'Their flag is open. Bring it down'; k = s.flags[1].hp / s.flags[1].max; } else if (s.keeper && !left && B) {

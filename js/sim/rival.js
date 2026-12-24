@@ -4,7 +4,7 @@
 // Their flag stays locked until about half their land is gone.
 import { Rng, clamp } from '../core/rng.js';
 import { Field, CELL, growIsland, dock } from './rival_field.js';
-import { FOE, FROM, SHARE, TACTICS, CAPTAIN, HARD, E, K, EASE, GOAL, foeCount } from './rival_data.js';
+import { FOE, FROM, SHARE, TACTICS, CAPTAIN, HARD, E, K, EASE, LATE, GOAL, foeCount } from './rival_data.js';
 import { TWIST } from './rival_twists.js';
 import { CAPT } from './rival_caps.js';
 export { rivalBot } from './rival_bot.js';
@@ -28,7 +28,7 @@ export class RivalSim {
     if (this.d < 1) { this.foe = Math.min(this.foe, 1.25); this.power = Math.max(this.power, .9); }
     this.capI = CAPTAIN[o.twist] ?? (o.cap ? o.region ?? 0 : -1);
     this.isCap = this.capI >= 0;
-    this.foe *= this.isCap ? EASE[this.capI] : this.d > 7 ? (this.twist === 'elite' ? 1.06 : 1.24) : 1;
+    this.foe *= this.isCap ? EASE[this.capI] : LATE[this.twist] || 1;
     this.un = o.un ? new Set(o.un) : null;
     this.t = 0; this.acc = 0; this.over = 0; this.ev = []; this.offer = null; this.nid = 1; this.chId = 0;
     this.units = []; this.by = new Map(); this.balls = []; this.arrows = []; this.slams = []; this.props = [];
@@ -633,7 +633,7 @@ export class RivalSim {
       if (a > d) {
         let k = .6 + .4 * Math.min(1, (a - d) / 4);
         if (!q.side) k *= .62 * (1 - this.help.wall);
-        else if (this.tac.banner && h.dead <= 0 && hyp(q.x * CELL - h.x, q.y * CELL - h.y) < 5.5) k *= 1.7;
+        else if (this.tac.banner && h.dead <= 0 && hyp(q.x * CELL - h.x, q.y * CELL - h.y) < 5.5) k *= 1.5;
         q.cap += k * dt / (this.flipT * slow); q.hot = 1; if (q.cap >= 1) this.flip(q, 1 - q.side);
       } else if (q.cap > 0) { if (!a || d > a) q.cap = Math.max(0, q.cap - dt * (d ? .5 : .18)); q.hot = a ? 1 : 0; }
     }
@@ -797,7 +797,7 @@ export class RivalSim {
       this.shellT -= dt;
       if (this.shellT <= 0) {
         this.shellT = 5;
-        const e = this.units.filter(u => u.side && !u.dead).sort((a, b) => b.hp - a.hp)[0];
+        const e = this.units.filter(u => u.side && !u.dead && !(u.id === this.bossId && this.firm())).sort((a, b) => b.hp - a.hp)[0];
         if (e) this.balls.push({ x0: this.f.f0.x * CELL, y0: this.f.f0.y * CELL - 14, x: e.x, y: e.y, t: 0, T: 1.1, d: 20 * (1 + this.d * .13) * this.power ** .4, r: 2.3, side: 0 });
       }
     }
