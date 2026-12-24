@@ -107,7 +107,7 @@ export class Extras {
     if (this.rew > 0) { this.rew -= dt; look.sat = .25; } else if (look.sat !== this.sat) look.sat = Math.abs(look.sat - this.sat) < .02 ? this.sat : damp(look.sat, this.sat, 6, dt || .016);
     // price tags, and squares that are closed for good
     if (this.id === 'sale') { for (const q of s.f.theirs) if (q.side && !q.paid) L.text(q.pay, q.x * CELL + 1.1, 1.1 + Math.sin(t * 2 + q.i) * .1, -q.y * CELL + 1.1, .8, COL.coin); }
-    if (this.zone) this.zone.forEach((m, i) => { const q = c.zones[i]; m.visible = !!q; if (!q) return; const k = Math.min(1, q.t / .9), h = q.on ? .9 : .25; m.position.set(q.x, .1 + h / 2, -q.y); m.scale.set(q.r * (.3 + .7 * k), h, q.r * (.3 + .7 * k)); m.material.opacity = q.on ? .42 + .1 * Math.sin(t * 6) : .7; });
+    if (this.zone) this.zone.forEach((m, i) => { const q = c.zones[i]; m.visible = !!q; if (!q) return; const k = Math.min(1, q.t / .9), h = q.on ? 1.15 : .25; m.position.set(q.x, .1 + h / 2, -q.y); m.scale.set(q.r * (.3 + .7 * k), h, q.r * (.3 + .7 * k)); m.material.opacity = q.on ? .6 + .12 * Math.sin(t * 6) : .7; });
     if (this.face) {
       const on = B && c.phase > 0; this.face.visible = this.hand.visible = !!on; if (!on) return;
       const r = c.phase === 2 ? 2.7 : 2.1, a = c.phase === 1 ? -c.t / 8 * 6.283 : c.t / 3.2 * 12.57;

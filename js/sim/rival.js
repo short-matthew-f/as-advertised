@@ -23,6 +23,7 @@ export class RivalSim {
   constructor(o) {
     this.o = o; this.d = o.tier; this.r = this.rng = new Rng(o.seed);
     this.power = o.power ?? 1; this.foe = o.foe || 1; this.twist = o.twist;
+    if (this.d < 1) { this.foe = Math.min(this.foe, 1.25); this.power = Math.max(this.power, .9); } // the first one is fun for everybody, however early they sail at it
     this.capI = CAPTAIN[o.twist] ?? (o.cap ? o.region ?? 0 : -1); this.isCap = this.capI >= 0; if (this.isCap) this.foe *= EASE[this.capI];
     this.un = o.un ? new Set(o.un) : null;
     this.t = 0; this.acc = 0; this.over = 0; this.ev = []; this.offer = null; this.nid = 1; this.chId = 0;

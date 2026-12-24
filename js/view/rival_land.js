@@ -41,16 +41,16 @@ export class Land {
     I.begin(); for (const c of [tiles, edge, fill, rafts, flag]) c.begin();
     for (const [i, f] of this.turn) { f.t += dt; if (f.t > FLIP) this.turn.delete(i); }
     for (const q of F.sq) {
-      const x = q.x * CELL, z0 = -q.y * CELL; if (Math.abs(x - cam.x) > 17 || z0 - cam.z > 15 || z0 - cam.z < -34) continue;
+      const x = q.x * CELL, z0 = -q.y * CELL; if (Math.abs(x - cam.x) > 13 * cam.k / 1.24 || z0 - cam.z > 13 * cam.k / 1.24 || z0 - cam.z < -27) continue;
       if (q.home === 2) { if (off < .02) rafts.put(x, .02 - (s.t < 1.2 ? (1.2 - s.t) * 1.2 : 0) + Math.sin(time * 1.3 + q.x) * .03, z0, (q.x * 7 + q.y * 3) % 4 * 1.5708, 1, 0xffffff); continue; }
       const z = z0 - (q.home ? off : 0), f = this.turn.get(q.i), k = f ? ease(f.t / FLIP) : 0, roll = f ? k * Math.PI * 2 * (q.i % 2 ? 1 : -1) : 0; let side = q.side; if (f && k < .5) side = 1 - f.side;
-      let y = Math.sin(time * 1.1 + q.x) * .03 + (f ? Math.sin(k * Math.PI) * 1.9 : 0), glow = f ? Math.sin(k * Math.PI) * .5 : 0;
-      if (wave >= 0 && q.home) { const d = Math.hypot(q.x - F.f1.x, q.y - F.f1.y) * 1.3; if (d < wave) { const u = Math.max(0, 1 - (wave - d) / 2.4); side = 0; y += u * .7; glow = Math.max(glow, u * .6); } else side = 1; }
+      let y = Math.sin(time * 1.1 + q.x) * .03 + (f ? Math.sin(k * Math.PI) * 1.9 : 0), glow = f ? Math.sin(k * Math.PI) * .16 : 0;
+      if (wave >= 0 && q.home) { const d = Math.hypot(q.x - F.f1.x, q.y - F.f1.y) * 1.3; if (d < wave) { const u = Math.max(0, 1 - (wave - d) / 2.4); side = 0; y += u * .7; glow = Math.max(glow, u * .3); } else side = 1; }
       const back = q.zone === 'back', tone = cellSeed(q) & 1; tiles.put(x, y, z, 0, 1, back ? this.back : this.col[side][tone], glow, 1, 0, roll);
       const rim = side ? THEIRS : back ? 0xb98d2f : MINE; for (let i = 0; i < 4; i++) if (q.em >> i & 1 && !f) edge.put(x, y + (back ? -.06 : 0), z, i * 1.5708, 1, rim, glow + (q.cap > 0 && !back ? .25 * Math.max(0, Math.sin(time * 9)) : 0));
-      if (q.cap > .02 && !f) { const w = 3.34 * Math.sqrt(Math.min(1, q.cap)); fill.put(x, y + .115, z, 0, w, side ? 0xd9962c : 0x9c3a74); }
+      if (q.cap > .02 && !f && wave < 0) { const w = 3.34 * Math.sqrt(Math.min(1, q.cap)); fill.put(x, y + .115, z, 0, w, side ? 0xd9962c : 0x9c3a74); }
       if (q.done) fill.put(x, y + .112, z + 1.45, 0, .4, 0xfff1d6);
-      const fresh = q.b || q.p; if (q.b) { const m = I.build(q.i, q.b.t, Math.min(5, q.b.l), x, y, z, back ? .95 : 1, 0, { ry: q.b.t === 'cannon' ? q.aim : 0 }); m.rotation.z = roll; if (!back && (q.b.t === 'tent' || q.b.t === 'cannon' || q.b.t === 'forge')) flag.put(x - 1.5, y + .05, z - 1.35, Math.sin(time * 3 + q.i) * .16, 1, side ? 0x9c3a72 : 0xffb92e, 0, 1, 0, roll); }
+      const fresh = q.b || q.p; if (q.b) { const m = I.build(q.i, q.b.t, Math.min(5, q.b.l), x, y, z, back ? .95 : 1, 0, { ry: q.b.t === 'cannon' ? q.aim : 0 }); m.rotation.z = roll; m.castShadow = !back; if (!back && (q.b.t === 'tent' || q.b.t === 'cannon' || q.b.t === 'forge')) flag.put(x - 1.5, y + .05, z - 1.35, Math.sin(time * 3 + q.i) * .16, 1, side ? 0x9c3a72 : 0xffb92e, 0, 1, 0, roll); }
       else if (q.p) I.build(q.i, '@' + q.p, 1, x, y, z, .9);
       if (!fresh) { const h = (cellSeed(q) * 2654435761 >>> 0) % 7; if (h < 4 && q !== F.f1 && q !== F.f0 && !f) { const i = h < 2 ? 2 : h < 3 ? 1 : 0, a = h * 1.7 + q.i; if (back || i) deco[i].put(x + Math.cos(a) * 1.35, y + .06, z - Math.abs(Math.sin(a)) * 1.3, a, .7, 0xffffff); } }
     }

@@ -22,7 +22,7 @@ export class RivalView extends View {
     this.light({ size: 17 }); this.addSea({ y: -1.2 });
     this.help = 'Hold the button to gather your crew, let go and they Charge the way you face. Stand on their squares to take them, tents and cannons too. When about half their land is yours, their flag can come down.';
     // a captain gets an entrance: his card while the islands close in. Everybody else gets a title and a crash
-    this.intro = s.isCap ? 2.2 : 0; if (s.isCap) this.card(); else this.brief(o.name || 'Rival island', 'Take their land, then their flag');
+    this.intro = s.isCap ? 2.2 : 0; if (!s.isCap) this.brief(o.name || 'Rival island', 'Take their land, then their flag');
     this.land = new Land(sc, s.f, o.region ?? 0, this.R); this.lane = new Lane(sc);
     this.models(sc); this.x = new Extras(this);
     this.cam = { x: s.f.sx * CELL, z: -s.f.sy * CELL, k: 1.75 }; this.crash = 0; this.wave = -1; this.notes = []; this.late = []; this.noteT = 0; this.yw = Math.PI;
@@ -33,7 +33,7 @@ export class RivalView extends View {
   }
   models(sc) {
     this.hero = new Crowd(sc, doll('hero', false), 1); this.mine = new Crowd(sc, doll('crew'), 74); this.bigs = new Crowd(sc, doll('big'), 44);
-    const small = { cast: true }; this.en = { grunt: new Crowd(sc, husk('grunt'), 80, small), brute: new Crowd(sc, husk('brute'), 40, small), shield: new Crowd(sc, husk('shield'), 24, small), archer: new Crowd(sc, archer(), 24, small), bomber: new Crowd(sc, husk('bomber'), 16, small), raider: new Crowd(sc, husk('thief'), 20, small) };
+    const small = { cast: true }; this.en = { grunt: new Crowd(sc, husk('grunt'), 80, small), brute: new Crowd(sc, husk('brute'), 40, small), shield: new Crowd(sc, husk('shield'), 24, small), archer: new Crowd(sc, archer(), 24, small), bomber: new Crowd(sc, husk('bomber'), 16, { cast: false }), raider: new Crowd(sc, husk('thief'), 20, { cast: false }) };
     this.en.idle = this.en.grunt; this.foes = [...new Set(Object.values(this.en))];
     this.arrows = new Crowd(sc, new Kit().box(.08, .08, .8, C.white, { tint: 1, flat: 1 }).geo(), 50, { cast: false, mat: { glow: 1.2 } }); this.balls = new Crowd(sc, new Kit().ball(.34, C.ink).geo(), 30, { cast: false });
     this.guide = new Crowd(sc, new Kit().cone(.5, 1.3, C.white, { rx: Math.PI / 2, tint: 1, seg: 4 }).geo(), 4, { cast: false, mat: { glow: 1.15 } });
@@ -68,6 +68,7 @@ export class RivalView extends View {
   note(title, text) { this.notes.push([title, text]); }
 
   update(dt) {
+    if (this.s.isCap && !this.carded) { this.carded = 1; this.card(); }
     let k = this.tick(dt); const s = this.s, h = s.h; if (this.intro > 0) { this.intro -= k; k = 0; }
     if (k > 0 && !s.over) { input.mode = 'stick'; if (window.__bot) rivalBot(s, window.__bot); else { h.mx = input.x; h.my = -input.y; h.held = input.act; } s.update(k); }
     for (const e of s.ev) this.event(e); s.ev.length = 0;
@@ -102,12 +103,12 @@ export class RivalView extends View {
       case 'slam': sfx('boss_step'); this.shake.add(.5); this.rings.add(x, z, e.r + .6, 0xff5a7d, .4); b.burst(x, .3, z, 0xe8d2b0, 24, { v: 7, up: 6 }); break;
       case 'flag': sfx('hit_wood', { vol: .5, gap: .12 }); if (!e.s && this.time - (this.warned || -9) > 9) { this.warned = this.time; toast('They are at your flag'); sfx('horn', { vol: .7, rate: .8 }); } break;
       case 'clank': sfx('hit_wood', { vol: .4, gap: .25, rate: 1.8 }); break;
-      case 'ouch': sfx('hurt', { vol: .5, gap: .2 }); this.shake.add(.12); this.hurtFx = Math.min(.55, this.hurtFx + .2); break;
+      case 'ouch': sfx('hurt', { vol: .5, gap: .2 }); this.shake.add(.12); this.hurtFx = Math.min(.4, this.hurtFx + .12); break;
       case 'herodown': big('You are down', 'Your crew fights on. Back in five'); sfx('die'); break;
       case 'back': this.rings.add(x, z, 2, C.gold, .5); sfx('confirm'); break;
       case 'flip': this.land.flip(e.q, e.side); this.late.push([.36, () => sfx('flip', { rate: e.side ? .8 : 1 + Math.min(8, s.taken) * .05, vary: 0 })]); this.rings.add(x, z, 3, e.side ? 0xb0508a : C.gold, .5); b.burst(x, .4, z, e.side ? C.plum : C.gold, 16, { v: 5, up: 6 }); this.shake.add(.15);
         if (!e.side) { once('rvland'); if (e.first) this.gained(e); } else if (e.home === 0 || Math.random() < .5) L.pop('Lost', x, 2, z, COL.bad, .7, { life: 1.1 }); break;
-      case 'open': callout('The flag is open', s.isCap ? 'Finish it' : 'Bring it down', 'huge'); sfx('gate_good'); sfx('horn', { vol: .6, rate: 1.2 }); this.rings.add(x, z, 5, C.gold, .8); this.punch(.5); drive(1); break;
+      case 'open': callout('Flag open!', s.isCap ? 'Finish it' : 'Bring it down', 'huge'); sfx('gate_good'); sfx('horn', { vol: .6, rate: 1.2 }); this.rings.add(x, z, 5, C.gold, .8); this.punch(.5); drive(1); break;
       case 'lock': toast('Their flag is locked again. Take a square back.'); sfx('gate_bad'); break;
       case 'answer': sfx('horn', { vol: .5, rate: .85, gap: 1 }); if (e.horn && this.time - (this.told || -99) > 30) { this.told = this.time; toast(e.n > 1 ? e.n + ' more are coming for you' : 'One more is coming for you'); } L.pop('+' + e.n, x, 2.4, z, COL.bad, 1, { life: 1.3 }); break;
       case 'help': L.pop('+' + (e.n || 1), x, 2.2, z, e.side ? COL.bad : COL.good, .7, { life: 1.1 }); if (!e.side) sfx('gate_good', { vol: .3, gap: .5, rate: 1.4 }); break;
@@ -118,7 +119,7 @@ export class RivalView extends View {
       case 'propdown': sfx('snap', { vol: .7 }); b.burst(x, .8, z, C.cream, 18, { v: 5 }); break;
       case 'meet': if (FIRST[e.kind] && once('rv_' + e.kind)) this.note(...FIRST[e.kind]); break;
       case 'awake': if (e.left === 0 || e.n > 3) { sfx('husk_groan', { vol: .8 }); L.pop('!', s.bossU?.x ?? s.h.x, 3.6, -(s.bossU?.y ?? s.h.y), COL.bad, 1.5, { life: 1 }); } break;
-      case 'bossdown': this.slow = .5; look.flash = .35; this.punch(1); this.shake.add(.8); b.burst(x, 1, z, C.gold, 50, { v: 9, up: 9 }); sfx('jar_burst'); sfx('number_big'); callout(e.cap ? 'Captain down!' : 'The big one is down', s.locked ? 'Now their land' : '', e.cap ? 'huge' : ''); break;
+      case 'bossdown': this.slow = .5; look.flash = .35; this.punch(1); this.shake.add(.8); b.burst(x, 1, z, C.gold, 50, { v: 9, up: 9 }); sfx('jar_burst'); sfx('number_big'); callout(e.cap ? 'Captain down!' : 'He is down', s.locked ? 'Now their land' : 'Now the flag', e.cap ? 'huge' : ''); break;
       case 'stage': this.stop(.12); this.slow = .35; this.punch(.8); this.shake.add(.7); sfx('stagger'); b.burst(x, 1, z, 0xfff1d6, 30, { v: 8, up: 8 }); L.pop('+' + e.crew, s.h.x, 2.6, -s.h.y, COL.good, 1.1, { life: 1.4 }); if (once('rvstage')) toast('That hurt. Some of them change sides. Expect a new trick.', 4200); break;
       case 'end': if (e.win) { this.wave = 0; this.slow = .5; big('Yours', 'All of it'); sfx('jar_burst'); sfx('number_big'); look.flash = .5; const f = s.flags[1]; b.burst(f.x, 1.5, -f.y, C.gold, 70, { v: 9, up: 9 }); once('rvflag'); } else { big('Overrun', s.flags[0].hp <= 0 ? 'Your flag came down' : 'Nobody left standing'); sfx('die'); } drive(0); this.finish(s.result(), e.win ? 2.7 : 1.8); break;
     }
@@ -139,6 +140,7 @@ export class RivalView extends View {
     const s = this.s, h = s.h, c = this.cam, cam = this.camera, f1 = s.flags[1]; let tx, tz, k = 1.24 + Math.min(.12, s.goal * .012) + (s.rally > .3 ? .05 : 0);
     if (this.wave >= 0) { tx = f1.x; tz = -f1.y + 1; k = 1.3; } else if (s.t < RAM + .5) { tx = s.f.sx * CELL; tz = -s.f.sy * CELL; k = 1.55; } else {
       const lo = this.bx[0] + 3.6, hi = this.bx[1] - 3.6; tx = lo < hi ? clamp(h.x, lo, hi) : (lo + hi) / 2; tx = tx * .75 + h.x * .25; tz = -h.y - 2.4;
+      const B = s.bossU, near = B && !B.slp ? clamp(1 - Math.hypot(B.x - h.x, B.y - h.y) / 11, 0, B.lone ? .8 : .5) : 0; tx += near ? (B.x - h.x) * near : 0; // keep the big one in the picture when he is close
       if (tz < this.topZ) tz = this.topZ; // near their far edge, look back over the land and not out to sea
     }
     const sp = s.t < 1.5 ? 2.6 : 3.4; c.x = damp(c.x, tx, sp, dt); c.z = damp(c.z, tz, sp, dt); c.k = damp(c.k, k, 2.4, dt);
@@ -157,7 +159,7 @@ export class RivalView extends View {
     const s = this.s, L = this.labels, t = this.time, h = s.h, H = this.hero; H.begin();
     if (h.dead <= 0) {
       this.yw = dampAng(this.yw, yaw(h.aimT > 0 && h.ch <= 0 ? h.aim : h.face), 14, dt || .016); H.hop(h.x, -h.y, this.yw, 1.4, 0xffc23d, h.walk * .52, h.mv > .05, h.inv > 0 && h.ch <= 0 && Math.sin(t * 30) > 0 ? .5 : h.fl, this.land.hop(s.f.at(h.x, h.y)), h.ch > 0 ? .55 : 0);
-      if (h.hp < h.max) bar(L, h.x, 2.3, -h.y, h.hp / h.max); L.text(full(S.number), h.x, 2.65, -h.y, .8, COL.me); if (s.was && Math.floor(t * 3) !== this.rl) { this.rl = Math.floor(t * 3); this.rings.add(h.x, -h.y, REACH, C.gold, .55, .05, .5); }
+      if (h.hp < h.max) bar(L, h.x, 2.3, -h.y, h.hp / h.max); L.text(full(S.number), h.x, 2.65, -h.y, S.number > 99999 ? .62 : .8, COL.me); if (s.was && Math.floor(t * 3) !== this.rl) { this.rl = Math.floor(t * 3); this.rings.add(h.x, -h.y, REACH, C.gold, .55, .05, .5); }
     } H.end();
     const a = s.was ? s.aimDir() : 0; this.lane.draw(s.was && s.rally > .2, h.x, -h.y, yaw(a), s.chargeLen + .6, s.rally >= 1, dt || .016, t);
     const few = s.units.reduce((n, u) => n + (!u.side && u.lv === 2), 0) < 7; // a number on everybody says nothing
@@ -175,8 +177,12 @@ export class RivalView extends View {
   }
   boss(u, z, y, y0, t, dt, L) {
     const m = this.x.bossFor(u), s = this.s, k = (s.isCap ? 2.7 : 2.15) * (u.r / (s.isCap ? .95 : .75)) ** .9; if (!m) return; m.visible = true;
-    m.position.set(u.x, y0 + (u.slp ? .1 : u.mv ? Math.abs(Math.sin(u.ph)) * .25 : 0), z); m.userData.y = dampAng(m.userData.y ?? y, y, 8, dt || .016); m.rotation.set(u.slp ? -1.25 : u.stun > 0 ? -.3 + Math.sin(t * 8) * .1 : u.lun * .25, m.userData.y, 0); m.scale.setScalar(k * (1 + u.fl * .04)); m.scale.y *= u.slp ? 1 + Math.sin(t * 1.8) * .04 : 1;
-    const top = 1.55 * k; if (u.stun > 0) L.text('★ ★ ★', u.x + Math.sin(t * 5) * .3, top + .1, z, .6, COL.good); if (u.hp < u.max || s.isCap) { bar(L, u.x, top + .55, z, u.hp / u.max, 1.1); }
+    // lying down means on his side, across the screen: from this high up, lying backwards looks like standing
+    const lie = u.slp || u.down ? 1.3 : 0, jump = u.air ? Math.sin(Math.min(1, u.air.t / u.air.T) * Math.PI) * 3.4 : 0; m.userData.lie = damp(m.userData.lie || 0, lie, 9, dt || .016); const l = m.userData.lie;
+    m.userData.y = dampAng(m.userData.y ?? y, u.slp ? 0 : y, 8, dt || .016);
+    m.position.set(u.x - l * .3 * k, y0 + jump + l * .26 * k + (u.mv && !u.stun ? Math.abs(Math.sin(u.ph)) * .25 : 0), z);
+    m.rotation.set(u.stun > 0 && !lie && !u.air ? -.3 + Math.sin(t * 8) * .1 : u.lun * .25, m.userData.y, l); m.scale.setScalar(k * (1 + u.fl * .04)); if (u.slp) m.scale.x *= 1 + Math.sin(t * 1.8) * .04;
+    const top = (1.55 - m.userData.lie * .55) * k + jump; if (u.stun > 0) L.text('★ ★ ★', u.x + Math.sin(t * 5) * .3, top + .1, z, .6, COL.good); if (u.hp < u.max || s.isCap) { bar(L, u.x, top + .55, z, u.hp / u.max, 1.1); }
     if (s.o.req && u.id === s.bossId) L.text(full(s.o.req), u.x, top + 1.3, z, 1, COL.bad); this.x.over(u, top, z, L, t);
   }
   things(dt) {
