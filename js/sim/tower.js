@@ -47,5 +47,5 @@ export class TowerGame {
   reach() { if (this.atBoss) return this.st.n; const s = solveFrom(this.T, this.st); if (!s) return 0; let n = s.n; for (let i = this.ti + 1; i < this.L.towers.length; i++) { const q = solve(this.L.towers[i], n); if (!q) return 0; n = q.n; } return n; }
   stuck() { return this.reach() <= this.L.boss; }
   hint() { if (this.atBoss) return -1; const s = solveFrom(this.T, this.st); this.hints++; return s ? s.path[0] : -2; }
-  result() { const falls = Math.max(0, this.deaths - (this.o.forgive || 0)); const win = this.over > 0, n = this.st.n - (win ? this.L.boss : 0), near = n >= this.L.best * .92; return { win, n, stars: win ? 1 + (falls + this.hints === 0 ? 1 : 0) + (near ? 1 : 0) : 0, crit: [['Reach the top', win], ['No falls and no hints', falls + this.hints === 0], ['Leave with ' + Math.ceil(this.L.best * .92) + ' or more (' + n + ')', near]] }; }
+  result() { const falls = Math.max(0, this.deaths - (this.o.forgive || 0)); const win = this.over > 0, n = this.st.n - (win ? this.L.boss : 0), near = n >= this.L.best * .92; return { win, n, clean: falls + this.hints === 0, stars: win ? 1 + (falls + this.hints === 0 ? 1 : 0) + (near ? 1 : 0) : 0, crit: [['Reach the top', win], ['No falls and no hints', falls + this.hints === 0], ['Reach the last room with ' + Math.ceil(this.L.best * .92) + ' or more (' + n + ')', near]] }; }
 }

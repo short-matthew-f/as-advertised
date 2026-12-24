@@ -60,6 +60,7 @@ button{font:inherit;color:inherit;border:0;background:none;touch-action:manipula
 .row{display:flex;gap:10px;margin-top:16px}.row>*{flex:1}
 .btn{min-height:54px;padding:12px 16px;border-radius:19px;background:var(--gold);color:var(--ink);font-weight:900;font-size:18px;box-shadow:0 5px 0 #c98e1c;pointer-events:auto}
 .btn.alt{background:#ead6b4;box-shadow:0 5px 0 #c9b087}.btn.teal{background:var(--teal);color:#fff;box-shadow:0 5px 0 #12716d}.btn.bad{background:#b94a78;color:#fff;box-shadow:0 5px 0 #7a2e57}
+.btn.off{background:#e4d5b8;color:#8a7666;box-shadow:0 5px 0 #cdbb98}
 .btn:disabled{filter:grayscale(.8) opacity(.55)}
 .stars{display:flex;gap:4px;font-size:0}.stars svg{width:26px;height:26px}
 .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}.chip{background:#ead6b4;border-radius:13px;padding:6px 11px;font-size:14px;font-weight:800;display:flex;gap:6px;align-items:center}.chip img{width:20px;height:20px}
@@ -71,6 +72,8 @@ button{font:inherit;color:inherit;border:0;background:none;touch-action:manipula
 .tog{display:flex;justify-content:space-between;align-items:center;padding:13px 0;border-bottom:2px solid #ead6b4;font-size:16px;font-weight:800;gap:12px}
 input[type=range]{width:46%;accent-color:var(--teal);height:28px;touch-action:pan-x}
 .sw{width:58px;height:34px;border-radius:17px;background:#cdb58c;position:relative;transition:.2s;flex:none}.sw:after{content:"";position:absolute;width:28px;height:28px;border-radius:50%;background:#fff;left:3px;top:3px;transition:.2s}.sw.y{background:var(--teal)}.sw.y:after{left:27px}
+.list.two{grid-template-columns:1fr 1fr;gap:9px}.list.two .tile{flex-direction:column;align-items:flex-start;gap:2px;padding:9px 12px 11px;position:relative;min-height:122px}.list.two .tile img{width:54px;height:54px;margin:-2px 0 0 -4px}.list.two .cost{position:absolute;right:11px;top:12px;font-style:normal;font-size:16px;display:flex;gap:4px;align-items:center}.list.two .tile b{font-size:16px}.list.two .tile small{font-size:12.5px;line-height:1.22}
+.aid{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--sb) + 24px);width:max-content;max-width:62vw;display:flex;flex-wrap:wrap;gap:5px;justify-content:center;font-size:12.5px;pointer-events:none;animation:toast 5.2s both}.aid b{width:100%;text-align:center;opacity:.85}.aid span{background:#1a2f38d9;border-radius:11px;padding:5px 10px}
 /* toasts, captions */
 .toast{z-index:7;position:absolute;left:50%;top:calc(var(--st) + 118px);transform:translateX(-50%);background:#1a2f38ee;border-radius:18px;padding:11px 17px;font-size:15px;max-width:84vw;text-align:center;animation:toast 3.2s both;text-wrap:balance}
 @keyframes toast{0%{opacity:0;translate:0 -14px}8%,86%{opacity:1;translate:0 0}100%{opacity:0}}
@@ -95,6 +98,8 @@ input[type=range]{width:46%;accent-color:var(--teal);height:28px;touch-action:pa
 .adbar img{width:46px;height:46px;border-radius:12px}.adbar .get{margin-left:auto;background:#1677ff;color:#fff;border-radius:16px;padding:9px 18px;font-size:15px}
 .adx{position:absolute;right:14px;top:calc(var(--st) + 10px);min-width:30px;height:30px;border-radius:15px;background:#0008;display:grid;place-items:center;font-size:14px;padding:0 9px;pointer-events:auto}
 .hand{position:absolute;width:74px;height:74px;margin:-10px 0 0 -26px;pointer-events:none;filter:drop-shadow(0 5px 4px #0006)}
+.review{background:#fff;border-radius:17px;padding:12px 14px;margin-top:12px;text-align:left;box-shadow:0 2px 0 #dcc295;color:var(--ink)}.review .rt{display:flex;align-items:center;gap:2px}.review .rt b{margin-left:7px;font-size:14px;font-weight:900}.review p{font-size:15px!important;margin:5px 0 4px!important}.review small{font-size:12.5px;color:#8a6a5a;font-weight:700}
+.revpop{position:absolute;z-index:4;left:14px;right:14px;top:calc(var(--st) + 60px);pointer-events:auto;animation:up .3s}.revpop .review{margin:0;box-shadow:0 8px 24px #0006}
 /* results */
 .res .stars{justify-content:center;gap:10px;margin:10px 0 2px}.res .stars svg{width:58px;height:58px}.res .stars .got{animation:star .45s both cubic-bezier(.2,1.8,.4,1)}
 @keyframes star{from{scale:0;rotate:-60deg}}
