@@ -319,7 +319,7 @@ export class HouseSim extends HouseMap {
     const dark = this.rooms.filter(p => !p.on && p.i !== this.room(h.x, h.y)).sort((a, b) => far(a.fx, h) - far(b.fx, h));
     if (!dark.length || this.husks.filter(k => k.k !== 'mimic').length > this.pack) return;
     const n = this.addHusk(this.d >= 7 && this.rng.chance(.3) ? 'listener' : 'walker', dark[Math.min(dark.length - 1, 1)]);
-    if (this.d >= 1 || this.lit % 2) this.send(n, 7);
+    if (this.d >= 1 || (this.siege && this.lit % 2)) this.send(n, 7); // in the first house the one at the door is the first you meet
   }
   // The comfort of a room, and what to say about it. One that can no longer matter is swapped for something that does.
   perk(k) {
@@ -367,12 +367,14 @@ export class HouseSim extends HouseMap {
     this.calm = 0; if (k && far(k, h) > 4) this.send(k, 9);
   }
   // The one scare of the first house. Half way through, in a dark room, lightning shows somebody behind a shut door.
-  // It beats on it for four seconds before it gets in: time enough to turn round and point the torch. The finish works the same way.
+  // It beats on it for two seconds before it gets in, usually just as you start on a lamp: let go and point the torch (what you
+  // have done so far is kept), or stay and race it. The finish works the same way.
   knockKnock(dt) {
     const h = this.h, q = this.rooms[this.room(h.x, h.y)];
-    // Empty hands, or the lamp would be lit before anything came of it. Once half the house is lit it comes anyway.
-    this.wait = q && !q.on && !this.hunted && (!this.bulbs || this.lit >= 3) ? (this.wait || 0) + dt : 0;
-    if (this.wait < 1.2) return;
+    // Not with a lamp nearly lit, or nothing would come of it. Not with somebody else at your heels either: one thing at a time.
+    const busy = this.hunted || (this.doing?.k === 'fix' && this.prog > .25) || this.husks.some(k => k.st === 'chase' && far(k, h) < 5);
+    this.wait = q && !q.on && !busy ? (this.wait || 0) + dt : 0;
+    if (this.wait < .35) return;
     let b = null, bd = 9;
     for (const D of this.doors) {
       if (D.st === 2 || (D.i !== q.i && D.j !== q.i)) continue;
@@ -381,7 +383,7 @@ export class HouseSim extends HouseMap {
       const side = (D.v ? o.fx.x : o.fx.y) > D.c ? 1 : -1; bd = l; b = { D, x: D.v ? x + side * .75 : x, y: D.v ? y : y + side * .75 };
     }
     if (!b) return;
-    b.D.st = 1; b.D.hp = 1; b.D.tough = .72; b.D.push = 0;
+    b.D.st = 1; b.D.hp = 1; b.D.tough = .38; b.D.push = 0;
     const k = this.putHusk('walker', b.x, b.y); k.st = 'chase'; k.tm = 9; k.stun = .5; k.told = this.t + 9;
     this.siege = { D: b.D, k }; this.calm = 0; this.flashT = 14;
     this.ev.push({ e: 'siege', D: b.D, x: b.D.v ? b.D.c : b.x, y: b.D.v ? b.y : b.D.c });

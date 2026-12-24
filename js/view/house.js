@@ -106,7 +106,8 @@ export class HouseView extends View {
     return v.applyMatrix4(cam.matrixWorld);
   }
   tag(str, x, y, z, size, color, alpha = 1) { const p = this.place(str, x, y, z, size); this.labels.text(str, p.x, p.y, p.z, size, color, alpha); }
-  pop(str, x, y, z, color, size = .7, o = {}) { const p = this.place(str, x, y, z, size * 1.2); this.labels.pop(str, p.x, p.y, p.z, color, size, { ...o, up: Math.min(o.up ?? 1.6, 1) }); }
+  pop(str, x, y, z, color, size = .7, o = {}) { const p = this.place(str, x, y, z, size * 1.6); // they swell, and the camera moves on under them
+    this.labels.pop(str, p.x, p.y, p.z, color, size, { ...o, up: Math.min(o.up ?? 1.6, 1) }); }
   // A message goes to the end of the screen you are not walking about in.
   tell(html, ms) { toast(html, ms).classList.toggle('up', this.s.h.y > this.s.H - 7.5); }
 
@@ -301,7 +302,7 @@ export class HouseView extends View {
       if (q.done || !busy) { if (q.done && !q.on && busy) L.text('!', q.fx.x, 2 + Math.sin(t * 5) * .1, q.fx.y, 1, COL.coin); continue; }
       const l = Math.hypot(q.fx.x - h.x, q.fx.y - h.y); if (l > 9) continue; // a ghost of every bulb it still wants
       for (let i = q.put; i < q.need; i++) M.bulb.put(q.fx.x + (i - (q.need - 1) / 2) * .7, 1.62 + Math.sin(t * 2.4 + i) * .07, q.fx.y, t * .8, l < 5 ? 1.1 : .9, 0xffffff, s.bulbs ? .3 + Math.sin(t * 8) * .3 : 0);
-      if (q.i === here && l < 6 && s.doing?.ref !== q && !this.shout) this.tag(q.need > 1 ? `${ROOMS[q.type].name} ${q.put}/${q.need}` : ROOMS[q.type].name, q.fx.x, 2.5, q.fx.y, .5, COL.white, .85);
+      if (q.i === here && l < 6 && s.doing?.ref !== q && !q.part && !this.shout) this.tag(q.need > 1 ? `${ROOMS[q.type].name} ${q.put}/${q.need}` : ROOMS[q.type].name, q.fx.x, 2.5, q.fx.y, .5, COL.white, .85);
       if (q.i === here && q.need > 1 && l < 5 && this.first('two')) this.tell(`A big room. Its lamp takes <b>${q.need} bulbs</b>.`, 4200);
       if (q.part && s.doing?.ref !== q) this.tag('-'.repeat(Math.ceil(q.part * 8)), q.fx.x, 2.05, q.fx.y, .7, COL.coin, .8); // how far you got last time
     }
