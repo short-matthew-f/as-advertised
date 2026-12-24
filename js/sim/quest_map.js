@@ -116,11 +116,12 @@ export function makeMap(o) {
 export const CHOSEN = globalThis.__QCHOSEN || PICKED;
 const made = new Map();
 const keep = (k, f) => { if (!made.has(k)) { if (made.size > 20) made.clear(); made.set(k, f()); } return made.get(k); };
-// The map of a place. Seeds nobody has looked at (tests) are tried until one passes the same proofs as the others.
+// The map of a place: of every kind one was picked, and that is the one, whatever the seed. Only with nothing picked (tests) are seeds tried until one passes the proofs.
+const HOME = { first: 1035, toll: 1142, snow: 1214, wanted: 1335, pair: 1414 };
 export function mapOf(o) {
   return keep([o.tier, o.seed, o.twist, o.layout].join(), () => {
-    const c = CHOSEN[o.seed];
-    if (c) return makeMap({ ...o, seed: o.seed + c[0] * 104729, best: c[1], share: c[2], goal: c[3] });
+    const seed = CHOSEN[o.seed] ? o.seed : HOME[o.layout || o.twist || 'first'], c = CHOSEN[seed];
+    if (c) return makeMap({ ...o, seed: seed + c[0] * 104729, best: c[1], share: c[2], goal: c[3] });
     let M, i = 0;
     do M = makeMap({ ...o, seed: o.seed + i++ * 104729, limit: 5000 }); while (!fair(M) && i < 60 || !M.best);
     return M;
