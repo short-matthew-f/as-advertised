@@ -16,7 +16,8 @@ export function planWave(s, w) {
   let id = 'crowd';
   if (last) id = 'boss';
   else if (w > 1) {
-    const can = Object.keys(THEMES).filter(k => k !== 'boss' && k !== s.lastTheme && d >= (THEMES[k].d || 0) && (k !== 'brutes' || w > 2) && (k !== 'crowd' || w > 2));
+    const can = Object.keys(THEMES).filter(k => k !== 'boss' && k !== s.lastTheme && d >= (THEMES[k].d || 0) && (k !== 'brutes' || w > 2) && (k !== 'crowd' || w > 2) && !(s.twist === 'night' && w < 4 && (k === 'shields' || k === 'brutes')));
+    // at night the heavy ones wait until there is some light
     id = can.length ? r.pick(can) : 'crowd';
   }
   s.lastTheme = id;
