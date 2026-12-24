@@ -37,10 +37,12 @@ export class Floor {
   constructor(w = 4, h = 4) {
     this.w = w; this.h = h;
     this.p = []; this.off = new Set();
+    this.halves = false; this.lean = [.5, .5]; // two halves, each with its own end of the wall; how the horde leans
   }
   clone() {
     const f = new Floor(this.w, this.h); f.p = this.p.map(p => ({ ...p }));
     f.off = new Set(this.off); f.merge = this.merge;
+    f.halves = this.halves; f.lean = this.lean;
     f.tray = this.tray; return f;
   }
   get(id) { return this.p.find(p => p.id === id); }
@@ -103,7 +105,8 @@ export class Floor {
         near.get(k).e.push(j === i + 1 ? [x + 1, y + .5] : [x + .5, y + 1]);
       }
     }
-    const per = new Map();
+    const per = new Map(), side = [0, 0];
+    for (const p of this.p) p.lock = p.at === 'floor' && this.off.size > 0 && cellsOf(p).some(([a, b]) => this.off.has((p.y + b) * W + p.x + a));
     for (const p of this.p) if (p.at === 'floor') per.set(p.id, { speed: 1, n: 1, fire: 0, rate: 0, by: 0 });
     for (const { a, b, e } of near.values()) for (const [h, g] of [[a, b], [b, a]]) {
       const H = MACHINES[h.k]; if (!helps(h.k) || !makes(g.k)) continue;
@@ -119,10 +122,21 @@ export class Floor {
       const M = MACHINES[p.k], q = per.get(p.id);
       q.goes = TPS / M.base * q.speed;
       q.rate = q.goes * q.n * this.hit(p) * (1 + q.fire) * WORTH[M.make]; total += q.rate;
-      made += q.goes * q.n;
+      made += q.goes * q.n; q.side = this.sideOf(p);
+      side[0] += q.side === 1 ? 0 : q.side ? q.rate / 2 : q.rate; side[1] += q.side === 0 ? 0 : q.side === 2 ? q.rate / 2 : q.rate;
     }
-    const left = this.free(m), junk = this.p.some(p => p.at === 'floor' && p.junk), full = !left && !junk;
-    return { per, links, left, full, base: total, total: total * (full ? FULL_TEMPO : 1), made };
+    const left = this.free(m), junk = this.p.some(p => p.at === 'floor' && p.junk), full = !left && !junk && !this.p.some(p => p.lock);
+    const st = { per, links, left, full, base: total, side, made }; this.sum(st); return st;
+  }
+  // What it all comes to. With two halves only as much as the half that is worse off can deal with, as the horde leans just now.
+  sum(st) {
+    const k = st.full ? FULL_TEMPO : 1; st.total = (this.halves ? Math.min(st.side[0] / this.lean[0], st.side[1] / this.lean[1], st.base) : st.base) * k;
+    return st.total;
+  }
+  // 0 left half, 1 right half, 2 on the line: feeds both in turn.
+  sideOf(p) {
+    if (!this.halves) return 2; const c = cellsOf(p), m = this.w / 2;
+    return p.x + c.w <= m ? 0 : p.x >= m ? 1 : 2;
   }
   hit(p) { return p.hit ?? MACHINES[p.k].lv[p.lv - 1].hit; }
   rate() { return this.stats().total; }

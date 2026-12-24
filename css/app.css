@@ -313,6 +313,7 @@ input[type=range]{width:46%;accent-color:var(--teal);height:28px;touch-action:pa
 .duel i{font-style:normal;font-weight:900;font-size:19px;margin:0 3px;color:#8fe08a}.duel.short i{color:#ff7a9c}.duel .you{color:#ffd257}
 .hud.ml .pill.s{position:relative}
 .hud.ml em{font-style:normal;color:#ffc23d;font-size:14px;margin-left:1px}.hud.ml em::before{content:"★"}.hud.ml .lost em{opacity:.35;text-decoration:line-through}
+.duel.ab{flex-direction:column;align-items:stretch;gap:0!important;padding:2px 9px 2px 5px!important}.duel.ab span{display:grid;grid-template-columns:16px 30px 14px 30px;min-width:0;align-items:center;justify-items:center;line-height:17px}.duel.ab b{font-size:14.500px}.duel.ab u{text-decoration:none;font-weight:900;font-size:12px;line-height:14px;width:15px;border-radius:4px;color:#2b1626;text-align:center}.duel.ab i{font-size:14px;margin:0}.duel.ab .short i{color:#ff7a9c}
 .duel.short i{animation:ache .5s infinite alternate}@keyframes ache{to{transform:scale(1.3)}}.duel .hop{animation:bump .25s;display:inline-block}
 /* one place for each kind of message: shouts over the field, help at the foot */
 #ui:has(.hud.ml) .big{top:calc(var(--st) + 74px);font-size:38px}#ui:has(.hud.ml) .callout{top:calc(var(--st) + 82px)}#ui:has(.hud.ml) .big small{font-size:16px;line-height:1.35}

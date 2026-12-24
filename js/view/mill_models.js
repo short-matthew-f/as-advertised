@@ -144,6 +144,16 @@ export function iceGeo() {
   for (const [x, z, h, a] of [[-.28, .2, .4, .2], [.25, -.22, .5, -.15], [.1, .3, .28, .3]]) k.cone(.14, h, C.white, { x, z, y: .7 + h / 2, rz: a, seg: 5, ...w });
   return k.geo();
 }
+// His padlock: a plate over the whole square, so that it reads as "not here" even in black and white.
+export function lockGeo() {
+  const k = new Kit();
+  k.box(.94, .08, .94, 0x5a2348, { y: .04, r: .08 });
+  for (const a of [Math.PI / 4, -Math.PI / 4]) k.box(1.1, .05, .12, 0xd0567f, { y: .1, ry: a, flat: 1 });
+  k.box(.46, .3, .2, 0xe0688f, { y: .34, z: .06, r: .06, rx: -.5 });
+  k.tor(.15, .045, 0xf4d9e2, { y: .52, z: -.04, rx: -.5, seg: 12, tseg: 6 });
+  k.box(.08, .14, .06, 0x3a1630, { y: .36, z: .17, rx: -.5, flat: 1 });
+  return k.geo();
+}
 // Your people: a marigold body, a teal scarf, and a face. Seen from behind when they fire, from the front when they have nothing to fire.
 export function gunnerGeo() {
   const k = new Kit();

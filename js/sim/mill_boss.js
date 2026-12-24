@@ -38,6 +38,32 @@ export const TRICKS = {
     f.wait = 9.5; f.aim = L.map(p => p.id);
     s.ev.push({ e: 'windup', f, aim: L }); return true;
   },
+  // The Battle Pass: five tiers of armour. Every tier puts padlocks on squares: what lies on one stands still until it is moved, and
+  // nothing can be put there. Break the tier and its locks are gone.
+  tiers(s, f, dt) {
+    const F = s.floor, tier = Math.min(5, 6 - Math.ceil(f.hp / f.max * 5));
+    if (f.act > 0) {
+      f.act -= dt;
+      if (f.act <= .5 && !f.done) {
+        f.done = 1; F.off = new Set(f.cells); s.changed(); s.ev.push({ e: 'locks', f, cells: f.cells });
+      }
+      return true;
+    }
+    if (f.y > NEAR) return false;
+    if (f.tier && tier > f.tier && F.off.size) {
+      F.off = new Set(); f.wait = 2.2; f.tier = tier;
+      s.changed(); s.ev.push({ e: 'tier', f, tier });
+    }
+    f.wait = (f.wait ?? 0) - dt; if (f.wait > 0 || F.off.size) return false;
+    // one square under the best machine, the others under whatever else is lying about
+    const n = tier > 3 ? 4 : tier > 1 ? 3 : 2, L = best(s), cells = new Set(), m = F.map();
+    const under = p => { const c = cellsOf(p), [a, b] = s.rng.pick(c); return (p.y + b) * F.w + p.x + a; };
+    if (L[0]) cells.add(under(L[0])); if (L[1] && tier > 2) cells.add(under(L[1]));
+    for (let i = 0; i < 60 && cells.size < n; i++) cells.add(s.rng.i(0, m.length - 1));
+    f.tier = tier; f.did++;
+    f.act = 1.6; f.done = 0; f.cells = [...cells];
+    s.ev.push({ e: 'windup', f, cells: f.cells }); return true;
+  },
 };
 export function ice(s, p, n, f) {
   p.ice = n; p.creep = 0; p.held = null;

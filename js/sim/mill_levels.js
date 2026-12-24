@@ -27,6 +27,20 @@ export const LEVELS = {
       { h: 14, L: [BOSS(290), G(2.7, 66, 1), R(2.2, 9, 9), R(3, 9, 22), R(3, 9, 36)] },
     ],
   },
+  // A/B Test: the left half of the floor arms the left end of the wall, the right half the right, and they do not come evenly.
+  ab: {
+    w: 6, h: 4, merge: 1, halves: 1, start: ['press', 'press', 'bellows'], crew: { gunner: 4 },
+    makes: ['press', 'fletcher'], helps: ['bellows', 'stamp', 'grease'], team: ['archer'], finale: .45, keep: 90,
+    gifts: { 1: [8, 'bellows'], 2: [[6, 'press'], [18, 'grease']], 3: [[6, 'grease'], [18, 'press']], 4: [[6, 'bellows'], [18, 'grease']], 5: [[6, 'stamp'], [18, 'grease']] },
+    waves: [
+      { h: 2.6, L: [G(2, 28)] },
+      { h: 4.5, L: [G(2, 28, 0, { side: -1, cols: 3, gap: 1.5 }), G(.6, 28, 0, { side: 1, cols: 1, gap: 1.8 })] },
+      { h: 6.5, L: [G(1.8, 28, 0, { side: 1, cols: 3, gap: 1.6 }), S(.6, 20, 4, { side: 1, cols: 2, gap: 3 }), G(.5, 28, 0, { side: -1, cols: 1, gap: 2 })] },
+      { h: 9, L: [R(3, 14, 0, { side: -1, cols: 3, gap: 1 }), R(3, 14, 15, { side: 1, cols: 3, gap: 1 }), G(1, 28)] },
+      { h: 9.5, L: [G(2.4, 30), B(3, 4, 6, { side: 1 }), B(2, 14, 6, { side: -1 }), S(.6, 14, 10)] },
+      { h: 9, L: [BOSS(240), G(1.2, 60, 1), R(2.4, 14, 8, { side: 1, cols: 3, gap: 1.2 }), R(2.4, 14, 26, { side: -1, cols: 3, gap: 1.2 }), R(2.4, 14, 44, { side: 1, cols: 3, gap: 1.2 })] },
+    ],
+  },
 };
 // Without a twist and past the first sea (endless, daily, the finale): everything is on.
 export const OPEN = { w: 4, h: 4, merge: 1, grow: 1, start: ['press', 'press', 'bellows'], crew: { gunner: 3 }, makes: ['press', 'fletcher', 'oven'], helps: ['bellows', 'stamp', 'furnace', 'grease'], team: ['archer', 'baker'], drum: 1 };

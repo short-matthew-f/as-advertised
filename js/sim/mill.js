@@ -7,7 +7,7 @@ import { Belt, SPEED, EDGE } from './mill_belt.js';
 import { planWaves, makeOffer, applyOption, growFloor, flood, untaught } from './mill_waves.js';
 import { LEVELS, OPEN } from './mill_levels.js';
 import { TRICKS, creep, thaw } from './mill_boss.js';
-export { DT, TPS, MACHINES, CREW, FOES, BOSSES, FIELD } from './mill_data.js';
+export { DT, TPS, FULL_TEMPO, MACHINES, CREW, FOES, BOSSES, FIELD } from './mill_data.js';
 export { millBot } from './mill_bot.js';
 
 // seconds to full heat, where the gold begins, when it bursts, rest afterwards
@@ -30,13 +30,14 @@ export class MillSim {
     Object.assign(this, { ev: [], t: 0, acc: 0, clock: 0, over: 0, ids: 1, wave: 0, wt: 0, phase: 'wait', rest: 0, wall: 100, low: 100, pops: 0, offer: null, hand: null, foes: [], shots: [], balls: [], crew: [], queue: [], parcels: [] });
     Object.assign(this, { rushing: false, heat: 0, cool: 0, surge: 0, surgeAt: 0, volley: 0, fury: 0, fulls: 0, shifts: 0, jams: 0, golds: 0, best: 0, boss: null });
     this.pace = 1; // how much faster the thumb's time runs than ours: the picture may be in slow motion, a held thumb is not
-    this.seen = { idle: 0, packed: 0, fight: 0, loose: 0, alone: 0, ice: 0 }; // what really went wrong, second by second
-    const f = this.floor = new Floor(L.w, L.h); f.merge = !!L.merge;
+    this.seen = { idle: 0, packed: 0, fight: 0, loose: 0, alone: 0, ice: 0, lock: 0, side: 0 }; // what really went wrong, second by second
+    const f = this.floor = new Floor(L.w, L.h); f.merge = !!L.merge; f.halves = !!L.halves;
     f.tray = TRAY; this.belt = new Belt(L.w, L.h);
     for (const k in L.crew) this.hire(k, L.crew[k]);
     this.waves = planWaves(this); this.next = this.waves[0]; this.changed();
     for (const k of L.start) this.deliver(k);
     this.line();
+    this.sent = [0, 0]; // the wave that got something down the hook last, and how many times
     this.ev.length = 0; this.ev.push({ e: 'deliver', p: f.p[0] });
   }
 
@@ -92,6 +93,7 @@ export class MillSim {
   }
   make(p) {
     const M = MACHINES[p.k], q = { k: M.make, d: this.floor.hit(p), n: Math.floor(p.twin + (p.twin % 1 ? (p.odd = !p.odd) : 0)), fire: p.fire, from: p.id };
+    if (this.floor.halves) { const h = this.st.per.get(p.id).side; q.side = h < 2 ? h : (p.alt = !p.alt) ? 0 : 1; }
     this.ev.push({ e: 'make', p, q, i: this.now }); this.unload(p, q);
   }
   unload(p, q) {
@@ -229,11 +231,17 @@ export class MillSim {
   hire(k, n = 1, full = false) {
     const own = { k: CREW[k].wants, d: 1, n: 1 }; // hired from a card, they bring a full bag; volunteers come with nothing
     for (let i = 0; i < n; i++) this.crew.push({ id: this.ids++, k, bag: full && own.k ? Array(CREW[k].bag).fill(own) : [], off: 0, empty: 0, wait: 0, u: 0, x: 0, row: 0, born: this.t });
-    const c = this.crew, m = c.length; // shoulder to shoulder, every second one a step back
+    const c = this.crew, m = c.length;
+    if (this.L.halves) {
+      // every kind is shared out between the two ends, so that nothing is made for people who stand at the other one
+      const seen = {}; for (const q of c) { q.side ??= (seen[q.k] || 0) % 2; seen[q.k] = (seen[q.k] || 0) + 1; }
+      c.sort((a, b) => a.side - b.side);
+    }
+    // shoulder to shoulder, every second one a step back
     c.forEach((q, i) => {
-      const u = m === 1 ? .5 : (i + .5) / m; q.u = u;
-      q.x = (u - .5) * 2 * 2.75; q.row = m > 6 ? i % 2 : 0;
-      q.off = (i * 5) % 16;
+      const L = q.side == null ? c : c.filter(o => o.side === q.side), v = (L.indexOf(q) + .5) / L.length, u = q.side == null ? v : (v + q.side) / 2;
+      q.u = u; q.x = (u - .5) * 2 * 2.75;
+      q.row = m > 6 ? i % 2 : 0; q.off = (i * 5) % 16;
     });
   }
   // The most that these people could fire in a second, bags full.
@@ -241,11 +249,11 @@ export class MillSim {
   reach(c, dt) {
     // take what you can use as it goes past
     const w = CREW[c.k]; if (!w.wants || (c.wait -= dt) > 0) return;
-    if (this.crew.some(q => q.k === c.k && q.bag.length < c.bag.length - 1)) return; // after you: nobody stands there empty while a neighbour hoards
+    if (this.crew.some(q => q.k === c.k && q.side === c.side && q.bag.length < c.bag.length - 1)) return; // after you: nobody stands there empty while a neighbour hoards
     const B = this.belt, i = B.index(B.H + c.u * B.W);
     for (const k of [0, -1, 1]) {
       const j = (i + k + B.n) % B.n, q = B.slots[j];
-      if (!q || q.air > 0 || q.k !== w.wants || c.bag.length + q.n > w.bag + 1) continue;
+      if (!q || q.air > 0 || q.k !== w.wants || (q.side != null && q.side !== c.side) || c.bag.length + q.n > w.bag + 1) continue;
       B.slots[j] = null; for (let a = 0; a < q.n; a++) c.bag.push(q);
       if (c.empty > .5) this.ev.push({ e: 'armed', c }); c.empty = 0; c.had = 1;
       c.wait = .11; this.ev.push({ e: 'pick', c, q, j });
@@ -255,7 +263,7 @@ export class MillSim {
   aim(c) {
     let b = null, bs = 1e9;
     for (const f of this.foes) {
-      if (f.idle || f.y > FIELD.range || f.hp - f.inc <= .01) continue;
+      if (f.idle || f.y > FIELD.range || f.hp - f.inc <= .01 || (c.side != null && f.side != null && f.side !== c.side)) continue;
       const v = f.y + Math.abs(f.x - c.x) * .4 - (f.k === 'boss' ? -2 : 0);
       if (v < bs) { bs = v; b = f; }
     }
@@ -278,6 +286,7 @@ export class MillSim {
   spawn(g, idle) {
     const F = FOES[g.k], hp = g.hp ?? F.hp * this.hard();
     const f = { id: this.ids++, k: g.k, x: g.x, y: idle ? 6.7 + (g.at || 0) * .5 : FIELD.len + (g.y || 0), hp, max: hp, inc: 0, sp: F.sp * (g.sp || 1), hit: F.hit, r: F.r, s: F.s, w: g.w ?? this.rng.n(), idle: !!idle, at: .6, fl: 0, burn: 0, back: 0 };
+    if (this.L.halves && g.k !== 'boss') f.side = +(f.x > 0); // everybody keeps to one side of the line
     this.foes.push(f);
     if (g.k === 'boss') {
       this.boss = f; f.B = BOSSES[this.o.boss ?? this.o.region ?? 0];
@@ -301,13 +310,27 @@ export class MillSim {
   }
   ahead() { const w = this.waves[this.wave]; return typeof w === 'function' ? w() : w || null; } // some waves are only decided when it is their turn
   // What has to come off the belt every second so that nobody in this wave touches the wall.
-  need(L = this.phase === 'wave' ? this.queue : this.next || [], foes = this.foes) {
-    const wt = this.phase === 'wave' ? this.wt : 0;
-    const A = [...foes.filter(f => f.k !== 'boss').map(f => [far(f.y, f.sp), f.hp]), ...L.filter(g => g.k !== 'boss').map(g => [g.at - wt + far(FIELD.len, FOES[g.k].sp * (g.sp || 1)), (g.hp ?? FOES[g.k].hp) * (g.hp ? 1 : this.hard())])].sort((a, b) => a[0] - b[0]);
-    let s = 0, n = 0;
-    for (const [t, hp] of A) { s += hp / this.power; n = Math.max(n, s / Math.max(5, t)); }
+need(L = this.phase === 'wave' ? this.queue : this.next || [], foes = this.foes) {
+    const N = this.needs(L, foes); let n = this.L.halves ? N[0] + N[1] : N[2];
     if (this.boss?.hp > 0 && this.wave) n = Math.max(n, this.boss.hp / this.power / Math.max(8, this.boss.y / this.boss.sp));
     return n;
+  }
+  // The same for the left, for the right, and for everybody together. soon: only look that many seconds ahead.
+  needs(L, foes, soon = 1e9) {
+    const wt = this.phase === 'wave' ? this.wt : 0, A = [];
+    for (const f of foes) if (f.k !== 'boss') A.push([far(f.y, f.sp), f.hp, f.side]);
+    for (const g of L) if (g.k !== 'boss' && g.at - wt < soon) A.push([g.at - wt + far(FIELD.len, FOES[g.k].sp * (g.sp || 1)), g.hp ?? FOES[g.k].hp * this.hard(), +(g.x > 0)]);
+    A.sort((a, b) => a[0] - b[0]);
+    const s = [0, 0, 0], n = [0, 0, 0];
+    for (const [t, hp, side] of A) for (const i of [side, 2]) {
+      s[i] += hp / this.power; n[i] = Math.max(n[i], s[i] / Math.max(5, t));
+    }
+    return n;
+  }
+  // Which way does the horde lean, as far as one can see? The floor is measured against that.
+  leaning() {
+    const L = this.phase === 'wave' ? this.queue : this.next || [], [a, b] = this.needs(L, this.foes, 9), k = a + b ? clamp(a / (a + b), .15, .85) : .5;
+    this.floor.lean = [k, 1 - k]; this.floor.sum(this.st);
   }
   hurt(f, d, o = {}) {
     if (f.hp <= 0) return 0; const got = Math.min(f.hp, d);
@@ -317,7 +340,7 @@ export class MillSim {
     if (f.hp <= .001) {
       f.hp = 0; this.pops++;
       this.ev.push({ e: 'pop', f, x: f.x, y: f.y, k: f.k, big: o.big });
-      if (f.k === 'boss') this.won();
+      if (f.k === 'boss') { this.floor.off.clear(); this.won(); }
     }
     return got;
   }
@@ -337,7 +360,7 @@ export class MillSim {
     if (left < .05 || (q.k === 'bolt' && q.n > 2)) return; // what is left over goes on to the next one behind
     let b = null, bs = 1e9;
     for (const g of this.foes) {
-      if (g === f || g.hp - g.inc <= 0 || g.y < f.y - 1 || g.y > FIELD.range + 1) continue;
+      if (g === f || g.hp - g.inc <= 0 || (f.side != null && g.side !== f.side) || g.y < f.y - 1 || g.y > FIELD.range + 1) continue;
       const v = Math.hypot((g.x - q.x) * 1.4, g.y - q.y);
       if (v < bs && v < 4.5) { bs = v; b = g; }
     }
@@ -393,6 +416,7 @@ export class MillSim {
         this.loose = 1; this.ev.push({ e: 'volley' });
       }
     }
+    if (this.L.halves && (this.leanT = (this.leanT || 0) - dt) <= 0) { this.leanT = .5; this.leaning(); }
     if (this.boss) creep(this, dt);
     this.fight(dt, idle / Math.max(1, want)); this.fly(dt);
     this.waveStep(dt);
@@ -442,7 +466,7 @@ export class MillSim {
           break;
         }
       }
-      f.x = clamp(f.x, -FIELD.half, FIELD.half);
+      f.x = clamp(f.x, f.side === 1 ? .25 : -FIELD.half, f.side === 0 ? -.25 : FIELD.half);
       if (f.y > stop) {
         f.y = Math.max(stop, f.y - sp * dt); f.at0 = false;
         f.mv = sp > 0;
@@ -464,7 +488,8 @@ export class MillSim {
     const S = this.seen; S.fight += dt;
     S.idle += dt * idle; if (this.belt.count() > this.belt.n * .9) S.packed += dt;
     if (this.floor.inTray().some(p => !p.junk)) S.loose += dt;
-    if (this.floor.on().some(p => p.ice > 0)) S.ice += dt;
+    if (this.floor.on().some(p => p.ice > 0)) S.ice += dt; if (this.floor.on().some(p => p.lock)) S.lock += dt;
+    if (this.L.halves && this.st.base > this.need() * 1.1 && this.st.total < this.need() * .8) S.side += dt;
     if (this.floor.on().some(p => helps(p.k) && !this.st.per.get(p.id)?.by)) S.alone += dt;
   }
   bossStep(f, dt) {
@@ -551,9 +576,11 @@ export class MillSim {
     if (this.phase === 'wave') {
       this.wt += dt;
       while (this.queue.length && this.queue[0].at <= this.wt) this.spawn(this.queue.shift());
-      const gift = (this.first ? GIFTS : this.L.gifts)?.[this.wave];
-      if (gift && this.sent !== this.wave && this.wt > gift[0] && !this.hand) {
-        this.sent = this.wave; const k = typeof gift[1] === 'function' ? gift[1](this) : gift[1]; this.deliver(k, 1, { r: untaught(this, k) });
+      // something comes down the hook in the middle of a wave: [seconds, machine], or several of them
+      const gifts = [(this.first ? GIFTS : this.L.gifts)?.[this.wave] || []].flat(2), g = this.sent[0] === this.wave ? this.sent[1] : 0;
+      if (gifts.length > g * 2 && this.wt > gifts[g * 2] && !this.hand) {
+        this.sent = [this.wave, g + 1]; const w = gifts[g * 2 + 1], k = typeof w === 'function' ? w(this) : w;
+        this.deliver(k, 1, { r: untaught(this, k) });
       }
       if (this.last && !this.flooded && this.t - this.last.born > 17) this.sendFlood(22); // he does not wait for ever
       if (!this.queue.length && !this.foes.length) {
@@ -579,7 +606,8 @@ export class MillSim {
   why() {
     // the one thing that cost the most, from what was counted during the fights
     const S = this.seen, n = Math.max(1, S.fight), P = this.floor.p.filter(p => !p.junk);
-    if (P.some(p => p.ice > 0) || S.ice / n > .2) return 'ice'; if (P.some(p => p.jam > 0)) return 'jam'; if (S.loose / n > .3) return 'loose';
+    if (P.some(p => p.ice > 0) || S.ice / n > .2) return 'ice'; if (S.lock / n > .2) return 'lock';
+    if (S.side / n > .35) return 'side'; if (P.some(p => p.jam > 0)) return 'jam'; if (S.loose / n > .3) return 'loose';
     if (S.alone / n > .3) return 'alone'; if (S.packed / n > .35) return 'packed';
     if (!this.golds && this.rushOn()) return 'rush'; return 'slow';
   }

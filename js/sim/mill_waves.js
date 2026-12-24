@@ -4,10 +4,10 @@ import { base, pack, places, turns, alike } from './mill_floor.js';
 
 // A block of husks walking in rows: n of them, cols wide.
 function block(r, k, n, at, o = {}) {
-  const c = o.cols ?? 5, gap = o.gap ?? .78, L = [];
+  const c = o.cols ?? 5, gap = o.gap ?? .78, L = [], one = o.side; // side: only the left (-1) or the right (1) half
   for (let i = 0; i < n; i++) {
     const row = Math.floor(i / c), left = Math.min(c, n - row * c), x = ((i % c) - (left - 1) / 2) * (o.wide ?? .92) + r.r(-.16, .16) + (o.x || 0);
-    L.push({ k, x: Math.max(-2.7, Math.min(2.7, x)), at: at + row * gap + r.r(0, .22), w: r.n(), sp: o.sp, hp: o.hp });
+    L.push({ k, x: one ? one * Math.max(.3, Math.min(2.7, 1.5 + x * .5)) : Math.max(-2.7, Math.min(2.7, x)), at: at + row * gap + r.r(0, .22), w: r.n(), sp: o.sp, hp: o.hp });
   }
   return L;
 }
@@ -59,15 +59,19 @@ export function preview(s) {
   const who = boss ? BOSSES[s.o.boss ?? s.o.region ?? 0].n : [few && few + ' of them', n.shield && n.shield + ' with shields', n.brute && n.brute + (n.brute > 1 ? ' big ones' : ' big one')].filter(Boolean).join(', ');
   const f = v => v < 9.95 ? Math.round(v * 10) / 10 : Math.round(v);
   const him = L.find(g => g.k === 'boss')?.hp || 0;
+  if (s.L.halves) {
+    const [a, b] = s.needs(L, []);
+return `Next: ${who}<br>A: make ${f(s.st.side[0])}, need ${f(a)} · B: make ${f(s.st.side[1])}, need ${f(b)}`;
+  }
   return `Next: ${who}<br>You make ${f(s.st.total)}. They need ${f(Math.max(s.need(L, []), him / s.power / 38))}`;
 }
 const MANY = { press: 'Presses', fletcher: 'Bolt cutters', oven: 'Pie ovens', bellows: 'Bellows', stamp: 'Stamps', furnace: 'Furnaces', grease: 'cans of Grease' };
 const card = {
   machine: (s, k, tag, n = 1) => ({ id: k, name: n > 1 ? 'Two ' + MANY[k] : MACHINES[k].n, text: MACHINES[k].t, toy: 'mill_' + k, tag, do: { machine: k, n } }),
   hire: (k, n, tag) => ({ id: 'crew_' + k, name: n > 1 ? 'Two ' + CREW[k].n.toLowerCase() + 's' : CREW[k].n, text: k === 'drummer' ? 'Wants nothing. Everything runs faster to the beat' : 'Two more to shoot. Their bags are full', toy: 'mill_crew', tag, do: { crew: k, n } }),
-  team: k => {
+  team: (k, n) => {
     const m = { archer: 'fletcher', baker: 'oven' }[k];
-    return { id: 'team_' + k, name: CREW[k].n, text: `Brings a ${MACHINES[m].n.toLowerCase()}. ${MACHINES[m].t.split('. ')[1]}`, toy: 'mill_' + m, do: { crew: k, n: 1, machine: m } };
+    return { id: 'team_' + k, name: n > 1 ? 'Two ' + CREW[k].n.toLowerCase() + 's' : CREW[k].n, text: `${n > 1 ? 'One for A, one for B, and' : 'Brings'} a ${MACHINES[m].n.toLowerCase()}. ${MACHINES[m].t.split('. ')[1]}`, toy: 'mill_' + m, do: { crew: k, hands: n, machine: m } };
   },
   grow: () => ({ id: 'grow', name: 'A bigger floor', text: 'One more row of squares', toy: 'mill_grow', do: { grow: 1 } }),
 };
@@ -101,7 +105,7 @@ export function makeOffer(s) {
   if (tray) {
     for (const k of L.makes) if ((!used[k] || kinds.has(used[k])) && ok(k)) want(3, card.machine(s, k, join(k), n));
     for (const k of L.helps) if (ok(k)) want(k === 'grease' ? 1 : 2, card.machine(s, k, join(k), n));
-    if (s.crew.length < 14) for (const k of L.team || []) if (!kinds.has(k) && canFit(s, { archer: 'fletcher', baker: 'oven' }[k])) want(2, card.team(k));
+    if (s.crew.length < 14) for (const k of L.team || []) if (!kinds.has(k) && canFit(s, { archer: 'fletcher', baker: 'oven' }[k])) want(2, card.team(k, L.halves ? 2 : 1));
   }
   if (L.grow && (f.w < 6 || f.h < 6)) want(s.st.left < 3 ? 4 : 1.5, card.grow());
   if (s.crew.length < 14) want(crowded ? 4 : 1, card.hire('gunner', 2));
@@ -124,7 +128,7 @@ export function growFloor(s) {
   s.ev.push({ e: 'grow' });
 }
 export function applyOption(s, o) {
-  const d = o.do; if (d.crew) s.hire(d.crew, d.n || 1, true);
+  const d = o.do; if (d.crew) s.hire(d.crew, d.hands || d.n || 1, true);
   if (d.grow) growFloor(s);
   if (d.machine) for (let i = 0; i < (d.n || 1); i++) s.deliver(d.machine, 1, { r: untaught(s, d.machine) });
 }

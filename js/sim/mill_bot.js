@@ -57,6 +57,8 @@ export function millBot(s, skill = 1, dt = 1 / 60) {
     }
   }
   if (lv === 0) {
+    const stuck = skill >= 0 && s.floor.on().find(p => p.lock), L = stuck && places(s.floor, stuck);
+    if (L?.length) { const q = r.pick(L); return take(stuck, q.x, q.y, q.r); }
     // anywhere there is room
     for (const p of loose) {
       const L = places(s.floor, p);
@@ -78,7 +80,7 @@ export function millBot(s, skill = 1, dt = 1 / 60) {
     const t = b.todo[0], p = s.floor.get(t.id);
     if (!p || (p.at === 'floor' && p.x === t.x && p.y === t.y && p.r === t.r)) { b.todo.shift(); return; }
     if (p.at === 'floor' || p.at === 'tray') {
-      const c = turns(p.c)[t.r], m = s.floor.map(p), hit = s.floor.hits(m, c, t.x, t.y);
+      const T = turns(p.c), c = T[t.r % T.length], m = s.floor.map(p), hit = s.floor.hits(m, c, t.x, t.y);
       if (hit?.length && b.todo.length > 1 && !b.turned) {
         b.todo.push(b.todo.shift()); b.turned = (b.turned || 0) + 1;
         if (b.turned < b.todo.length) return;
@@ -86,7 +88,8 @@ export function millBot(s, skill = 1, dt = 1 / 60) {
       b.turned = 0; return take(p, t.x, t.y, t.r);
     }
   }
-  const sig = s.floor.p.map(p => p.id + p.at[0] + p.lv).join() + s.floor.w * s.floor.h;
+  // anything new: another machine, a lock, or the horde leaning the other way
+  const locked = s.floor.on().filter(p => p.lock), sig = s.floor.p.map(p => p.id + p.at[0] + p.lv).join() + s.floor.w * s.floor.h + [...s.floor.off].join() + (s.floor.halves ? Math.round(s.floor.lean[0] * 4) : '');
   if (sig === b.sig) { b.busy = .25; return; }
   b.sig = sig; b.busy = lv > 1 ? .3 : .7;
   // anyone who has understood it wants that last gap closed
@@ -97,7 +100,8 @@ export function millBot(s, skill = 1, dt = 1 / 60) {
       return;
     }
   }
-  if (lv > 1 || loose.some(p => !places(s.floor, p).length)) {
+  const poor = s.floor.halves && s.st.total < s.st.base * .6;
+  if (lv > 1 || locked.length || poor || loose.some(p => !places(s.floor, p).length)) {
     // look for a better floor altogether
     const now = s.st.total, F = s.floor.clone(), hit = search(F, r, lv > 1 ? { runs: 6, steps: 350 } : { runs: 3, steps: 120 }), out = hit.at.filter(q => q.at !== 'floor').length;
     if (hit.rate > now * 1.08 + .2 || out < loose.length) {
@@ -150,7 +154,7 @@ function choose(s, skill, r) {
     if (o.do.machine) {
       const f = s.floor.clone(); for (let i = 0; i < (o.do.n || 1); i++) f.p.push(s.machine(o.do.machine));
       if (f.merge) joinAll(f); const q = search(f, r, { runs: 3, steps: skill > 1.5 ? 200 : 60 });
-      v = Math.min(q.rate, hands + (o.do.crew ? 1 : 0));
+      v = Math.min(q.rate, hands + (o.do.crew ? 2 : 0));
     } else if (o.do.crew) v = Math.min(now * 1.25, hands + (o.do.n || 1) * 1.9); else v = now * (s.st.left < 3 ? 1.35 : 1.05);
     v *= 1 + r.n() * (skill > 1.5 ? .02 : .4);
     if (v > bs) { bs = v; b = i; }
