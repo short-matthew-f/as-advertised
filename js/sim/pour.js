@@ -16,7 +16,7 @@ const LOCKED = new Set(['funnel', 'hot', 'x5', 'pull']);
 // out of it. Your own output only counts as a floor, so that nobody strolls through. The last lot of every wave is a rush, and that one
 // is cut to your own output on purpose: it is meant to reach the fence.
 const OWN = .55;
-const REF = d => d <= 1 ? .24 : .4 + d * .018;
+const REF = d => d <= 1 ? .18 : .4 + d * .018;
 const RUSH = (d, q) => d <= 1 ? .5 + .56 * q : .87 + d * .027 + Math.max(0, d - 6) * .035; // how much of your own output the rush asks for. q: how good you are, 0 to 1
 const PATCH = d => d <= 1 ? 35 : 0;              // what he hammers back on after a wave, once it is down to two thirds: small bites stay to be seen
 const BEST = d => d <= 1 ? 1.2 : .9;                              // but never more than this share of the board: whoever is better than that is simply better

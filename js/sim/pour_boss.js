@@ -40,14 +40,17 @@ function crack(s, b) {
   s.q.sort((a, c) => a.at - c.at);
 }
 
+// A fight nobody is winning has to end: after a minute he comes to the fence himself, and hits harder the longer he stands there.
+const PATIENCE = 60;
 export function bossStep(s, b, dt) {
-  b.moving = 0; const to = b.stage === 1 ? HOLD : FENCE + 1.35; if (b.stage > 1) b.tm += dt;
+  if (b.stage === 1 && !b.late && b.seen > PATIENCE) { b.late = 1; s.ev.push({ e: 'late' }); }
+  b.moving = 0; const to = b.stage === 1 && !b.late ? HOLD : FENCE + 1.35; if (b.stage > 1) b.tm += dt;
   if (b.st === 'stagger') { b.x = Math.min(4.2, b.x + 1.2 * dt * Math.max(0, 1 - b.tm)); if (b.tm > STAG) { b.st = 'fight'; s.ev.push({ e: 'roar' }); } return; }
   if (b.st === 'fight') b.seen += dt;
-  const sp = b.stage === 1 && b.x > 3.6 ? 1.9 : b.stage === 1 ? .12 : clamp((b.x - to) / 9, .3, .55); // he arrives about when the barrel runs out
+  const sp = b.stage === 1 && b.x > 3.6 ? 1.9 : b.late && b.stage === 1 ? .4 : b.stage === 1 ? .12 : clamp((b.x - to) / 9, .3, .55); // he arrives about when the barrel runs out
   if (b.x > to) { b.x -= sp * dt; b.moving = 1; }
   if (b.st === 'in') { if (b.x < 5) { b.st = 'fight'; s.ev.push({ e: 'roar' }); } return; }
-  if (b.x <= FENCE + 1.4 && (b.slam += dt) > 1.3) { b.slam = 0; s.ev.push({ e: 'slam' }); s.gnaw(11, 'boss'); if (s.over) return; }
+  if (b.x <= FENCE + 1.4 && (b.slam += dt) > 1.3) { b.slam = 0; s.ev.push({ e: 'slam' }); b.slams = (b.slams || 0) + 1; s.gnaw(11 * 1.15 ** Math.max(0, b.slams - 6), 'boss'); if (s.over) return; }
   if (b.stage > 1) return;
   if ((b.adds -= dt) <= 0) { b.adds = 5; const now = Math.min(s.pace, s.made * .8 + s.yard * .2); // his tricks cost you balls; those who come with him know that
     s.group(b.i % 2 ? 'runner' : 'grunt', now * 1.6 * s.climb, s.t, { most: 24 }); s.q.sort((a, c) => a.at - c.at); }

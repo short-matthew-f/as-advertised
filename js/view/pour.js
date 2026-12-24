@@ -232,6 +232,7 @@ const ON = {
   boss(e, s) {
     theme('boss'); this.wasBoss = 1; sfx('boss_roar'); sfx('horn', { vol: .5 }); this.shake.add(.35); bossCard({ img: 'por_boss_' + (e.b.n + 1), name: e.b.name, line: e.b.line, ms: 2000 }); this.slow = 1.5;
   },
+  late(e, s) { sfx('boss_roar'); this.roarT = .7; this.shake.add(.3); this.shout('He is coming', 'He has waited long enough', 'bad', 7); },
   roar(e, s) { sfx('boss_roar', { vol: .7, gap: .5 }); this.roarT = .7; this.shake.add(.25); warm('pour_flood'); },
   sign(e, s) { const g = s.f.gates[e.s.g], p = this.at(s.f.gx(g), g.y, .8); sfx('popup_big'); sfx('pour_sign'); this.shake.add(.3); this.bits.burst(...p, 0x8a3463, 16, { v: 4, up: 4, floor: -99 }); sayOnce('ann_20', .5); },
   signhit(e) { sfx('jar_crack', { vol: .3, gap: .07, vary: .2 }); },
