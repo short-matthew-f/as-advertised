@@ -54,9 +54,9 @@ const ROWS = [[-2.3, 8.8], [2.3, 8.8], [-2.55, 3.75], [0, 3.75], [2.55, 3.75]];
 export const BOARDS = {
   plain: { goal: 6000, rails: [SLIDER], sockets: ROWS },
   // a pin lights when it is hit; when all are lit, everything in the air doubles
-  pins: { goal: 7000, rails: [{ ...SLIDER, stay: 2.3 }], sockets: ROWS, pins: [[-2.75, 7.5], [-.95, 7.5], [.95, 7.5], [2.75, 7.5], [-3.55, 5.1], [-1.75, 5.1], [0, 5.1], [1.75, 5.1], [3.55, 5.1]] },
+  pins: { goal: 6000, rails: [{ ...SLIDER, stay: 2.3 }], sockets: ROWS, pins: [[-2.75, 7.5], [-.95, 7.5], [.95, 7.5], [2.75, 7.5], [-3.55, 5.1], [-1.75, 5.1], [0, 5.1], [1.75, 5.1], [3.55, 5.1]] },
   // (part: how much of what lands feeds the gun) the right half of the tray does not feed the gun, it builds the fence
-  halves: { goal: 8000, rails: [{ ...SLIDER, stay: 2.2 }], sockets: ROWS, halves: 1, part: .65 },
+  halves: { goal: 8000, rails: [{ ...SLIDER, stay: 2.2 }], sockets: ROWS, halves: 1, part: .72 },
   // the lower row rides to and fro
   belt: { goal: 9000, rails: [{ ...SLIDER, stay: 2.2 }], sockets: ROWS.map((s, i) => i > 1 ? [s[0] * .9, s[1], { far: .95, beat: 7 }] : s) },
   // somebody else's gate, between the cup and yours

@@ -17,10 +17,11 @@ const LOCKED = new Set(['funnel', 'hot', 'x5', 'pull']);
 // is cut to your own output on purpose: it is meant to reach the fence.
 const OWN = .55;
 const REF = d => d <= 1 ? .24 : .4 + d * .018;
-const RUSH = (d, q) => d <= 1 ? .62 + .42 * q : .87 + d * .027; // how much of your own output the rush asks for. q: how good you are, 0 to 1
+const RUSH = (d, q) => d <= 1 ? .62 + .42 * q : .87 + d * .027 + Math.max(0, d - 6) * .035; // how much of your own output the rush asks for. q: how good you are, 0 to 1
 const PATCH = d => d <= 1 ? 20 : 0;              // what he hammers back on after a wave
 const BEST = d => d <= 1 ? 1.2 : .9;                              // but never more than this share of the board: whoever is better than that is simply better
 const REACHES = 6.2, BEHIND = 5;                  // seconds until runners bite, seconds of husks behind them
+const USUAL = [4, 4, 6.4, 9.5, 13, 21, 26], BUILT = .85; // what a field is usually worth by wave. Build better than that and part of it is yours to keep
 const LANES = 6, GAP = .56, BEAT = 4.4;
 
 export class PourSim {
@@ -186,7 +187,7 @@ export class PourSim {
 
   // ---------- the horde, cut to size ----------
   // Balls a second that they are measured by.
-  get full() { return this.value * this.supply * (this.board.part || 1); }
+  get full() { const u = USUAL[Math.min(this.wave, 6)] * (this.wave > 6 ? 1.12 ** (this.wave - 6) : 1); return this.value ** BUILT * u ** (1 - BUILT) * this.supply * (this.board.part || 1); }
   get yard() { return REF(this.d) * this.full; }
   get pace() { return Math.max(this.yard, OWN * this.made); }
   get climb() { return this.endless ? 1 + .035 * Math.max(0, this.wave - 3) : 1; } // endless has to end some time
@@ -227,7 +228,7 @@ export class PourSim {
     if (this.state === 'clear') { this.rest -= dt; if (this.rest <= 0) this.choose(); }
     if (this.state === 'won') {
       this.rest -= dt; if (this.rest > 0) return;
-      if (this.endless) { this.round++; this.fence.hp = this.fence.max; this.choose(); } else { this.over = 1; this.ev.push({ e: 'end', win: true }); }
+      if (this.endless) { this.round++; this.flood = 0; this.close(); this.cup.n = this.cup.max; this.cup.swap = 0; this.fence.hp = this.fence.max; this.choose(); } else { this.over = 1; this.ev.push({ e: 'end', win: true }); }
     }
   }
 
@@ -271,8 +272,8 @@ export class PourSim {
     return {
       win, stars: win ? 1 + half + rich : 0, wave: this.wave, pops: this.pops, coins: this.coins, why: this.because,
       crit: [['Beat ' + b.name, win], ['Keep half the fence', win && half], [`Make ${N(this.goal)} out of one cup (best ${N(this.best)})`, win && rich]],
-      facts: [{ k: 'pour', t: 'Best cup', v: Math.round(this.best) }, { k: 'flood', t: 'The barrel', v: Math.round(Math.max(this.flooded, ...this.pours.filter(p => p.flood).map(p => p.out))) || null }, { k: 'gear', t: 'Slider got to ×', v: this.gears || null }],
-      bonus: Math.min(18, 3 * Math.max(0, this.gears - 3) + (rich ? 8 : 0)),
+      facts: [{ k: 'pour', t: 'Best cup', v: Math.round(this.best) }, { k: 'flood', t: 'The barrel', v: Math.round(Math.max(this.flooded, ...this.pours.filter(p => p.flood).map(p => p.out))) || null }],
+      bonus: Math.round((rich ? 8 : 0) + 8 * clamp(this.fence.hp / this.fence.max, 0, 1)),
     };
   }
 }
