@@ -189,8 +189,8 @@ export class RivalSim {
     const before = this.t; this.t += dt; this.n = (this.n || 0) + 1;
     const h = this.h; h.fl = Math.max(0, h.fl - dt * 6); h.inv = Math.max(0, h.inv - dt);
     if (before < RAM && this.t >= RAM) this.crash();
-    // the first thing anybody does is press the button: let him
-    if (this.first && this.t > RAM + .8 && !this.h.held && !this.was && this.h.ch <= 0) {
+    // the first thing anybody does is press the button. Who has never seen a Charge gets to see his first one before the cards
+    if (this.first && this.t > RAM + .8 && (this.learnt > 1 || (!this.h.held && !this.was && this.h.ch <= 0))) {
       this.first = false;
       this.deal('Choose a tactic', 'It lasts the whole battle.');
       if (this.offer) return;
@@ -257,10 +257,10 @@ export class RivalSim {
     }
     const m = Math.min(1, hyp(h.mx || 0, h.my || 0));
     if (h.ch > 0) { // you lead the Charge
-      h.ch -= dt; const s = 11.5 * dt; h.x += h.cx * s; h.y += h.cy * s; h.walk += s; h.mv = 1; this.f.keep(h); h.inv = Math.max(h.inv, .15);
+      h.ch -= dt; const s = 11.5 * dt; h.x += h.cx * s; h.y += h.cy * s; h.walk += s; h.mv = 1; h.rest = 0; this.f.keep(h); h.inv = Math.max(h.inv, .15);
       if (h.ch <= 0) this.bring();
     } else {
-      h.mv = m;
+      h.mv = m; h.rest = m > .1 ? 0 : (h.rest || 0) + dt; // how long you have been standing
       if (m > .05) {
         const sp = h.sp * (h.held ? .72 : 1);
         h.x += h.mx * sp * dt;
@@ -509,10 +509,14 @@ export class RivalSim {
   thinkCrew(u) {
     const h = this.h, up = h.dead <= 0; let b = null, bs = 1e9; u.tk = 0;
     if (this.quiet()) { if (up && hyp(h.x - u.x, h.y - u.y) > 3.5) { const q = this.f.at(h.x, h.y); if (q) { u.tk = 4; u.tid = q.i; } } return; }
-    // they stay with you. What comes to them they fight, but nobody sets out for something that is not near you, and
-    // nobody keeps hitting the big one while you stand somewhere else
-    const B = this.bossU, big = up && B && !B.dead && !B.slp && hyp(B.x - h.x, B.y - h.y) > NEAR_BIG ? B : null; // he is awake, and not near you
-    const away = e => up && (hyp(e.x - h.x, e.y - h.y) > (e.boss ? NEAR_BIG : NEAR) || (big && hyp(e.x - big.x, e.y - big.y) < 3.5));
+    // They stay with you. While you stand, nobody sets out for something that is not near you: they fight what comes to them.
+    // While you walk they finish the fight they are in, or they would be hit in the back.
+    const stand = up && h.rest > .3;
+    const B = this.bossU, big = up && B && !this.isCap && !B.dead && !B.slp && !(B.stun > .3) && hyp(B.x - h.x, B.y - h.y) > NEAR_BIG ? B : null;
+    // that was the big one, up and awake, and not near you: standing or walking, nobody goes to him or to whoever is beside him.
+    // Dazed he hurts nobody, and a captain has his own rule below
+    // whoever comes for your flag is everybody's business, wherever you are
+    const own = this.flags[0], away = e => !(e.side && hyp(e.x - own.x, e.y - own.y) < 8) && ((stand && hyp(e.x - h.x, e.y - h.y) > NEAR) || (big && hyp(e.x - big.x, e.y - big.y) < 3.5));
     const doze = this.isCap && (this.taken >= this.need || this.stage > 1);
     for (const e of this.units) if (e.side && !e.dead && (!e.slp || (e.boss && doze))) {
       // nobody goes looking for a captain while he is still strong, and nobody hits one who does not feel it
@@ -529,7 +533,7 @@ export class RivalSim {
     // nobody to fight: take land near the hero, spreading out
     let c = null, cs = 1e9;
     for (const q of this.squares) if (q.side) {
-      const x = q.x * CELL, y = q.y * CELL, dh = up ? hyp(x - h.x, y - h.y) : 0; if (dh > 8.5 || (dh > 4 && q.p1 > 0) || (dh > 2 && big && hyp(x - big.x, y - big.y) < 5)) continue; // somebody is on it, or the big one is next to it: not without you
+      const x = q.x * CELL, y = q.y * CELL, dh = up ? hyp(x - h.x, y - h.y) : 0; if (dh > 8.5 || (stand && dh > 4 && q.p1 > 0) || (dh > 2 && big && hyp(x - big.x, y - big.y) < 5)) continue; // somebody is on it, or the big one is next to it: not without you
       const s = hyp(x - u.x, y - u.y) + dh * .5 + (q.want || 0) * 1.6; if (s < cs) { cs = s; c = q; }
     }
     if (c) { c.want = (c.want || 0) + people(u); u.tk = 4; u.tid = c.i; return; }
