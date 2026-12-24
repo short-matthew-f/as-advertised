@@ -1,8 +1,8 @@
 // The Dark House on screen. The rules are in sim/house.js; this turns what happens there into light, noise and dread.
 import { View, T, Kit, C, toy, Crowd, input, S, sfx, big, toast, damp, look, callout, bossCard, theme, drive, voice } from './base.js';
-import { HouseSim, ROOMS, houseBot, FACE } from '../sim/house.js';
+import { HouseSim, ROOMS, TOOLS, houseBot, FACE } from '../sim/house.js';
 import { doll, husk } from './models.js';
-import { HM, yawOf, pieceGeo, bulbGeo, lampGeo, leafGeo, wedgeGeo, boxGeo, leverGeo, listenerGeo, landlordGeo, shell } from './house_parts.js';
+import { HM, yawOf, pieceGeo, bulbGeo, lampGeo, leafGeo, wedgeGeo, torchGeo, boxGeo, leverGeo, listenerGeo, landlordGeo, shell } from './house_parts.js';
 import { HouseHud } from './house_hud.js';
 import { toyItem } from './models.js';
 import { COL } from '../core/fx.js';
@@ -16,7 +16,7 @@ const PI = Math.PI, DIST = 18.7, ZOOM = 1.14, OPEN = 1.7;
 const turn = (a, b, k, dt) => a + angDiff(a, b) * (1 - Math.exp(-k * dt));
 const HELP = 'Find bulbs in the drawers and put them in the lamps: a lit room is safe. They cannot move in your torchlight, and doors you shut have to be beaten down. When the last lamp is lit, be ready to run.';
 const TIP = {
-  walker: ['A husk', 'It cannot move in your light. Hold it there.'],
+  walker: ['A husk', 'It cannot move in your light.'],
   sleeper: ['Asleep', 'A gentle push on the stick is a quiet step.'],
   listener: ['No eyes', 'Your torch does nothing. It hears you. Lure it into a lit room.'],
   mimic: ['Not a drawer', 'Hold your light on it until it bursts.']
@@ -52,6 +52,10 @@ export class HouseView extends View {
     if (s.twist === 'mimic') this.C.mimic = many(pieceGeo('mimic'), 6);
     if (s.phone) { this.phone = new T.Mesh(pieceGeo('phone'), this.mat); this.phone.position.set(s.phone.x, 0, s.phone.y); this.phone.rotation.y = yawOf(s.phone.f); this.phone.castShadow = true; sc.add(this.phone); }
     if (d) { this.C.flare = many(toyItem('flare'), 3, { cast: false }); this.C.radio = many(toyItem('radio'), 1); this.C.night = many(toyItem('night'), 3, { cast: false }); this.C.wedge = many(wedgeGeo(), 4); }
+    const n = 11, bg = new T.BufferGeometry(), idx = []; for (let i = 1; i < n; i++) idx.push(0, i, i + 1);
+    for (const a of ['position', 'color']) bg.setAttribute(a, new T.BufferAttribute(new Float32Array((n + 1) * 3), 3).setUsage(T.DynamicDrawUsage)); bg.setIndex(idx);
+    this.beam = { n, m: new T.Mesh(bg, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, fog: false })), torch: new T.Mesh(torchGeo(), this.mat) };
+    this.beam.m.frustumCulled = false; this.beam.m.renderOrder = 3; sc.add(this.beam.m, this.beam.torch);
     this.lord = new T.Mesh(landlordGeo(), this.mat); this.lord.castShadow = true; this.lord.visible = false; sc.add(this.lord);
     this.box = new T.Mesh(boxGeo(), this.mat); this.box.visible = false; sc.add(this.box); this.C.lever = new Crowd(sc, leverGeo(), 6, { cast: false, mat: { glow: 1 } });
     // round pools of light on the floor: safe circles, the fuse box, his lantern
@@ -67,7 +71,7 @@ export class HouseView extends View {
     this.hz = new HouseHud(s, () => { s.h.tool = true; });
     if (!s.offer) this.title();
   }
-  title() { this.brief(this.o.name || 'The Dark House', `Light all ${this.s.toLight} rooms. Something lives here.`); }
+  title() { this.brief(this.o.name || 'The Dark House', `Light all ${this.s.toLight} rooms. Something lives here.`); this.later(2.4, () => this.tell(`${glyph('star', 18)} ${this.s.star().text}<br>${glyph('star', 18)} Find the photograph`, 5200)); }
   onPick() { if (!this.s.offer) this.title(); }
   later(sec, f) { this.queue.push({ t: sec, f }); }
   first(k) { if (S.seen['hz_' + k]) return false; S.seen['hz_' + k] = 1; return true; } // things worth saying exactly once, ever
@@ -92,77 +96,91 @@ export class HouseView extends View {
     this.fx(dt);
   }
 
+  // ---------- words in the world ----------
+  // Where a label may go: inside the glass, below the counters, and not over the hero.
+  place(str, x, y, z, size) {
+    const cam = this.camera, P = cam.projectionMatrix.elements, h = this.s.h, v = (this.v1 ||= new T.Vector3()).set(x, y, z).applyMatrix4(cam.matrixWorldInverse), q = (this.v2 ||= new T.Vector3()).set(h.x, .6, h.y).applyMatrix4(cam.matrixWorldInverse);
+    const hw = -v.z / P[0], hh = -v.z / P[5], w = String(str).length * .31 * size + .15;
+    v.x = clamp(v.x, Math.min(0, w - hw), Math.max(0, hw - w)); v.y = clamp(v.y, -hh * .6, hh * (v.x + w > hw * .4 ? .32 : .58)); // the map hangs lower than the rest
+    if (Math.abs(v.x - q.x) < w + .3 && Math.abs(v.y - q.y) < .8 + size * .5) v.y = q.y + 1 + size * .5;
+    return v.applyMatrix4(cam.matrixWorld);
+  }
+  tag(str, x, y, z, size, color, alpha = 1) { const p = this.place(str, x, y, z, size); this.labels.text(str, p.x, p.y, p.z, size, color, alpha); }
+  pop(str, x, y, z, color, size = .7, o = {}) { const p = this.place(str, x, y, z, size * 1.2); this.labels.pop(str, p.x, p.y, p.z, color, size, { ...o, up: Math.min(o.up ?? 1.6, 1) }); }
+  // A message goes to the end of the screen you are not walking about in.
+  tell(html, ms) { toast(html, ms).classList.toggle('up', this.s.h.y > this.s.H - 7.5); }
+
   // ---------- what just happened ----------
   event(e) {
-    const { bits: b, labels: L, s, rings: R } = this, h = s.h, once = k => this.first(k);
+    const { bits: b, s, rings: R } = this, h = s.h, once = k => this.first(k);
     const l = e.x != null ? Math.hypot(e.x - h.x, e.y - h.y) : 0, pan = e.x != null ? clamp((e.x - h.x) / 8, -1, 1) : 0, vol = clamp(1.1 - l / 14, .06, 1);
-    const snd = (n, v = 1, o = {}) => sfx(n, { vol: v * vol, pan, ...o }), note = (ico, name, text) => toast(`${hasMedia(ico) ? img(ico, 'hzico') : ''}<b>${name}</b> ${text}`, 3800);
+    const snd = (n, v = 1, o = {}) => sfx(n, { vol: v * vol, pan, ...o }), note = (ico, name, text) => this.tell(`${hasMedia(ico) ? img(ico, 'hzico') : ''}<b>${name}</b> ${text}`, 4200);
     switch (e.e) {
       // walking about
       case 'step': sfx('floorboard', { vol: .3, vary: .2 }); break;
       case 'noise': if (e.r > 3.4) R.add(e.x, e.y, e.r * .5, 0x9fb4ff, .7, .05, .2); break;
       case 'door': this.dv[e.D.n].side = e.me ? Math.sign(e.D.v ? h.mx : h.my) || 1 : e.D.v ? Math.sign(e.x - (s.lord?.x ?? 0)) || 1 : Math.sign(e.y - (s.lord?.y ?? 0)) || 1; snd('door_creak', .8, { rate: e.me ? 1 : .7 }); break;
-      case 'shut': this.dv[e.D.n].slam = 1; sfx('door_shut', { vol: 1 }); this.shake.add(.22); b.burst(e.x, .5, e.y, 0xe8dcc0, 7, { v: 2.2, up: 2 }); if (e.chased) this.punch(.35); if (e.slam) { L.pop('SLAM', e.x, 1.8, e.y, COL.prize, 1.1, { jit: 0, life: 1 }); sfx('husk_groan', { vol: .8, rate: 1.4 }); this.stop(.06); } break;
+      case 'shut': this.dv[e.D.n].slam = 1; sfx('door_shut', { vol: 1 }); this.shake.add(.22); b.burst(e.x, .5, e.y, 0xe8dcc0, 7, { v: 2.2, up: 2 }); if (e.chased) this.punch(.35); if (e.slam) { this.pop('SLAM', e.x, 1.8, e.y, COL.prize, 1.1, { jit: 0, life: 1 }); sfx('husk_groan', { vol: .8, rate: 1.4 }); this.stop(.06); } break;
       case 'bang': { const v = this.dv[e.D.n]; v.sh = 1; snd('door_bang', e.heavy ? 1.2 : .8, { rate: e.heavy ? .75 : 1.1, gap: .05 }); this.shake.add((e.heavy ? .26 : .12) * vol); b.burst(e.D.v ? e.D.c : e.x, .6, e.D.v ? e.y : e.D.c, C.woodL, e.heavy ? 6 : 3, { v: 2.4, up: 2.5 }); if (e.hp < .4) snd('hit_wood', .6, { rate: 1.5 }); break; }
       case 'burst': snd('door_burst', 1.2); this.shake.add(.5 * vol + .1); b.burst(e.x, .6, e.y, C.wood, 22, { v: 5, up: 5, s: 1.3 }); b.burst(e.x, .5, e.y, C.woodD, 10, { v: 4 }); if (l < 8) this.punch(.4); break;
-      case 'nodoor': toast('The wedge needs a doorway. Stand in one.'); sfx('back'); break;
-      case 'flat': toast('Battery flat. It comes back by itself, faster in a lit room.'); sfx('gate_bad', { vol: .5 }); break;
+      case 'nodoor': this.tell('The wedge needs a doorway. Stand in one.'); sfx('back'); break;
+      case 'flat': this.tell('Battery flat. It comes back by itself, faster in a lit room.'); sfx('gate_bad', { vol: .5 }); break;
       case 'torch': sfx('torch_click'); break;
       // drawers and lamps
       case 'open': sfx('door_creak', { vol: .5, rate: 1.3 }); break;
-      case 'empty': L.pop('empty', e.s.x, 1.5, e.s.y, COL.white, .55, { jit: 0 }); break;
-      case 'full': L.pop('hands full', e.s.x, 1.6, e.s.y, COL.white, .55, { jit: 0, life: 1.2 }); break;
-      case 'keep': L.pop('bandage', e.s.x, 1.6, e.s.y, COL.white, .55, { jit: 0, life: 1.2 }); break;
-      case 'nobulb': L.pop('no bulb', h.x, 1.9, h.y, COL.white, .6, { jit: 0, life: 1 }); sfx('back'); break;
-      case 'item': { const it = e.it; sfx(it === 'bulb' ? 'confirm' : it === 'coins' ? 'coin' : 'gate_good', { vol: .8 }); L.pop({ bulb: 'Bulb', bandage: '+1 ♥', battery: 'Battery', coins: '+5' }[it], e.s.x, 1.6, e.s.y, it === 'coins' ? COL.coin : COL.good, it === 'bulb' ? .85 : .7, { jit: 0, life: 1.1 }); if (it === 'bulb') { b.burst(e.s.x, .9, e.s.y, 0xffe9a8, 9, { v: 2.4, glow: 1 }); R.add(e.s.x, e.s.y, 1.5, 0xffe27a, .5); } break; }
+      case 'empty': this.pop('empty', e.s.x, 1.5, e.s.y, COL.white, .55, { jit: 0 }); break;
+      case 'full': this.pop('hands full', e.s.x, 1.6, e.s.y, COL.white, .55, { jit: 0, life: 1.2 }); break;
+      case 'nobulb': this.pop('no bulb', h.x, 1.9, h.y, COL.white, .6, { jit: 0, life: 1 }); sfx('back'); break;
+      case 'item': { const it = e.it; sfx(it === 'bulb' ? 'confirm' : it === 'coins' ? 'coin' : 'gate_good', { vol: .8 }); this.pop({ bulb: 'Bulb', heart: '+1 ♥', use: '+1 ' + (TOOLS[s.tools[0]?.id]?.name || ''), battery: 'Battery', coins: '+5' }[it], e.s.x, 1.6, e.s.y, it === 'coins' ? COL.coin : COL.good, it === 'bulb' ? .85 : .7, { jit: 0, life: 1.1 }); if (it === 'bulb') { b.burst(e.s.x, .9, e.s.y, 0xffe9a8, 9, { v: 2.4, glow: 1 }); R.add(e.s.x, e.s.y, 1.5, 0xffe27a, .5); } break; }
       case 'photo': callout('The photograph', 'Everyone in it is smiling', 'prize'); sfx('star'); b.burst(e.s.x, 1, e.s.y, 0x9ff5ec, 16, { v: 3, glow: 1 }); break;
       case 'hammer': sfx('hit_wood', { vol: .8 }); b.burst(s.doing ? s.doing.x : h.x, .9, s.doing ? s.doing.y : h.y, 0xffd98a, 4, { v: 2, glow: 1 }); break;
-      case 'put': if (e.q.put < e.q.need) { sfx('gate_good'); L.pop('one more', e.q.fx.x, 2.1, e.q.fx.y, COL.good, .8, { jit: 0, life: 1.2 }); } break;
-      case 'lit': this.litUp(e.q, 1); callout(ROOMS[e.q.type].name, '', 'prize'); if (e.q.type !== 'boiler' || s.twist !== 'flicker') note('ico_' + e.q.type, ROOMS[e.q.type].name + '.', ROOMS[e.q.type].perk); break;
+      case 'put': if (e.q.put < e.q.need) { sfx('gate_good'); this.pop('1 more bulb', e.q.fx.x, 2.1, e.q.fx.y, COL.good, .8, { jit: 0, life: 1.6 }); } break;
+      case 'siege': S.seen.hz_walker = 1; this.flash = 1; this.later(.12, () => { this.flash = 1; }); this.later(.3, () => sfx('thunder', { vol: .8 })); snd('husk_groan', 1.1); this.slow = 1; this.punch(.5); callout('A husk', 'It cannot move in your light', 'bad slow'); break;
+      case 'lit': this.litUp(e.q, 1); if (e.q.type !== 'boiler' || s.twist !== 'flicker') note('ico_' + e.q.type, ROOMS[e.q.type].name + '.', e.perk); break;
       case 'relit': this.litUp(e.q, .6); break;
       // bad wiring
-      case 'buzz': sfx('popup', { vol: .5, rate: .5 }); L.pop('bzzt', e.q.fx.x, 2, e.q.fx.y, COL.coin, .9, { jit: 0, life: 1.6 }); if (once('buzz')) { callout('Bad wiring', 'That lamp is about to go', 'bad'); toast('Lamps fail until the <b>boiler room</b> is lit. It is marked ! on your map.', 5500); } break;
-      case 'out': sfx('breaker_trip', { vol: .6 }); toast(`The ${ROOMS[e.q.type].name.toLowerCase()} went dark. The boiler would fix that.`); break;
+      case 'buzz': sfx('popup', { vol: .5, rate: .5 }); this.pop('bzzt', e.q.fx.x, 2, e.q.fx.y, COL.coin, .9, { jit: 0, life: 1.6 }); if (once('buzz')) { callout('Bad wiring', 'That lamp is about to go', 'bad'); this.tell('Lamps fail until the <b>boiler room</b> is lit. It is marked ! on your map.', 5500); } break;
+      case 'out': sfx('breaker_trip', { vol: .6 }); this.tell(`The ${ROOMS[e.q.type].name.toLowerCase()} went dark. The boiler would fix that.`); break;
       case 'steady': callout('Heat', 'The wiring holds now', 'huge'); sfx('breaker_on', { vol: .8 }); this.shake.add(.3); break;
       // the house does things
       case 'lightning': this.flash = 1; this.hz.reveal = 1.6; this.later(.12, () => { this.flash = 1; }); this.later(.45 + Math.random() * .4, () => { sfx('thunder', { vol: .8 }); this.shake.add(.16); }); break;
       case 'phone': if (once('phone')) callout('The phone', 'It will not stop until you answer', ''); break;
-      case 'ring': snd('phone', 1); this.ringT = .9; L.pop('Ring', e.x, 1.7, e.y, COL.bad, .9, { life: 1 }); break;
-      case 'answer': sfx('confirm'); toast(e.n ? `“Try the <b>${ROOMS[e.room].name.toLowerCase()}</b>,” says somebody. “Not the first drawer.”` : '“You are doing very well,” says somebody. It helps.', 5000); break;
-      case 'upstairs': this.above(e, 9, .42); if (once('up')) toast('Somebody is walking about upstairs.'); break;
-      case 'knock': { this.rap.set(e.f, .6); snd('knock', 1.1); this.later(.16, () => snd('knock', 1)); L.pop('knock', e.x, 1.9, e.y, COL.prize, .55, { life: 1.1 }); if (l < 7 && once('knock')) { voice('ann_34'); toast('Knocking. Somebody is hiding in that wardrobe.', 4500); } break; }
-      case 'lodger': sfx('gate_good'); callout(e.n > 1 ? e.n + ' in a row' : 'A lodger', e.n > 1 ? 'Everybody hold on' : 'Holding on to your scarf', 'prize'); b.burst(e.x, .8, e.y, 0xffb92e, 10, { v: 2.6 }); break;
-      case 'scared': snd('hurt', .7, { rate: 1.5 }); L.pop('eek', e.x, 1.6, e.y, COL.bad, .9, { life: 1.1 }); if (once('scared')) toast('A lodger let go and hid again. Listen for the knocking.'); break;
-      case 'saved': sfx('star', { rate: 1 + e.n * .08 }); sfx('coin'); L.pop('+4', e.x, 1.7, e.y, COL.coin, .8); b.burst(e.x, .8, e.y, 0xffd98a, 12, { v: 3, glow: 1 }); this.later(.1, () => callout(e.n === e.of ? 'Everybody is in' : e.n > 1 ? e.n + ' lodgers in' : 'Safe inside', 'They bandage you up', 'prize')); break;
+      case 'ring': snd('phone', 1); this.ringT = .9; this.pop('Ring', e.x, 1.7, e.y, COL.bad, .9, { life: 1 }); break;
+      case 'answer': sfx('confirm'); this.tell(e.n ? `“Try the <b>${ROOMS[e.room].name.toLowerCase()}</b>,” says somebody. “Not the first drawer.”` : '“You are doing very well,” says somebody. It helps.', 5000); break;
+      case 'upstairs': this.above(e, 9, .42); if (once('up')) this.tell('Somebody is walking about upstairs.'); break;
+      case 'knock': { this.rap.set(e.f, .6); snd('knock', 1.1); this.later(.16, () => snd('knock', 1)); if (l < 7 && once('knock')) { voice('ann_34'); this.tell('Somebody is hiding in the wardrobe marked <b>Help!</b> They are blue on your map.', 4500); } break; }
+      case 'lodger': sfx('gate_good'); { const more = s.lodgers.filter(l => l.st === 'hid' || l.st === 'flee').length; callout(s.nLodgers > 1 ? `${e.n} of ${s.nLodgers}` : 'A lodger', more ? `${more} more ${more > 1 ? 'are' : 'is'} hiding. Bring them in together` : 'That is everybody. Find a lit room', 'prize'); } b.burst(e.x, .8, e.y, 0xffb92e, 10, { v: 2.6 }); break;
+      case 'scared': snd('hurt', .7, { rate: 1.5 }); this.pop('eek', e.x, 1.6, e.y, COL.bad, .9, { life: 1.1 }); if (once('scared')) this.tell('It grabbed for the end of the line. They hid again: look for <b>Help!</b>'); break;
+      case 'saved': sfx('star', { rate: 1 + e.n * .08 }); sfx('coin'); this.pop('+4', e.x, 1.7, e.y, COL.coin, .8); b.burst(e.x, .8, e.y, 0xffd98a, 12, { v: 3, glow: 1 }); if (e.last) this.later(.1, () => callout(e.all < e.of ? `${e.n} of ${e.of} are in` : e.of > 2 ? `All ${e.of} together` : e.of > 1 ? 'Both together' : 'Safe inside', `${e.all < e.of ? '' : 'That is a star. '}${{ heart: 'They bandage you up', use: `They had one more ${TOOLS[s.tools[0]?.id]?.name.toLowerCase()}`, coins: 'They pay you five coins' }[e.fed]}`, 'prize')); break;
       // them
-      case 'comes': snd('husk_groan', .9, { rate: .75 }); if (s.d < 2 && once('comes')) toast('Something heard that.'); break;
+      case 'comes': snd('husk_groan', .9, { rate: .75 }); if (s.d < 2 && once('comes')) this.tell('Something heard that.'); break;
       case 'freeze': snd('jar_crack', .3, { gap: .3 }); break;
-      case 'topple': snd('hit_wood', 1, { rate: .6 }); b.burst(e.x, .4, e.y, 0x8a3463, 9, { v: 2 }); L.pop('ZZZ', e.x, 1.6, e.y, COL.prize, .7, { life: 1.4 }); break;
-      case 'spot': snd('husk_groan', .9); L.pop('!', e.x, 1.9, e.y, COL.bad, 1.4, { jit: 0 }); break;
-      case 'wake': snd('husk_groan', .8, { rate: 1.2 }); L.pop('?', e.x, 1.7, e.y, COL.bad, 1, { jit: 0 }); break;
-      case 'pop': b.burst(e.x, .6, e.y, e.k === 'mimic' ? C.wood : 0x8a3463, e.chain ? 12 : 18, { v: 5 }); sfx('husk_pop', { pan, gap: .04, rate: e.chain ? 1.2 : 1 }); if (e.k === 'mimic') { L.pop('+3', e.x, 1.6, e.y, COL.coin, .8); snd('coin', 1); } break;
+      case 'topple': snd('hit_wood', 1, { rate: .6 }); b.burst(e.x, .4, e.y, 0x8a3463, 9, { v: 2 }); this.pop('ZZZ', e.x, 1.6, e.y, COL.prize, .7, { life: 1.4 }); break;
+      case 'spot': snd('husk_groan', .9); this.pop('!', e.x, 1.9, e.y, COL.bad, 1.4, { jit: 0 }); break;
+      case 'wake': snd('husk_groan', .8, { rate: 1.2 }); this.pop('?', e.x, 1.7, e.y, COL.bad, 1, { jit: 0 }); break;
+      case 'pop': b.burst(e.x, .6, e.y, e.k === 'mimic' ? C.wood : 0x8a3463, e.chain ? 12 : 18, { v: 5 }); sfx('husk_pop', { pan, gap: .04, rate: e.chain ? 1.2 : 1 }); if (e.k === 'mimic') { this.pop('+3', e.x, 1.6, e.y, COL.coin, .8); snd('coin', 1); } break;
       case 'bite': callout('Not a drawer', 'If it breathes, do not open it', 'bad'); S.seen.hz_mimic = 1; sfx('gate_bad'); break;
-      case 'hurt': L.pop('-1', h.x, 1.9, h.y, COL.bad, 1.5, { life: 1, jit: 0 }); sfx('hurt'); sfx('boss_step', { vol: .8 }); this.shake.add(e.lord ? 1 : .7); this.hurtFx = 1; look.flash = .15; this.stop(e.lord ? .12 : .07); if (!e.lord && s.phase === 'search' && once('hurt')) toast('One of them touched you. Turn round and shine your light at it.', 5000); break;
+      case 'hurt': this.pop('-1', h.x, 1.9, h.y, COL.bad, 1.5, { life: 1, jit: 0 }); sfx('hurt'); sfx('boss_step', { vol: .8 }); this.shake.add(e.lord ? 1 : .7); this.hurtFx = 1; look.flash = .15; this.stop(e.lord ? .12 : .07); if (!e.lord && s.phase === 'search' && once('hurt')) this.tell('One of them touched you. Turn round and shine your light at it.', 5000); break;
       case 'helped': callout('Get up!', 'A lodger pulls you to your feet', 'huge'); sfx('star'); sfx('rush'); this.slow = .7; b.burst(e.x, 1, e.y, 0xffe27a, 30, { v: 6, glow: 1 }); R.add(e.x, e.y, 5, 0xffe27a, .8); break;
       // tools
       case 'tool': this.toolFx(e); break;
       case 'glowout': case 'radioout': snd('spill', .4); b.burst(e.x, .3, e.y, 0x9a9a9a, 8, { v: 1.4 }); break;
-      case 'unplug': snd('torch_click', 1); L.pop('click', e.x, 1.4, e.y, COL.bad, .8, { life: 1.2 }); if (once('unplug')) toast('He unplugged it. He pays for that electricity.'); break;
-      case 'lordstun': snd('stagger', 1); L.pop('!?', e.x, 3, e.y, COL.prize, 1.2, { life: 1.4 }); break;
+      case 'unplug': snd('torch_click', 1); this.pop('click', e.x, 1.4, e.y, COL.bad, .8, { life: 1.2 }); if (once('unplug')) this.tell('He unplugged it. He pays for that electricity.'); break;
+      case 'lordstun': snd('stagger', 1); this.pop('!?', e.x, 3, e.y, COL.prize, 1.2, { life: 1.4 }); break;
       // him
-      case 'lordwarn': this.above(e, 12, .5); if (once('warn')) toast('Heavy steps overhead. They stop where he will come down.', 4600); break;
+      case 'lordwarn': this.above(e, 12, .5); if (once('warn')) this.tell('Heavy steps overhead. They stop where he will come down.', 4600); break;
       case 'lord': snd('boss_roar', .8); if (once('lord')) bossCard({ img: 'por_landlord', cls: 'dim', name: 'The Landlord', line: 'He does not mind your torch. He cannot stand a lit room.', ms: 2900 }); else callout('The Landlord', 'Steps mark him on your map', 'bad'); break;
       case 'lordstep': { const v = clamp(1.2 - e.d / 16, .08, 1); sfx('boss_step', { vol: v, pan, gap: .1 }); this.shake.add(v * (s.phase === 'run' ? .2 : .14)); if (e.d < 16) this.hz.step(e.x, e.y); R.add(e.x, e.y, 1.2, 0xff5a6a, .5, .06, .5 * v); break; }
       case 'lordsee': sfx('boss_roar'); callout('He sees you', s.lodgers.length ? '' : 'Run', 'bad'); this.punch(.5); break;
-      case 'lordgone': if (s.phase === 'search') toast(e.lit ? 'He will not stand in a lit room. The steps go away.' : 'The steps go quiet. He has gone back up.'); break;
+      case 'lordgone': if (s.phase === 'search') this.tell(e.lit ? 'He will not stand in a lit room. The steps go away.' : 'The steps go quiet. He has gone back up.'); break;
       // the finish
       case 'allon': this.phase('glow'); break;
       case 'trip': this.phase('dark', e); break;
       case 'run': this.phase('run', e); break;
       case 'rise': b.burst(e.x, .2, e.y, 0x3b1d44, 10, { v: 2, up: 5 }); snd('husk_groan', .7, { rate: .8 }); break;
-      case 'switch': sfx('stair_' + Math.min(5, e.n)); sfx('door_bang', { vol: .7, rate: 1.4 }); this.shake.add(.3); this.punch(.3); b.burst(s.box.x, 1.2, s.box.y, 0xffe27a, 16, { v: 4, glow: 1 }); L.pop(e.n + '/' + e.of, s.box.x, 2.4, s.box.y, COL.prize, 1.4, { jit: 0, life: .9 }); break;
+      case 'switch': sfx('stair_' + Math.min(5, e.n)); sfx('door_bang', { vol: .7, rate: 1.4 }); this.shake.add(.3); this.punch(.3); b.burst(s.box.x, 1.2, s.box.y, 0xffe27a, 16, { v: 4, glow: 1 }); this.pop(e.n + '/' + e.of, s.box.x, 2.4, s.box.y, COL.prize, 1.4, { jit: 0, life: .9 }); break;
       case 'power': sfx('breaker_on'); this.stop(.1); this.shake.add(.6); this.punch(.9); look.flash = .35; b.burst(s.box.x, 1.1, s.box.y, 0xffe27a, 40, { v: 7, glow: 1 }); this.crowdN = 0; break;
-      case 'dawn': this.litUp(e.q, .8); sfx('stair_' + Math.min(5, 1 + Math.floor(e.n / e.of * 5)), { gap: .02 }); this.shake.add(.12 + e.got * .06); this.crowdN = (this.crowdN || 0) + e.got; if (e.got) L.pop('x' + this.crowdN, e.q.fx.x, 3, e.q.fx.y, COL.prize, 2.6, { jit: 0, life: 1 }); break;
+      case 'dawn': this.litUp(e.q, .8); sfx('stair_' + Math.min(5, 1 + Math.floor(e.n / e.of * 5)), { gap: .02 }); this.shake.add(.12 + e.got * .06); this.crowdN = (this.crowdN || 0) + e.got; if (e.got) this.pop('x' + this.crowdN, e.q.fx.x, 3, e.q.fx.y, COL.prize, 2.6, { jit: 0, life: 1 }); break;
       case 'lordpop': this.slow = 1; this.stop(.14); this.shake.add(1); this.punch(.8); sfx('boss_roar', { rate: 1.5 }); sfx('boom_small'); sfx('jackpot'); b.burst(e.x, 1.4, e.y, C.cream, 46, { v: 8, up: 8, s: 1.6, life: 1.3 }); b.burst(e.x, 1.2, e.y, C.gold, 34, { v: 6, up: 9, life: 1.3 }); R.add(e.x, e.y, 9, 0xffe27a, 1.1); callout('Evicted', 'and every light is on', 'huge'); break;
       case 'end':
         if (e.win) { this.won = 1; sfx('number_big'); this.later(.3, () => big('Home', s.saved ? `${s.saved} ${s.saved > 1 ? 'lodgers are' : 'lodger is'} coming with you` : 'Nobody is afraid of the dark any more')); S.seen.house = (S.seen.house || 0) + 1; } else { big('Lights out', { lord: 'The Landlord got you', mimic: 'The furniture got you', listener: 'It heard you' }[e.why] || (e.fin ? 'So close to the switch' : 'They got you in the dark')); sfx('die'); }
@@ -192,7 +210,7 @@ export class HouseView extends View {
       this.later(.35, () => voice('ann_23'));
       this.later(1.95, () => { sfx('door_burst'); sfx('boss_roar', { vol: .9 }); this.shake.add(.8); this.flash = 1; this.bits.burst(e.entry.x, .7, e.entry.y, C.wood, 30, { v: 6, up: 6 }); bossCard({ img: 'por_landlord', cls: 'dim', name: 'The Landlord', line: 'He has come about the electricity.', ms: 1700 }); });
     }
-    if (p === 'run') { this.cine = null; theme('chase'); drive(1); sfx('rush'); callout('Run', first ? 'Shut the doors behind you' : '', 'huge'); this.later(4, () => { if (s.phase === 'run') voice('ann_24'); }); }
+    if (p === 'run') { this.cine = null; theme('chase'); drive(1); sfx('rush'); this.h.p.l.e.firstElementChild.outerHTML = glyph('bolt'); callout('Run', `${s.swN} switches at the fuse box`, 'huge'); this.later(4, () => { if (s.phase === 'run') voice('ann_24'); }); }
   }
   shot() { // where the camera should be looking during the two seconds that nobody is in control
     const q = this.cine, h = this.s.h; if (!q) return null;
@@ -203,6 +221,7 @@ export class HouseView extends View {
   draw(dt, k) {
     const { s, labels: L, C: M } = this, h = s.h, t = this.time;
     L.begin(); for (const q in M) M[q].begin();
+    this.shout = !!document.querySelector('.callout,.big'); // a big word is up: keep the small ones out from under it
     this.hz.tick(dt); if (this.cine) this.cine.t += k;
     this.camera3(dt); this.lights(dt); this.furniture(dt); this.doors(dt); this.people(dt); this.finale(dt); this.guide(dt);
     for (const q in M) M[q].end();
@@ -216,9 +235,9 @@ export class HouseView extends View {
     const U = this.h, end = s.phase === 'dawn' || this.won || s.over, key = h.hp + '|' + h.max;
     U.set('l', s.phase === 'run' ? s.sw + '/' + s.swN : (s.lit - 1) + '/' + s.toLight, 1);
     if (this.gk !== key) { this.gk = key; this.hearts.innerHTML = Array.from({ length: h.max }, (_, i) => glyph(i < h.hp ? 'heart' : 'noheart', 22)).join(''); }
-    const N = end || s.phase === 'dark' || s.phase === 'glow' ? null : s.nb, lab = { search: 'Hold:<br>search', take: 'Take', fix: 'Hold:<br>light it', relight: 'Hold:<br>relight', shut: 'Shut<br>door', answer: 'Hold:<br>answer', nobulb: 'Needs<br>a bulb', switch: 'Hold<br>on!' }[N?.k] || '';
-    U.act(lab, N?.k === 'switch' ? s.swP : s.doing ? s.prog : 0, !lab || N?.k === 'nobulb'); U.ab.style.opacity = lab ? 1 : 0; U.ab.style.pointerEvents = lab ? 'auto' : 'none'; U.ab.classList.toggle('hot', N?.k === 'switch' || (N?.k === 'shut' && !!s.hunted));
-    this.hz.update(end || !!this.cine); this.speak();
+    const N = end || s.phase === 'dark' || s.phase === 'glow' ? null : s.nb, lab = { search: 'Hold:<br>search', take: 'Take', full: 'Hands<br>full', fix: 'Hold:<br>light it', relight: 'Hold:<br>relight', shut: 'Shut<br>door', answer: 'Hold:<br>answer', nobulb: 'Needs<br>a bulb', switch: 'Hold<br>on!' }[N?.k] || '';
+    U.act(lab, N?.k === 'switch' ? s.swP : s.doing ? s.prog : 0, !lab || N?.k === 'nobulb' || N?.k === 'full'); U.ab.style.opacity = lab ? 1 : 0; U.ab.style.pointerEvents = lab ? 'auto' : 'none'; U.ab.classList.toggle('hot', N?.k === 'switch' || (N?.k === 'shut' && (s.phase === 'run' ? N.behind : !!s.hunted)));
+    this.hz.update(end || !!this.cine); this.speak(dt);
     if ((this.mt -= dt) <= 0) { this.mt = .1; this.hz.draw(t); }
   }
   camera3(dt) {
@@ -230,7 +249,7 @@ export class HouseView extends View {
     if (s.doing?.k === 'switch') zoom *= .86;
     P.x = damp(P.x, x, k, dt); P.z = damp(P.z, z, k, dt); this.zoom = damp(this.zoom, zoom, out ? 1.5 : c ? 5 : 3, dt);
     const q = this.zoom, w = this.low = damp(this.low || 0, low, 6, dt); // `low`: from knee height, so you see his face under the hat
-    cam.position.set(P.x, (16.4 - 9.6 * w) * q, P.z + (9 + 3.4 * w) * q); cam.lookAt(P.x, w * 1.1, P.z + .2);
+    cam.position.set(P.x, (16.4 - 9.6 * w) * q, P.z + (9 + 3.4 * w) * q); cam.lookAt(P.x, w * 1.1, P.z + .2); cam.updateMatrixWorld();
     this.scene.fog.near = 26 * q; this.scene.fog.far = 48 * q;
   }
   lights(dt) {
@@ -241,7 +260,7 @@ export class HouseView extends View {
     this.eyes = damp(this.eyes ?? 1, s.phase === 'dark' ? .22 : 1, s.phase === 'dark' ? 14 : 2.2, dt);
     this.amb.intensity = 1.05 * this.eyes + fl * 4 + (out ? .35 : 0) + (s.phase === 'run' ? .12 : 0); this.moon.intensity = .8 * this.eyes + fl * 4;
     const on = h.torch && !out && !this.won && s.phase !== 'glow', weak = h.bat < .2 ? (Math.sin(t * 40) * Math.sin(t * 13) > .3 ? .25 : 1) : 1, sp = this.spot, ca = Math.cos(h.a), sa = Math.sin(h.a);
-    sp.intensity = damp(sp.intensity, on ? 56 * weak * (h.safe ? .7 : 1) : 0, 22, dt); sp.position.set(h.x + ca * .58, .62, h.y + sa * .58); sp.target.position.set(h.x + ca * 5, .12, h.y + sa * 5); sp.castShadow = sp.intensity > 1;
+    sp.intensity = damp(sp.intensity, on ? 56 * weak * (h.safe ? .7 : 1) : 0, 22, dt); sp.position.set(h.x + ca * .58, .62, h.y + sa * .58); sp.target.position.set(h.x + ca * 5, -.35, h.y + sa * 5); sp.castShadow = sp.intensity > 1; this.beamOut(sp.intensity / 56);
     this.pool.position.set(h.x - ca * .5, 2.1, h.y - sa * .5 + .4); this.pool.intensity = 3.8;
     let n = 0; const put = (x, y, r, color, a) => { const m = this.pools[n++]; if (!m) return; m.visible = true; m.position.set(x, .07 + n * .004, y); m.scale.setScalar(r); m.material.color.set(color); m.material.opacity = a; };
     let F = null;
@@ -252,12 +271,29 @@ export class HouseView extends View {
     const Q = s.lord || (this.cine?.t > 1.85 ? this.cine.entry : null); this.lamp.intensity = Q && !out ? 11 + Math.sin(t * 11) : 0; if (Q) { this.lamp.position.set(Q.x, 1.5, Q.y + .5); if (!out) put(Q.x, Q.y, 1.5, 0xff7a2a, .34); }
     while (n < this.pools.length) this.pools[n++].visible = false;
   }
+  // The beam itself, from the torch in the hero's hand to whatever it lands on, so the light on the floor is plainly theirs.
+  beamOut(k) {
+    const { s, beam: B } = this, h = s.h, n = B.n, P = B.m.geometry.attributes.position, Q = B.m.geometry.attributes.color, x = h.x + Math.cos(h.a) * .5 - Math.sin(h.a) * .16, y = h.y + Math.sin(h.a) * .5 + Math.cos(h.a) * .16;
+    B.torch.visible = !this.won; B.torch.position.set(x, .56, y); B.torch.rotation.y = -h.a; B.m.visible = k > .05; if (!B.m.visible) return;
+    P.setXYZ(0, x, .56, y); Q.setXYZ(0, .5 * k, .42 * k, .24 * k);
+    for (let i = 0; i < n; i++) {
+      const u = i / (n - 1) * 2 - 1, a = h.a + u * .42, L = this.reach(x, y, a, 5.2), c = (1 - L / 5.4) * (1 - u * u) * .34 * k;
+      P.setXYZ(i + 1, x + Math.cos(a) * L, .3, y + Math.sin(a) * L); Q.setXYZ(i + 1, c, c * .84, c * .5);
+    }
+    P.needsUpdate = Q.needsUpdate = true;
+  }
+  reach(x, y, a, far) { // how far a ray gets before a wall or a shut door
+    const c = Math.cos(a), q = Math.sin(a), s = this.s;
+    const hit = w => { const u = w.v ? c : q, l = (w.c - (w.v ? x : y)) / u; if (!(l > 0) || l >= far) return; const at = w.v ? y + q * l : x + c * l; if (at > w.a && at < w.b) far = l; };
+    s.walls.forEach(hit); for (const D of s.doors) if (D.st === 1) hit(D);
+    return far;
+  }
   furniture(dt) {
     const { s, labels: L, C: M } = this, h = s.h, t = this.time, here = s.room(h.x, h.y), busy = s.phase === 'search';
     for (const f of s.stuff) {
       const near = f.room === here && Math.hypot(f.x - h.x, f.y - h.y);
       if (f.k === 'drawer') { (f.open ? M.open : M.drawer).put(f.x, 0, f.y, yawOf(f.f), 1, 0xffffff, 0); if (f.open && f.item === 'bulb') M.bulb.put(f.x, .72, f.y, t, .9, 0xffffff, .3); if (busy && !f.open) { if (f.tip || (s.known && f.item === 'bulb')) M.bulb.put(f.x, 1.35 + Math.sin(t * 3) * .1, f.y, t, .7, 0xffffff, .3); else if (near && near < 5) L.text('?', f.x, 1.35 + Math.sin(t * 3 + f.x) * .06, f.y, .7, COL.prize, clamp(1.6 - near / 4, .35, 1)); } }
-      if (f.k === 'wardrobe') { const r = this.rap.get(f) || 0; if (r > 0) this.rap.set(f, r - dt); (f.open ? M.wardopen : M.ward).put(f.x, 0, f.y, yawOf(f.f), 1, 0xffffff, 0, 1, 0, r > 0 ? Math.sin(r * 60) * .05 : 0); if (busy && !f.open && near && near < 5) L.text('?', f.x, 1.95 + Math.sin(t * 3 + f.x) * .06, f.y, .7, f.heard ? COL.coin : COL.prize, clamp(1.6 - near / 4, .35, 1)); }
+      if (f.k === 'wardrobe') { const r = this.rap.get(f) || 0; if (r > 0) this.rap.set(f, r - dt); (f.open ? M.wardopen : M.ward).put(f.x, 0, f.y, yawOf(f.f), 1, 0xffffff, 0, 1, 0, r > 0 ? Math.sin(r * 60) * .05 : 0); if (busy && !f.open && !(f.heard && f.lodger != null) && near && near < 5) L.text('?', f.x, 1.95 + Math.sin(t * 3 + f.x) * .06, f.y, .7, COL.prize, clamp(1.6 - near / 4, .35, 1)); if (busy && f.lodger != null && f.heard && s.doing?.ref !== f && Math.hypot(f.x - h.x, f.y - h.y) < 9) this.tag('Help!', f.x, 2.3 + Math.sin(t * 5) * .08, f.y, .72, COL.prize); }
     }
     if (this.phone) { this.ringT = Math.max(0, (this.ringT || 0) - dt); this.phone.rotation.z = this.ringT > 0 ? Math.sin(t * 55) * .07 : 0; }
     for (const q of s.rooms) {
@@ -265,10 +301,12 @@ export class HouseView extends View {
       if (q.done || !busy) { if (q.done && !q.on && busy) L.text('!', q.fx.x, 2 + Math.sin(t * 5) * .1, q.fx.y, 1, COL.coin); continue; }
       const l = Math.hypot(q.fx.x - h.x, q.fx.y - h.y); if (l > 9) continue; // a ghost of every bulb it still wants
       for (let i = q.put; i < q.need; i++) M.bulb.put(q.fx.x + (i - (q.need - 1) / 2) * .7, 1.62 + Math.sin(t * 2.4 + i) * .07, q.fx.y, t * .8, l < 5 ? 1.1 : .9, 0xffffff, s.bulbs ? .3 + Math.sin(t * 8) * .3 : 0);
-      if (q.i === here && l < 6 && s.doing?.ref !== q) L.text(ROOMS[q.type].name, q.fx.x, 2.5, q.fx.y, .5, COL.white, .85);
+      if (q.i === here && l < 6 && s.doing?.ref !== q && !this.shout) this.tag(q.need > 1 ? `${ROOMS[q.type].name} ${q.put}/${q.need}` : ROOMS[q.type].name, q.fx.x, 2.5, q.fx.y, .5, COL.white, .85);
+      if (q.i === here && q.need > 1 && l < 5 && this.first('two')) this.tell(`A big room. Its lamp takes <b>${q.need} bulbs</b>.`, 4200);
+      if (q.part && s.doing?.ref !== q) this.tag('-'.repeat(Math.ceil(q.part * 8)), q.fx.x, 2.05, q.fx.y, .7, COL.coin, .8); // how far you got last time
     }
     for (let i = 0; i < s.bulbs && busy; i++) M.bulb.put(h.x + (i - (s.bulbs - 1) / 2) * .42, 1.5 + Math.sin(t * 3 + i) * .04, h.y, t * .8, .72, 0xffffff, .2);
-    if (s.doing && s.doing.k !== 'switch' && s.prog > 0) L.text('-'.repeat(Math.ceil(s.prog * 8)), s.doing.x, 2.35, s.doing.y, .8, COL.good);
+    if (s.doing && s.doing.k !== 'switch' && s.prog > 0) this.tag('-'.repeat(Math.ceil(s.prog * 8)), s.doing.x, 2.35, s.doing.y, .8, COL.good);
   }
   doors(dt) {
     const { s, labels: L, C: M } = this, t = this.time;
@@ -310,8 +348,9 @@ export class HouseView extends View {
     const r = this.box.rotation.y, n = s.swN, c = Math.cos(r), q = Math.sin(r), bx = this.box.position.x, bz = this.box.position.z;
     for (let i = 0; i < n; i++) { const u = (i - (n - 1) / 2) * (.95 / n), up = i < s.sw ? 1 : i === s.sw ? s.swP : 0, on = i < s.sw; M.lever.put(bx + u * c + -.06 * q, .72, bz - u * q + -.06 * c, r, 1, on ? 0x5fe08a : Math.sin(t * 7) > 0 ? 0xff5a3c : 0xa03020, 0, 1, 1.9 - up * 2.1); }
     if (s.phase === 'dawn' || this.won) return;
-    L.text('Fuse box', bx, 2.15 + Math.sin(t * 4) * .06, bz, .75, COL.coin);
-    if (s.doing?.k === 'switch') L.text('-'.repeat(Math.ceil(s.swP * 8)), bx, 1.7, bz, .9, COL.good);
+    const at = this.cine ? this.cine.t > .7 && this.cine.t < 1.7 : s.phase === 'run'; // while the camera is on it, and all through the chase
+    if (at && !this.shout) this.tag('Fuse box', bx, 2.15 + Math.sin(t * 4) * .06, bz, .62, COL.coin);
+    if (s.doing?.k === 'switch') this.tag('-'.repeat(Math.ceil(s.swP * 8)), bx, 1.7, bz, .9, COL.good);
   }
 
   // ---------- where to go, and what is behind you ----------
@@ -320,35 +359,65 @@ export class HouseView extends View {
     let go = null, bd = 1e9; const D = !run && ((this.gt = (this.gt || 0) - dt) <= 0) ? s.flow(h.x, h.y) : null; if (D) this.gt = .3;
     if (run) go = s.box; else if (!D) go = this.go;
     else { const say = (x, y, c, v) => { if (v >= 0 && v < bd) { bd = v; go = { x, y, c }; } }, at = (x, y) => s.at(D, x, y), F = s.followers();
-      if (F.length && !s.bulbs) for (const q of s.rooms) { if (q.on) say(q.fx.x, q.fx.y, 0xffd98a, at(q.fx.x, q.fx.y)); } else if (s.bulbs) { for (const q of s.rooms) if (!q.done) say(q.fx.x, q.fx.y, 0xffd98a, at(q.fx.x, q.fx.y)); } else for (const f of s.stuff) if (f.k === 'drawer' && ((!f.open && (f.tip || s.known) && f.item === 'bulb') || (f.open && f.item === 'bulb') || (s.d < 2 && !f.open && f.item === 'bulb'))) say(f.x, f.y, 0x9ff5ec, at(...s.front(f)));
+      const lost = s.lodgers.filter(l => l.st === 'hid' || l.st === 'flee');
+      if (F.length && !lost.length) for (const q of s.rooms) { if (q.on) say(q.fx.x, q.fx.y, 0xffd98a, at(q.fx.x, q.fx.y)); }
+      else if (s.bulbs) for (const q of s.rooms) { if (!q.done) say(q.fx.x, q.fx.y, 0xffd98a, at(q.fx.x, q.fx.y)); }
+      else {
+        for (const f of s.stuff) if (f.k === 'drawer' && ((!f.open && (f.tip || s.known) && f.item === 'bulb') || (f.open && f.item === 'bulb') || (s.d < 2 && !f.open && f.item === 'bulb'))) say(f.x, f.y, 0x9ff5ec, at(...s.front(f)));
+        for (const l of lost) if (l.f.heard) say(l.f.x, l.f.y, 0x7df3e6, at(...s.front(l.f)));
+      }
       this.go = go; }
     if (go && Math.hypot(go.x - h.x, go.y - h.y) > 2) {
-      const key = go.x + ',' + go.y; if (this.gkey !== key || (this.gp = (this.gp || 0) - dt) <= 0) { this.gkey = key; this.gp = .2; const P = run ? s.toBox : s.flow(go.x + (s.isSolid(go.x, go.y) ? 0 : .01), go.y); let q = { x: h.x | 0, y: h.y | 0 }; for (let n = 0; n < 4; n++) q = s.next(q.x, q.y, P) || q; this.gq = q; }
-      const a = this.ga = turn(this.ga ?? 0, Math.atan2(this.gq.x + .5 - h.x, this.gq.y + .5 - h.y), 9, dt), c = run ? 0xffe27a : go.c;
-      for (let i = 0; i < (run ? 3 : 1); i++) { const e = 1.25 + i * .62 + Math.sin(t * (run ? 9 : 5) - i) * .1; G.put(h.x + Math.sin(a) * e, .3, h.y + Math.cos(a) * e, a, run ? 1.15 - i * .15 : 1, c, 0); }
+      const key = go.x + ',' + go.y; if (this.gkey !== key || (this.gp = (this.gp || 0) - dt) <= 0) { this.gkey = key; this.gp = .2; const P = run ? s.toBox : s.flow(go.x + (s.isSolid(go.x, go.y) ? 0 : .01), go.y); this.gq = this.ahead(P) || go; }
+      const q = this.gq, far = Math.hypot(q.x - h.x, q.y - h.y), a = this.ga = turn(this.ga ?? 0, Math.atan2(q.x - h.x, q.y - h.y), 9, dt), c = run ? 0xffe27a : go.c;
+      for (let i = 0; i < (run ? 3 : 1); i++) { if (i && 1.25 + i * .62 > far + .3) break; const e = 1.25 + i * .62 + Math.sin(t * (run ? 9 : 5) - i) * .1; G.put(h.x + Math.sin(a) * e, .3, h.y + Math.cos(a) * e, a, run ? 1.15 - i * .15 : 1, c, 0); }
     }
     // Whatever is after you and off the screen gets a mark at your feet, on the side it is coming from.
     const warn = (q, size, c) => { const dx = q.x - h.x, dy = q.y - h.y, l = Math.hypot(dx, dy); if (l < 3.4 || l > 13) return; const a = Math.atan2(dx, dy), e = 1.7; G.put(h.x + Math.sin(a) * e, .22, h.y + Math.cos(a) * e, a, size * (1 + Math.sin(t * 12) * .12), c, 0); };
     for (const k of s.husks) if (k.st === 'chase' && !k.frozen) warn(k, .62, 0xff5f86);
     if (s.lord?.st === 'chase') warn(s.lord, 1, 0xff2f4a);
   }
-  // The one line at the top. Always says the next thing to do; in the first houses it also says how.
-  speak() {
-    const s = this.s, h = s.h, H = this.hz, N = s.nb, novice = (S.seen.house || 0) < 2, F = s.followers().length;
+  // A spot to walk straight at: the middle of the next doorway, or as far along the way as you can see from here.
+  ahead(P) {
+    const s = this.s, h = s.h; let q = { x: h.x | 0, y: h.y | 0 }, best = null;
+    for (let n = 0; n < 6; n++) {
+      const p = s.next(q.x, q.y, P), D = p?.door; if (!p) break;
+      if (D) { const m = (D.a + D.b) / 2, x = D.v ? D.c : m, y = D.v ? m : D.c; if (Math.hypot(x - h.x, y - h.y) > .9) return { x, y }; }
+      const c = { x: p.x + .5, y: p.y + .5 }; if (best && !s.see(h.x, h.y, c.x, c.y)) break;
+      best = c; q = p;
+    }
+    return best;
+  }
+  // The one line at the top: the next thing to do, and in the first houses how. Everything that is true right now goes on
+  // the list, most urgent first. A line stays up long enough to be read for as long as it is still true.
+  speak(dt) {
+    const s = this.s, h = s.h, H = this.hz, N = s.nb, novice = (S.seen.house || 0) < 2, F = s.followers().length, lines = [], say = (...l) => lines.push(l);
     if (s.over || s.phase === 'dawn' || this.won || s.phase === 'glow' || this.cine) return H.say('', 'lamp');
-    if (s.phase === 'run') return H.say(N?.k === 'switch' ? 'Hold on until every switch is up' : N?.k === 'shut' ? 'Shut it behind you' : 'Run to the fuse box', 'bolt', 'huge');
-    const near = s.husks.filter(k => k.st === 'chase' && Math.hypot(k.x - h.x, k.y - h.y) < 6.5).sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y))[0];
+    if (s.phase === 'run') return H.say(N?.k === 'switch' ? 'Hold on until every switch is up' : novice ? 'Run to the fuse box.<br>Shut doors behind you' : 'Run to the fuse box', 'bolt', 'huge');
     this.meet();
-    if (s.lord?.st === 'chase' && !h.safe) return H.say(N?.k === 'shut' ? 'Shut the door on him' : 'Get to a lit room', 'bolt', 'bad');
-    if (near && !h.safe && (novice || near.k !== 'walker')) { if (near.k === 'listener') return H.say('It hears you. Get to a lit room', 'bolt', 'bad'); return H.say(near.frozen ? 'Hold it there. It will fall over' : N?.k === 'shut' ? 'Shut the door on it' : 'Turn round. Light stops it', 'bolt', 'bad'); }
-    if (F && h.safe) return H.say(F > 1 ? 'Stop here and they are safe' : 'Stop here and the lodger is safe', 'crew');
-    if (F && !s.bulbs) return H.say(F > 1 ? `Lead all ${F} to a lit room` : 'Lead the lodger to a lit room', 'crew');
-    if (s.bulbs) { const q = s.rooms[s.room(h.x, h.y)]; return H.say(s.toLight - s.lit + 1 === 1 ? 'Last lamp. Light it' : q && !q.done && novice ? 'Stand by the lamp and hold the button' : s.twist === 'flicker' && !s.steady ? 'Light a room. The boiler, if you can' : 'Put the bulb in a dark lamp', 'lamp'); }
-    H.say(novice ? 'Find a bulb. Try the drawers' : 'Find a bulb', 'ico_bulb');
+    if ((this.hush = Math.max(0, (this.hush || 0) - dt)) > 0) return H.say('', 'lamp'); // somebody new is being introduced
+    const near = s.husks.filter(k => k.st === 'chase' && Math.hypot(k.x - h.x, k.y - h.y) < 6.5).sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y))[0];
+    if (!h.safe) {
+      const Q = s.siege; if (Q && Q.D.st === 1 && Q.k.st === 'chase') say('It is at the door. Point your light there', 'bolt', 'bad');
+      if (s.lord?.st === 'chase') { if (N?.k === 'shut') say('Shut the door on him', 'bolt', 'bad'); say('Get to a lit room', 'bolt', 'bad'); }
+      else if (near?.k === 'listener') { if (N?.k === 'shut') say('Shut the door on it', 'bolt', 'bad'); say('It hears you. Get to a lit room', 'bolt', 'bad'); }
+      else if (near && (novice || near.k !== 'walker')) say('Keep your light on it until it falls over', 'bolt', 'bad');
+    }
+    const out = s.lodgers.filter(l => l.st === 'hid' || l.st === 'flee'), known = out.filter(l => l.f.heard).length, last = s.toLight - s.lit + 1 === 1;
+    if (F && !out.length) say(F > 1 ? `Lead all ${F} to a lit room` : 'Lead the lodger to a lit room', 'crew');
+    if (s.bulbs) {
+      const q = s.rooms[s.room(h.x, h.y)];
+      if (last && out.length && !s.star().lost && s.nLodgers) say(out.length > 1 ? `Fetch the last ${out.length} lodgers first` : 'Fetch the last lodger first', 'crew');
+      say(last ? 'Last lamp. Light it' : q && !q.done && novice ? 'Stand by the lamp and hold the button' : s.twist === 'flicker' && !s.steady ? 'Light a room. The boiler, if you can' : 'Put the bulb in a dark lamp', 'lamp');
+    } else if (known) say('Find a bulb, or whoever is calling', 'ico_bulb');
+    say(novice ? 'Find a bulb. Try the drawers' : 'Find a bulb', 'ico_bulb');
+    const now = lines.find(l => l[0] === this.line), top = lines[0], stay = now && now !== top && this.time - this.lineT < 1.8 && !(top[2] && !now[2]), go = stay ? now : top;
+    if (go[0] !== this.line) { this.line = go[0]; this.lineT = this.time; }
+    H.say(...go);
   }
   meet() { // the first time you ever see each kind
     const s = this.s, h = s.h; if (h.safe) return;
-    for (const k of s.husks) { if (S.seen['hz_' + k.k] || (k.k === 'mimic' && !k.frozen && !k.creep)) continue; const l = Math.hypot(k.x - h.x, k.y - h.y); if (l > (k.k === 'mimic' ? 4.5 : 5.6) || !s.see(h.x, h.y, k.x, k.y)) continue; S.seen['hz_' + k.k] = 1; callout(TIP[k.k][0], TIP[k.k][1], 'bad slow'); this.slow = 1.5; this.punch(.6); sfx('husk_groan', { vol: .8 }); return; }
+    for (const k of s.husks) { if (S.seen['hz_' + k.k] || (k.k === 'mimic' && !k.frozen && !k.creep)) continue; const l = Math.hypot(k.x - h.x, k.y - h.y); if (l > (k.k === 'mimic' ? 4.5 : 5.6) || !s.see(h.x, h.y, k.x, k.y)) continue; S.seen['hz_' + k.k] = 1; callout(TIP[k.k][0], TIP[k.k][1], 'bad slow'); this.hush = 2.2; this.slow = 1.5; this.punch(.6); sfx('husk_groan', { vol: .8 }); return; }
   }
   dispose() { super.dispose(); rooms.clear(); rim.value.copy(this.rim0); this.glowTex.dispose(); }
 }
