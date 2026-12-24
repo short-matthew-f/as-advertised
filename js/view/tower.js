@@ -278,7 +278,7 @@ export class TowerView extends View {
   onHim(px, py) {
     const E = this.E;
     if (!E.on || E.gone || this.g.atBoss || !this.T?.duel) return false;
-    const v = new T.Vector3(), at = (x, y) => { v.set(x, y, E.z).project(this.camera); return [(v.x + 1) / 2, (1 - v.y) / 2]; }, a = at(E.x - 1.3, E.y + 1.5 * this.tall(this.numE) + 1.2), b = at(E.x + 1.3, E.y);
+    const v = new T.Vector3(), at = (x, y) => { v.set(x, y, E.z).project(this.camera); return [(v.x + 1) / 2, (1 - v.y) / 2]; }, a = at(E.x - 1.3, E.y + 1.5 * this.tall(this.numE) + 1.2), b = at(E.x + 1.3, E.y + .25);
     return px > a[0] && px < b[0] && py > a[1] && py < b[1];
   }
   // Nobody left to race and nothing left to get wrong: one tap brings home all the rest.
@@ -805,10 +805,10 @@ export class TowerView extends View {
     input.mode = 'tap';
     if (input.taps.length && !this.ended && !this.paused && !this.choosing) { // also during a hit-stop: a tap waits its turn
       if (this.daring && this.time - this.daring > .25) this.struck = true;
-      const { x, y } = input.taps[0], r = !this.daring && this.roomAt(x, y);
-      if (r) this.tapped = { r, t: this.time };
-      else if (!this.script && this.rest) this.tapped = { r: this.rooms[this.rest[0]], t: this.time };
-      else if (!this.script && !this.daring && !G.offer && !G.beaten && this.onHim(x, y)) this.poke();
+      const { x, y } = input.taps[0], quiet = !this.script && !this.daring && !G.offer, r = !this.daring && this.roomAt(x, y);
+      if (quiet && this.rest) this.tapped = { r: this.rooms[this.rest[0]], t: this.time };
+      else if (quiet && !G.beaten && this.onHim(x, y)) this.poke(); // before the room under his feet, which reaches up a little
+      else if (r) this.tapped = { r, t: this.time };
     }
     if (k > 0 && !this.ended) {
       if (this.tapped && !this.script) { const q = this.tapped; this.tapped = null; if (this.time - q.t < .7 && !G.offer && (q.r.hall || q.r.where === 'there')) this.tap(q.r); }
