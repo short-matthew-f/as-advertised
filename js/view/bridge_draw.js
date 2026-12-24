@@ -1,6 +1,6 @@
 // The Bridge, one part of the picture per function. Nothing in here changes a rule: V is the view, V.s the rules.
 import { T, C, toy, S, sfx, damp } from './base.js';
-import { W, STEPS, EVO } from '../sim/bridge.js';
+import { W, STEPS, WEAPONS } from '../sim/bridge.js';
 import { LANE } from '../sim/bridge_data.js';
 import { toyItem } from './models.js';
 import { adTexture } from './bridge_models.js';
@@ -42,7 +42,7 @@ function prize(V, id, x, y, z, size, spin) {
 }
 function newToy(V, id) {
   const geo = (V.toyG ||= {})[id] ||= toyItem(id), m = new T.Mesh(geo, toy());
-  m.castShadow = true; V.scene.add(m); return m;
+  V.scene.add(m); return m; // no shadow: every one of these would be two more draw calls
 }
 function toysDone(V) {
   for (const k in V.toys) if (V.toys[k].userData.on !== V.frame) V.toys[k].visible = false;
@@ -78,7 +78,9 @@ function deck(V, dt) {
   }
   V.planks.end(); V.edges?.end();
   V.posts.begin();
-  for (let i = 0; i < 16; i++) { const z = 8 - i * 4.5 + sc % 4.5; if (on(z)) for (const x of [-1, 1]) V.posts.put(x * (W + .62), y + edge, z, 0, 1, 0xffffff); }
+  for (let i = 0; i < 16; i++) {
+    const z = 8 - i * 4.5 + sc % 4.5; if (on(z)) for (const x of [-1, 1]) V.posts.put(x * (W + .62), y + edge, z, 0, 1, 0xffffff);
+  }
   V.posts.end();
   V.paint.begin();
   for (let i = 0; i < 12; i++) { const z = 8 - i * 5 + sc % 5; if (on(z)) for (const x of [-1.68, 1.68]) V.paint.put(x, y, z, 0, 1, D.paint); }
@@ -180,7 +182,9 @@ function guests(V, dt, gold) {
     for (let j = 0; j < m; j++) c.hop((j - (m - 1) / 2) * 1.5 + (i % 2) * .5 - .25, z, t * 3 + j, .8, gold, t * 6 + j + i, true, 0, (i + 1) * RISE + V.dy);
   }
   V.runners = V.runners.filter(r => (r.t -= dt) > 0);
-  for (const r of V.runners) { const u = 1 - r.t / r.T; c.hop(r.x + (s.x - r.x) * u * u, r.z * (1 - u * u), Math.PI, .8, gold, t * 9 + r.x, true, .3); }
+  for (const r of V.runners) {
+    const u = 1 - r.t / r.T; c.hop(r.x + (s.x - r.x) * u * u, r.z * (1 - u * u), Math.PI, .8, gold, t * 9 + r.x, true, .3);
+  }
 }
 function crewWords(V, dt, cold) { // the number, and what stands between it and trouble
   const s = V.s, L = V.labels, R = s.radius, top = 2.5 + R * .5 + (s.toy ? 2.4 : 0); V.show = damp(V.show, s.n, 14, dt);
@@ -197,7 +201,10 @@ function foes(V, k) {
   const s = V.s, F = V.foes, L = V.labels, t = V.time; for (const q in F) F[q].begin();
   for (const f of s.foes) {
     const z = -f.y, far = z > -39 ? 0 : (z + 39) * .5, size = f.type === 'brute' ? 1.95 : f.type === 'hauler' ? 1.12 : 1, m = F[f.type] || F.grunt;
-    if (f.down > 0) { m.put(f.x, .3, z, f.ph, size, f.down < .4 && Math.sin(t * 40) > 0 ? 0xffffff : 0xc9b4e6, 0, 1, -1.45); continue; } // lying there, about to renew
+    // lying there, about to renew
+    if (f.down > 0) {
+      m.put(f.x, .3, z, f.ph, size, f.down < .4 && Math.sin(t * 40) > 0 ? 0xffffff : 0xc9b4e6, 0, 1, -1.45); continue;
+    }
     f.ph += k * (f.sp || 5) * .62; const hot = f.burn > 0, tone = hot ? 0xff7a2e : f.slow > 0 ? 0x7da7c9 : HUSK[f.type];
     m.hop(f.x, z, 0, size, tone, f.ph, true, Math.max(f.fl * .8, hot ? .08 + .08 * Math.sin(t * 30 + f.ph) : 0), far, .12);
     if (size < 1.5 && !far && f.type !== 'bomber') V.shade.hop(f.x, z, 0, size, 0, f.ph, true, 0, 0);
@@ -235,7 +242,9 @@ function shot(V, b, t) { // each evolved weapon has its own silhouette
     const P = V.poles, j = P.n, w = b.r * 2; P.put(b.x, .95, z, 0, 1.25, 0xffffff, .1, 1, t * 9); stretch(P, j, w);
     for (const x of [-.36, .36]) V.arms.put(b.x + x * w, .95, z, 0, 1.1, 0xffffff, 0, 1, t * 9);
   } else if (b.ball) V.balls.put(b.x, .85, z, t * 6, b.r / .3, 0x86c93f, 0, 1, t * 8);
-  else if (b.note) { for (const q of [0, .9]) V.notes.put(b.x, .7 + q * .3, z + q, yaw, (.75 + b.r * .75) * (1 - q * .22), PAPER[Math.floor(b.y * .3 + q) % 3 + 1] ?? PAPER[1], .4); }
+  else if (b.note) {
+    for (const q of [0, .9]) V.notes.put(b.x, .7 + q * .3, z + q, yaw, (.75 + b.r * .75) * (1 - q * .22), PAPER[Math.floor(b.y * .3 + q) % 3 + 1] ?? PAPER[1], .4);
+  }
   else if (b.flake) V.flakes.put(b.x, .9, z, 0, 1.1, 0xdff8ff, .5, 1, .5, t * 7 + b.x * 3);
   else if (b.paper) A.put(b.x, .8, z, yaw + t * 9 + b.vx, .62, PAPER[Math.floor(Math.abs(b.vx * 9)) % 5], 0, 1, t * 11 + b.vx);
   else A.put(b.x, .75, z, yaw, b.kid ? .6 : b.w === 'lance' ? 1.7 : .95, SHOT[b.w] || SHOT.pea);
@@ -244,11 +253,13 @@ function shot(V, b, t) { // each evolved weapon has its own silhouette
 function zaps(V, dt) {
   const A = V.shots, stroke = (x0, z0, x1, z1, wide) => {
     const dx = x1 - x0, dz = z1 - z0, i = A.n; if (i >= A.max) return;
-    A.put((x0 + x1) / 2, .95, (z0 + z1) / 2, Math.atan2(dx, dz), wide, 0xc58bff, .35); const k = (Math.hypot(dx, dz) + .1) / (.85 * wide); for (let q = 8; q < 11; q++) A.a[i * 16 + q] *= k;
+    A.put((x0 + x1) / 2, .95, (z0 + z1) / 2, Math.atan2(dx, dz), wide, 0xc58bff, .35);
+    const k = (Math.hypot(dx, dz) + .1) / (.85 * wide); for (let q = 8; q < 11; q++) A.a[i * 16 + q] *= k;
   };
   for (const z of V.zaps) {
     if ((z.t -= dt) <= 0) continue; z.k ??= (Math.random() < .5 ? -1 : 1) * (.25 + Math.random() * .3);
-    const mx = (z.a.x + z.b.x) / 2 + z.k, mz = -(z.a.y + z.b.y) / 2 + z.k, w = .5 + z.t * 5; stroke(z.a.x, -z.a.y, mx, mz, w); stroke(mx, mz, z.b.x, -z.b.y, w);
+    const mx = (z.a.x + z.b.x) / 2 + z.k, mz = -(z.a.y + z.b.y) / 2 + z.k, w = .5 + z.t * 5;
+    stroke(z.a.x, -z.a.y, mx, mz, w); stroke(mx, mz, z.b.x, -z.b.y, w);
   }
   V.zaps = V.zaps.filter(z => z.t > 0);
 }
@@ -261,7 +272,8 @@ function gates(V) {
     const col = g.wrap ? (g.wrap === 'Free' ? 0x2f9e6b : 0xd9a02c) : bad ? 0xc23d6e : g.op === '×' ? 0xffb52e : 0x24b7ae;
     const swap = g.pair && s.twist === 'fine' && !g.swapped && g.y < 30, blink = swap && Math.sin(t * (g.y < 22 ? 26 : 14)) > .2; // about to trade numbers
     for (const x of [-1, 1]) gp.put(g.x + x * (g.w / 2 - .1), 0, z, 0, sm, blink ? 0xfff1d6 : col);
-    const i = ga.n; ga.put(g.x, 0, z, 0, 1, blink ? 0x9f7be0 : col, g.fl * .4, sm * bob); if (i < ga.max) { stretch(ga, i, g.w - .3); ga.a[i * 16 + 10] = 1; }
+    const i = ga.n; ga.put(g.x, 0, z, 0, 1, blink ? 0x9f7be0 : col, g.fl * .4, sm * bob);
+    if (i < ga.max) { stretch(ga, i, g.w - .3); ga.a[i * 16 + 10] = 1; }
     const v = g.op === '×' ? '×' + g.val : g.op === '-' ? '-' + g.val : (g.val >= 0 ? '+' : '') + g.val;
     L.text(v, g.x, 1.18 * sm, z + .1, (g.small ? .95 : 1.35) * bob, g.wrap && bad ? COL.bad : COL.white);
     if (g.wrap) L.text(g.wrap, g.x, 2.75, z + .1, .8, g.wrap === 'Free' ? 0xbdf5d2 : 0xffe27a);
@@ -292,13 +304,19 @@ function booths(V) {
     B.put(o.x, 0, z, 0, 1, evo ? 0xffc23d : here ? 0x3ad6c6 : 0x1f8f8a, won ? .2 : evo ? .18 + .14 * Math.sin(t * 7) : here ? .12 : 0);
     if (won) continue; prize(V, o.id, o.x, 1.12 + Math.sin(t * 2.4 + o.x) * .1, z + .7, here ? 1.2 : 1, t * 1.4 + o.x);
     if (q.y > 38) continue; const u = V.UPS[o.id];
-    L.text(u.name, o.x, 2.5, z + .35, .64, COL.white); L.text(u.text, o.x, 4.1, z, .46, COL.white); if (evo) L.text('Evolves', o.x, 4.75, z, .56, 0xffe27a);
+    L.text(u.name, o.x, 2.5, z + .35, .64, COL.white);
+    if (evo) { L.text('evolves your', o.x, 4.72, z, .46, 0xffe27a); L.text(WEAPONS[s.w.id].name, o.x, 4.1, z, .54, 0xffe27a); }
+    else L.text(u.text, o.x, 4.1, z, .46, COL.white);
   }
   B.end();
 }
 function adverts(V, dt) {
   const s = V.s, t = V.time, L = V.labels, F = V.frames, X = V.exes; F.begin(); X.begin(); let i = 0;
-  const face = (b, y, lean) => { const m = V.faces[i] ||= V.make.face(); i++; m.visible = true; m.material.map = adTexture(b.ad || 0); m.position.set(b.x, y, -b.y); m.rotation.x = lean; };
+  const face = (b, y, lean) => {
+    const m = V.faces[i] ||= V.make.face(); i++;
+    m.visible = true; m.material.map = adTexture(b.ad || 0);
+    m.position.set(b.x, y, -b.y); m.rotation.x = lean;
+  };
   for (const b of s.boards) {
     const fall = b.drop > 0 ? (b.drop / .5) ** 2 * 13 : 0, x = b.x + b.fl * Math.sin(t * 60) * .04, z = -b.y;
     F.put(x, fall, z, 0, 1, 0xffffff, b.fl * .15); face(b, fall, 0);
@@ -307,11 +325,14 @@ function adverts(V, dt) {
     mark(V, b.xx, z + 3.4, 1.7, 6, 0xffe27a, .16 + .08 * Math.sin(t * 6), 1); // where to stand to hit it
   }
   V.falling = V.falling.filter(q => (q.t += dt) < .75);
-  for (const q of V.falling) { const lean = -1.5 * Math.min(1, (q.t / .6) ** 2); F.put(q.b.x, -q.t * .4, -q.b.y, 0, 1, 0xffffff, 0, 1, lean); face(q.b, -q.t * .4, lean); }
+  for (const q of V.falling) {
+    const lean = -1.5 * Math.min(1, (q.t / .6) ** 2); F.put(q.b.x, -q.t * .4, -q.b.y, 0, 1, 0xffffff, 0, 1, lean); face(q.b, -q.t * .4, lean);
+  }
   for (; i < V.faces.length; i++) V.faces[i].visible = false;
   F.end(); X.end(); V.cages.begin();
   for (const c of s.cages) {
-    if (c.st === 'free') continue; V.cages.put(c.x, Math.abs(Math.sin(t * 5)) * .12, -c.y, 0, 1, 0xffffff); L.text('+' + c.n, c.x, 3.9, -c.y, 1.15, COL.good);
+    if (c.st === 'free') continue; V.cages.put(c.x, Math.abs(Math.sin(t * 5)) * .12, -c.y, 0, 1, 0xffffff);
+    L.text('+' + c.n, c.x, 3.9, -c.y, 1.15, COL.good);
     if (c.st === 'stay' && c.tm < 4) L.text(Math.ceil(c.tm), c.x, 4.9, -c.y, .7, COL.bad);
   }
   V.cages.end();
@@ -333,16 +354,20 @@ function logs(V) {
 function hazards(V) {
   const s = V.s, t = V.time, L = V.labels, b = s.boss; V.stamps.begin(); V.shards.begin(); V.paper.begin();
   for (const z of s.zones) {
-    if (z.t <= 0) continue; const u = clamp(z.t / z.T, 0, 1), aiming = z.aim && z.track > 0, left = z.T - z.t, beat = .75 + .25 * Math.sin(t * (12 + u * 22));
+    if (z.t <= 0) continue;
+    const u = clamp(z.t / z.T, 0, 1), aiming = z.aim && z.track > 0, left = z.T - z.t, beat = .75 + .25 * Math.sin(t * (12 + u * 22));
     mark(V, z.x, -.6, z.w * (aiming ? .7 + .3 * u : 1), 9, aiming ? 0xffa03c : 0xff3d66, z.hit ? .95 : (aiming ? .4 : .42 + .4 * u) * beat);
     if (left < .32) V.stamps.put(z.x, Math.max(0, left / .32) ** 1.3 * 15, -1, 0, z.w / 3.6, 0xffffff);
     if (z.aim && !z.hit) L.text(aiming ? 'aiming' : 'here', z.x, .3, -8.6, .62, aiming ? 0xffd9a0 : COL.bad);
   }
   for (const f of s.frost) {
-    const on = f.t > f.T, end = clamp((f.life - f.t) * 3, 0, 1); mark(V, f.x, -4, f.w, 16, on ? 0xbdf0ff : 0x7fd4ff, (on ? .8 : .22 + .3 * (f.t / f.T) * (.6 + .4 * Math.sin(t * 18))) * end);
+    const on = f.t > f.T, end = clamp((f.life - f.t) * 3, 0, 1);
+    mark(V, f.x, -4, f.w, 16, on ? 0xbdf0ff : 0x7fd4ff, (on ? .8 : .22 + .3 * (f.t / f.T) * (.6 + .4 * Math.sin(t * 18))) * end);
     if (on) for (let i = 0; i < 6; i++) V.shards.put(f.x + (hash(i + f.x) - .5) * 2.8, 0, 2.6 - i * 2.5, i * 2, Math.min(1, (f.t - f.T) * 6) * end * (.9 + hash(i) * .5), 0xffffff, .1);
   }
-  if (b?.id === 'cooldown' && s.frost.length && b.warm != null) { mark(V, b.warm * LANE, -4, LANE - .2, 16, 0xffb03c, .3 + .1 * Math.sin(t * 6), 1); L.text('warm', b.warm * LANE, .4, -9.5, .8, 0xffe27a); }
+  if (b?.id === 'cooldown' && s.frost.length && b.warm != null) {
+    mark(V, b.warm * LANE, -4, LANE - .2, 16, 0xffb03c, .3 + .1 * Math.sin(t * 6), 1); L.text('warm', b.warm * LANE, .4, -9.5, .8, 0xffe27a);
+  }
   for (const w of s.walls) wall(V, w);
   V.stamps.end(); V.shards.end(); V.paper.end();
 }

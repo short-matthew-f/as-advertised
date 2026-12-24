@@ -10,7 +10,7 @@ export const WEAPONS = {
   scatter: { name: 'Scatter', rate: 2.6, dmg: .56, n: 5, fan: .2, sp: 40, range: 26, solid: 4, crowd: 8, evo: 'split', blurb: 'Wide and short. Clears a crowd.' },
   lance: { name: 'Lance', rate: 1.8, dmg: 2.1, pierce: 5, sp: 70, solid: 3.8, crowd: 9.5, evo: 'bounce', blurb: 'Goes through a whole line.' },
   mortar: { name: 'Mortar', rate: 1.7, dmg: 2.3, splash: 3, arc: 1, solid: 3.9, crowd: 13, evo: 'burn', blurb: 'Lands on a whole crowd at once.' },
-  frost: { name: 'Frost', rate: 4, dmg: 1.05, pierce: 2, slow: 1.6, sp: 42, solid: 3.7, crowd: 6, evo: 'chill', blurb: 'Slows whatever it hits.' },
+  frost: { name: 'Frost', rate: 4, dmg: 1.05, pierce: 3, slow: 1.8, sp: 42, solid: 3.7, crowd: 6, evo: 'chill', blurb: 'Slows whatever it hits.' },
   arc: { name: 'Arc', rate: 2.4, dmg: 1.75, chain: 3, sp: 60, solid: 3.8, crowd: 8, evo: 'quick', blurb: 'Jumps to three more.' },
   twin: { name: 'Twin', rate: 4, dmg: .76, twin: 1, sp: 46, solid: 3.8, crowd: 8, evo: 'recruiter', blurb: 'Two lanes at once.' },
 };

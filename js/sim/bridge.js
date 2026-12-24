@@ -28,7 +28,11 @@ export class BridgeSim {
     this.zones = []; this.frost = []; this.bolts = []; this.boards = []; this.cages = []; this.tolls = []; this.q = []; this.ev = [];
     this.ft = 0; this.at = 0; this.over = 0; this.boss = null; this.bosses = 0; this.frozen = 0; this.sluggish = 0; this.owe = 0;
     this.meter = 0; this.rushT = 0; this.rushes = 0; this.stairs = null; this.closest = null; this.closes = 0; this.recruits = 0;
-    this.jarsOpen = 0; this.jarsAll = 0; this.pops = 0; this.coins = 0; this.lost = 0; this.dist = 0; this.wave = 0; this.beat = -1; this.beatId = ''; this.side = this.rng.chance(.5) ? 1 : -1;
+    this.jarsOpen = 0; this.jarsAll = 0;
+    this.pops = 0; this.coins = 0;
+    this.lost = 0; this.dist = 0;
+    this.wave = 0; this.beat = -1;
+    this.beatId = ''; this.side = this.rng.chance(.5) ? 1 : -1;
     this.trialT = 14; this.edgeT = 0; this.offer = null; this.queue = this.twist === 'finale' ? [3] : []; // bosses that come before the real one
     this.arm(); this.plan = this.endless ? [] : o.plan ? withTolls(o.plan) : makePlan(this); this.total = this.plan.length; this.next = 1.2;
     if (this.has('pickgun') && this.d >= 1 && this.twist !== 'demo') this.offerGun();
@@ -56,8 +60,14 @@ export class BridgeSim {
   // ---------- how strong they are ----------
   hpk() { return (1 + this.d * .11) * (this.endless ? 1 + this.wave * .05 : 1); }
   get progress() { return this.endless ? Math.min(1, this.wave / 14) : clamp((this.beat + 1) / Math.max(1, this.total), 0, 1); }
-  goal() { return this.d < 1 ? 30 : Math.round((45 + this.d * GOAL) * (GOAL_BY[this.twist] || 1) / 5) * 5; } // the crew star: about what a good run arrives with, measured with the places bench
-  crewAt(p) { const a = 3 + this.d * .35; return a * ((33 + this.d * 10) / a) ** p; } // how many people an ordinary run has by now; gates and floods are sized from this
+  // the crew star: about what a good run arrives with, measured with the places bench
+  goal() {
+    return this.d < 1 ? 30 : Math.round((45 + this.d * GOAL) * (GOAL_BY[this.twist] || 1) / 5) * 5;
+  }
+  // how many people an ordinary run has by now; gates and floods are sized from this
+  crewAt(p) {
+    const a = 3 + this.d * .35; return a * ((33 + this.d * 10) / a) ** p;
+  }
   // Plus gates follow the crew you have AND the crew you should have, so a bad minute can be mended and a good one does not run away.
   plus(f) { return Math.max(2, Math.round(PLUS * f * Math.sqrt(Math.max(2, this.n) * this.crewAt(this.progress)))); }
   // k seconds of firing, for somebody halfway between who you are and who you ought to be.
@@ -68,14 +78,17 @@ export class BridgeSim {
     const own = base * Math.max(.7, gain) ** back, want = this.crewAt(p) * 4 * should ** back, m = clamp(.25 + this.d * .025, .25, .5);
     return (want * m + own * (1 - m)) * (1 + .055 * this.d) * k * (this.endless ? 1 + this.wave * .035 + Math.max(0, this.wave - 12) * .05 : 1);
   }
-  room(type) { let c = ROOM[type]; for (const f of this.foes) if (f.type === type) c--; for (const q of this.q) if (q.type === type) c--; return Math.max(0, c); }
+  room(type) {
+    let c = ROOM[type]; for (const f of this.foes) if (f.type === type) c--; for (const q of this.q) if (q.type === type) c--; return Math.max(0, c);
+  }
 
   // ---------- putting things on the deck ----------
   horde(x, wd, sec, type = 'grunt', delay = 0) {
     if (this.d < 1 && !this.endless && !this.boss) sec *= this.beat < 1 ? .4 : this.beat < 3 ? .6 : .6; // the very first ones are for learning
     if (this.twist === 'renew') sec *= .74; // they come twice
     if (this.twist === 'narrow') sec *= .85; // and here there is less room to stand
-    const f = FOES[type], hp = f.hp * this.hpk(), want = this.load(sec), room = Math.min(this.room(type), type === 'brute' ? 5 : Math.round(5 + this.n * 1.55), 130); if (room < 1) return;
+    const f = FOES[type], hp = f.hp * this.hpk(), want = this.load(sec), room = Math.min(this.room(type), type === 'brute' ? 5 : Math.round(5 + this.n * 1.55), 130);
+    if (room < 1) return;
     const cnt = Math.min(room, Math.max(3, Math.round(want / hp))), per = Math.max(want / cnt, hp * .7);
     const rows = Math.max(1, Math.floor(wd / (f.r * 2.05)));
     for (let i = 0; i < cnt; i++) {
@@ -105,13 +118,18 @@ export class BridgeSim {
     const was = this.gun.evolved; this.up[id] = (this.up[id] || 0) + 1; this.got.push(id); if (id === 'ally') this.ally++;
     this.arm(); this.ev.push({ e: 'up', id }); if (this.gun.evolved && !was) this.ev.push({ e: 'evolve', w: this.w.id });
   }
-  setGun(id, lv = this.w.lv) { const was = this.gun.evolved && this.w.id === id; this.w = { id, lv }; this.arm(); if (this.gun.evolved && !was) this.ev.push({ e: 'evolve', w: id }); }
+  setGun(id, lv = this.w.lv) {
+    const was = this.gun.evolved && this.w.id === id; this.w = { id, lv };
+    this.arm(); if (this.gun.evolved && !was) this.ev.push({ e: 'evolve', w: id });
+  }
   guns() { return Object.keys(WEAPONS).filter(i => i !== 'pea' && this.has(i)); }
   offerGun() {
-    const L = ['pea', ...this.rng.shuffle(this.guns()).slice(0, 2)];
+    const L = this.rng.shuffle(this.guns()).slice(0, 3); // never the Pea Shooter: on this card it would be a trap
     this.offer = { kind: 'gun', title: 'Pick your weapon', options: L.map(id => ({ id, name: WEAPONS[id].name, text: WEAPONS[id].blurb })) };
   }
-  take(i) { const o = this.offer; if (!o) return; this.offer = null; const q = o.options[i] || o.options[0]; if (o.kind === 'gun') this.setGun(q.id); }
+  take(i) {
+    const o = this.offer; if (!o) return; this.offer = null; const q = o.options[i] || o.options[0]; if (o.kind === 'gun') this.setGun(q.id);
+  }
 
   prize() {
     const r = this.rng, first = !this.jarsOpen && !this.jars.length, p = first ? 0 : r.n();
@@ -137,7 +155,9 @@ export class BridgeSim {
     return true;
   }
   close(gap) { // missed by a hair
-    const cm = Math.max(1, Math.round(gap * 12)); this.closes++; this.closest = Math.min(this.closest ?? 999, cm); this.charge(.16); this.ev.push({ e: 'close', cm });
+    const cm = Math.max(1, Math.round(gap * 12)); this.closes++;
+    this.closest = Math.min(this.closest ?? 999, cm); this.charge(.16);
+    this.ev.push({ e: 'close', cm });
   }
 
   // ---------- people come and go ----------
@@ -145,7 +165,11 @@ export class BridgeSim {
     if (this.over || k <= 0) return; if (this.rushT > 0) { this.ev.push({ e: 'shrug' }); return; }
     if (this.up.medic) k *= .5 ** this.up.medic;
     this.owe += k; k = Math.floor(this.owe + 1e-6); if (!k) return; this.owe = Math.max(0, this.owe - k); k = Math.min(this.n, k);
-    if (this.toy) { const s = Math.min(this.toy.hp, k); this.toy.hp -= s; this.toy.fl = 1; k -= s; if (this.toy.hp <= 0) { this.toy = null; this.ev.push({ e: 'toydead' }); } if (!k) return; }
+    if (this.toy) {
+      const s = Math.min(this.toy.hp, k); this.toy.hp -= s;
+      this.toy.fl = 1; k -= s;
+      if (this.toy.hp <= 0) { this.toy = null; this.ev.push({ e: 'toydead' }); } if (!k) return;
+    }
     if (this.shield > 0) { const s = Math.min(this.shield, k); this.shield -= s; k -= s; this.ev.push({ e: 'block', n: s }); if (!k) return; }
     this.n -= k; this.lost += k; this.ev.push({ e: 'lose', n: k, why });
     if (this.n <= 0) { this.n = 0; this.over = -1; this.why = why; this.ev.push({ e: 'end', win: 0 }); }
@@ -160,11 +184,15 @@ export class BridgeSim {
     return f.hp > 0 ? false : this.kill(f, how);
   }
   kill(f, how) {
-    if (this.twist === 'renew' && !f.again && !f.cage && how !== 'fire' && !this.rushT) { f.again = 1; f.down = 1.3; f.hp = f.max * .5; f.burn = 0; this.ev.push({ e: 'down', x: f.x, y: f.y }); return true; }
+    if (this.twist === 'renew' && !f.again && !f.cage && how !== 'fire' && !this.rushT) {
+      f.again = 1; f.down = 1.3; f.hp = f.max * .5; f.burn = 0; this.ev.push({ e: 'down', x: f.x, y: f.y }); return true;
+    }
     f.dead = 1; this.pops++; this.ev.push({ e: 'pop', x: f.x, y: f.y, type: f.type, fire: how === 'fire' });
     this.charge(CH * f.max / Math.max(1, this.load(1)));
     if (this.rng.chance(.07)) this.coins++;
-    if (this.up.recruiter && ++this.recruits >= 30 / this.up.recruiter) { this.recruits = 0; this.gain(1); this.ev.push({ e: 'recruit', x: f.x, y: f.y }); }
+    if (this.up.recruiter && ++this.recruits >= 30 / this.up.recruiter) {
+      this.recruits = 0; this.gain(1); this.ev.push({ e: 'recruit', x: f.x, y: f.y });
+    }
     if (f.burn > 0) for (const o of this.foes) if (!o.dead && o !== f && (o.x - f.x) ** 2 + (o.y - f.y) ** 2 < 1.7) this.ignite(o, f.max * .5);
     if (f.type === 'bomber') this.boom(f.x, f.y, 3, 14 * this.hpk() + this.dps * .3);
     if (f.cage && --f.cage.left <= 0) this.free(f.cage);
@@ -187,12 +215,21 @@ export class BridgeSim {
   }
   hitBoss(d) { bossHit(this, d); }
   bossDead(b) {
-    this.ev.push({ e: 'bossdead', x: b.x, y: b.y }); for (const f of this.foes) if (!f.dead) { f.dead = 1; this.ev.push({ e: 'pop', x: f.x, y: f.y, type: f.type }); }
-    this.q.length = 0; this.zones.length = this.logs.length = this.walls.length = this.bolts.length = this.frost.length = 0; for (const g of this.boards) g.tm = 0;
+    this.ev.push({ e: 'bossdead', x: b.x, y: b.y });
+    for (const f of this.foes) if (!f.dead) { f.dead = 1; this.ev.push({ e: 'pop', x: f.x, y: f.y, type: f.type }); }
+    this.q.length = 0;
+    this.zones.length = this.logs.length = this.walls.length = this.bolts.length = this.frost.length = 0;
+    for (const g of this.boards) g.tm = 0;
     this.boss = null; this.bosses++; this.coins += 10;
     if (this.endless) { this.next = this.t + 2.4; return; }
-    if (this.queue.length) { this.queue.shift(); this.gate(this.side * 2.5, 4.8, '+', this.plus(.4), .8); this.gate(-this.side * 2.5, 4.8, '+', this.plus(.2), .8); this.plan.push('boss'); this.total = this.plan.length; this.next = this.t + 7; return; }
-    this.shots.length = this.shells.length = this.lava.length = 0; this.rushT = this.frozen = 0; // the fight is over, nothing stays hanging in the air
+    if (this.queue.length) {
+      this.queue.shift(); this.gate(this.side * 2.5, 4.8, '+', this.plus(.4), .8);
+      this.gate(-this.side * 2.5, 4.8, '+', this.plus(.2), .8); this.plan.push('boss');
+      this.total = this.plan.length; this.next = this.t + 7;
+      return;
+    }
+    // the fight is over, nothing stays hanging in the air
+    this.shots.length = this.shells.length = this.lava.length = 0; this.rushT = this.frozen = 0;
     this.foot = this.n; this.stairs = { t: -2.1, i: 0, left: [], free: 0, cost: stairCosts(this.goal()), done: 0 }; this.ev.push({ e: 'stairs' });
   }
   hitJar(j, d) {
@@ -211,8 +248,11 @@ export class BridgeSim {
   // Any red gate reaches zero in about 1.7 seconds of steady fire, however big the crew. Rush does it twice as fast.
   hitGate(g, d) {
     if (g.op === '×' || (!g.grow && g.op !== '-')) return false;
-    g.acc = (g.acc || 0) + d; g.top ??= Math.max(12, this.plus(.75)); const need = Math.max(.05, Math.min(this.solid * .085, g.v0 < 0 ? this.solid * 1.7 / -g.v0 : 1e9));
-    while (g.acc >= need && g.val < g.top) { g.acc -= need; g.val++; g.fl = 1; if (g.op === '-') { g.val -= 2; if (g.val <= 0) { g.op = '+'; g.val = 1; g.grow = 1; } } }
+    g.acc = (g.acc || 0) + d; g.top ??= Math.max(12, this.plus(.75));
+    const need = Math.max(.05, Math.min(this.solid * .085, g.v0 < 0 ? this.solid * 1.7 / -g.v0 : 1e9));
+    while (g.acc >= need && g.val < g.top) {
+      g.acc -= need; g.val++; g.fl = 1; if (g.op === '-') { g.val -= 2; if (g.val <= 0) { g.op = '+'; g.val = 1; g.grow = 1; } }
+    }
     return true;
   }
   hitBoard(b, d) {
@@ -239,24 +279,35 @@ export class BridgeSim {
       else row(Math.min(this.n, w.pierce ? 5 : 9), (dx, d) => at(dx + r.r(-.08, .08), 0, d, { p: w.pierce || 1 }));
       this.ev.push({ e: 'fire', w: w.id });
     }
-    if (this.ally) { this.at -= dt * (this.rushT > 0 ? 2 : 1); if (this.at <= 0) { this.at = 1.5 / this.ally; this.lob(this.unit * 4 * .4, 2.2, true); } }
+    if (this.ally) {
+      this.at -= dt * (this.rushT > 0 ? 2 : 1); if (this.at <= 0) { this.at = 1.5 / this.ally; this.lob(this.unit * 4 * .4, 2.2, true); }
+    }
   }
   // A shell picks the nearest thing in front of the crew that is worth a shell. Everything that can be shot has to be in this list.
   lob(d, r, ally, shells = 1) {
     let best = null, bd = 1e9; const reach = ally ? 9 : this.radius + 1.3;
-    const see = (o, x, y, k = 1) => { const dx = Math.abs(x - this.x); if (y < (ally ? 3 : 1) || y > 34 || dx > reach) return; const s = (y + dx * 2) * k; if (s < bd) { bd = s; best = o; } };
+    const see = (o, x, y, k = 1) => {
+      const dx = Math.abs(x - this.x); if (y < (ally ? 3 : 1) || y > 34 || dx > reach) return;
+      const s = (y + dx * 2) * k; if (s < bd) { bd = s; best = o; }
+    };
     for (const f of this.foes) if (!f.dead && !(f.down > 0)) see(f, f.x, f.y);
     for (const j of this.jars) if (!j.dead) see(j, j.x, j.y, .9);
     for (const b of this.boards) if (!b.dead && !(b.drop > 0)) see({ x: b.xx, y: b.y }, b.xx, b.y, .8);
     if (this.boss) see(this.boss, this.boss.x, this.boss.y);
-    if (!ally) for (const g of this.gates) if ((g.op === '-' || (g.grow && g.val < (g.top ?? 1e9))) && g.y > 2 && g.y < 34 && Math.abs(g.x - this.x) < g.w / 2) { const s = g.y * .8; if (s < bd && !(best && best.y < 7)) { bd = s; best = g; } }
+    if (!ally) for (const g of this.gates) if ((g.op === '-' || (g.grow && g.val < (g.top ?? 1e9))) && g.y > 2 && g.y < 34 && Math.abs(g.x - this.x) < g.w / 2) {
+      const s = g.y * .8; if (s < bd && !(best && best.y < 7)) { bd = s; best = g; }
+    }
     if (!best) { if (ally) return; best = { x: this.x, y: 24, sp: 0 }; }
     const fl = .3 + best.y * .009, x = best.w ? this.x : best.x, y = Math.max(1, best.y - (best.sp || 0) * fl);
-    for (let i = 0; i < shells; i++) { const a = shells > 1 ? (i - 1) * 2.1 : 0; this.shells.push({ ally, x0: this.x, x: clamp(x + a, -W, W), y: y + (i === 1 ? 0 : 1.6 * (shells > 1)), t: -i * .06, T: fl, d: shells > 1 ? d / 2 : d, r, lava: !ally && this.gun.lava }); }
+    for (let i = 0; i < shells; i++) {
+      const a = shells > 1 ? (i - 1) * 2.1 : 0;
+      this.shells.push({ ally, x0: this.x, x: clamp(x + a, -W, W), y: y + (i === 1 ? 0 : 1.6 * (shells > 1)), t: -i * .06, T: fl, d: shells > 1 ? d / 2 : d, r, lava: !ally && this.gun.lava });
+    }
     this.ev.push({ e: 'fire', w: 'mortar' });
   }
   land(s) {
-    this.ev.push({ e: 'boom', x: s.x, y: s.y, r: s.r, small: 1 }); const near = (x, y, m) => Math.abs(x - s.x) < s.r + m && Math.abs(y - s.y) < s.r + m;
+    this.ev.push({ e: 'boom', x: s.x, y: s.y, r: s.r, small: 1 });
+    const near = (x, y, m) => Math.abs(x - s.x) < s.r + m && Math.abs(y - s.y) < s.r + m;
     this.blast(s.x, s.y, s.r - .4, s.d * .8, s.lava ? 4 : 5, this.up.burn ? 'fire' : '');
     if (!s.ally) for (const g of this.gates) if (near(this.x, g.y, 0) && Math.abs(g.x - s.x) < g.w / 2 + .3) this.hitGate(g, s.d * this.solidMul);
     for (const j of this.jars) if (!j.dead && near(j.x, j.y, 0)) this.hitJar(j, s.d * this.solidMul);
@@ -265,20 +316,35 @@ export class BridgeSim {
     if (s.lava) this.lava.push({ x: s.x, y: s.y, r: s.r * .8, t: 2.6, d: s.d * .16 });
   }
   // What an upgrade does to anyone who is hit.
-  touch(f, d) { if (this.gun.slow) f.slow = Math.max(f.slow, this.gun.slow); if (this.up.chill) f.slow = Math.max(f.slow, 1); if (this.up.burn) this.ignite(f, d * .55 * this.up.burn); }
+  touch(f, d) {
+    if (this.gun.slow) f.slow = Math.max(f.slow, this.gun.slow);
+    if (this.up.chill) f.slow = Math.max(f.slow, 1); if (this.up.burn) this.ignite(f, d * .55 * this.up.burn);
+  }
   chain(f, d, n) {
     let from = f; const seen = new Set([f]), reach = this.gun.evolved ? 16 : 9;
     for (let k = 0; k < n; k++) {
-      let b = null, bd = reach; for (const o of this.foes) { if (o.dead || o.down > 0 || seen.has(o)) continue; const q = (o.x - from.x) ** 2 + (o.y - from.y) ** 2; if (q < bd) { bd = q; b = o; } }
-      if (!b) break; seen.add(b); this.ev.push({ e: 'zap', a: { x: from.x, y: from.y }, b: { x: b.x, y: b.y } }); this.touch(b, d); this.hurt(b, d); from = b; d *= .87;
+      let b = null, bd = reach;
+      for (const o of this.foes) {
+        if (o.dead || o.down > 0 || seen.has(o)) continue; const q = (o.x - from.x) ** 2 + (o.y - from.y) ** 2; if (q < bd) { bd = q; b = o; }
+      }
+      if (!b) break; seen.add(b);
+      this.ev.push({ e: 'zap', a: { x: from.x, y: from.y }, b: { x: b.x, y: b.y } }); this.touch(b, d);
+      this.hurt(b, d); from = b;
+      d *= .87;
     }
   }
   spent(s, f) { // a shot has just hit somebody: split it, or let it skip on
     if (s.kid) return;
     if (this.up.split) for (const a of [-.55, .55]) this.shot({ x: s.x, y: s.y, vx: Math.sin(a) * 34, vy: Math.cos(a) * 34, d: s.d * .32 * this.up.split, hit: new Set([f]), end: s.y + 7, kid: 1, w: s.w });
     if (this.up.bounce && s.p <= 0) {
-      let b = null, bd = 30; for (const o of this.foes) { if (o.dead || o === f || o.down > 0) continue; const q = (o.x - f.x) ** 2 + (o.y - f.y) ** 2; if (q < bd) { bd = q; b = o; } }
-      if (b) { const l = Math.sqrt(bd) || 1; this.shot({ x: f.x, y: f.y, vx: (b.x - f.x) / l * 38, vy: (b.y - f.y) / l * 38, d: s.d * .6 * this.up.bounce, hit: new Set([f]), end: 44, life: .22, kid: 1, w: s.w }); }
+      let b = null, bd = 30;
+      for (const o of this.foes) {
+        if (o.dead || o === f || o.down > 0) continue; const q = (o.x - f.x) ** 2 + (o.y - f.y) ** 2; if (q < bd) { bd = q; b = o; }
+      }
+      if (b) {
+        const l = Math.sqrt(bd) || 1;
+        this.shot({ x: f.x, y: f.y, vx: (b.x - f.x) / l * 38, vy: (b.y - f.y) / l * 38, d: s.d * .6 * this.up.bounce, hit: new Set([f]), end: 44, life: .22, kid: 1, w: s.w });
+      }
     }
   }
   fly(dt) {
@@ -287,18 +353,28 @@ export class BridgeSim {
       if (s.dead || s.y > s.end || s.y < -1 || Math.abs(s.x) > W + 1.4) { s.dead = 1; continue; }
       const back = Math.min(s.y, s.y - s.vy * dt) - .3, top = Math.max(s.y, s.y - s.vy * dt), r = s.r;
       for (const b of this.boards) if (!b.dead && !(b.drop > 0) && top > b.y - .25 && back < b.y + .25 && Math.abs(s.x - b.x) < b.w / 2 + r) { // an advert stops everything except on its X
-        const on = Math.abs(s.x - b.xx) < 1 + r; this.hitBoard(b, s.d * (on ? 1 : .06)); s.dead = 1; this.ev.push({ e: 'adhit', on, x: s.x, y: b.y }); break;
+        const on = Math.abs(s.x - b.xx) < 1 + r; this.hitBoard(b, s.d * (on ? 1 : .06));
+        s.dead = 1; this.ev.push({ e: 'adhit', on, x: s.x, y: b.y });
+        break;
       }
       if (s.dead) continue;
       for (const f of this.foes) {
         if (f.dead || f.down > 0 || f.y > top + f.r + r * .3 || f.y < back - f.r || Math.abs(f.x - s.x) > f.r + .16 + r || s.hit?.has(f)) continue;
-        this.touch(f, s.d); this.hurt(f, s.d); if (s.blast) this.blast(f.x, f.y, s.blast, s.d * .6, s.flake ? 3 : 5, '', f); if (this.gun.chain && !s.kid) this.chain(f, s.d * .6, this.gun.chain);
+        this.touch(f, s.d); this.hurt(f, s.d);
+        if (s.blast) this.blast(f.x, f.y, s.blast, s.d * .6, s.flake ? 3 : 5, '', f);
+        if (this.gun.chain && !s.kid) this.chain(f, s.d * .6, this.gun.chain);
         s.p--; if (s.pole) s.d *= .85; this.spent(s, f); if (s.p <= 0) { s.dead = 1; break; } (s.hit ||= new Set()).add(f);
       }
-      if (s.dead) continue; const solid = s.d * (s.kid ? 1 : this.solidMul), once = o => { if (!s.pole) { s.dead = 1; return true; } if (s.hit?.has(o)) return false; (s.hit ||= new Set()).add(o); return true; }; // a pole ploughs on through
+      // a pole ploughs on through
+      if (s.dead) continue;
+      const solid = s.d * (s.kid ? 1 : this.solidMul), once = o => {
+        if (!s.pole) { s.dead = 1; return true; } if (s.hit?.has(o)) return false; (s.hit ||= new Set()).add(o); return true;
+      };
       for (const j of this.jars) if (!j.dead && top > j.y - .9 && back < j.y + .9 && Math.abs(s.x - j.x) < 1.25 + r) { if (once(j)) this.hitJar(j, solid); if (s.dead) break; }
       if (s.dead) continue; const b = this.boss;
-      if (b && top > b.y - 1 && back < b.y + 1.2 && Math.abs(s.x - b.x) < 1.9 + r) { if (once(b)) this.hitBoss(solid); if (this.over || this.stairs) return; if (s.dead) continue; }
+      if (b && top > b.y - 1 && back < b.y + 1.2 && Math.abs(s.x - b.x) < 1.9 + r) {
+        if (once(b)) this.hitBoss(solid); if (this.over || this.stairs) return; if (s.dead) continue;
+      }
       for (const g of this.gates) if (top > g.y - .2 && back < g.y + .2 && Math.abs(s.x - g.x) < g.w / 2 + r * .5 && (g.op === '-' || g.grow)) { if (once(g)) this.hitGate(g, solid); if (s.dead) break; }
     }
     this.shots = this.shots.filter(s => !s.dead);
@@ -318,10 +394,14 @@ export class BridgeSim {
       const hp = Math.max(6, this.load(s.sec * .5, true) + this.solid / this.power * s.sec * .4), up = this.twist === 'sale' ? 2 : 1; // half of it is always "this many seconds of YOUR fire"
       this.jars.push({ x: s.x, y: 46, hp: hp * up, max: hp * up, base: hp, prize: this.prize(), tm: 11 + 5 * Math.min(1, this.up.locksmith || 0), fl: 0 });
     }
-    if (s.k === 'log') { const m = Math.min(3.2, this.half - 1.9); this.logs.push({ y: s.y, gap: this.rng.r(-m, m), gw: 3.6 - Math.min(.9, this.d * .07) }); }
+    if (s.k === 'log') {
+      const m = Math.min(3.2, this.half - 1.9); this.logs.push({ y: s.y, gap: this.rng.r(-m, m), gw: 3.6 - Math.min(.9, this.d * .07) });
+    }
     if (s.k === 'board') {
       if (this.boards.some(b => !b.dead && Math.sign(b.x) === s.side)) return; const x = s.side * 2.5, xx = x + this.rng.pick([-1.7, 1.7]);
-      const hp = this.solid / this.power * .8; this.boards.push({ x, w: 5, y: 9.5, xx, hp, max: hp, tm: 9, drop: .5, fl: 0, ad: this.rng.i(0, 3) }); this.ev.push({ e: 'popup', x });
+      const hp = this.solid / this.power * .8;
+      this.boards.push({ x, w: 5, y: 9.5, xx, hp, max: hp, tm: 9, drop: .5, fl: 0, ad: this.rng.i(0, 3) });
+      this.ev.push({ e: 'popup', x });
     }
     if (s.k === 'cage') {
       const hp = this.load(s.sec, true) / 4, c = { x: s.x, x0: s.x, y: 46, tm: 8.5, n: this.plus(.55), left: 4, st: 'in', t: 0 }; this.cages.push(c);
@@ -336,41 +416,81 @@ export class BridgeSim {
     if (this.over || this.offer) return; this.t += dt; if (this.stairs) return this.climb(dt);
     if (this.rushT > 0) { this.rushT -= dt; if (this.rushT <= 0) { this.rushT = 0; this.ev.push({ e: 'calm' }); } }
     this.v = 7 + (this.rushT > 0 ? 2.5 : 0); this.dist += this.v * dt; this.move(dt); this.beats(dt); this.twists(dt);
-    for (let i = 0; i < this.q.length;) { if (this.q[i].at <= this.t) { const s = this.q[i]; this.q[i] = this.q[this.q.length - 1]; this.q.pop(); this.spawn(s); } else i++; }
-    this.fire(dt); this.walkThrough(dt); this.fly(dt); if (this.over || this.stairs) return; this.dodge(dt); if (this.over) return; this.crowd(dt); if (this.over) return;
+    for (let i = 0; i < this.q.length;) {
+      if (this.q[i].at <= this.t) { const s = this.q[i]; this.q[i] = this.q[this.q.length - 1]; this.q.pop(); this.spawn(s); } else i++;
+    }
+    this.fire(dt); this.walkThrough(dt);
+    this.fly(dt); if (this.over || this.stairs) return;
+    this.dodge(dt); if (this.over) return;
+    this.crowd(dt); if (this.over) return;
     if (this.boss) bossStep(this, dt); this.foes = this.foes.filter(f => !f.dead && f.y > -7);
   }
   move(dt) {
     const lim = this.half - this.radius * .55, to = clamp(this.tx, -lim, lim), x0 = this.x;
     if (this.sluggish > 0) this.sluggish -= dt;
-    if (this.twist === 'ice') { this.vx += (clamp((to - this.x) * 24, -70, 70) - this.vx * 3.3) * dt; this.x += this.vx * dt; if (Math.abs(this.x) > lim) { this.x = clamp(this.x, -lim, lim); this.vx *= -.3; } return; }
-    const m = (this.sluggish > 0 ? 6.5 : 15) * dt; this.x += clamp(to - this.x, -m, m); this.vx += ((this.x - x0) / dt - this.vx) * Math.min(1, dt * 9);
+    if (this.twist === 'ice') {
+      this.vx += (clamp((to - this.x) * 24, -70, 70) - this.vx * 3.3) * dt; this.x += this.vx * dt;
+      if (Math.abs(this.x) > lim) { this.x = clamp(this.x, -lim, lim); this.vx *= -.3; } return;
+    }
+    const m = (this.sluggish > 0 ? 6.5 : 15) * dt; this.x += clamp(to - this.x, -m, m);
+    this.vx += ((this.x - x0) / dt - this.vx) * Math.min(1, dt * 9);
   }
   beats() {
     if (this.t < this.next || (this.boss && !this.boss.visit)) return; let b; this.beat++;
-    if (this.endless) { this.wave++; this.d = this.o.tier + this.wave * .22; b = endlessBeat(this); } else b = this.plan[this.beat]; if (!BEATS[b]) return;
-    this.side = this.rng.chance(.68) ? -this.side : this.side; const n = Math.max(this.n, 2), c = { r: this.rng, d: this.d, n, side: this.side, hard: this.hard }; this.beatId = b; this.ev.push({ e: 'beat', b });
+    if (this.endless) { this.wave++; this.d = this.o.tier + this.wave * .22; b = endlessBeat(this); } else b = this.plan[this.beat];
+    if (!BEATS[b]) return;
+    this.side = this.rng.chance(.68) ? -this.side : this.side;
+    const n = Math.max(this.n, 2), c = { r: this.rng, d: this.d, n, side: this.side, hard: this.hard };
+    this.beatId = b; this.ev.push({ e: 'beat', b });
     const len = BEATS[b](this, c); if (len < 1e8) this.next = this.t + len;
-    if (this.twist === 'popups' && !this.o.demo) { const where = { stream: -this.side, jar: this.side, flood: -this.side, signature: -this.side, elite: -this.side }[b]; if (where) this.board(where, b === 'jar' ? .4 : 1.2); }
+    if (this.twist === 'popups' && !this.o.demo) {
+      const where = { stream: -this.side, jar: this.side, flood: -this.side, signature: -this.side, elite: -this.side }[b];
+      if (where) this.board(where, b === 'jar' ? .4 : 1.2);
+    }
     if (this.twist === 'narrow' && ['flood', 'stream', 'elite', 'bombs', 'jar', 'rush', 'signature'].includes(b) && this.edgeT <= 0) this.edgeT = 9.6;
   }
-  get hard() { return (this.o.plan ? .62 : this.d < 2 && !this.endless ? .86 : 1) * (HARD0 + this.d * HARD1) * (PACE0 + .5 * this.progress + PACE1 * this.progress ** 2); } // a run gets harder as well as a sea
+  // a run gets harder as well as a sea
+  get hard() {
+    return (this.o.plan ? .62 : this.d < 2 && !this.endless ? .86 : 1) * (HARD0 + this.d * HARD1) * (PACE0 + .5 * this.progress + PACE1 * this.progress ** 2);
+  }
   twists(dt) {
     if (this.twist === 'narrow') { // shake for 1.8 s, gone for 6, back again
       if (this.boss && this.edgeT <= 0 && this.boss.st === 'fight' && (this.edgeW = (this.edgeW || 0) + dt) > 7) { this.edgeT = 9.6; this.edgeW = 0; }
-      const was = this.half; if (this.edgeT > 0) { if (this.edgeT === 9.6) this.ev.push({ e: 'edgewarn' }); this.edgeT -= dt; } this.half = this.edgeT > 1.6 && this.edgeT < 7.8 ? NARROW : W;
-      if (was > this.half) { const out = Math.abs(this.x) + this.radius * .8 - this.half; this.ev.push({ e: 'edge' }); if (out > 0) this.lose(Math.max(1, this.n * clamp(out / (this.radius * 1.6), .05, 1) * .4), 'edge'); else if (out > -.5) this.close(-out); }
+      const was = this.half;
+      if (this.edgeT > 0) { if (this.edgeT === 9.6) this.ev.push({ e: 'edgewarn' }); this.edgeT -= dt; } this.half = this.edgeT > 1.6 && this.edgeT < 7.8 ? NARROW : W;
+      if (was > this.half) {
+        const out = Math.abs(this.x) + this.radius * .8 - this.half; this.ev.push({ e: 'edge' });
+        if (out > 0) this.lose(Math.max(1, this.n * clamp(out / (this.radius * 1.6), .05, 1) * .4), 'edge'); else if (out > -.5) this.close(-out);
+      }
     }
-    if (this.twist === 'demo') { this.trialT -= dt; if (this.trialT <= 0) { this.trialT = 14; const L = ['pea', ...this.guns()], i = L.indexOf(this.w.id); this.trials = (this.trials || 0) + 1; this.setGun(L[(i + 1 + this.rng.i(0, L.length - 2)) % L.length], this.w.lv + (this.trials % 2)); this.ev.push({ e: 'trial', w: this.w.id }); } }
-    if (this.twist === 'fine') for (const g of this.gates) if (g.pair && !g.swapped && g.y < 17) { const o = this.gates.find(q => q !== g && q.pair === g.pair); g.swapped = 1; if (o) { o.swapped = 1; for (const k of ['op', 'val', 'v0', 'grow', 'acc', 'top']) [g[k], o[k]] = [o[k], g[k]]; this.ev.push({ e: 'swap', y: g.y }); } }
+    if (this.twist === 'demo') {
+      this.trialT -= dt;
+      if (this.trialT <= 0) {
+        this.trialT = 14; const L = ['pea', ...this.guns()], i = L.indexOf(this.w.id);
+        this.trials = (this.trials || 0) + 1;
+        this.setGun(L[(i + 1 + this.rng.i(0, L.length - 2)) % L.length], this.w.lv + (this.trials % 2));
+        this.ev.push({ e: 'trial', w: this.w.id });
+      }
+    }
+    if (this.twist === 'fine') for (const g of this.gates) if (g.pair && !g.swapped && g.y < 17) {
+      const o = this.gates.find(q => q !== g && q.pair === g.pair); g.swapped = 1;
+      if (o) {
+        o.swapped = 1; for (const k of ['op', 'val', 'v0', 'grow', 'acc', 'top']) [g[k], o[k]] = [o[k], g[k]]; this.ev.push({ e: 'swap', y: g.y });
+      }
+    }
   }
   walkThrough(dt) { // gates and booths
     for (const g of this.gates) {
-      g.fl = Math.max(0, g.fl - dt * 6); const py = g.y; g.y -= this.v * dt; if (!(py > 0 && g.y <= 0 && Math.abs(this.x - g.x) < g.w / 2 + .15)) continue;
+      g.fl = Math.max(0, g.fl - dt * 6); const py = g.y;
+      g.y -= this.v * dt; if (!(py > 0 && g.y <= 0 && Math.abs(this.x - g.x) < g.w / 2 + .15)) continue;
       g.used = 1; const b = this.n; let twice = 0;
       if (g.op === '×') this.gain(this.n * (g.val - 1));
       else if (g.op === '-' || g.val < 0) this.lose(Math.min(Math.abs(g.val), this.n - 1), 'gate'); // a gate can gut you but never finish you: you cannot always go round
-      else { twice = this.rushT > 0; this.gain(Math.round(g.val * (twice ? 2 : 1) * (1 + .5 * (this.up.greeter || 0)) + (g.small && this.up.greeter ? this.rng.n() * .5 - .25 : 0))); this.charge(g.small ? .012 : .05); }
+      else {
+        twice = this.rushT > 0;
+        this.gain(Math.round(g.val * (twice ? 2 : 1) * (1 + .5 * (this.up.greeter || 0)) + (g.small && this.up.greeter ? this.rng.n() * .5 - .25 : 0)));
+        this.charge(g.small ? .012 : .05);
+      }
       this.ev.push({ e: 'gate', x: g.x, good: this.n >= b, d: this.n - b, small: g.small, twice, op: g.op });
     }
     this.gates = this.gates.filter(g => g.y > -6 && !g.used);
@@ -381,8 +501,12 @@ export class BridgeSim {
     for (const j of this.jars) { // jars park just out of reach, then slide away
       j.fl = Math.max(0, j.fl - dt * 8);
       if (j.y > 13) j.y = Math.max(13, j.y - this.v * 1.5 * dt);
-      else if ((j.tm -= dt) < 0) { j.y -= this.v * dt; if (j.y < 1.2 && Math.abs(j.x - this.x) < R + .9 && !j.bump) { j.bump = 1; this.lose(2 + this.n * .12, 'jar'); } }
-      else if (this.twist === 'sale' && j.hp > j.base * .3) { const c = j.base * .17 * dt; j.hp = Math.max(j.base * .3, j.hp - c); j.price = Math.max(.3, (j.price ?? 2) - .17 * dt); }
+      else if ((j.tm -= dt) < 0) {
+        j.y -= this.v * dt; if (j.y < 1.2 && Math.abs(j.x - this.x) < R + .9 && !j.bump) { j.bump = 1; this.lose(2 + this.n * .12, 'jar'); }
+      }
+      else if (this.twist === 'sale' && j.hp > j.base * .3) {
+        const c = j.base * .17 * dt; j.hp = Math.max(j.base * .3, j.hp - c); j.price = Math.max(.3, (j.price ?? 2) - .17 * dt);
+      }
     }
     this.jars = this.jars.filter(j => { if (j.y < -5 && !j.dead) this.ev.push({ e: 'missed', j }); return !j.dead && j.y > -5; });
     for (const l of this.logs) {
@@ -391,14 +515,19 @@ export class BridgeSim {
     }
     this.logs = this.logs.filter(l => l.y > -8);
     for (const z of this.zones) {
-      z.t += dt; if (z.track > 0 && z.t > 0) { z.track -= dt; z.x = clamp(this.x + this.vx * .5, -3.6, 3.6); } if (z.t < z.T || z.hit) continue; // the Algorithm aims at where you are going to be, then commits
+      // the Algorithm aims at where you are going to be, then commits
+      z.t += dt;
+      if (z.track > 0 && z.t > 0) { z.track -= dt; z.x = clamp(this.x + this.vx * .5, -3.6, 3.6); } if (z.t < z.T || z.hit) continue;
       z.hit = 1; this.ev.push({ e: 'slam', z }); const gap = Math.abs(this.x - z.x) - z.w / 2 - R * .55;
       if (gap < 0) this.lose(z.soft ? Math.min(this.n - 1, this.n * .3) : Math.max(2, this.n * (z.k || .3)), 'slam'); else if (gap < .55) this.close(gap);
     }
     this.zones = this.zones.filter(z => z.t < z.T + .25);
     for (const b of this.boards) { b.fl = Math.max(0, b.fl - dt * 6); if (b.drop > 0) b.drop -= dt; else if ((b.tm -= dt) <= 0 && !b.dead) { b.dead = 1; this.ev.push({ e: 'adgone', b }); } } this.boards = this.boards.filter(b => !b.dead);
     for (const c of this.cages) {
-      c.t += dt; if (c.st === 'in') { c.y -= 11 * dt; if (c.y <= 15) c.st = 'stay'; } else if (c.st === 'stay') { if ((c.tm -= dt) < 0) c.st = 'away'; } else if (c.st === 'away') { c.y += 9 * dt; if (c.y > 47) { c.st = 'gone'; for (const f of this.foes) if (f.cage === c) f.dead = 1; this.ev.push({ e: 'taken' }); } } else if (c.st === 'free' && (c.tm -= dt) < 0) { c.st = 'gone'; this.gain(c.n); this.ev.push({ e: 'joined', n: c.n }); }
+      c.t += dt;
+      if (c.st === 'in') { c.y -= 11 * dt; if (c.y <= 15) c.st = 'stay'; } else if (c.st === 'stay') { if ((c.tm -= dt) < 0) c.st = 'away'; } else if (c.st === 'away') { c.y += 9 * dt; if (c.y > 47) { c.st = 'gone'; for (const f of this.foes) if (f.cage === c) f.dead = 1; this.ev.push({ e: 'taken' }); } } else if (c.st === 'free' && (c.tm -= dt) < 0) {
+        c.st = 'gone'; this.gain(c.n); this.ev.push({ e: 'joined', n: c.n });
+      }
       if (c.st !== 'free') c.x = clamp(c.x0 + Math.sin(c.t * .8) * 1.9, -3.4, 3.4);
     }
     this.cages = this.cages.filter(c => c.st !== 'gone');
@@ -407,11 +536,14 @@ export class BridgeSim {
     const R = this.radius, rush = this.rushT > 0, front = R * .8 + (this.toy ? 1.7 : 0) + (rush ? .8 : 0), wide = R + (this.toy ? .5 : 0) + (rush ? .5 : 0);
     for (const f of this.foes) {
       if (f.dead) continue; f.fl = Math.max(0, f.fl - dt * 8);
-      if (f.down > 0) { f.down -= dt; f.y -= 1.5 * dt; if (f.down <= 0) this.ev.push({ e: 'getup', x: f.x, y: f.y }); if (f.y > .5) continue; f.down = 0; }
+      if (f.down > 0) {
+        f.down -= dt; f.y -= 1.5 * dt; if (f.down <= 0) this.ev.push({ e: 'getup', x: f.x, y: f.y }); if (f.y > .5) continue; f.down = 0;
+      }
       if (f.burn > 0) { f.burn -= dt; this.hurt(f, f.burnD * dt, 'fire'); if (f.dead) continue; }
       if (f.slow > 0) f.slow -= dt;
       if (f.cage) { f.x = f.cage.x + f.ox; f.y = f.cage.y + f.oy; continue; }
-      f.y -= f.sp * (f.slow > 0 ? .5 : 1) * dt; if (f.y < 17) f.x += clamp(this.x + f.off * (R + .5) - f.x, -1, 1) * (f.type === 'runner' ? 3.2 : 1.9) * (f.slow > 0 ? .6 : 1) * dt;
+      f.y -= f.sp * (f.slow > 0 ? .5 : 1) * dt;
+      if (f.y < 17) f.x += clamp(this.x + f.off * (R + .5) - f.x, -1, 1) * (f.type === 'runner' ? 3.2 : 1.9) * (f.slow > 0 ? .6 : 1) * dt;
       if (!(f.y < front + f.r && f.y > -front - .5 && Math.abs(f.x - this.x) < wide + f.r)) continue;
       if (rush) { this.kill(f, 'rush'); this.ev.push({ e: 'trample', x: f.x, y: f.y }); continue; }
       f.dead = 1; this.ev.push({ e: 'clash', x: f.x, y: Math.max(.2, f.y), type: f.type });
@@ -428,13 +560,17 @@ export class BridgeSim {
     if (c.done) { if (c.t > 1.5) { this.over = 1; this.ev.push({ e: 'end', win: 1 }); } return; }
     if (c.t < 0) return; const cost = c.free > 0 ? 0 : c.cost[c.i];
     if (c.i >= STEPS || this.n - cost < 1) { c.done = 1; c.t = 0; this.ev.push({ e: 'top', i: c.i, mult: this.mult }); return; }
-    c.t -= Math.max(.15, .32 - c.i * .012); if (c.free > 0) c.free--; this.n -= cost; c.left.push(cost); c.i++; this.ev.push({ e: 'stair', i: c.i, n: cost, whole: c.i % 5 === 0 });
+    c.t -= Math.max(.15, .32 - c.i * .012); if (c.free > 0) c.free--;
+    this.n -= cost; c.left.push(cost);
+    c.i++; this.ev.push({ e: 'stair', i: c.i, n: cost, whole: c.i % 5 === 0 });
   }
   get mult() { return 1 + .2 * (this.stairs?.i || 0); }
 
   result() {
     const win = this.over > 0, n = this.foot ?? this.n, goal = this.goal(), jars = this.jarsOpen >= this.jarsAll, steps = this.stairs?.i || 0;
-    const facts = [{ k: 'peak', t: 'Biggest crowd', v: this.peak }]; if (steps) facts.push({ k: 'stairs', t: 'Stairs', v: steps, s: '×' + this.mult.toFixed(1) }); if (this.closest != null) facts.push({ k: 'close', t: 'Closest call', v: this.closest, s: this.closest + ' cm', low: 1 });
+    const facts = [{ k: 'peak', t: 'Biggest crowd', v: this.peak }];
+    if (steps) facts.push({ k: 'stairs', t: 'Stairs', v: steps, s: '×' + this.mult.toFixed(1) });
+    if (this.closest != null) facts.push({ k: 'close', t: 'Closest call', v: this.closest, s: this.closest + ' cm', low: 1 });
     return {
       win, n, peak: this.peak, jars: this.jarsOpen, jarsAll: this.jarsAll, stars: win ? 1 + (jars ? 1 : 0) + (n >= goal ? 1 : 0) : 0,
       crit: [['Reach the far side', win], ['Open every jar (' + this.jarsOpen + ' of ' + this.jarsAll + ')', jars], ['Reach the stairs with ' + goal + ' or more (' + n + ')', n >= goal]],
@@ -443,4 +579,7 @@ export class BridgeSim {
   }
 }
 // The first steps cost a person or two, the last ones a dozen. Reaching the star goal exactly gets you a bit past the middle.
-function stairCosts(goal) { const tot = goal * 2.1, sum = STEPS * 8 + STEPS * (STEPS + 1) / 2; return Array.from({ length: STEPS }, (_, i) => Math.max(1, Math.round(tot * (9 + i) / sum))); }
+function stairCosts(goal) {
+  const tot = goal * 2.1, sum = STEPS * 8 + STEPS * (STEPS + 1) / 2;
+  return Array.from({ length: STEPS }, (_, i) => Math.max(1, Math.round(tot * (9 + i) / sum)));
+}
