@@ -188,6 +188,7 @@ input[type=range]{width:46%;accent-color:var(--teal);height:28px;touch-action:pa
 #ui:has(.hud.ft) .big{top:calc(var(--st) + 106px);font-size:42px}#ui:has(.hud.ft) .callout{top:calc(var(--st) + 106px)}#ui:has(.hud.ft) .toast{top:auto;bottom:calc(var(--sb) + 134px);width:max-content}
 .hud.ft{gap:5px}.hud.ft .pill{font-size:16px;padding:0 9px 0 6px;gap:4px}.hud.ft .pill.ftime{font-size:14px;padding:0 8px 0 5px;gap:3px;gap:4px;background:#1a2f3890}.pill.ftime .g,.pill.ftime img{width:19px;height:19px}.pill.ftime.gone{opacity:.45}.pill.ftime.gone .g,.pill.ftime.gone img{filter:grayscale(1)}.pill.ftime.soon{color:#ffd45e}
 #ui:has(.hud.ft) .goal .bar{position:relative}.fnotch{position:absolute;left:75%;top:0;bottom:0;width:3px;margin-left:-1px;background:#2b1626;box-shadow:0 0 0 1px #fff1d6b0}.fnotch.gone{opacity:.25}
+.ftime.tell{animation:ftell .6s infinite alternate}.fnotch.tell{animation:fnt .6s infinite alternate}@keyframes ftell{to{scale:1.14;background:#8a6414}}@keyframes fnt{to{box-shadow:0 0 0 4px #ff9dbb}}
 .act.thin{opacity:.5}.hint.fdark.thin{background:#1a2f3878;text-shadow:0 1px 3px #000,0 0 5px #000}
 .act.ready{animation:hornready .7s infinite alternate}@keyframes hornready{to{box-shadow:0 6px 0 #b77c12,0 0 0 7px #ffe27a80,0 10px 18px #0005;scale:1.05}}
 /*@house*/

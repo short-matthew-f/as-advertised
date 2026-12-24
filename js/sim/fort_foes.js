@@ -76,7 +76,7 @@ function sneak(s) {
   const a = s.lanes[s.out].a + Math.PI, r = 12.8;
   ['brute', 'grunt', 'grunt', 'grunt', 'grunt'].forEach((k, i) => {
     const f = spawn(s, { k, lane: s.out, s: s.lanes[s.out].total - 6 }), b = a + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * .075;
-    f.sneak = 1; f.st = 'free'; f.x = Math.cos(b) * (r + (i > 2 ? 1.2 : 0)); f.y = Math.sin(b) * (r + (i > 2 ? 1.2 : 0));
+    f.sneak = f.did = 1; f.st = 'free'; f.x = Math.cos(b) * (r + (i > 2 ? 1.2 : 0)); f.y = Math.sin(b) * (r + (i > 2 ? 1.2 : 0));
   });
   s.ev.push({ e: 'sneak' });
 }
@@ -87,6 +87,7 @@ export function hit(s, f, dmg, o = {}) {
   if (f.k === 'shield' && !o.splash) dmg *= .55;
   if (f.k === 'boss' && f.guard > 0) dmg *= .35; // guards first
   f.hp -= dmg; if (!o.quiet) f.fl = 1;
+  if (f.k === 'brute' && !f.did && !o.crush) f.hp = Math.max(f.hp, f.max * FLOOR);
   if (o.fire) ignite(s, f, o.fire);
   if (f.hp <= 0) kill(s, f);
 }
@@ -103,6 +104,54 @@ function kill(s, f) {
   if (f.k === 'boss') { s.popups.length = 0; s.rope = null; for (const p of s.plots) p.ice = 0; }
 }
 
+// ---------- the one thing a big one does ----------
+// He jumps at you, and where the red circle is he comes down hard. Step out of it.
+// With a gate between you, nobody in reach or another one already in the air, he stamps where he stands.
+// Until he has done it he stays on his feet, however hard you hit him.
+const AIR = .62, FLOOR = .2;
+const sameSide = (h, f) => { const a = Math.hypot(h.x, h.y), b = Math.hypot(f.x, f.y); return (a > 8.9 && b > 8.9) || (a < 7.7 && b < 7.7); };
+const atGate = (s, f) => { const w = s.wallOf(f.lane), L = s.lanes[f.lane]; return f.st === 'road' && w?.lv && w.hp > 0 && f.s > L.gs - f.r - .75 && f.s < L.gs + .4 ? w : null; };
+const crewBy = (s, f, r) => s.crew.some(c => d2(c.x, c.y, f.x, f.y) < (f.r + r) ** 2);
+function wind(s, f, x, y, r, T, wall) {
+  f.leap = { by: f, x0: f.x, y0: f.y, x, y, t: 0, T, r, wall }; s.lobs.push(f.leap); s.ev.push({ e: 'wind', x, y, k: f.k, jump: Math.hypot(x - f.x, y - f.y) > .5 });
+}
+function bigOne(s, f) { // true while he is busy with it
+  const J = f.leap, h = s.h;
+  if (J) {
+    const u = clamp((J.t - J.T + AIR) / AIR, 0, 1), far = Math.hypot(J.x - J.x0, J.y - J.y0);
+    f.x = J.x0 + (J.x - J.x0) * u; f.y = J.y0 + (J.y - J.y0) * u;
+    f.z = Math.sin(u * Math.PI) * (.7 + far * .3); if (far > .5) f.face = Math.atan2(J.y - J.y0, J.x - J.x0);
+    return true;
+  }
+  if (f.did) return false;
+  const q = d2(h.x, h.y, f.x, f.y), low = f.hp <= f.max * FLOOR * 1.01;
+  if (h.dead <= 0 && q < 42 && q > 3 && (f.hp < f.max || q < 20) && s.t > s.leapAt && s.seen(f) && sameSide(h, f)) {
+    s.leapAt = s.t + 1.6; wind(s, f, h.x, h.y, 1.9, 1.15); f.st = 'free';
+    return true;
+  }
+  const w = atGate(s, f); if (!w && !low && !(f.hp < f.max && crewBy(s, f, .75))) return false;
+  wind(s, f, f.x, f.y, 1.9, 1.05, w);
+  return true;
+}
+// The boss does the same on the spot, again and again, to whoever crowds him.
+function stamp(s, f, dt) {
+  if (f.leap) { const u = clamp((f.leap.t - f.leap.T + AIR) / AIR, 0, 1); f.z = Math.sin(u * Math.PI) * 1.1; return true; }
+  f.stamp = (f.stamp ?? 1.2) - dt; if (f.stamp > 0) return false;
+  const h = s.h; if (!(h.dead <= 0 && d2(h.x, h.y, f.x, f.y) < 12) && !crewBy(s, f, .75)) return false;
+  f.stamp = 5; wind(s, f, f.x, f.y, 3.3, 1.15); return true;
+}
+// Hits about as hard as the seconds he spent on it would have, so it changes how a fight looks and not who wins it.
+export function slam(s, l) {
+  const f = l.by, K = FK[f.k], h = s.h, boss = f.k === 'boss', in2 = (q, r = l.r) => d2(q.x, q.y, l.x, l.y) < r * r, near = s.crew.filter(c => in2(c));
+  f.leap = null; f.z = 0; f.did = 1; f.stun = Math.max(f.stun, boss ? .25 : .5);
+  const hero = h.dead <= 0 && h.inv <= 0 && in2(h); if (hero) s.hurtHero(K.dps * (boss ? .5 : .7) * (1 + s.d * .05));
+  for (const c of near) s.hurtCrew(c, K.dps * l.T * (1 + s.d * .03) / near.length);
+  if (l.wall?.lv) s.hurtWall(l.wall, K.dps * l.T * (1 + s.d * .035));
+  for (const c of s.coins) if (c.z <= .05 && in2(c, l.r + 1.2)) c.vz = 4.5; // loose change hops
+  s.ev.push({ e: 'slam', x: l.x, y: l.y, r: l.r, big: boss ? 1 : 0, hero });
+}
+const calmed = f => { f.leap.dead = 1; f.leap = null; f.z = 0; f.did = 1; if (f.st === 'road') return; f.st = 'free'; }; // the horn talks him out of it
+
 // ---------- behaviour ----------
 export function foeAI(s, dt) {
   // in endless they hit harder and harder, or a good gate would hold for ever
@@ -118,13 +167,15 @@ export function foeAI(s, dt) {
       if (s.pairs.flambe && f.k !== 'roller') ignite(s, f, h.dmg * .4);
     } else f.tar = 0;
     if (f.k === 'roller') { roller(s, f, L, sp, dt); continue; }
+    if (f.leap && (f.kb > 0 || f.stun > 0)) calmed(f);
     if (f.kb > 0 && f.st !== 'road') { // thrown off the road: straight back from you
       f.kb -= dt; const q = Math.hypot(f.x - h.x, f.y - h.y) || 1; f.x += (f.x - h.x) / q * 9 * dt; f.y += (f.y - h.y) / q * 9 * dt; if (f.st === 'hero') f.st = 'free'; continue;
     }
     if (f.kb > 0) { f.kb -= dt; f.s = Math.max(0, f.s - 9 * dt); const p = s.at(L, f.s, f.off); f.x = p.x; f.y = p.y; f.st = 'road'; continue; }
     if (f.stun > 0) { f.stun -= dt; continue; }
     if (f.k === 'boss' && s.d < 2 && f.s < L.gs - 3) sp *= 1.7; // the first one walks in briskly, so that he gets as far as the gate
-    if (f.k === 'boss' && bossAI(s, f, L, sp, dt)) { if (s.over) return; continue; }
+    if (f.k === 'boss' && !f.leap && bossAI(s, f, L, sp, dt)) { if (s.over) return; continue; }
+    if (f.k === 'boss' ? stamp(s, f, dt) : f.k === 'brute' && bigOne(s, f)) continue;
     if (f.k === 'thief' && thief(s, f, L, sp, dt)) continue;
     const hq = d2(h.x, h.y, f.x, f.y), aggro = h.dead > 0 ? 0 : f.st === 'hero' ? 12 : f.st === 'guard' ? 40 : 5.5;
     if (hq < (f.r + .7) ** 2 && SMALL[f.k] && s.good('sprint') && h.mv > .8 && !f.tr && h.dead <= 0) {
@@ -244,7 +295,7 @@ export function rock(s, dt) {
     if (b.s > L.total - 2) { s.boulder = null; s.ev.push({ e: 'rockhit' }); s.hurtHearth(s.hearth.max * .3); return; }
   } else {
     b.v += 7 * dt; b.s -= b.v * dt; b.roll -= b.v * dt; const q = s.at(L, Math.max(0, b.s));
-    for (const f of s.foes) if (!f.dead && d2(f.x, f.y, q.x, q.y) < 4) hit(s, f, f.k === 'boss' ? f.max * 1.2 * dt : 1e5, { splash: 1 });
+    for (const f of s.foes) if (!f.dead && d2(f.x, f.y, q.x, q.y) < 4) hit(s, f, f.k === 'boss' ? f.max * 1.2 * dt : 1e5, { splash: 1, crush: 1 });
     if (b.s < L.s0 - 3) { s.boulder = null; return; }
   }
   const q = s.at(L, clamp(b.s, 0, L.total)); b.x = q.x; b.y = q.y; b.a = q.a;
