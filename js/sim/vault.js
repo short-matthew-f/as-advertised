@@ -9,10 +9,16 @@
      key    [x, y]                   lava melts it
      locks  [i, ...]                 which pins only the key can open
      slide  { i: [x0, y0, x1, y1] }  the other place where pin i can be: tapping moves it there and back
-   The 47 first boards have none of these. For them every line of arithmetic runs in the same order as it always did:
-   devtools/vault_print.mjs proves that, run it after every change here. */
+   What you see is what is there. Gold he has stays where it lies, in plain sight, and nothing burns it any more; so a heap can stand
+   between him and a husk, and never hangs over a hole. Whatever comes to rest in his room is his, coin by coin, wherever in the room it lies.
+   The same pulls have to bring the same gold, whether you wait half a second between them or four: devtools/vault_spread.mjs measures that.
+   Run it after every change here, and prove every board again (devtools/vault_again.mjs). */
 const R = .34, G = 22, DT = 1 / 60;
+const SLIP = .02;             // friction of a grain on a wall or a pin
+const REACH = 10, REST = 6;   // how far his room goes, and how many looks a coin has to lie still before he picks it up
+export const COOK = .9; const OVER = 3.4;  // lava lying this close over somebody's head, even on a crust, cooks him after this long
 const SLIDE = 1 / .3; // a sliding pin needs this long to get across
+const ALIVE = ['empty', 'still', 'nostop', 'burnt', 'fell', 'key', 'dropped']; // ways to lose that leave him standing there
 export const THING = { bomb: .82, key: .7 };
 
 export class VaultSim {
@@ -22,7 +28,7 @@ export class VaultSim {
     this.walls = L.walls;
     this.hero = { x: L.hero[0], y: L.hero[1], vy: 0, dead: 0, gold: 0, w: .75, h: 1.7 };
     this.husks = (L.husks || []).map(h => ({ x: h[0], y: h[1], vy: 0, dead: 0, w: .7, h: 1.5, dir: 0 }));
-    this.over = 0; this.ev = []; this.pulls = 0; this.idle = 0; this.need = 0; this.ver = 0;
+    this.over = 0; this.ev = []; this.pulls = 0; this.idle = 0; this.need = 0; this.ver = 0; this.n = 0; this.burnt = 0; this.fell = 0;
     let k = 0;
     for (const f of L.fill) {
       const [type, x0, y0, x1, y1] = f;
@@ -78,41 +84,41 @@ export class VaultSim {
     this.t += DT;
     for (const p of this.pins) if (!p.on) p.out = Math.min(1, p.out + DT * 4);
     for (const p of this.pins) if (p.alt && p.k !== p.to) this.slideTo(p);
-    const S = this.segs(), gs = this.g; let mv = 0;
-    const SUB = 2, h = DT / SUB;
+    const S = this.segs(), gs = this.g, n = gs.length; let mv = 0;
+    // The grains live in flat arrays while they are being pushed about, that is three times as fast as poking at objects.
+    for (let i = 0; i < n; i++) { const p = gs[i]; X[i] = p.x; Y[i] = p.y; PX[i] = p.px; PY[i] = p.py; AIR[i] = p.t === 'P' ? 1 : p.t === 'F' ? 2 : 0; }
+    const SUB = 2, h = DT / SUB, fallen = G * h * h;
     for (let s = 0; s < SUB; s++) {
-      for (const p of gs) {
-        if (p.t === 'P' || p.t === 'F') { drift(p, h); continue; }
-        let vx = (p.x - p.px) * .996, vy = (p.y - p.py) * .996; const l = Math.hypot(vx, vy);
-        if (l > .26) { vx *= .26 / l; vy *= .26 / l; }
-        p.px = p.x; p.py = p.y; p.x += vx; p.y += vy - G * h * h;
+      for (let i = 0; i < n; i++) {
+        if (AIR[i]) { drift(i, h); continue; }
+        let vx = (X[i] - PX[i]) * .996, vy = (Y[i] - PY[i]) * .996; const l2 = vx * vx + vy * vy;
+        if (l2 > .0676) { const l = Math.sqrt(l2); vx *= .26 / l; vy *= .26 / l; }
+        PX[i] = X[i]; PY[i] = Y[i]; X[i] += vx; Y[i] += vy - fallen;
       }
-      sortIn(gs);
+      sortIn(n);
       if (this.things.length) for (const b of this.things) fall(b, h);
       for (let it = 0; it < 2; it++) {
-        for (let i = 0; i < gs.length; i++) {
-          const p = gs[i], at = cellOf(p);
+        for (let i = 0; i < n; i++) {
+          const at = cellOf(X[i], Y[i]);
           for (let ax = -1; ax <= 1; ax++) for (let ay = -1; ay <= 1; ay++) {
             for (let j = head[at + ax * GH + ay]; j >= 0; j = next[j]) {
               if (j <= i) continue;
-              const q = gs[j], dx = q.x - p.x, dy = q.y - p.y, d2 = dx * dx + dy * dy, m = R * 2;
-              if (d2 >= m * m || d2 < 1e-9) continue;
-              if (p.t !== q.t && (airy(p) || airy(q))) { this.whiff(p, q); continue; }
-              const d = Math.sqrt(d2), k = (m - d) / d * .5;
-              p.x -= dx * k; p.y -= dy * k; q.x += dx * k; q.y += dy * k;
-              if (p.t !== q.t) {
-                if ((p.t === 'L' && q.t === 'W') || (p.t === 'W' && q.t === 'L')) { p.t = q.t = 'S'; this.ev.push({ e: 'hiss', x: p.x, y: p.y }); }
-                else if (p.t === 'L' && q.t === 'G') { q.t = 'S'; q.burnt = 1; }
-                else if (p.t === 'G' && q.t === 'L') { p.t = 'S'; p.burnt = 1; }
-              }
+              const dx = X[j] - X[i], dy = Y[j] - Y[i], d2 = dx * dx + dy * dy;
+              if (d2 >= C * C || d2 < 1e-9) continue;
+              const p = gs[i], q = gs[j];
+              if (p.t !== q.t && (AIR[i] || AIR[j])) { this.whiff(p, q); continue; }
+              const d = Math.sqrt(d2), k = (C - d) / d * .5;
+              X[i] -= dx * k; Y[i] -= dy * k; X[j] += dx * k; Y[j] += dy * k;
+              if (p.t !== q.t) this.meet(p, q, X[i], Y[i]);
             }
           }
         }
-        for (const p of gs) for (const w of S) hitSeg(p, w);
+        for (const w of S) hitAll(w, n);
         if (this.things.length) this.bump(S);
       }
     }
-    for (const p of gs) { const v = Math.abs(p.x - p.px) + Math.abs(p.y - p.py); if (v > .012) mv++; if (p.y < -2) p.gone = 1; }
+    for (let i = 0; i < n; i++) { const p = gs[i]; p.x = X[i]; p.y = Y[i]; p.px = PX[i]; p.py = PY[i]; }
+    for (const p of gs) { const v = Math.abs(p.x - p.px) + Math.abs(p.y - p.py); if (v > .012) mv++; if (p.y < -2) { p.gone = 1; if (p.t === 'G' && !p.got) this.fell++; } }
     if (this.gas) mv += this.fire(S);
     if (this.things.length) mv += this.touch(S);
     if (gs.some(p => p.gone)) this.g = gs.filter(p => !p.gone);
@@ -122,20 +128,27 @@ export class VaultSim {
     this.idle = mv < Math.max(2, gs.length * .02) ? this.idle + DT : 0;
     const H = this.hero;
     if (!H.dead) {
-      let gold = 0;
+      let got = 0, wave = 0;
+      const look = this.n++ % 2 === 0;
       for (const p of this.g) {
         const dx = Math.abs(p.x - H.x), dy = p.y - H.y;
         if (dx < H.w + R + .1 && dy > -.3 && dy < H.h + .2) {
           if (p.t === 'L') return this.lose('lava');
-          if (p.t === 'G' && !p.got) { p.got = 1; }
-        } else if (p.t === 'G' && !p.got && this.idle > .15 && dx < 4.2 && dy > -.6 && dy < 3 && !S.some(w => cross(H.x, H.y + .8, p.x, p.y, w))) p.got = 1;
-        if (p.got) gold++;
+          if (p.t === 'G' && !p.got) { this.take(p); got++; }
+        } else if (look && p.t === 'G' && !p.got) {
+          if (Math.abs(p.x - p.px) + Math.abs(p.y - p.py) > .012 || dx > REACH || dy < -.6 || dy > 3.2) { p.calm = 0; continue; }
+          p.calm = (p.calm || 0) + 1;
+          if (p.calm <= REST + dx * 1.5 || wave > 1) continue;
+          if (S.some(w => cross(H.x, H.y + .8, p.x, p.y, w))) { p.calm = -20; continue; } // not in his room. Look again in a while
+          this.take(p); got++; wave++; // near ones first, a few at a time: you see it go along the floor
+        }
       }
-      if (gold > H.gold) this.tg = this.t;
-      H.gold = gold;
+      if (got) { H.gold += got; this.tg = this.t; }
+      if (this.cook(H, S)) return this.lose('cook');
       for (const k of this.husks) if (!k.dead && Math.abs(k.x - H.x) < 1.2 && Math.abs(k.y - H.y) < 1.2) return this.lose('husk');
     }
     for (const k of this.husks) if (!k.dead) for (const p of this.g) if ((p.t === 'L' || (p.t === 'S' && !p.burnt && p.y - p.py < -.06)) && Math.abs(p.x - k.x) < k.w + R && p.y > k.y - .3 && p.y < k.y + k.h) { this.pop(k); break; }
+    for (const k of this.husks) if (!k.dead && this.cook(k, S)) this.pop(k);
     if (!H.dead && !this.over && H.gold >= this.need && this.husks.every(k => k.dead || !this.L.kill)) {
       this.hold = (this.hold || 0) + DT;
       if (this.hold > .7) { if (!this.stay) this.leave(); else if (!this.open) { this.open = 1; this.sure = this.pulls; this.ev.push({ e: 'open' }); } }
@@ -143,23 +156,55 @@ export class VaultSim {
     if (!this.over && this.pins.every(p => !p.on || p.alt || p.lock) && (this.idle > 1.2 || (this.t - this.tp > 5 && this.t - (this.tg || 0) > 1.5))) this.empty(); // not while gold is still coming in
   }
 
+  // Two different grains touch.
+  meet(p, q, x, y) {
+    if ((p.t === 'L' && q.t === 'W') || (p.t === 'W' && q.t === 'L')) { p.t = q.t = 'S'; this.ev.push({ e: 'hiss', x, y }); return; }
+    const gold = p.t === 'L' && q.t === 'G' ? q : p.t === 'G' && q.t === 'L' ? p : null;
+    if (gold && !gold.got) { gold.t = 'S'; gold.burnt = 1; this.burnt++; }
+  }
   // The door is open and you go. (stay = 1 means nobody goes until they say so: there may be more gold up there.)
   leave() { if (this.over) return; this.over = 1; this.ev.push({ e: 'end', win: 1 }); }
   empty() {
     if (this.open) return this.leave();
     if (this.hold > 0) return; // it is enough, the door is about to open
     // With a sliding pin there is always one more thing to try, unless the gold itself has run out.
-    if (this.pins.some(p => p.alt) && this.left() >= this.need) return;
-    this.lose('empty');
+    if (this.pins.some(p => p.alt) && this.left() >= this.need && !this.hopeless()) return;
+    this.lose(this.reason());
+  }
+  // Why it cannot be won any more. still: enough gold, but a husk stands. nostop: more gold could come, but nothing is left that stops the husk.
+  reason() {
+    if (this.hero.gold >= this.need) return 'still';
+    if (this.left() < this.need) return this.fell > this.burnt ? 'fell' : 'burnt';
+    return this.hopeless() && this.pins.some(p => p.on && !p.lock) ? 'nostop' : 'empty';
+  }
+  // Nothing on the board could win it now: too little gold left, or a husk standing and nothing left that stops one.
+  hopeless() {
+    if (this.left() < this.need) return true;
+    if (!this.L.kill || this.husks.every(k => k.dead)) return false;
+    // Lava, gas and bombs stop one, so does something heavy falling on him, and so does the floor going from under him.
+    if (this.things.length || this.g.some(p => p.t === 'L' || p.t === 'P' || p.t === 'F' || (p.t === 'S' && !p.burnt && p.y > 5))) return false;
+    return !this.pins.some(p => p.on && this.husks.some(k => !k.dead && Math.min(p.a[0], p.b[0]) < k.x + .3 && Math.max(p.a[0], p.b[0]) > k.x - .3 && Math.abs((p.a[1] + p.b[1]) / 2 - k.y) < .8));
   }
   lose(why) {
     if (this.over) return;
     if (this.open && this.pulls === this.sure) { this.close = 1; return this.leave(); } // the door was open and you touched nothing more: you were out in time
-    this.over = -1; this.why = why; this.hero.dead = why === 'empty' ? 0 : 1; this.ev.push({ e: 'end', win: 0, why });
+    this.over = -1; this.why = why; this.hero.dead = ALIVE.includes(why) ? 0 : 1; this.ev.push({ e: 'end', win: 0, why });
   }
   pop(k) { k.dead = 1; this.ev.push({ e: 'pop', x: k.x, y: k.y + .8 }); }
   // Gold that could still come home: what he has plus what is not burnt.
-  left() { let n = 0; for (const p of this.g) if (p.got || p.t === 'G') n++; return n; }
+  left() { let n = this.hero.gold; for (const p of this.g) if (p.t === 'G' && !p.got) n++; return n; }
+  take(p) { p.got = 1; this.ev.push({ e: 'got', x: p.x, y: p.y }); }
+  // Lava does not have to touch: lying over somebody's head it cooks him, and a crust of burnt gold is no roof.
+  // A wall is one, a pin is one, and so is real stone, the grey kind that water makes.
+  cook(b, S) {
+    let lava = 0, stone = 0;
+    for (const p of this.g) {
+      if (p.y < b.y || p.y > b.y + b.h + OVER || Math.abs(p.x - b.x) > b.w + R + .3) continue;
+      if (p.t === 'L') { if (!this.shut(S, b.x, b.y + .8, p.x, p.y)) lava++; } else if (p.t === 'W' || (p.t === 'S' && !p.burnt)) stone++;
+    }
+    b.warm = lava > 1 && stone < 3 ? (b.warm || 0) + DT : Math.max(0, (b.warm || 0) - DT);
+    return b.warm > COOK;
+  }
 
   body(b, S, hero) { // standing figures: fall until something solid is under the feet
     if (!hero) {
@@ -221,7 +266,7 @@ export class VaultSim {
       if (b.dead || Math.hypot(b.x - x, b.y + .8 - y) > 6.6 || this.shut(S, x, y, b.x, b.y + .8)) continue;
       b.heat = (b.heat || 0) + heat;
       if (b.heat < 4) continue;
-      if (b === this.hero) this.lose('boom'); else this.pop(b);
+      if (b === this.hero) this.lose(heat > 3 ? 'boom' : 'gas'); else this.pop(b);
     }
     for (const i of this.L.cracks || []) {
       if (this.broken.includes(i)) continue;
@@ -239,13 +284,13 @@ export class VaultSim {
   bump(S) { // heavy round things among small ones
     const T = this.things;
     for (const b of T) {
-      for (const p of this.g) {
-        if (airy(p)) continue;
-        const dx = p.x - b.x, dy = p.y - b.y, d2 = dx * dx + dy * dy, m = b.r + R;
+      for (let i = 0; i < this.g.length; i++) {
+        if (AIR[i]) continue;
+        const dx = X[i] - b.x, dy = Y[i] - b.y, d2 = dx * dx + dy * dy, m = b.r + R;
         if (d2 >= m * m || d2 < 1e-9) continue;
         const d = Math.sqrt(d2), k = (m - d) / d;
-        b.x -= dx * k * .1; b.y -= dy * k * .1; p.x += dx * k * .9; p.y += dy * k * .9;
-        if (p.t === 'L') b.hot = 1;
+        b.x -= dx * k * .1; b.y -= dy * k * .1; X[i] += dx * k * .9; Y[i] += dy * k * .9;
+        if (this.g[i].t === 'L') b.hot = 1;
       }
       for (const q of T) {
         if (q === b) continue;
@@ -260,7 +305,7 @@ export class VaultSim {
     let mv = 0;
     for (const b of this.things) {
       const v = Math.abs(b.x - b.px) + Math.abs(b.y - b.py); if (v > .012) mv += 3;
-      if (b.y < -2) b.gone = 1;
+      if (b.y < -2) { b.gone = 1; if (b.k === 'key' && this.pins.some(p => p.lock)) this.lose('dropped'); }
       for (const k of this.husks) if (!k.dead && b.y - b.py < -.06 && Math.abs(b.x - k.x) < k.w + b.r && b.y > k.y && b.y < k.y + k.h + b.r) this.pop(k);
       if (b.k === 'bomb' && (b.hot || b.lit)) { b.gone = 1; this.blast(S, b); }
       if (b.k === 'key') {
@@ -290,14 +335,16 @@ export class VaultSim {
   }
 }
 
-// Which grains are near which: a plain grid, each cell a chain of grains in ascending order. Scratch space shared by every board.
-const C = R * 2, GW = 160, GH = 160, head = new Int32Array(GW * GH).fill(-1), tail = new Int32Array(GW * GH), next = new Int32Array(4096), used = [];
-const cellOf = p => { const x = Math.floor(p.x / C) + 60, y = Math.floor(p.y / C) + 20; return (x < 1 ? 1 : x > GW - 2 ? GW - 2 : x) * GH + (y < 1 ? 1 : y > GH - 2 ? GH - 2 : y); };
-function sortIn(gs) {
+// Scratch space shared by every board: the grains of the one being stepped right now, and a plain grid that knows which are near which,
+// each cell a chain of grains in ascending order.
+const MAX = 2048, X = new Float64Array(MAX), Y = new Float64Array(MAX), PX = new Float64Array(MAX), PY = new Float64Array(MAX), AIR = new Uint8Array(MAX);
+const C = R * 2, GW = 160, GH = 160, head = new Int32Array(GW * GH).fill(-1), tail = new Int32Array(GW * GH), next = new Int32Array(MAX), used = [];
+const cellOf = (x, y) => { const a = Math.floor(x / C) + 60, b = Math.floor(y / C) + 20; return (a < 1 ? 1 : a > GW - 2 ? GW - 2 : a) * GH + (b < 1 ? 1 : b > GH - 2 ? GH - 2 : b); };
+function sortIn(n) {
   for (const k of used) head[k] = -1;
   used.length = 0;
-  for (let i = 0; i < gs.length; i++) {
-    const k = cellOf(gs[i]); next[i] = -1;
+  for (let i = 0; i < n; i++) {
+    const k = cellOf(X[i], Y[i]); next[i] = -1;
     if (head[k] < 0) { head[k] = i; used.push(k); } else next[tail[k]] = i;
     tail[k] = i;
   }
@@ -308,17 +355,27 @@ const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
 const near = (x, y, w) => { const dx = w[2] - w[0], dy = w[3] - w[1], k = clamp01(((x - w[0]) * dx + (y - w[1]) * dy) / (dx * dx + dy * dy || 1e-9)); return [w[0] + dx * k, w[1] + dy * k]; };
 // x0 to y1 are a box around it, only used to say no quickly
 const seg = (a, b, r) => ({ a, b, r, x0: Math.min(a[0], b[0]) - r, x1: Math.max(a[0], b[0]) + r, y0: Math.min(a[1], b[1]) - r, y1: Math.max(a[1], b[1]) + r });
-function drift(p, h) { // gas goes up, not fast, and does not bounce about
-  if (p.t === 'F') { p.px = p.x; p.py = p.y; return; }
-  const vx = (p.x - p.px) * .95, vy = (p.y - p.py) * .98;
-  p.px = p.x; p.py = p.y; p.x += vx; p.y += vy + G * .5 * h * h;
+function drift(i, h) { // gas goes up, not fast, and does not bounce about
+  if (AIR[i] === 2) { PX[i] = X[i]; PY[i] = Y[i]; return; }
+  const vx = (X[i] - PX[i]) * .95, vy = (Y[i] - PY[i]) * .98;
+  PX[i] = X[i]; PY[i] = Y[i]; X[i] += vx; Y[i] += vy + G * .5 * h * h;
+}
+function hitAll(w, n) { // all grains against one wall or pin
+  const ax = w.a[0], ay = w.a[1], dx = w.b[0] - ax, dy = w.b[1] - ay, len2 = dx * dx + dy * dy || 1e-9, m = R + w.r, x0 = w.x0 - R, x1 = w.x1 + R, y0 = w.y0 - R, y1 = w.y1 + R;
+  for (let i = 0; i < n; i++) {
+    const x = X[i], y = Y[i]; if (x < x0 || x > x1 || y < y0 || y > y1) continue;
+    const k = clamp01(((x - ax) * dx + (y - ay) * dy) / len2), qx = x - ax - dx * k, qy = y - ay - dy * k, d2 = qx * qx + qy * qy;
+    if (d2 >= m * m || d2 < 1e-9) continue;
+    const d = Math.sqrt(d2), s = (m - d) / d; X[i] += qx * s; Y[i] += qy * s;
+    PX[i] += (X[i] - PX[i]) * SLIP * Math.abs(qy / d) * .35;
+  }
 }
 function fall(b, h) {
   let vx = (b.x - b.px) * .996, vy = (b.y - b.py) * .996; const l = Math.hypot(vx, vy);
   if (l > .26) { vx *= .26 / l; vy *= .26 / l; }
   b.px = b.x; b.py = b.y; b.x += vx; b.y += vy - G * h * h;
 }
-function hitSeg(p, w, r = R, f = .25) {
+function hitSeg(p, w, r = R, f = SLIP) {
   if (p.x < w.x0 - r || p.x > w.x1 + r || p.y < w.y0 - r || p.y > w.y1 + r) return;
   const ax = w.a[0], ay = w.a[1], dx = w.b[0] - ax, dy = w.b[1] - ay, k = clamp01(((p.x - ax) * dx + (p.y - ay) * dy) / (dx * dx + dy * dy || 1e-9)), qx = p.x - ax - dx * k, qy = p.y - ay - dy * k, d2 = qx * qx + qy * qy, m = r + w.r;
   if (d2 >= m * m || d2 < 1e-9) return;

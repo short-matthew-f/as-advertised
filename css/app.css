@@ -252,6 +252,11 @@ input[type=range]{width:46%;accent-color:var(--teal);height:28px;touch-action:pa
 .tahead .gift{color:#8fe9f5}
 .tahead .q{color:#ffd86b}
 /*@vault*/
+/* pop-ups go into the gap between the board and the pot (--vgap, set by the view): the bells and the x2 signs stay free */
+#ui:has(.hud.vt) .toast{top:var(--vgap,62%);width:max-content;max-width:90vw;font-size:15px;padding:9px 14px}
+#ui:has(.hud.vt) .callout{top:var(--vgap,62%)}
+#ui:has(.hud.vt):has(.toast) .callout{top:calc(var(--vgap,62%) + 52px)}
+#ui:has(.hud.vt):has(.toast) .hint.vlt{visibility:hidden}
 /* two boards side by side, big enough to read the puzzle before choosing it */
 .pick.vault .picks{width:min(94vw,400px);grid-template-columns:1fr 1fr;gap:14px 10px}
 .pick.vault .picks h2,.pick.vault .picks .psub{grid-column:1/-1}
@@ -259,6 +264,7 @@ input[type=range]{width:46%;accent-color:var(--teal);height:28px;touch-action:pa
 .pick.vault .vb{width:100%;height:auto;max-height:38vh;filter:drop-shadow(0 4px 3px #0004)}
 .pick.vault .pcard>span{margin-top:auto}
 .pick.vault .pcard b{font-size:18px}
+.pick.vault .crit{grid-column:1/-1;margin:2px auto 0;font-size:14px}
 .hint.vlt{width:88vw}
 #ui:has(.say) .hint.vlt{bottom:calc(var(--sb) + 46px)} /* the rule stays readable while somebody talks */
 #ui:has(.act) .hint.vlt{left:16px;transform:none;width:calc(100% - 142px);text-align:left}

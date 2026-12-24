@@ -54,7 +54,7 @@ export class DropView {
   inPot() { const d = this.d, h = d.hands; let g = 0; for (let i = d.hand; i < h.length; i++) g += h[i].n * h[i].each; if (d.queue) g += d.queue * d.cur.each; return g; }
   // ---------- events ----------
   event(e) {
-    const v = this.v, L = v.labels, y = v.oy;
+    const v = this.v, d = this.d, L = v.labels, y = v.oy;
     if (e.e === 'pour') { sfx('spill', { vol: .5, rate: 1.2 }); this.pour = .7; v.h.hint(''); if (e.free) callout('One on the house', '', 'prize'); this.x5 = 0; }
     if (e.e === 'peg') {
       // it climbs as the handful goes down: two octaves over about two hundred rings
@@ -66,7 +66,8 @@ export class DropView {
       const c = this.cups.find(c => c.q === e.q); c.hot = 1; this.jump = 1;
       for (let i = 0; i < (e.pay > 0 ? Math.max(1, e.v) : 0); i++) this.rain.push({ x: e.x + (Math.random() - .5) * 1.4, y: -1.2 - i * .75, vy: -3, vx: (10 - e.x) * .16 + (Math.random() - .5) * 1.5, r: Math.random() * 6 });
       if (e.v) { sfx('cup', { gap: .03, rate: [0, .5, 2 ** (-7 / 12), 2 ** (-5 / 12), 2 ** (-5 / 12), 1][e.v], vary: 0, vol: .45 + e.v * .08 }); } else sfx('hit_wood', { rate: .7, vol: .35, gap: .04 });
-      if (e.v === 5) { this.x5++; v.bits.burst(e.x, RIM + y, .8, C.gold, 7, { v: 4, up: 8, floor: -99, glow: .5 }); if (this.x5 === 8 || this.x5 === 14) { callout(this.x5 > 8 ? 'Straight in!' : 'Nice pour', `${this.x5} in the five`, 'prize'); v.punch(.4); } }
+      if (e.v === 5) { this.x5++; v.bits.burst(e.x, RIM + y, .8, C.gold, 7, { v: 4, up: 8, floor: -99, glow: .5 }); // about one pour in twenty gets this far, and nobody is told twice
+        if (!this.praised && this.x5 >= Math.max(6, Math.ceil(d.n * .75))) { this.praised = 1; callout('Straight in!', `${this.x5} of ${d.n} in the five`, 'prize'); v.punch(.4); } }
       if (e.pay) L.pop('+' + Math.max(1, Math.round(e.pay)), e.x, RIM + .8 + y, 2, e.v === 5 ? COL.coin : e.v > 2 ? COL.prize : COL.white, e.v === 5 ? 1.2 : .8, { life: .8, up: 2.4, jit: 1 });
     }
     if (e.e === 'done') {
