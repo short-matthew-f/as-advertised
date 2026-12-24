@@ -142,7 +142,7 @@ export class FortSim {
     const late = (K.q ?? .09) * Math.min(1, .1 + d * .35) * (this.endless ? .4 : 1); // the first fort forgives almost anything
     const tier = (K.d ?? .25) * Math.sqrt(d) + Math.max(0, d - 7) * .1; // climbs quickly through the first seas, then levels off, then the last one bites
     // half price for you, so a fifth more for them. On the clock there is no rest, so they are softer
-    const rule = K.r ?? ({ flash: 1.2, clock: .74, ruins: 1.9, towers: 1.33 }[this.twist] || 1);
+    const rule = K.r ?? ({ flash: 1.2, clock: .74, ruins: 2.05, towers: 1.33 }[this.twist] || 1);
     return (1 + w * .08 + w * w * late) * (1 + tier * (.4 + .12 * Math.min(w, 8))) * rule * deep;
   }
 
@@ -529,7 +529,7 @@ export class FortSim {
         if (c.z < 0) { c.z = 0; c.vz = c.vz < -2 ? -c.vz * .35 : 0; c.vx *= .4; c.vy *= .4; }
         // never further out than you can walk
         const far = Math.hypot(c.x, c.y);
-        if (!this.camp && far > REACH + 1) { c.x *= (REACH + 1) / far; c.y *= (REACH + 1) / far; }
+        if (!this.camp && far > REACH + .5) { c.x *= (REACH + .5) / far; c.y *= (REACH + .5) / far; }
       }
       if (h.dead <= 0 && c.t > .35 && (h.stack < h.cap || this.camp)) {
         const dx = h.x - c.x, dy = h.y - c.y, q = dx * dx + dy * dy;
@@ -767,7 +767,7 @@ export class FortSim {
 
   // ---------- how it went ----------
   // The time two good runs in three beat. Fitted with devtools/bench_fort.mjs (skill 2, un=real); fit it again if the waves change.
-  par() { return 50 + this.waves * 35 + this.d * 3.5 + ({ ruins: 32, clock: 10, flash: 14, towers: 30, night: 24 }[this.twist] || 0) + (this.o.waves ? 65 : 0) - (this.d < 1 ? 28 : 0); }
+  par() { return 50 + this.waves * 35 + this.d * 3.5 + ({ ruins: 32, clock: 10, flash: 14, towers: 30, night: 24 }[this.twist] || 0) + (this.o.waves ? 65 : 0) - (this.d < 1 ? 12 : 0); }
   result() {
     const win = this.over > 0, par = this.par(), ok = this.low >= .75, quick = this.t <= par;
     const S = this.st, best = Math.round(S.best), facts = [{ k: 'earned', t: 'Coins earned', v: this.earned }];
