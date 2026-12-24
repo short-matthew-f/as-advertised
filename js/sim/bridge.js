@@ -47,7 +47,7 @@ export class BridgeSim {
     if (b === 'stream') { const s = side * 3.35, k = Math.max(1, Math.round(n / 22)); for (let i = 0; i < 13; i++) this.gate(s, 2.9, '+', k, .3 + i * .55, { small: 1 }); this.horde(-side * 1.7, 6, 3.4 * hard, 'grunt', .6); this.horde(-side * 1.7, 6, 1.7 * hard, 'grunt', 4.6); len = 9.5; }
     if (b === 'jar') { this.jar(side * 3.35, 3.4 * hard); this.horde(-side * 2, 5, 3.6 * hard, 'grunt', 1); if (d > 2) this.horde(-side * 3, 3, .8, 'runner', 5); len = 10; }
     if (b === 'signature') { const k = Math.max(1, Math.round(n / 20)); for (let i = 0; i < 14; i++) this.gate(side * 3.5, 2.6, '+', k, .3 + i * .6, { small: 1 }); this.jar(-side * 3.5, 3.1 * hard); this.horde(0, 3.6, 3.3 * hard, 'grunt', 1.2); if (d >= 1) this.horde(0, 3.2, 1.1 * hard, 'brute', 5.5); len = 11.5; }
-    if (b === 'shootgate') { const v = Math.round(n * .55 + 3); this.gate(-2.5, 4.8, '±', -v, 0, { grow: 1 }); this.gate(2.5, 4.8, '±', -v - 2, 0, { grow: 1 }); len = 6; this.horde(0, 5, 1.4, 'grunt', 3.4); }
+    if (b === 'shootgate') { const v = Math.max(1, Math.round(n * .55 + 1)); this.gate(-2.5, 4.8, '±', -v, 0, { grow: 1 }); this.gate(2.5, 4.8, '±', -v - 2, 0, { grow: 1 }); len = 6; this.horde(0, 5, 1.4, 'grunt', 3.4); }
     if (b === 'elite') { this.horde(0, 8, 3.6 * hard, 'brute', .3); this.horde(0, 8, 1.4 * hard, 'grunt', 2.6); this.gate(side * 3.4, 2.8, '+', Math.max(3, Math.round(n * .3)), 3.4); len = 9; }
     if (b === 'bombs') { this.horde(0, 8, 3.2 * hard, 'grunt', .2); this.horde(0, 7, .5, 'bomber', 1); this.jar(side * 3.35, 2.6, 3); len = 9.5; }
     if (b === 'logs') { const cnt = 2 + Math.min(3, Math.floor(d / 3)); for (let i = 0; i < cnt; i++) this.q.push({ at: this.t + .4 + i * 2.1, k: 'log', gap: r.r(-3.2, 3.2), gw: 3.6 - Math.min(.9, d * .07) }); this.gate(r.pick([-3.3, 3.3]), 2.8, '+', Math.max(3, Math.round(n * .35)), 1.4 + cnt * 1.05); len = 3.5 + cnt * 2.1; }
@@ -82,7 +82,7 @@ export class BridgeSim {
     for (let i = 0; i < this.q.length;) { if (this.q[i].at <= this.t) { const s = this.q[i]; this.q[i] = this.q[this.q.length - 1]; this.q.pop(); this.spawn(s); } else i++; }
     this.fire(dt);
     // gates
-    for (const g of this.gates) { g.fl = Math.max(0, g.fl - dt * 6); const py = g.y; g.y -= this.v * dt; if (py > 0 && g.y <= 0 && Math.abs(this.x - g.x) < g.w / 2 + .15) { g.used = 1; const b = this.n; if (g.op === '×') this.gain(this.n * (g.val - 1)); else if (g.op === '-' || g.val < 0) this.lose(Math.abs(g.val), 'gate'); else this.gain(g.val); this.ev.push({ e: 'gate', x: g.x, good: this.n >= b, d: this.n - b, small: g.small }); } }
+    for (const g of this.gates) { g.fl = Math.max(0, g.fl - dt * 6); const py = g.y; g.y -= this.v * dt; if (py > 0 && g.y <= 0 && Math.abs(this.x - g.x) < g.w / 2 + .15) { g.used = 1; const b = this.n; if (g.op === '×') this.gain(this.n * (g.val - 1)); else if (g.op === '-' || g.val < 0) this.lose(Math.min(Math.abs(g.val), this.n - 1), 'gate'); /* a gate can gut you but never finish you: you cannot always go round */ else this.gain(g.val); this.ev.push({ e: 'gate', x: g.x, good: this.n >= b, d: this.n - b, small: g.small }); } }
     this.gates = this.gates.filter(g => g.y > -6 && !g.used);
     // jars park just out of reach, then slide away
     for (const j of this.jars) { j.fl = Math.max(0, j.fl - dt * 8); if (j.y > 13) j.y = Math.max(13, j.y - this.v * 1.5 * dt); else if ((j.tm -= dt) < 0) { j.y -= this.v * dt; if (j.y < 1.2 && Math.abs(j.x - this.x) < R + .9 && !j.bump) { j.bump = 1; this.lose(2 + this.n * .12, 'jar'); } } }

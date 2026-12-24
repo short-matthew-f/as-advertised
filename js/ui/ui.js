@@ -28,6 +28,7 @@ export const confirm = (t, p, yes, fn) => sheet(`<h2>${t}</h2><p>${p}</p>`, [['C
 export function toast(t, ms) { root.querySelectorAll('.toast').forEach(e => e.remove()); const e = el('div', 'toast live', t); root.append(e); setTimeout(() => e.remove(), ms || 3200); return e; }
 export function big(t, sub) { root.querySelectorAll('.big').forEach(e => e.remove()); const e = el('div', 'big live', t + (sub ? `<small>${sub}</small>` : '')); root.append(e); setTimeout(() => e.remove(), 1750); }
 export async function fadeTo(fn) { fade.classList.add('show'); await new Promise(r => setTimeout(r, 290)); try { await fn(); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); } finally { fade.classList.remove('show'); } }
+addEventListener('aa-say', e => { root.querySelectorAll('.say').forEach(q => q.remove()); const b = el('div', 'say' + (e.detail.big ? ' huge' : ''), esc(e.detail.text)); root.append(b); setTimeout(() => b.remove(), 1500 + e.detail.text.length * 62); });
 export class Hud { // live counters along the top, one action button
   constructor() { this.box = el('div', 'hud live'); root.append(this.box); this.p = {}; }
   pill(id, icon, v = '') { const e = el('div', 'pill', g(icon) + `<b>${v}</b>`); this.box.append(e); this.p[id] = { e, b: e.querySelector('b'), v }; return this; }

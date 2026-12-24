@@ -45,6 +45,141 @@
   "licence": "Apache-2.0"
  },
  {
+  "file": "ico_pea.webp",
+  "made_with": "Juggernaut Moss V1, cut out with BiRefNet v2",
+  "licence": "Apache-2.0; MIT"
+ },
+ {
+  "file": "ico_scatter.webp",
+  "made_with": "Juggernaut Moss V1, cut out with BiRefNet v2",
+  "licence": "Apache-2.0; MIT"
+ },
+ {
+  "file": "ico_mortar.webp",
+  "made_with": "Juggernaut Moss V1, cut out with BiRefNet v2",
+  "licence": "Apache-2.0; MIT"
+ },
+ {
+  "file": "ico_frost.webp",
+  "made_with": "Juggernaut Moss V1, cut out with BiRefNet v2",
+  "licence": "Apache-2.0; MIT"
+ },
+ {
+  "file": "ico_bedroom.webp",
+  "made_with": "Juggernaut Moss V1, cut out with BiRefNet v2",
+  "licence": "Apache-2.0; MIT"
+ },
+ {
+  "file": "ico_bath.webp",
+  "made_with": "Juggernaut Moss V1, cut out with BiRefNet v2",
+  "licence": "Apache-2.0; MIT"
+ },
+ {
+  "file": "ico_greenhouse.webp",
+  "made_with": "Juggernaut Moss V1, cut out with BiRefNet v2",
+  "licence": "Apache-2.0; MIT"
+ },
+ {
+  "file": "ico_nursery.webp",
+  "made_with": "Juggernaut Moss V1, cut out with BiRefNet v2",
+  "licence": "Apache-2.0; MIT"
+ },
+ {
+  "file": "ico_wood.webp",
+  "made_with": "Juggernaut Moss V1, cut out with BiRefNet v2",
+  "licence": "Apache-2.0; MIT"
+ },
+ {
+  "file": "ico_bucket.webp",
+  "made_with": "Juggernaut Moss V1, cut out with BiRefNet v2",
+  "licence": "Apache-2.0; MIT"
+ },
+ {
+  "file": "ico_arc.webp",
+  "made_with": "Juggernaut Moss V1, cut out with BiRefNet v2",
+  "licence": "Apache-2.0; MIT"
+ },
+ {
+  "file": "ico_boiler.webp",
+  "made_with": "Juggernaut Moss V1, cut out with BiRefNet v2",
+  "licence": "Apache-2.0; MIT"
+ },
+ {
+  "file": "ico_bulb.webp",
+  "made_with": "Juggernaut Moss V1, cut out with BiRefNet v2",
+  "licence": "Apache-2.0; MIT"
+ },
+ {
+  "file": "ico_fuse.webp",
+  "made_with": "Juggernaut Moss V1, cut out with BiRefNet v2",
+  "licence": "Apache-2.0; MIT"
+ },
+ {
+  "file": "ico_kitchen.webp",
+  "made_with": "Juggernaut Moss V1, cut out with BiRefNet v2",
+  "licence": "Apache-2.0; MIT"
+ },
+ {
+  "file": "ico_lance.webp",
+  "made_with": "Juggernaut Moss V1, cut out with BiRefNet v2",
+  "licence": "Apache-2.0; MIT"
+ },
+ {
+  "file": "ico_study.webp",
+  "made_with": "Juggernaut Moss V1, cut out with BiRefNet v2",
+  "licence": "Apache-2.0; MIT"
+ },
+ {
+  "file": "ico_twin.webp",
+  "made_with": "Juggernaut Moss V1, cut out with BiRefNet v2",
+  "licence": "Apache-2.0; MIT"
+ },
+ {
+  "file": "ico_workshop.webp",
+  "made_with": "Juggernaut Moss V1, cut out with BiRefNet v2",
+  "licence": "Apache-2.0; MIT"
+ },
+ {
+  "file": "por_nobody.webp",
+  "made_with": "Juggernaut Moss V1, cut out with BiRefNet v2",
+  "licence": "Apache-2.0; MIT"
+ },
+ {
+  "file": "por_sponsor_asleep.webp",
+  "made_with": "Juggernaut Moss V1, cut out with BiRefNet v2",
+  "licence": "Apache-2.0; MIT"
+ },
+ {
+  "file": "por_sponsor_awake.webp",
+  "made_with": "Juggernaut Moss V1, cut out with BiRefNet v2",
+  "licence": "Apache-2.0; MIT"
+ },
+ {
+  "file": "por_captain_1.webp",
+  "made_with": "Juggernaut Moss V1, cut out with BiRefNet v2",
+  "licence": "Apache-2.0; MIT"
+ },
+ {
+  "file": "por_captain_2.webp",
+  "made_with": "Juggernaut Moss V1, cut out with BiRefNet v2",
+  "licence": "Apache-2.0; MIT"
+ },
+ {
+  "file": "por_captain_3.webp",
+  "made_with": "Juggernaut Moss V1, cut out with BiRefNet v2",
+  "licence": "Apache-2.0; MIT"
+ },
+ {
+  "file": "por_captain_4.webp",
+  "made_with": "Juggernaut Moss V1, cut out with BiRefNet v2",
+  "licence": "Apache-2.0; MIT"
+ },
+ {
+  "file": "por_captain_5.webp",
+  "made_with": "Juggernaut Moss V1, cut out with BiRefNet v2",
+  "licence": "Apache-2.0; MIT"
+ },
+ {
   "file": "sfx_tap.m4a",
   "made_with": "coded (numpy synthesis)",
   "licence": "original code, ours"
@@ -343,5 +478,105 @@
   "file": "amb_fire.m4a",
   "made_with": "Stable Audio 3 Medium",
   "licence": "Stability AI Community License (outputs ours)"
+ },
+ {
+  "file": "vo_ann_01.m4a",
+  "made_with": "Qwen3-TTS 1.7B (designed voice, no real person)",
+  "licence": "Apache-2.0"
+ },
+ {
+  "file": "vo_ann_02.m4a",
+  "made_with": "Qwen3-TTS 1.7B (designed voice, no real person)",
+  "licence": "Apache-2.0"
+ },
+ {
+  "file": "vo_ann_03.m4a",
+  "made_with": "Qwen3-TTS 1.7B (designed voice, no real person)",
+  "licence": "Apache-2.0"
+ },
+ {
+  "file": "vo_ann_04.m4a",
+  "made_with": "Qwen3-TTS 1.7B (designed voice, no real person)",
+  "licence": "Apache-2.0"
+ },
+ {
+  "file": "vo_ann_05.m4a",
+  "made_with": "Qwen3-TTS 1.7B (designed voice, no real person)",
+  "licence": "Apache-2.0"
+ },
+ {
+  "file": "vo_ann_06.m4a",
+  "made_with": "Qwen3-TTS 1.7B (designed voice, no real person)",
+  "licence": "Apache-2.0"
+ },
+ {
+  "file": "vo_ann_07.m4a",
+  "made_with": "Qwen3-TTS 1.7B (designed voice, no real person)",
+  "licence": "Apache-2.0"
+ },
+ {
+  "file": "vo_ann_08.m4a",
+  "made_with": "Qwen3-TTS 1.7B (designed voice, no real person)",
+  "licence": "Apache-2.0"
+ },
+ {
+  "file": "vo_ann_09.m4a",
+  "made_with": "Qwen3-TTS 1.7B (designed voice, no real person)",
+  "licence": "Apache-2.0"
+ },
+ {
+  "file": "vo_ann_10.m4a",
+  "made_with": "Qwen3-TTS 1.7B (designed voice, no real person)",
+  "licence": "Apache-2.0"
+ },
+ {
+  "file": "vo_ann_11.m4a",
+  "made_with": "Qwen3-TTS 1.7B (designed voice, no real person)",
+  "licence": "Apache-2.0"
+ },
+ {
+  "file": "vo_ann_12.m4a",
+  "made_with": "Qwen3-TTS 1.7B (designed voice, no real person)",
+  "licence": "Apache-2.0"
+ },
+ {
+  "file": "vo_ann_13.m4a",
+  "made_with": "Qwen3-TTS 1.7B (designed voice, no real person)",
+  "licence": "Apache-2.0"
+ },
+ {
+  "file": "vo_ann_14.m4a",
+  "made_with": "Qwen3-TTS 1.7B (designed voice, no real person)",
+  "licence": "Apache-2.0"
+ },
+ {
+  "file": "vo_ann_15.m4a",
+  "made_with": "Qwen3-TTS 1.7B (designed voice, no real person)",
+  "licence": "Apache-2.0"
+ },
+ {
+  "file": "vo_ann_16.m4a",
+  "made_with": "Qwen3-TTS 1.7B (designed voice, no real person)",
+  "licence": "Apache-2.0"
+ },
+ {
+  "file": "vo_giant_01.m4a",
+  "made_with": "Qwen3-TTS 1.7B (designed voice, no real person)",
+  "licence": "Apache-2.0"
+ },
+ {
+  "file": "vo_giant_02.m4a",
+  "made_with": "Qwen3-TTS 1.7B (designed voice, no real person)",
+  "licence": "Apache-2.0"
+ },
+ {
+  "file": "vo_giant_03.m4a",
+  "made_with": "Qwen3-TTS 1.7B (designed voice, no real person)",
+  "licence": "Apache-2.0"
+ },
+ {
+  "file": "vo_giant_04.m4a",
+  "made_with": "Qwen3-TTS 1.7B (designed voice, no real person)",
+  "licence": "Apache-2.0"
  }
 ]
