@@ -1,7 +1,7 @@
 // The heist: three boards, a pot of gold on your arm, three alarm bells, and the drop at the end.
 //   Before each board: the plain one or the marked one (harder, everything in it counts double).
 //   On a board: bring home what the door asks for, then leave, or stay and pull for the rest.
-//   A disaster spills a quarter of the pot and rings a bell. Third bell: caught.
+//   A disaster spills a quarter of the pot and rings a bell. When the last bell has rung: caught. Three hang there, in the deepest vaults only two.
 //   At the end all of it goes through the pegs. See vault_drop.js.
 import { Rng, clamp } from '../core/rng.js';
 import { VaultSim } from './vault.js';
@@ -20,28 +20,25 @@ const near = (list, d, r, used) => { // the closest in difficulty that has not b
 };
 // How hard a board should be, for this tier, this stage, plain or marked.
 export const wish = (tier, stage, marked) => clamp(.04 + tier * .045 + stage * (.05 + tier * .02) + (marked ? .3 + tier * .03 : 0), 0, 2.2);
+// The vaults with something new in them are set by hand, [plain, marked] for each stage: first a clear one, then its uses, then the twist in the tail.
+// ask: how many times the gold of a fair mix of cards the third star wants. Tuned with tools/sim_vault.mjs so that a sharp player gets it about every other time.
+const SETS = {
+  gas: { ask: 2.75, boards: [[49, 50], [51, 47], [19, 48]] }, // the last plain one is an old friend: three lessons in a row are enough
+  bombs: { ask: 2.95, boards: [[54, 56], [55, 57], [58, 59]] }, // the last two look the same and are not
+  key: { ask: 2.8, boards: [[64, 72], [62, 63], [74, 60]] },
+  slide: { ask: 2.5, boards: [[69, 75], [74, 71], [70, 76]] }, // the last vault has all of it
+};
 export function plan(o) {
   if (o.boards) return Array.from({ length: STAGES }, (_, k) => ({ plain: o.boards[k % o.boards.length], marked: o.boards[(k + 1) % o.boards.length] })); // tools: exactly these
-  const r = new Rng((o.seed || 1) * 13 + 5), used = new Set(), tier = o.tier || 0, tw = o.twist, out = [];
-  // Free play mixes in whatever the player has already met out at sea.
-  const met = ORDER.filter((_, i) => !tw && (o.region ?? 0) > i + 1);
-  const only = b => b.things.join() === tw, mixed = b => b.things.length > 1 && b.things.every(q => ORDER.indexOf(q) <= ORDER.indexOf(tw)); // never a thing nobody has met yet
-  const old = b => !b.things.length;
-  const pick = (k, plain) => {
-    const marked = !!plain; let list = USE.filter(old);
-    if (tw === 'slide') list = USE.filter(b => k === 0 && !marked ? only(b) : k === 2 || marked ? mixed(b) : only(b) || mixed(b)); // the last vault has all of it
-    else if (tw) list = USE.filter(b => only(b) || (k > 0 && mixed(b)));
-    else if (met.length) list = USE.filter(b => b.things.every(q => met.includes(q)));
-    if (!tier) list = list.filter(b => b.L.pins.length < 5 && old(b)); // the very first ones fit in one look
-    if (marked) { // it has to be meaner than its neighbour. If this place has nothing of the kind left, an old one will do. In the second sea the first one always is.
-      const meaner = b => b.d > plain.d + .2 && !used.has(b.i), own = list.filter(meaner), near1 = own.some(b => b.d < wish(tier, k, true) + 1.5);
-      list = tw && ((tier < 5 && k === 0) || !near1) ? USE.filter(b => old(b) && meaner(b)) : own.length ? own : list;
-    }
-    return near(list, wish(tier, k, marked), r, used);
-  };
-  // the plain ones choose first: the road everybody can take has to fit
-  for (let k = 0; k < STAGES; k++) out.push({ plain: pick(k), marked: null });
-  if (tier > 0) for (const [k, q] of out.entries()) q.marked = pick(k, q.plain);
+  if (SETS[o.twist]) return SETS[o.twist].boards.map(([p, m]) => ({ plain: POOL[p], marked: POOL[m] }));
+  // Everywhere else: by difficulty. Free play mixes in whatever the player has already met out at sea.
+  const r = new Rng((o.seed || 1) * 13 + 5), used = new Set(), tier = o.tier || 0, out = [];
+  const met = ORDER.filter((_, i) => (o.region ?? 0) > i + 1);
+  let list = USE.filter(b => b.things.every(q => met.includes(q)));
+  if (!tier) list = list.filter(b => b.L.pins.length < 5 && !b.things.length); // the very first ones fit in one look
+  // the plain ones choose first: the road everybody can take has to fit. Then a meaner one beside each.
+  for (let k = 0; k < STAGES; k++) out.push({ plain: near(list, wish(tier, k, false), r, used), marked: null });
+  if (tier > 0) for (const [k, q] of out.entries()) { const meaner = list.filter(b => b.d > q.plain.d + .2); q.marked = near(meaner.some(b => !used.has(b.i)) ? meaner : list, wish(tier, k, true), r, used); }
   return out;
 }
 
@@ -50,6 +47,7 @@ export class HeistSim {
     this.o = o; this.has = id => !o.un || o.un.includes(id);
     this.t = 0; this.ev = []; this.over = 0; this.tier = o.tier || 0;
     this.easy = this.tier < 1; // the first vault: no cards, no bells, you are simply let out when it is enough
+    this.hung = this.tier < 9 ? BELLS : BELLS - 1; // bells over the board
     this.plan = plan(o); this.stage = -1;
     this.pot = 0; this.bells = 0; this.spills = 0; this.falls = 0; this.resets = 0; this.marks = 0; this.cleans = 0; this.bestChain = 0;
     this.looks = this.has('tip') ? 1 : 0; this.tip = -1; this.wait = 0;
@@ -58,7 +56,7 @@ export class HeistSim {
   // What the third star asks for. Taken from the two cards of this very visit: plain boards alone will not do it, all three marked ones are more than enough.
   goal() {
     const g = b => b.L.take || new VaultSim(b.L).gold, sum = this.plan.reduce((a, s) => a + (this.easy ? g(s.plain) : (g(s.plain) + 2 * g(s.marked)) / 2), 0);
-    return Math.max(20, Math.round(sum * (this.has('handful') ? 1.33 : 1) * (this.easy ? 2.2 : 2.6) / 5) * 5);
+    return Math.max(20, Math.round(sum * (this.has('handful') ? 1.33 : 1) * (this.easy ? 2.2 : SETS[this.o.twist]?.ask || 2.6) / 5) * 5);
   }
 
   // ---------- before a board ----------
@@ -71,7 +69,7 @@ export class HeistSim {
   }
   offerBoards(plain, marked, again) {
     const card = (b, x) => { const v = b.v ||= new VaultSim(b.L); return { id: x ? 'marked' : 'plain', name: x ? 'The marked one' : 'The plain one', text: x ? `${v.gold} gold, counted twice. Meaner` : `${v.gold} gold in it`, tag: x ? 'x2 gold' : '', b, x }; };
-    const left = BELLS - this.bells;
+    const left = this.hung - this.bells;
     this.offer = { title: again ? 'Again, or swap?' : ['Which one first?', 'Which one next?', 'Last one. Which?'][this.stage], sub: `${this.pot ? this.pot + ' in the pot. ' : ''}${left > 1 ? left + ' bells left' : 'One bell left. Then they come'}`, options: [card(plain, 0), card(marked, 1)] };
     this.phase = 'pick';
   }
@@ -144,7 +142,7 @@ export class HeistSim {
     }
     this.falls++; this.why = e.why; this.spill(e.why);
     if (!this.easy) { this.bells++; this.ev.push({ e: 'bell', n: this.bells }); }
-    if (!this.easy && this.bells >= BELLS) { this.phase = 'caught'; this.wait = 2; this.ev.push({ e: 'caught', why: e.why }); } else { this.phase = 'oops'; this.wait = 1.5; }
+    if (!this.easy && this.bells >= this.hung) { this.phase = 'caught'; this.wait = 2; this.ev.push({ e: 'caught', why: e.why }); } else { this.phase = 'oops'; this.wait = 1.5; }
   }
 
   // ---------- the drop ----------

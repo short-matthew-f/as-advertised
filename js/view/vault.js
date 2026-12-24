@@ -1,5 +1,5 @@
 // The Vault: a heist down a shaft. Three boards slide in from below, the pot of gold rides along on the lift,
-// three bells hang over it all, and at the bottom everything you kept goes through the pegs (vault_drop.js).
+// bells hang over it all, and at the bottom everything you kept goes through the pegs (vault_drop.js).
 import { View, T, Kit, C, Crowd, input, S, sfx, toast, damp, look, callout, theme, drive, voice } from './base.js';
 import { HeistSim, vaultBot, POOL, DT, BELLS, STAGES } from '../sim/vault_run.js';
 import { doll, husk, coinGeo } from './models.js';
@@ -27,7 +27,7 @@ export class VaultView extends View {
     this.light({ size: 20, dir: [-7, 9, 14] , sun: white(this.R.sun, .7), sky: white(this.R.hemi, .5) }); this.rig.follow(10, 8, 0);
     const dark = new T.Color(this.R.sea).lerp(new T.Color(0x07080d), .86); this.scene.fog.color.copy(dark); this.scene.background = dark;
     this.look = { focus: .5, band: .46, soft: .3, blur: .5, bloom: .8, vig: .5 };
-    this.help = 'Tap a ring to pull its pin. Bring home what the door asks for, then leave, or stay for the rest. A disaster spills a quarter of the pot and rings a bell: three bells and you are caught.';
+    this.help = 'Tap a ring to pull its pin. Once the door is open, leave, or stay for the rest of the gold. A disaster rings a bell and spills a quarter of the pot.';
     const one = new URLSearchParams(location.search).get('board'); // ?board=12 shows exactly that board
     const s = this.s = new HeistSim(one ? { ...o, boards: one.split(',').map(i => POOL[+i]) } : o);
     this.acc = 0; this.fly = []; this.lost = []; this.shown = 0; this.bump = 0; this.tilt = 0; this.ring = [0, 0, 0]; this.oy = 0; this.depth = 0; this.px = 10; this.py = POTY; this.pinShake = {};
@@ -143,10 +143,10 @@ export class VaultView extends View {
     if (!e.n) { this.shown = this.s.pot; return; }
     this.tilt = 1; sfx('spill'); this.shown = this.s.pot; this.labels.pop('-' + e.n, this.px, this.py + 5.4, 3, COL.bad, 2.6, { life: 1.5, up: 2.5 });
     for (let i = 0; i < Math.min(26, 6 + e.n); i++) this.lost.push({ x: this.px + 1.6, y: this.py + 3.4, z: 1 + Math.random() * 1.6, vx: 2 + Math.random() * 6, vy: 3 + Math.random() * 7, r: Math.random() * 6 });
-    this.teach('vspill', this.s.easy ? 'A quarter of the pot, gone. Have another go.' : 'A disaster spills a quarter of the pot. Three bells and you are caught.', 6);
+    this.teach('vspill', this.s.easy ? 'A quarter of the pot, gone. Have another go.' : 'A disaster spills a quarter of the pot. When the last bell rings, you are caught.', 6);
   }
-  on_bell(e) { this.ring[e.n - 1] = 1.6; setTimeout(() => !this.dead && sfx('toll', { rate: .8 + e.n * .1 }), 350); drive(e.n / BELLS); }
-  on_caught() { callout('Caught', 'three bells', 'bad'); this.ring = [2.4, 2.4, 2.4]; for (const t of [500, 800, 1100]) setTimeout(() => !this.dead && sfx('toll', { rate: 1.1 }), t); sfx('door_bang'); this.hurtFx = 1; drive(1); }
+  on_bell(e) { this.ring[e.n - 1] = 1.6; setTimeout(() => !this.dead && sfx('toll', { rate: .8 + e.n * .1 }), 350); drive(e.n / this.s.hung); }
+  on_caught() { callout('Caught', 'that was the last bell', 'bad'); this.ring = [2.4, 2.4, 2.4]; for (const t of [500, 800, 1100]) setTimeout(() => !this.dead && sfx('toll', { rate: 1.1 }), t); sfx('door_bang'); this.hurtFx = 1; drive(1); }
   on_drop(e) { this.h.set('b', 'Drop', 1); this.h.bar(null); this.againBtn.remove(); this.tipBtn?.remove(); this.shown = e.gold; this.old && this.drop1(this.old); this.old = { ...this.bd, sim: this.bs, from: this.oy }; this.bd = null; this.bs = null; this.dv = new DropView(this, this.s.d); this.oy = -LIFT; this.ride = RIDE * 1.4; sfx('door_creak', { vol: .5 }); theme('drop'); }
 
   // ---------- drawing ----------
@@ -198,7 +198,7 @@ export class VaultView extends View {
   }
   bells(dt) {
     const s = this.s, bd = this.bd; if (s.easy || !bd) return;
-    for (let i = 0; i < BELLS; i++) { const r = this.ring[i] = Math.max(0, this.ring[i] - dt), rung = i < s.bells; this.bell.put(this.cx + (i - 1) * 2.5, this.ctop - 3.6, .4, 0, 1.05, rung ? 0xf0402c : 0xffc23d, r > 0 ? .25 + Math.sin(this.time * 30) * .25 : 0, 1, 0, Math.sin(this.time * 22) * Math.min(.5, r * .5)); }
+    for (let i = 0; i < s.hung; i++) { const r = this.ring[i] = Math.max(0, this.ring[i] - dt), rung = i < s.bells; this.bell.put(this.cx + (i - (s.hung - 1) / 2) * 2.5, this.ctop - 3.6, .4, 0, 1.05, rung ? 0xf0402c : 0xffc23d, r > 0 ? .25 + Math.sin(this.time * 30) * .25 : 0, 1, 0, Math.sin(this.time * 22) * Math.min(.5, r * .5)); }
   }
   potDraw(dt, k) {
     const s = this.s, L = this.labels, dv = this.dv, tx = dv ? dv.potX() : this.cx, ty = dv ? dv.potY() : POTY; this.px = dv && !this.ride ? tx : damp(this.px, tx, 7, dt); this.py = damp(this.py, ty, 5, dt);
