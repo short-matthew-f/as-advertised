@@ -12,7 +12,7 @@ import { Marks } from './fort_marks.js';
 import { Night } from './fort_night.js';
 
 const FC = { grunt: 0x8a3463, runner: 0xa8476a, shield: 0x5b3f7a, thief: 0x3f5c6b, bomber: 0x3b2a3a, brute: 0x6b2447, roller: 0x7d4e3c };
-const GHOST = { hearth: .42, wall: .44, tower: .5, frost: .6, mortar: .6 }; // how big the little copy on a plot is
+const GHOST = { hearth: .46, wall: .46, tower: .56, frost: .72, mortar: .7, pack: 1.05, bow: 1.05, boots: 1.1 }; // how big the little copy on a plot is
 const RED = 0xff5a7d, ROAD = [0xc99a63, 0xa8683f, 0xb9c6cf, 0x75608f, 0x6d4038];
 const CREW = { shields: 0x35b5ab, wild: 0xe8663c };
 export const yaw = a => Math.atan2(Math.cos(a), -Math.sin(a));
@@ -285,7 +285,7 @@ export class FortView extends View {
       case 'cartgo': this.cartIn = 0; if (this.say1?.key === 'cart') this.say1 = null; break;
       case 'take':
         sfx('evolve', { vol: .5 });
-        L.pop(e.name, s.h.x, 2.9, -s.h.y, COL.prize, .7, { life: 1.6, jit: 0 });
+        this.shout(e.name, s.h.x, 3.2, -s.h.y, COL.prize, .7);
         R.add(s.h.x, -s.h.y, 2.6, C.prize, .5); break;
       case 'pair':
         setTimeout(() => this.dead || callout(p.name, p.text, 'huge'), 350);
@@ -404,7 +404,7 @@ export class FortView extends View {
     if (p.type === 'watch' || p.type === 'ram') return;
     if (e.fork) {
       callout(name, PLOTS[p.type].fork.find(f => f[0] === p.fork)[2].toLowerCase(), 'prize'); this.punch(.8); sfx('evolve');
-    } else this.labels.pop(name + (p.lv > 1 ? ' ' + p.lv : ''), p.x, 2.6, -p.y, COL.good, .62, { life: 1.4, jit: 0 });
+    } else this.shout(name + (p.lv > 1 ? ' ' + p.lv : ''), p.x, 2.6, -p.y, COL.good, .62);
     if (p.type === 'brazier') { sfx('fire'); b.burst(p.x, 1.2, -p.y, 0xff8a3c, 26, { v: 4, up: 6, glow: 1 }); }
   }
   // The camp goes up a size: time slows, the camera steps back, the fence is replaced post by post, and people come out to see.
@@ -508,11 +508,11 @@ export class FortView extends View {
       this.ghostKey = key; const old = this.ghostM;
       if (old) { this.scene.remove(old); old.geometry.dispose(); this.ghostM = null; }
       if (list.length) {
-        const m = this.ghostM = new T.Mesh(bake(list.map(p => ({ geo: p.type === 'hearth' ? building('hearth', p.lv + 1) : fortBuilding({ type: p.type, lv: 1 }), x: p.x, z: -p.y - .42, y: .06, s: GHOST[p.type] || .56, ry: p.type === 'wall' ? 0 : .35 }))), toy({ glow: .35 }));
+        const m = this.ghostM = new T.Mesh(bake(list.map(p => ({ geo: p.type === 'hearth' ? building('hearth', p.lv + 1) : fortBuilding({ type: p.type, lv: 1 }), x: p.x, z: -p.y - .42, y: .06, s: GHOST[p.type] || .66, ry: p.type === 'wall' ? 0 : .35 }))), toy());
         this.scene.add(m);
       }
       // after the camp has grown they also say their names, once
-      if (this.names) for (const p of list) if (s.t - p.born < .6 && p.type !== 'hearth') this.labels.pop(PLOTS[p.type].name, p.x, 1.5, -p.y - .4, COL.prize, .62, { life: 2.4, jit: 0, up: .5 });
+      if (this.names) for (const p of list) if (s.t - p.born < .6 && p.type !== 'hearth' && !p.named) { p.named = 1; this.labels.pop(PLOTS[p.type].name, p.x, 1.6, -p.y - .5, COL.prize, .56, { life: 2.6, jit: 0, up: .5 }); }
     }
     if (this.ghostM) this.ghostM.position.y = Math.sin(this.time * 2.4) * .04;
   }
@@ -801,7 +801,7 @@ export class FortView extends View {
         const u = (t * .9 + k * .5) % 2, q = s.at(l, l.gs - 6 + (k + u * .5) * 1.15);
         this.chev.put(q.x, .07, -q.y, yaw(q.a) + Math.PI, main ? 1 : .7, col);
       }
-      if (main && s.next.id !== 'boss') {
+      if (main && s.next.id !== 'boss' && this.pull <= 0 && s.t > 2.6) {
         const q = s.at(l, l.gs - 3.4);
         const str = s.next.id === 'crowd' ? s.d > 0 || s.endless ? 'CROWD OF ' + s.next.n : 'A CROWD' : s.next.n + ' ' + THEMES[s.next.id].name.toUpperCase(), at = this.fit(str, .74, q.x, 1.6, -q.y);
         if (at) L.text(str, at.x, at.y, at.z, .74, COL.bad);
@@ -861,6 +861,7 @@ export class FortView extends View {
     }
   }
 
+  shout(str, x, y, z, color, size) { const at = this.fit(str, size * 1.2, x, y, z) || { x, y, z }; this.labels.pop(str, at.x, at.y, at.z, color, size, { life: 1.6, jit: 0 }); }
   // Slides a label so that all of it is on screen and clear of the counters. If it would have to go far, the badge on the edge says it instead.
   fit(str, size, x, y, z) {
     const cam = this.camera, W = this.marks.w || 393, H = this.marks.h || 852, v = (this.v3 ||= new T.Vector3()).set(x, y, z), far = v.distanceTo(cam.position), px = H / (2 * Math.tan(cam.fov * Math.PI / 360) * far) * size;

@@ -39,7 +39,7 @@ export function planWave(s, w) {
   if (last) list.push({ at: 8, k: 'boss', lane: main });
   if (s.twist === 'towers' && w > 1) list.push({ at: 3, k: 'roller', lane: lanes[lanes.length > 1 ? 1 : 0] });
   if ((s.o.region ?? 0) >= 1 && s.twist !== 'towers' && s.twist !== 'clock' && (w === s.waves - 1 || (s.endless && w % 4 === 3))) list.push({ at: 4, k: 'boulder', lane: lanes[lanes.length - 1] });
-  const count = list.filter(q => q.k === T.main || T.main === 'grunt').length;
+  const count = id === 'brutes' ? list.filter(q => q.k === 'brute').length : list.filter(q => q.k === T.main || T.main === 'grunt').length; // the sign counts what it names
   return { w, id, main, lanes, list, n: count, last };
 }
 export function startWave(s) {

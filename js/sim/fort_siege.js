@@ -31,9 +31,9 @@ export function startSiege(s) {
     f.x = z.x; f.y = z.y;
   }
   if (s.has('ram')) { const p = s.at(L, gs + 7.4, 2.3), w = s.addPlot('ram', p.x, p.y, 1, s.out); w.px = p.x; w.py = p.y; }
-  { const p = s.at(L, gs + 2.9, -2.2), w = s.addPlot('hire', p.x, p.y, 1, s.out); w.px = p.x; w.py = p.y; }
+  { const p = s.at(L, gs + 4.4, -1.95), w = s.addPlot('hire', p.x, p.y, 1, s.out); w.px = p.x; w.py = p.y; }
   // whoever still owes you something comes along, and parks beside the road
-  if (s.owed) { const p = s.at(L, gs + 12, -2.8); s.cartAt = { x: p.x, y: p.y }; }
+  if (s.owed) { const p = s.at(L, gs + 13.5, -3); s.cartAt = { x: p.x, y: p.y }; }
   s.ev.push({ e: 'push' });
 }
 // What there is to knock down right now, in order.

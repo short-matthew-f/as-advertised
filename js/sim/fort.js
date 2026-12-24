@@ -143,7 +143,7 @@ export class FortSim {
     const tier = (K.d ?? .25) * Math.sqrt(d) + Math.max(0, d - 7) * .1; // climbs quickly through the first seas, then levels off, then the last one bites
     // Half price for you, so a fifth more for them. On the clock there is no rest, so they are softer.
     // At night the first waves come before there are braziers, and a small number is held against you less than anywhere else.
-    const rule = K.r ?? ({ flash: 1.2, clock: .74, ruins: 2.05, towers: 1.33, night: .95 * Math.min(1, .85 + w * .05) * Math.min(1, this.power / 1.4) ** .6 }[this.twist] || 1);
+    const rule = K.r ?? ({ flash: 1.2, clock: .74, ruins: 2.05, towers: 1.33, night: .92 * Math.min(1, .85 + w * .05) * Math.min(1, this.power / 1.4) ** .6 }[this.twist] || 1);
     return (1 + w * .08 + w * w * late) * (1 + tier * (.4 + .12 * Math.min(w, 8))) * rule * deep;
   }
 
