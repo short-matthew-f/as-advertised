@@ -5,7 +5,7 @@ import { KIND, REL, isFight, fresh, value, barred, step, cleared, won, grab, mig
 import { search, totals, Solver } from './tower_solve.js';
 import { makeLevel, makeTower, makeDuel, pool, ahead } from './tower_make.js';
 export * from './tower_rules.js';
-export { search, totals, greedy, luck, pathOf, bestOf, Solver, work } from './tower_solve.js';
+export { search, totals, greedy, survey, pathOf, bestOf, Solver, work } from './tower_solve.js';
 export { makeLevel, makeTower, makeDuel, build, play, pool, RUNGS } from './tower_make.js';
 
 // What the cards say. In play the ones that depend on what is ahead also say how much of it there is.
@@ -38,6 +38,14 @@ export const isPhoto = (n, v) => n - v <= 1 || (n - v) * 10 < n;
 export const photoPay = chain => Math.min(2 + chain, 6);
 const NOTHING = { photos: 0, chain: 0, best: 0, coins: 0, chests: 0, tight: 0 };
 
+// Levels never change while you play, so starting over reuses the last few instead of making them again.
+const made = new Map();
+export function levelOf(o) {
+  const k = JSON.stringify([o.tier, o.seed, o.twist, o.un]);
+  if (!made.has(k)) { if (made.size > 40) made.clear(); made.set(k, makeLevel(o)); }
+  return made.get(k);
+}
+
 export class TowerGame {
   constructor(o) {
     this.o = o;
@@ -49,7 +57,7 @@ export class TowerGame {
     this.setup();
   }
   setup() {
-    this.L = makeLevel(this.o);
+    this.L = levelOf(this.o);
     this.enterTower(0, { n: this.L.start, rel: 0, used: 0 });
   }
   get T() { return this.L.towers[this.ti]; }
@@ -251,12 +259,13 @@ export const newTower = o => o.endless ? new Climb(o) : new TowerGame(o);
    Out of patience means it puts the phone down, which is what losing a tower is.
    0 drifts: takes whatever looks beatable. 1 competent: sensible habits, listens when told it is stuck.
    2 sharp: usually sees the best line and minds the star. */
-const PATIENCE = [3, 13, 30];
+export const PATIENCE = [3, 12, 30], STUBBORN = 3; // and this many more undos for the sake of a star
 export class TowerBot {
   constructor(skill, seed = 1) {
     this.skill = Math.max(0, Math.min(2, Math.round(skill)));
     this.r = new Rng(seed * 101 + skill);
     this.left = PATIENCE[this.skill];
+    this.star = STUBBORN;
     this.bad = new Map(); // rooms already tried and regretted, per situation
   }
   where(g) { return `${g.wave || 0}:${g.ti}:${g.st.mask}:${g.st.n}:${g.st.m}:${g.st.rel}`; }
@@ -265,8 +274,10 @@ export class TowerBot {
     if (g.offer) return { do: 'take', i: this.choose(g) };
     if (g.atBoss) return g.st.n > g.L.boss ? { do: 'tap', i: 0 } : this.back(g);
     if (g.beaten) return this.back(g);
-    const dead = g.stuck(), sad = this.skill === 2 && !g.o.endless && !dead && g.reach() < g.L.goal && g.hist.length && this.left > 8;
+    const dead = g.stuck(), sad = this.skill === 2 && !g.o.endless && !dead && g.reach() < g.L.goal && g.hist.length && this.star > 0;
+    if (sad) this.star--;
     if (this.skill > 0 && (dead || sad)) return this.back(g);
+    this.sight = 0;
     const T = g.T, s = g.st, no = this.bad.get(this.where(g)) || [], can = [];
     for (let i = 0; i < T.rooms.length; i++) {
       if (barred(T, s, i) || no.includes(i)) continue;
@@ -275,7 +286,7 @@ export class TowerBot {
     }
     if (!can.length) return this.back(g);
     if (this.skill === 0) return { do: 'tap', i: this.r.pick(can).i };
-    if (this.skill === 2 && this.r.chance(.6)) { const p = g.plan(); if (p.i >= 0 && can.some(q => q.i === p.i)) return { do: 'tap', i: p.i }; }
+    if (this.skill === 2) for (const q of can) q.w += 3 * this.dream(T, step(T, s, q.i), g) - 3;
     can.sort((a, b) => b.w - a.w);
     return { do: 'tap', i: can[0].i };
   }
@@ -293,11 +304,26 @@ export class TowerBot {
     if (T.duel && nextOf(T, s) === i) w += .7;
     return w;
   }
+  // Sharp players run the rest of the tower in their head, by their own habits, and compare where that ends.
+  dream(T, s, g) {
+    let k = 0;
+    while (s && !cleared(T, s) && k++ < 10) {
+      let b = null, bw = -1e9;
+      for (let i = 0; i < T.rooms.length; i++) {
+        const q = hidden(T, s, i) ? null : step(T, s, i);
+        if (!q) continue;
+        const w = this.like(T, s, i, q);
+        if (w > bw) { bw = w; b = q; }
+      }
+      s = b;
+    }
+    if (!s || !won(T, s)) return 0;
+    return Math.min(1, s.n / Math.max(1, this.sight ||= s.n));
+  }
   choose(g) {
     const f = g.offer;
     if (f.back) return g.short && this.left > 0 ? 0 : 1;
     if (this.force != null) return Math.min(this.force, f.options.length - 1);
-    if (this.skill === 2 && !g.o.endless && this.r.chance(.6)) return Math.max(0, g.plan().pick);
     const p = f.options.findIndex(q => q.id === 'plaster');
     return p >= 0 && g.lives < 2 ? p : this.r.i(0, f.options.length - 1);
   }

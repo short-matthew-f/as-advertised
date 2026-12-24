@@ -106,19 +106,48 @@ export function greedy(T, s, rank) {
   }
   return won(T, s) ? s : null;
 }
-// How often aimless play finishes the tower. Stops early once it is clearly above `enough`.
-export function luck(T, s0, rng, tries = 60, enough = 1) {
+// A quick feel for how often aimless play gets out: enough to throw most towers away before looking closely.
+export function luck(T, s0, rng, tries, enough) {
   let w = 0;
-  for (let t = 0; t < tries; t++) {
+  for (let t = 0; t < tries && w <= enough; t++) {
     let s = s0;
-    while (!cleared(T, s)) {
-      const o = [];
-      for (let i = 0; i < T.rooms.length; i++) { const q = step(T, s, i); if (q) o.push(q); }
-      if (!o.length) break;
-      s = rng.pick(o);
+    for (let i = 0, k = 0; !cleared(T, s); k++) {
+      // from a random room on, the first one that can be entered
+      const at = Math.floor(rng.n() * T.rooms.length);
+      let q = null;
+      for (i = 0; i < T.rooms.length && !q; i++) q = step(T, s, (at + i) % T.rooms.length);
+      if (!q) break;
+      s = q;
     }
     if (won(T, s)) w++;
-    if (w > enough * tries * 1.2) break;
   }
   return w / tries;
+}
+/* Look at every situation a tower can get into, once, and read off what the level maker wants to know:
+   luck   how often aimless play gets out
+   traps  how many wrong turns there are: at every room on the best way through, how many bad guesses somebody would make
+          on average before hitting on a room that still leads out. This is what being hard means here.
+   ends   every number it can end on, best first */
+export function survey(T, s0) {
+  const layers = [new Map([['', { s: s0, to: [] }]])], ends = new Set();
+  let top = null;
+  while (layers.at(-1).size) {
+    const next = new Map();
+    for (const q of layers.at(-1).values()) {
+      if (q.done = cleared(T, q.s)) { q.ok = won(T, q.s) ? 1 : 0; if (q.ok) { ends.add(q.s.n); if (!top || q.s.n > top.s.n) top = q; } continue; }
+      for (let i = 0; i < T.rooms.length; i++) {
+        const s = step(T, q.s, i);
+        if (!s) continue;
+        const key = s.used + 8 * (s.mask + 1024 * s.n) + (T.duel ? ':' + s.m : '');
+        let o = next.get(key);
+        if (!o) next.set(key, o = { s, to: [], up: q });
+        q.to.push(o);
+      }
+    }
+    layers.push(next);
+  }
+  for (let d = layers.length - 1; d >= 0; d--) for (const q of layers[d].values()) if (!q.done) q.ok = q.to.length ? q.to.reduce((a, o) => a + o.ok, 0) / q.to.length : 0;
+  let traps = 0;
+  for (let q = top?.up; q; q = q.up) { const good = q.to.filter(o => o.ok).length; traps += (q.to.length - good) / (good + 1); }
+  return { luck: layers[0].get('').ok, traps, ends: [...ends].sort((a, b) => b - a) };
 }
