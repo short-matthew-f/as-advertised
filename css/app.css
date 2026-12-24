@@ -4,7 +4,11 @@
    A root that is 100vh tall AND in normal flow makes iOS grow the app to the real edge within a second.
    Never put position:fixed on html or body: the page then has no height of its own and iOS leaves it short.
    #app follows the height that is really visible (--vh, set by the script in index.html), so nothing is cut
-   off while the app is short, or if some iOS version never grows it. */
+   off while the app is short, or if some iOS version never grows it.
+   iOS 26 and later smear a dark blur over whatever a home-screen app draws near the clock. It goes away when a
+   solid, full-width position:fixed box sits at the very top: that is #cap. It must be opaque, over 10px tall, the
+   topmost thing at top centre, and have no backdrop-filter. The engine gives it the colour of the picture just below.
+   The black-translucent status bar style keeps the blur whatever we draw, so index.html does not ask for it. */
 :root{
   --st:env(safe-area-inset-top,0px); --sb:min(env(safe-area-inset-bottom,0px),40px);
   --sl:env(safe-area-inset-left,0px); --sr:env(safe-area-inset-right,0px);
@@ -13,6 +17,12 @@
 }
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
 html{background:#000}
+html.app{--st:max(env(safe-area-inset-top,0px),14px)}
+#cap{display:none;position:fixed;left:0;right:0;top:0;z-index:60;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);min-height:14px;background-color:var(--cap,#0b4652);transition:background-color .4s}
+#capfade{display:none;position:absolute;left:0;right:0;top:var(--st);height:26px;background:linear-gradient(var(--cap,#0b4652),transparent);pointer-events:none}
+html.app #cap,html.app #capfade{display:block}
+html.app:has(.veil) #cap{background-color:color-mix(in srgb,var(--cap,#0b4652) 28%,#08232b)}
+html.app:has(#fade.show) #cap{background-color:#0b3640}
 html.short{--sb:0px} /* the strip already keeps us clear of the home indicator */
 html,body{margin:0;width:100%;height:100%;height:100dvh;overflow:hidden;overscroll-behavior:none;
   -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%;touch-action:none}
