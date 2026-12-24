@@ -8,6 +8,9 @@ const GOOD = 0x2fbf8a, GOODD = 0x1c8f68, HOTC = 0xff8a3c;
 export const tone = n => n >= 5 ? 0xff9a2e : n >= 3 ? 0xffc23d : 0x46d39a; // the better the gate, the warmer
 export const toneD = n => n >= 5 ? 0xb85a10 : n >= 3 ? 0xb87a10 : GOODD;
 
+// A horseshoe, open end down.
+const magnet = (k, s) => { for (let i = 0; i < 7; i++) { const a = Math.PI * i / 6; k.box(.36 * s, .42 * s, .5 * s, C.red, { x: Math.cos(a) * .62 * s, y: .15 * s + Math.sin(a) * .62 * s, rz: a, r: .05 }); } for (const e of [-1, 1]) { k.box(.36 * s, .4 * s, .5 * s, C.red, { x: e * .62 * s, y: -.12 * s, r: .05 }); k.box(.38 * s, .3 * s, .52 * s, C.white, { x: e * .62 * s, y: -.44 * s, r: .05 }); } };
+
 // ---------- the pieces as toys, for the cards ----------
 const gateToy = (k, n) => {
   for (const s of [-1, 1]) k.box(.2, .8, .3, toneD(n), { x: s * .62, r: .06 });
@@ -16,7 +19,9 @@ const gateToy = (k, n) => {
   k.ball(.13, C.white, { y: .5, z: .1, seg: 10, rows: 8 });
 };
 Object.assign(TOYS, {
-  pr_x2: k => gateToy(k, 2), pr_x3: k => gateToy(k, 3),
+  pr_x2: k => gateToy(k, 2), pr_x3: k => gateToy(k, 3), pr_x5: k => { for (const s of [-1, 1]) k.box(.2, .8, .3, toneD(5), { x: s * .4, r: .06 }); k.box(.66, .5, .1, tone(5), { r: .03 }); for (let i = 0; i < 5; i++) k.ball(.12, C.white, { x: (i - 2) * .27, y: -.5 - (i % 2) * .16, z: .1, seg: 9, rows: 7 }); k.ball(.13, C.white, { y: .5, z: .1, seg: 10, rows: 8 }); },
+  pr_planks: k => { for (let i = 0; i < 4; i++) { k.box(.26, .95 - (i % 2) * .1, .14, C.woodL, { x: (i - 1.5) * .31, y: -.05, r: .04 }); } for (const y of [-.28, .2]) k.box(1.3, .12, .1, C.gold, { y, z: .1, r: .03 }); k.box(.12, .5, .12, C.woodD, { x: .5, y: .45, z: .3, rz: -.6, r: .03 }); k.box(.34, .18, .18, C.stone, { x: .64, y: .66, z: .3, rz: -.6, r: .04 }); },
+  pr_pull: k => { magnet(k, .5); for (const [x, y] of [[-.62, -.3], [.66, -.22], [0, -.62]]) k.ball(.13, C.white, { x, y, z: .12, seg: 10, rows: 8 }); },
   pr_tramp: k => {
     k.box(1.2, .1, .5, C.teal, { y: -.2, rz: -.16, r: .04 }); k.box(1.3, .07, .6, C.cream, { y: -.27, rz: -.16, r: .03 });
     for (const s of [-1, 1]) k.box(.1, .42, .4, C.brass, { x: s * .5, y: -.46 - s * .07, r: .03 });
@@ -38,7 +43,8 @@ Object.assign(TOYS, {
 });
 
 // ---------- the cabinet: a leaning board with the shelf on top of it. Local y is the height on the field ----------
-export function cabinet(board, wood, woodD) {
+const BLUE = 0x3f8fd0, BLUED = 0x2a679c;
+export function cabinet(board, wood, woodD, rule = {}) {
   const k = new Kit(), w = HALF * 2, mid = (LIP - 1.6) / 2;
   k.box(w + .3, LIP + 1.4, .4, board, { y: mid + .1, z: -.72, r: .1 });
   // faint stripes, so that falling reads as falling
@@ -53,9 +59,11 @@ export function cabinet(board, wood, woodD) {
     for (const e of [-1, 1]) k.ball(.13, C.white, { x: x + e * .3, y: -.5, z: .6, seg: 9, rows: 7 }), k.ball(.07, C.ink, { x: x + e * .28, y: -.5, z: .72, seg: 7, rows: 5 });
   }
   // the tray
-  k.box(TRAY * 2, 1.35, .24, C.gold, { y: -.45, z: .82, r: .1 }); k.box(TRAY * 2 - .1, .2, 1.4, C.woodD, { y: -.95, z: .1, r: .05 }); k.box(TRAY * 2 - .1, 1.3, .1, 0x8a5a1e, { y: -.35, z: -.46, flat: 1 });
-  k.box(TRAY * 2 + .1, .16, .34, C.goldD, { y: .2, z: .84, r: .06 });
+  if (rule.halves) { k.box(TRAY, 1.35, .24, C.gold, { x: -TRAY / 2, y: -.45, z: .82, r: .1 }); k.box(TRAY, 1.35, .24, BLUE, { x: TRAY / 2, y: -.45, z: .82, r: .1 }); k.box(.24, 1.9, 1.3, C.cream, { y: .1, z: .1, r: .08 }); k.cyl(.12, .12, 1.1, C.cream, { y: 1.06, z: .1, rx: Math.PI / 2, seg: 12 }); }
+  else k.box(TRAY * 2, 1.35, .24, C.gold, { y: -.45, z: .82, r: .1 }); k.box(TRAY * 2 - .1, .2, 1.4, C.woodD, { y: -.95, z: .1, r: .05 }); k.box(TRAY * 2 - .1, 1.3, .1, 0x8a5a1e, { y: -.35, z: -.46, flat: 1 });
+  k.box(TRAY * 2 + .1, .3, .3, C.goldD, { y: .2, z: .84, r: .06 }); k.box(TRAY * 2 - .3, .17, .06, 0x3d2408, { y: .2, z: 1, flat: 1 }); // the groove that fills up towards the star
   for (const s of [-1, 1]) { k.box(.22, 2, 1.3, C.goldD, { x: s * TRAY, y: -.1, z: .1, r: .08 }); k.cyl(.13, .13, 1.1, C.gold, { x: s * TRAY, y: .98, z: .1, rx: Math.PI / 2, seg: 12 }); }
+  if (rule.belt) { const y = 2.86; k.box(w - .1, .3, 1.1, 0x2b3a44, { y, z: -.05, r: .1 }); for (const s of [-1, 1]) k.cyl(.27, .27, 1.16, C.brass, { x: s * (HALF - .2), y, z: -.05, rx: Math.PI / 2, seg: 14 }); }
   // the rail the cup hangs from
   k.cyl(.11, .11, w + .2, C.brass, { y: LIP - .35, z: .5, rz: Math.PI / 2, seg: 10 }); k.box(w + 1.5, .62, .7, woodD, { y: LIP - .1, z: -.1, r: .1 });
   return k.geo();
@@ -107,6 +115,18 @@ export function toasterGeo(w) {
   const k = new Kit(); k.box(w, .95, .16, C.stoneD, { z: -.36, r: .08 }); for (const s of [-1, 1]) k.box(.24, 1, .8, C.stone, { x: s * w / 2, r: .09 });
   for (let i = 0; i < 3; i++) k.box(w - .3, .09, .07, HOTC, { y: -.28 + i * .28, z: -.25, flat: 1 }); k.box(.12, .26, .2, C.red, { x: w / 2 + .15, y: .1, r: .04 }); return k.geo();
 }
+// Not yours: plum, with horns, and it does the opposite.
+export function badGeo(w) { const k = new Kit(); for (const s of [-1, 1]) { post(k, s * w / 2, 0x6b2447); k.cone(.17, .5, C.cream, { x: s * w / 2, y: .6, rz: -s * .45, seg: 7 }); k.cyl(.17, .17, .16, C.brass, { x: s * (w / 2 - .32), y: -.46, z: -.32, rx: Math.PI / 2, seg: 10 }); } return k.geo(); }
+export const badPane = w => new Kit().box(w - .18, .6, .08, 0xb0406f, { r: .03 }).geo();
+export const magnetGeo = () => { const k = new Kit(); magnet(k, .95); return k.geo(); };
+// Nine pins. The head takes a tint: brass asleep, bright when lit.
+export const pinGeo = () => new Kit().cyl(.09, .12, .6, C.brass, { rx: Math.PI / 2, z: -.2, seg: 8 }).ball(.23, C.white, { z: .12, seg: 12, rows: 9, tint: 1 }).geo();
+export const cleatGeo = () => new Kit().box(.16, .1, 1.14, 0x5a7080, { r: .03 }).geo();
+export function sheetGeo() { const k = new Kit(); k.box(1.76, 1, .07, 0xfff4da, { r: .03 }); for (let i = 0; i < 6; i++) k.box(1.5 - (i % 3) * .28, .05, .03, 0xa8887c, { x: -(i % 3) * .14, y: .36 - i * .145, z: .045, flat: 1 }); return k.geo(); }
+export function boothGeo() { const k = new Kit(), w = TRAY - .1; k.box(w, .34, 1.7, C.plum, { y: .5, z: .1, r: .08 }); for (let i = 0; i < 6; i++) k.box(w / 6 - .02, .3, .12, i % 2 ? 0xffe3ec : 0xd2403f, { x: (i - 2.5) * w / 6, y: .22, z: .92, r: .05 }); k.box(w - .3, .16, 1.2, 0x1d0a17, { y: .7, z: .05, r: .04 }); for (const s of [-1, 1]) k.box(.18, .9, .3, 0x6b2447, { x: s * (w / 2 - .1), y: .1, z: .8, r: .05 }); return k.geo(); }
+// The lock on the cup: a hoop, a clock, two bars.
+export function lockGeo() { const k = new Kit(); for (const y of [-.25, .3]) k.tor(.74, .07, C.plum, { y, rx: Math.PI / 2, seg: 20, tseg: 6 }); for (let i = 0; i < 6; i++) k.box(.1, .8, .1, C.plum, { x: Math.cos(i * 1.047) * .74, z: Math.sin(i * 1.047) * .74, y: 0, r: .02 }); k.cyl(.52, .52, .16, 0xffe3ec, { z: .86, rx: Math.PI / 2, seg: 22 }); k.tor(.52, .08, 0x6b2447, { z: .88, seg: 22, tseg: 6 }); return k.geo(); }
+export const fillGeo = () => new Kit().box(1, .15, .05, C.gold, { flat: 1 }).geo();
 export const ringGeo = () => new Kit().tor(.36, .075, C.brass, { seg: 18, tseg: 6 }).cyl(.33, .33, .06, 0x0c2a30, { rx: Math.PI / 2, seg: 16, z: -.04 }).geo();
 export const haloGeo = () => new Kit().tor(.56, .08, C.white, { seg: 24, tseg: 5, tint: 1 }).geo();
 export function signGeo() { // one unit wide, stretched to the gate it hangs in front of

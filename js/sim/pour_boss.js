@@ -1,16 +1,16 @@
-// He comes last. Every boss reaches down into the field in his own way, and always shows it once before he can be beaten.
-// Two halves: at half he breaks the barrel, and for ten seconds everything you built runs at once.
+// He comes last. Every boss reaches down into the field in his own way, and always shows it before he can be beaten.
+// Two halves: at half he is knocked into the barrel, and for ten seconds everything you built runs at once.
 import { clamp } from '../core/rng.js';
-import { BOSSES, FLOOD, FLOODFLOW, FENCE } from './pour_data.js';
+import { BOSSES, FLOODFLOW, FENCE } from './pour_data.js';
 
-const FIRST = 13;    // seconds of ordinary pouring that his first half takes
-const SECOND = .62;  // share of a competent flood that his second half takes
-const STAG = 1.1, SHOW = 6.2; // how long he reels, and the least his second half lasts after that
-const HOLD = 1.7;    // where he stops during the first half
+const FIRST = d => d <= 1 ? 9 : 11 + d * .3;  // seconds of ordinary pouring that his first half takes
+const SECOND = 4.6; // and seconds of the barrel for his second
+const STAG = 1.1, SHOW = 6; // how long he reels, and the least his second half lasts after that
+const HOLD = 1.5;    // where he stops during the first half
 
 export function bossIn(s) {
-  const id = (s.o.boss ?? s.o.region ?? 0) % 5, B = BOSSES[id];
-  const hp = s.load(FIRST, s.wave) / s.hard * s.mild * .7, b = { ...B, boss: 1, n: id, type: 'boss', x: 7.4, z: -1.5, hp, max: hp, due: 0, fl: 0, r: 1.1, size: 3, stage: 1, st: 'in', atk: 2.2, adds: 2.6, slam: 0, seen: 0, ph: 0 };
+  const id = ((s.o.boss ?? s.o.region ?? 0) + s.round) % 5, B = BOSSES[id];
+  const hp = (s.stock + s.pace * FIRST(s.d)) * s.climb, b = { ...B, boss: 1, n: id, type: 'boss', x: 7.4, z: -1.5, hp, max: hp, due: 0, fl: 0, r: 1.1, size: 3, stage: 1, st: 'in', atk: 1, adds: 3, slam: 0, fed: 0, seen: 0, ph: 0, i: 0 };
   s.boss = b; s.foes.push(b); s.ev.push({ e: 'boss', b });
 }
 // 0..1 for the bar: each half of it is one half of the fight, however long that half is.
@@ -18,45 +18,64 @@ export const bossBar = b => b.stage === 1 ? .5 + .5 * b.hp / b.max : .5 * b.hp /
 
 // Gives back what was more than he could feel; that goes on to whoever stands around him.
 export function bossHurt(s, b, d) {
-  if (b.st === 'in' || b.st === 'stagger' || b.hp <= 0) return d;
+  if (b.st !== 'fight' || b.hp <= 0) return d;
   // nobody goes down before we have seen what he does, and the barrel gets its moment however well you have built
-  const least = b.stage > 1 ? b.max * (1 - (b.tm - STAG) / SHOW) : b.shown ? 0 : b.max * .4, was = b.hp;
+  const least = b.stage > 1 ? b.max * (1 - (b.tm - STAG) / SHOW) : b.max * (1 - b.seen / 7), was = b.hp;
   b.hp = Math.max(Math.min(was, least), was - d); b.fl = 1; d -= was - b.hp;
   if (b.hp > 0) return d;
   if (b.stage === 1) { crack(s, b); return 0; }
-  b.hp = 0; b.dead = 1; s.boss = null; s.pops++;
+  b.hp = 0; b.dead = 1; s.boss = null; s.pops++; calm(s);
   s.ev.push({ e: 'bossdead', x: b.x, z: b.z, b }); s.q.length = 0; for (const f of s.foes) if (f !== b && !f.dead) s.pop(f);
-  for (const q of [...s.f.signs]) s.unsign(q); s.state = 'won'; s.rest = 1.5; return 0;
+  s.state = 'won'; s.rest = 1.5; return 0;
 }
-// Halfway. He staggers into the barrel.
+// Take down everything he hung up, locked, tilted or unrolled.
+function calm(s) { for (const q of [...s.f.signs]) s.unsign(q); if (s.toll) { s.toll = null; s.ev.push({ e: 'tollgone' }); } if (s.f.sheet) { s.f.sheet = null; s.ev.push({ e: 'sheetgone' }); } s.tilt = null; s.f.lean = 0; s.cup.lock = 0; }
+
+// Halfway. He is knocked back into the barrel.
 function crack(s, b) {
-  b.stage = 2; b.st = 'stagger'; b.tm = 0; b.due = 0;
-  b.max = b.hp = (s.value * .75) * FLOODFLOW * FLOOD * SECOND * s.mild; for (const q of [...s.f.signs]) s.unsign(q);
-  s.flood = FLOOD; s.close(); s.ev.push({ e: 'flood' });
-  // and everybody he knows comes with him
-  const sec = 1.6, hp = s.value * .75 * FLOODFLOW * sec * s.mild; for (let i = 0; i < 4; i++) s.group('grunt', hp * .55, s.t + .6 + i * 2.1, { most: 34 });
+  calm(s); b.stage = 2; b.st = 'stagger'; b.tm = 0; b.due = 0; const gold = s.d <= 1 ? 2.2 : 1, make = s.pace / s.supply * FLOODFLOW * .8 * gold; // what the barrel should bring in each second, going by how well you have done
+  b.max = b.hp = (s.stock * .8 + make * SECOND) * s.climb;
+  s.flood = s.floodFor; s.close(); s.cup.swap = 0; s.ev.push({ e: 'flood' });
+  for (let i = 0; i < 4; i++) s.group('grunt', make * .8, s.t + .6 + i * 2, { most: 34 }); // and everybody he knows comes with him
   s.q.sort((a, c) => a.at - c.at);
 }
 
 export function bossStep(s, b, dt) {
-  b.seen += dt; b.moving = 0; const to = b.stage === 1 ? HOLD : FENCE + 1.35;
-  if (b.stage > 1) b.tm += dt;
+  b.moving = 0; const to = b.stage === 1 ? HOLD : FENCE + 1.35; if (b.stage > 1) b.tm += dt;
   if (b.st === 'stagger') { b.x = Math.min(4.2, b.x + 1.2 * dt * Math.max(0, 1 - b.tm)); if (b.tm > STAG) { b.st = 'fight'; s.ev.push({ e: 'roar' }); } return; }
-  const sp = b.st === 'in' ? 1.9 : b.stage === 1 ? .12 : clamp((b.x - to) / 9, .3, .55); // he arrives about when the flood runs out
+  if (b.st === 'fight') b.seen += dt;
+  const sp = b.stage === 1 && b.x > 3.6 ? 1.9 : b.stage === 1 ? .12 : clamp((b.x - to) / 9, .3, .55); // he arrives about when the barrel runs out
   if (b.x > to) { b.x -= sp * dt; b.moving = 1; }
-  if (b.st === 'in') { if (b.x < 3.6) { b.st = 'fight'; s.ev.push({ e: 'roar' }); } return; }
+  if (b.st === 'in') { if (b.x < 5) { b.st = 'fight'; s.ev.push({ e: 'roar' }); } return; }
   if (b.x <= FENCE + 1.4 && (b.slam += dt) > 1.3) { b.slam = 0; s.ev.push({ e: 'slam' }); s.gnaw(11, 'boss'); if (s.over) return; }
   if (b.stage > 1) return;
-  if ((b.adds -= dt) <= 0) { b.adds = 5.2; const hp = s.load(3.2, s.wave) * .3; s.group(b.i % 2 ? 'runner' : 'grunt', hp, s.t, { most: 20 }); s.q.sort((a, c) => a.at - c.at); }
-  if ((b.atk -= dt) <= 0) { b.atk = TRICKS[b.id]?.(s, b) ?? 9; b.i = (b.i || 0) + 1; b.shown = 1; }
+  if ((b.adds -= dt) <= 0) { b.adds = 5; const now = Math.min(s.pace, s.made * .8 + s.yard * .2); // his tricks cost you balls; those who come with him know that
+    s.group(b.i % 2 ? 'runner' : 'grunt', now * 1.6 * s.climb, s.t, { most: 24 }); s.q.sort((a, c) => a.at - c.at); }
+  STEPS[b.id]?.(s, b, dt); if ((b.atk -= dt) <= 0) { b.atk = TRICKS[b.id](s, b); b.i++; }
 }
 
+// What he does, and how long until he does it again.
 const TRICKS = {
   // He hangs a sign over your best gate. It is only a sign: enough balls bring it down.
   install(s, b) {
     if (s.f.signs.length) return 2;
-    const g = [...s.f.gates].filter(g => g.kind === 'gate' || g.kind === 'split').sort((a, c) => c.seen * (c.n - 1) - a.seen * (a.n - 1))[0]; if (!g) return 5;
+    const g = [...s.f.gates].filter(g => (g.kind === 'gate' || g.kind === 'split') && !g.bad).sort((a, c) => c.seen * (c.n - 1) - a.seen * (a.n - 1))[0]; if (!g) return 5;
     const hp = Math.round(16 + s.value * .6), q = { g: g.i, hp, max: hp, tip: s.rng.chance(.5) ? 1 : -1, t: s.t, hit: -9 };
     s.f.signs.push(q); s.ev.push({ e: 'sign', s: q }); return 8.5;
   },
+  // He puts a clock on your cup. It runs by itself, but tapping is quicker, as always.
+  cooldown(s, b) { if (s.cup.lock) return 2; s.cup.lock = 4; s.cup.lockT = 1.7; s.ev.push({ e: 'lock' }); return 8; },
+  // He sets up a booth over one half of the tray, and changes sides.
+  pass(s, b) { s.toll = { side: s.toll ? -s.toll.side : s.rng.chance(.5) ? 1 : -1, on: false, t: 0 }; s.ev.push({ e: 'booth', side: s.toll.side }); return 6; },
+  // The whole board leans to where you pour. It takes a moment to tip, and he looks there first.
+  algorithm(s, b) { const side = Math.abs(s.cup.x) < .4 ? (s.rng.chance(.5) ? 1 : -1) : Math.sign(s.cup.x); s.tilt = { side, t: 0 }; s.ev.push({ e: 'lean', side }); return 7.5; },
+  // Small print, rolled out over the whole field. Tear a hole in it where you want one.
+  terms(s, b) {
+    const up = s.f.sockets.filter(q => q.y > 7 && q.id).reduce((a, q) => Math.max(a, q.n), 1), hp = 10 + 4 * up;
+    s.f.sheet = { y: 7.05, t: s.t, panels: Array.from({ length: 5 }, (_, i) => ({ i, hp, max: hp, hit: -9 })) }; s.ev.push({ e: 'unroll' }); return 10.5;
+  },
+};
+const STEPS = {
+  pass(s, b, dt) { const q = s.toll; if (q && !q.on && (q.t += dt) > 1.2) { q.on = true; s.ev.push({ e: 'boothdown', side: q.side }); } },
+  algorithm(s, b, dt) { const q = s.tilt; if (!q) return; q.t += dt; const want = q.t > 1 && q.t < 5.6 ? q.side * 5.2 : 0; s.f.lean += clamp(want - s.f.lean, -9 * dt, 9 * dt); if (q.t > 6.4) s.tilt = null; },
 };
