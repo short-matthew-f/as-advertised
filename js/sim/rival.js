@@ -139,6 +139,15 @@ export class RivalSim {
   get bossU() { return this.by.get(this.bossId); }
 
   // ---------- tactics: one of three ----------
+  // on the later islands a second one, once a third of the land that opens their flag is yours. Only after a quiet second: never with
+  // the button down, in a Charge or a fight, and never when the flag is about to open. No such second, no second tactic
+  halfway() {
+    const h = this.h; if (this.half || this.d < 5 || this.isCap || this.opened || this.doomed) return false;
+    // a square that is half gold counts as taken: it will be in a second or two
+    const togo = this.f.theirs.reduce((n, q) => n - (q.side && q.cap > .5 ? 1 : 0), this.need - this.taken); if (this.taken * 3 < this.need || togo < 2) return false;
+    if (h.held || this.was || h.ch > 0 || h.dead > 0 || this.last && !this.last.done) return false;
+    return !this.units.some(u => u.side && !u.dead && !u.slp && hyp(u.x - h.x, u.y - h.y) < 4);
+  }
   deal(title, sub) {
     const pool = Object.keys(TACTICS).filter(k => !this.tac[k] && (!TACTICS[k].need || this.has(k)));
     if (pool.length < 3) return;
@@ -183,7 +192,8 @@ export class RivalSim {
       this.deal('Choose a tactic', 'It lasts the whole battle.');
       if (this.offer) return;
     }
-    if (this.halfT && this.t > this.halfT) { this.halfT = 0; this.deal('Halfway', 'Pick one more tactic for the finish.'); if (this.offer) return; }
+    this.calmT = this.halfway() ? (this.calmT || 0) + dt : 0;
+    if (this.calmT > .7) { this.half = 1; this.deal('A second tactic', 'You keep the first one too.'); if (this.offer) return; }
     this.hero(dt); this.hold(dt);
     if (this.t >= RAM) { for (const u of this.units) if (!u.dead) this.act(u, dt); if (this.over) return; }
     this.shove(); this.impacts();
@@ -311,7 +321,7 @@ export class RivalSim {
     if (!this.locked && near(this.flags[1], 9) && this.t - this.goodT > 8) return 'flag';
     const n = this.units.reduce((n, u) => n + (u.side && !u.dead && !u.ball && !this.stone(u) && near(u, 9) ? (u.boss ? 2 : 1) : 0), 0);
     if (n < 2) return '';
-    if (this.learnt + this.good < 2) return 'foe';
+    if (this.d < 5 && this.learnt + this.good < 2) return 'foe';
     // he knows, or did it once by accident: not once today and people are going down, or not for a good while and it shows
     const gone = 1 - this.left() / this.n0; return this.good ? (this.t - this.goodT > 16 && gone > .35 ? 'foe' : '') : this.t > 14 || gone > .15 ? 'foe' : '';
   }
@@ -355,6 +365,12 @@ export class RivalSim {
     return !this.locked && hit(this.flags[1]) || this.units.some(u => u.side && !u.dead && hit(u)) || this.props.some(p => p.foe && !p.dead && hit(p));
   }
   get chargeLen() { return (3.6 + 5 * this.rally) * (this.tac.drum ? 1.3 : 1); }
+  // where a full Charge would leave you: the same steps the Charge takes, along the edge of the island where there is one
+  landing() {
+    const h = this.h, a = this.aimDir(), s = 11.5 * STEP, p = { x: h.x, y: h.y };
+    for (let t = 8.6 * (this.tac.drum ? 1.3 : 1) / 11.5; t > 0; t -= STEP) { p.x += Math.cos(a) * s; p.y += Math.sin(a) * s; this.f.keep(p); }
+    return p;
+  }
   charge() {
     const h = this.h, g = this.rally, a = this.aimDir(), cx = Math.cos(a), cy = Math.sin(a), id = ++this.chId, T = this.chargeLen / 11.5, us = this.near(REACH);
     for (const u of us) { u.ch = T + .04; u.cx = cx; u.cy = cy; u.cg = g; u.cid = id; u.hb = 0; u.stun = 0; u.tk = 0; }
@@ -797,7 +813,6 @@ export class RivalSim {
     if (ok && !this.opened) {
       this.opened = true;
       if (this.d > 0) this.send((3 + this.d * .8) * (this.rule.answer ?? 1) * this.few, this.bossDown && this.keeper ? SHOCK - 1 : 1.2, 1, 1); // the last defence
-      if (this.d > 4 && !this.isCap) this.halfT = this.t + 1.4;
     }
   }
   // tents send people, guns fire, kitchens mend, for whoever holds the square
