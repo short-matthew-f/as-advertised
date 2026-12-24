@@ -4,6 +4,7 @@ import { el, root, g } from '../ui/ui.js';
 import { RivalSim, rivalBot, radius, REACH, RAM, CELL } from '../sim/rival.js';
 import { FIRST, TACTICS } from '../sim/rival_data.js';
 import { Land, Lane, Spots } from './rival_land.js';
+import { Signs } from './rival_signs.js';
 import { doll, husk, archer, propGeo } from './rival_models.js';
 import { bossGeo, captainGeo } from './models.js';
 import { yaw, dampAng, bar } from './fort.js';
@@ -52,7 +53,10 @@ export class RivalView extends View {
     this.balls = new Crowd(sc, new Kit().ball(.34, C.white, { tint: 1 }).geo(), 30, { cast: false });
     this.guide = new Crowd(sc, new Kit().cone(.5, 1.3, C.white, { rx: Math.PI / 2, tint: 1, seg: 4 }).geo(), 16, { cast: false, mat: { glow: 1.15 } });
     const o = this.o, s = this.s; this.capG = s.isCap ? captainGeo(s.capI) : bossGeo((o.boss ?? o.region ?? 0) % 5); this.capM = this.bossMesh();
-    this.spots = new Spots(sc);
+    // each ring that spreads over the ground costs a draw call: at most three at a time (two where a captain brings things of his own), and the one that is nearly gone makes room
+    const R = this.rings, add = R.add.bind(R);
+    R.add = (...a) => { const on = R.m.filter(o => o.m.visible); if (on.length > (s.isCap ? 1 : 2)) on.reduce((x, y) => y.t > x.t ? y : x).m.visible = false; add(...a); };
+    this.spots = new Spots(sc); this.threats = []; this.souls = [];
     this.propM = new Map(); this.slips = null; this.in = { x: 0, y: 0 };
     this.mark = this.arrow(); sc.add(this.mark);
   }
@@ -62,14 +66,17 @@ export class RivalView extends View {
     tri(.42, .56, .09, new T.Color(0x2b1626)); tri(.27, .36, 0, new T.Color(0xffc23d));
     g.setAttribute('position', new T.Float32BufferAttribute(P, 3));
     g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
-    const m = new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, depthTest: false, transparent: true, side: T.DoubleSide }));
+    const m = new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, depthTest: false, transparent: true, side: T.DoubleSide, forceSinglePass: true }));
     m.renderOrder = 8; m.rotation.x = -.95; m.visible = false; return m;
   }
   // while a shout is up, nothing in the world is written underneath it
   hush() {
     const L = this.labels, text = L.text.bind(L), p = new T.Vector3();
     L.text = (str, x, y, z, size, color, alpha = 1) => {
-      if (this.say.loud) { p.set(x, y, z).project(this.camera); const top = (1 - p.y) / 2, [a, b] = this.say.band; if (top > a && top < b) return; }
+      p.set(x, y, z).project(this.camera); const top = (1 - p.y) / 2;
+      if (this.say.loud) { const [a, b] = this.say.band; if (top > a && top < b) return; }
+      // and nothing ever slides under the bar: it stops right below it, or is left out when what it belongs to is off the picture
+      const low = (this.signs.floor(this.time) + 9) / this.signs.h; if (top < low) { if (top < low - .1) return; p.y = 1 - low * 2; p.unproject(this.camera); x = p.x; y = p.y; z = p.z; }
       text(str, x, y, z, size, color, alpha);
     };
   }
@@ -86,7 +93,7 @@ export class RivalView extends View {
     this.segB = this.segs.map(q => q.firstElementChild);
     this.hp = e.querySelector('.bar i');
     this.sub = e.querySelector('small');
-    this.barS = '';
+    this.barS = ''; this.signs = new Signs(e);
   }
   setBar() {
     const s = this.s, B = s.bossU, left = Math.max(0, s.need - s.taken), name = s.isCap ? CAPS[s.capI][0] : 'the big one';
@@ -140,6 +147,8 @@ export class RivalView extends View {
   explain() {
     const s = this.s, h = s.h; if (this.time < (this.expT || 0)) return; this.expT = this.time + .25;
     let slip = false; for (const q of s.f.theirs) { if (q.side && q.cap > .3 && q.cap < (q.capS || 0) - .01) slip = true; q.capS = q.cap; }
+    // the first time any are on their way: now, whatever else was being said
+    if (s.due?.length && !S.seen.rvhorn && s.t > 2) this.say.now('rvhorn', '<b>More of them are coming.</b> The purple sign shows how many, and where');
     if (!this.say.free || s.t < 2.5 || h.dead > 0) return;
     const calm = !s.was && h.ch <= 0; // with the button down there is something more important to look at, and a shout is about to follow
     for (const u of s.units) {
@@ -218,6 +227,7 @@ export class RivalView extends View {
       case 'pop':
         b.burst(x, .6, z, e.side ? C.plum : C.gold, 5 + e.lv * 4, { v: 3.5 + e.lv, s: .8 + e.lv * .2 });
         sfx('husk_pop', { vol: .5, gap: .05, rate: 1.2 - e.lv * .12 });
+        if (!e.side) { this.souls.push({ x, z, t: 0, s: 1 + (e.lv - 1) * .3 }); this.goalE[0].classList.remove('hit'); void this.goalE[0].offsetWidth; this.goalE[0].classList.add('hit'); }
         if (e.lv > 2) this.shake.add(.2);
         break;
       case 'merge':
@@ -236,7 +246,7 @@ export class RivalView extends View {
         break;
       case 'fuse': sfx('lava_hiss', { vol: .5, gap: .1 }); break;
       case 'wind':
-        sfx('boss_roar', { vol: .6, gap: .5 }); this.note('rv_slam', 'Red ground', 'It is about to be hit. Hold the button and walk away: your people come with you'); break;
+        sfx('boss_roar', { vol: .6, gap: .5 }); this.note('rv_slam', 'Red ring', 'When it closes, everybody in it is hurt. Hold the button and walk out: your people come with you'); break;
       case 'slam':
         sfx('boss_step'); this.shake.add(.5); this.rings.add(x, z, e.r + .6, 0xff5a7d, .4); b.burst(x, .3, z, 0xe8d2b0, 24, { v: 7, up: 6 }); break;
       case 'flag':
@@ -273,9 +283,8 @@ export class RivalView extends View {
         drive(1);
         break;
       case 'lock': this.say.shout('Locked again', 'They took a square back', 'bad', 2); sfx('gate_bad'); break;
-      case 'coming': // they are not there yet: a horn, and a red number over the place where they will turn up
+      case 'coming': // they are not there yet: a horn, and a purple sign over the place where they will turn up
         sfx('horn', { vol: e.horn ? .6 : .35, rate: .8, gap: .8 });
-        if (e.horn && !s.opened) this.note('rvhorn', 'That horn was theirs', 'More of them are on the way. The red number shows how many and where');
         break;
       case 'arrive': b.burst(x, .4, z, C.plum, 7, { v: 3, up: 4 }); sfx('husk_groan', { vol: .35, gap: .4, rate: 1.2 }); break;
       case 'stand':
@@ -308,8 +317,9 @@ export class RivalView extends View {
       case 'timber2': sfx('snap'); sfx('clash'); this.stop(.14); this.shake.add(1); this.punch(1); b.burst(x, 1.2, z, C.wood, 34, { v: 9, up: 8 }); break;
       case 'help':
         if (e.call) this.note('rvcall', 'They heard you', 'A full gather calls people from home, three times a battle');
-        L.pop('+' + (e.n || 1), x, 2.2, z, e.side ? COL.bad : COL.good, e.n > 1 ? .9 : .6, { life: 1.1 });
-        if (!e.side) sfx('gate_good', { vol: .3, gap: .5, rate: 1.4 });
+        if (e.side) { b.burst(x, .4, z, C.plum, 7, { v: 3, up: 4 }); break; } // a plus is good news, so theirs never get one
+        L.pop('+' + (e.n || 1), x, 2.2, z, COL.good, e.n > 1 ? .9 : .6, { life: 1.1 });
+        sfx('gate_good', { vol: .3, gap: .5, rate: 1.4 });
         break;
       case 'tactic': {
         sfx('evolve', { vol: .6 }); if (window.__bot) this.onPick(TACTICS[e.id]); if (e.id !== 'crowbar') break;
@@ -386,13 +396,19 @@ export class RivalView extends View {
     this.crewP.classList.toggle('alarm', mine < 3 && s.t > RAM && !s.over);
     // the button says what letting go would do right now
     const full1 = s.rally >= 1, go = full1 && this.aim, foe = full1 && !go && this.nearest(12);
-    this.h.act(s.over ? 'Hold' : go ? 'Let go!' : foe ? 'Face<br>them' : full1 ? 'All<br>here' : s.was ? 'Keep<br>holding' : 'Hold', 0, h.dead > 0);
+    this.h.act(s.over ? 'Hold' : go ? 'Let go!' : foe ? this.turn(foe) : full1 ? 'All<br>here' : s.was ? 'Keep<br>holding' : 'Hold', 0, h.dead > 0);
     this.coach.draw(h.dead > 0 || s.over ? 0 : s.rally, h.x, -h.y, t, this.covered(s, h));
     if (this.glow !== go) { this.glow = go; this.h.ab.classList.toggle('rvready', go); }
   }
+  // full, but nobody that way: the button itself points to where they are
+  turn(foe) {
+    const h = this.s.h, dx = foe.x - h.x, dy = foe.y - h.y; if (Math.hypot(dx, dy) > this.s.chargeLen + 2) return 'Too<br>far';
+    const a = Math.round(Math.atan2(dx, dy) / Math.PI * 4) * 45; // eight directions, so that the label is not rewritten every frame
+    return `<svg viewBox="0 0 24 24" width="40" height="40" style="display:block;margin:0 auto -4px;transform:rotate(${a}deg)"><path d="M12 2l8.500 10H15v9H9v-9H3.500z" fill="currentColor"/></svg>Turn`;
+  }
   nearest(R) { // whom you would face
     const s = this.s, h = s.h, B = s.bossU; if (B?.ball && !s.locked) return B; let b = !s.locked && Math.hypot(s.flags[1].x - h.x, s.flags[1].y - h.y) < R ? s.flags[1] : null, bd = R;
-    for (const u of s.units) if (u.side && !u.dead && !s.stone(u)) { const d = Math.hypot(u.x - h.x, u.y - h.y); if (d < bd) { bd = d; b = u; } }
+    for (const u of s.units) if (u.side && !u.dead && !s.stone(u) && !(u.limp > s.t)) { const d = Math.hypot(u.x - h.x, u.y - h.y); if (d < bd) { bd = d; b = u; } }
     return b;
   }
   // Frame the hero and what is ahead of him, never more sea than the island needs
@@ -408,6 +424,7 @@ export class RivalView extends View {
       const B = s.bossU, near = B && !B.slp ? clamp(1 - Math.hypot(B.x - h.x, B.y - h.y) / 11, 0, B.lone ? .8 : .5) : 0;
       tx += near ? (B.x - h.x) * near : 0;
       if (tz < this.topZ) tz = this.topZ; // near their far edge, look back over the land and not out to sea
+      tz -= this.headroom(dt);
     }
     const sp = s.t < 1.5 ? 2.6 : 3.4; c.x = damp(c.x, tx, sp, dt); c.z = damp(c.z, tz, sp, dt); c.k = damp(c.k, k, 2.4, dt);
     if (this.wave < 0 && s.t > 2 && h.dead <= 0) { // whatever else there is to see, you never leave the picture
@@ -416,6 +433,16 @@ export class RivalView extends View {
       c.z = clamp(c.z, -h.y - 5.2 * c.k, -h.y + 5.2 * c.k);
     }
     cam.position.set(c.x, 18.4 * c.k, c.z + 12.6 * c.k); cam.lookAt(c.x, 0, c.z - .4); this.rig.follow(c.x, 0, c.z - 2);
+  }
+  // the big one and their flag have to stand below the bar, not under it: look a little further up when they are close
+  headroom(dt) {
+    const s = this.s, h = s.h, p = this.hp3 ||= new T.Vector3(), low = this.signs.floor(this.time) + 14, H = this.signs.h, px = H / 34; let need = -9;
+    const see = (x, y, top) => {
+      if (Math.abs(x - h.x) > 8 || y - h.y < 0 || y - h.y > 9.5) return;
+      p.set(x, top, -y).project(this.camera); need = Math.max(need, (low - (1 - p.y) / 2 * H) / px);
+    };
+    const B = s.bossU, f = s.flags[1]; if (B && !B.slp && !B.ball) see(B.x, B.y, (this.bossTop || 3.3) + .9); see(f.x, f.y, 3.6);
+    return this.lift = damp(this.lift || 0, clamp((this.lift || 0) + need, 0, 4.5), 3, dt);
   }
   flags(off) {
     const s = this.s, L = this.labels, t = this.time, I = this.land.isle;
@@ -442,7 +469,7 @@ export class RivalView extends View {
     const s = this.s, L = this.labels, t = this.time, h = s.h, H = this.hero; H.begin();
     if (h.dead <= 0) {
       this.yw = dampAng(this.yw, yaw(h.aimT > 0 && h.ch <= 0 ? h.aim : h.face), 14, dt || .016);
-      H.hop(h.x, -h.y, this.yw, 1.4, 0xffc23d, h.walk * .52, h.mv > .05, h.inv > 0 && h.ch <= 0 && Math.sin(t * 30) > 0 ? .5 : h.fl, this.land.hop(s.f.at(h.x, h.y)), h.ch > 0 ? .55 : 0);
+      const at = this.inside(h, .35); H.hop(at.x, -at.y, this.yw, 1.4, 0xffc23d, h.walk * .52, h.mv > .05, h.inv > 0 && h.ch <= 0 && Math.sin(t * 30) > 0 ? .5 : h.fl, this.land.hop(s.f.at(h.x, h.y)), h.ch > 0 ? .55 : 0);
       if (h.hp < h.max) bar(L, h.x, 2.3, -h.y, h.hp / h.max);
       // two numbers side by side mean something, one on its own does not
       const B = s.bossU, duel = this.o.req && S.number > 9 && B && !B.slp && Math.hypot(B.x - h.x, B.y - h.y) < 8;
@@ -451,17 +478,16 @@ export class RivalView extends View {
       this.duel = duel && this.duelT < 3.5;
     } H.end();
     this.mark.visible = h.dead <= 0 && this.intro <= 0;
-    if (this.mark.visible) this.mark.position.set(h.x, 2.75 + Math.sin(t * 4) * .1, -h.y);
-    const to = s.was && h.dead <= 0 && !s.over ? s.landing() : null;
+    if (this.mark.visible) { const at = this.inside(h, .35); this.mark.position.set(at.x, 2.75 + Math.sin(t * 4) * .1, -at.y); }
+    const to = s.was && h.dead <= 0 && !s.over ? s.landing() : null; if (to) s.f.keep(to, CELL / 2 - .77);
     this.lane.draw(to, h.x, h.y, s.rally, s.rally >= 1 && this.aim, dt || .016, t);
     const M = this.mine, B = this.bigs, E = this.en, shirts = []; M.begin(); B.begin(); for (const c of this.foes) c.begin(); this.capM.visible = false;
     for (const u of s.units) {
       const z = -u.y - (u.side ? off : 0), y0 = this.land.hop(s.f.at(u.x, u.y)), sc = 1.12 * (1 + (u.lv - 1) * .3), y = yaw(u.face), v = Math.hypot(u.kx, u.ky), fly = Math.min(1.5, Math.max(0, v - 2.5) * .2), party = s.over > 0 && !u.side ? Math.abs(Math.sin(t * 8 + u.id)) * .6 : 0, lean = u.ch > 0 ? .5 : u.stun > 0 ? -.35 + Math.sin(t * 9 + u.id) * .12 : u.lun * .5 + (u.mv ? .08 : 0), fl = Math.max(u.fl * .7, u.born * .8);
       if (!u.side) {
-        // big people are drawn further in, so that nobody's belly hangs over the sea. For the rules they stand where they stand
-        const big = u.lv > 1, at = this.in; at.x = u.x; at.y = u.y;
-        if (big && v < 3.4) s.f.keep(at, CELL / 2 - .42 - .14 * u.lv * (1 - v / 3.4));
-        (big ? B : M).hop(at.x, -at.y, y, sc, u.lv > 3 ? 0xffe27a : 0xffb92e, u.ph * .5, u.mv, fl, y0 + fly + party, party ? 0 : lean);
+        const big = u.lv > 1, at = this.inside(u, .2 + .14 * (u.lv - 1), v), K = big ? B : M, gold = u.lv > 3 ? 0xffe27a : 0xffb92e;
+        if (!party && u.ch <= 0 && this.scared(u)) K.put(at.x + Math.sin(t * 60 + u.id) * .05, y0 + fly, -at.y, y, sc, gold, Math.max(fl, .25), .68, -.3); // they see it coming, and duck
+        else K.hop(at.x, -at.y, y, sc, gold, u.ph * .5, u.mv, fl, y0 + fly + party, party ? 0 : lean);
         if (u.lv > 2) shirts.push([u.lv, at.x, .52 * sc + y0 + fly + party, -at.y, .3 * sc]);
         continue;
       }
@@ -477,6 +503,9 @@ export class RivalView extends View {
       else c.hop(u.x, z, y, sc * big, u.fuse && Math.sin(t * 26) > 0 ? 0xffe27a : col, u.ph * .5, u.mv, u.fuse ? Math.max(fl, .3 + .3 * Math.sin(t * 26)) : fl, y0, lean);
       if (u.kind === 'raider' && u.tk === 3) L.text('!', u.x, 1.7, z, .7, COL.bad);
     }
+    // whoever you lose goes up, so that nobody just vanishes
+    for (const q of this.souls) { q.t += dt; const k = q.t / .9; if (k < 1) M.put(q.x, .6 + k * 3.2, q.z, q.t * 9, 1.1 * q.s * (1 - k * .7), 0xfff6dd, .75); }
+    if (this.souls.length) this.souls = this.souls.filter(q => q.t < .9);
     M.end(); B.end(); for (const c of this.foes) c.end();
     this.shirts(shirts, h, s.flags[1]);
   }
@@ -485,6 +514,11 @@ export class RivalView extends View {
     const near = (x, y, w) => Math.abs(x - h.x) < w && h.y - y > -.6 && h.y - y < 4.6;
     return s.units.some(u => !u.dead && near(u.x, u.y, u.boss ? u.r + 1.4 : 1.3)) || s.f.sq.some(q => q.b && near(q.x * CELL, q.y * CELL, 2.4)) || s.flags.some(f => near(f.x, f.y, 1.6)) || s.props.some(p => near(p.x, p.y, 2.4));
   }
+  // where somebody is drawn: a little further in than he stands, so that nobody seems to walk on the water
+  inside(u, far, v = 0) {
+    const at = this.in; at.x = u.x; at.y = u.y; if (v < 3.4) this.s.f.keep(at, CELL / 2 - .42 - far * (1 - v / 3.4)); return at;
+  }
+  scared(u) { const D = this.threats; for (let i = 0; i < D.length; i += 3) if (Math.hypot(u.x - D[i], u.y - D[i + 1]) < D[i + 2]) return true; return false; }
   // how many people a big one counts for, on his shirt, where it hides nobody's face. The biggest first, one to a group,
   // none in front of you and none at their flag: that square has its own number
   shirts(all, h, f) {
@@ -507,6 +541,7 @@ export class RivalView extends View {
     m.scale.setScalar(k * (1 + u.fl * .04));
     if (u.slp) m.scale.x *= 1 + Math.sin(t * 1.8) * .04;
     const top = (1.55 - m.userData.lie * .55) * k + jump;
+    if (u.id === s.bossId) this.bossTop = top - jump; // as tall as he is drawn: headroom() asks
     if (u.stun > 0) L.text('★ ★ ★', u.x + Math.sin(t * 5) * .3, top + .1, z, .6, COL.good);
     if (u.ball) return this.kevin(u, m, k, z, t, dt, L);
     const stone = u.id === s.bossId && s.stone(u);
@@ -537,10 +572,11 @@ export class RivalView extends View {
   }
   things(dt) {
     const s = this.s, t = this.time, A = this.arrows, Q = this.balls, D = this.spots; D.begin();
-    const disc = (x, y, r, k, hit, col = 0xff5a7d) => D.put(x, -y, r * (hit ? 1.1 : .35 + .65 * Math.min(1, k * 1.4)), col, hit ? .6 : .24 + .32 * k);
-    for (const q of s.slams) disc(q.x, q.y, q.r, q.t / q.T, q.hit);
-    for (const u of s.units) if (u.fuse > 0) disc(u.x, u.y, 2.3, 1 - u.fuse / 1.15, 0, 0xff8a3c);
-    for (const b of s.balls) if (b.side) disc(b.x, b.y, b.r, b.t / b.T, 0);
+    const T0 = this.threats; T0.length = 0;
+    const disc = (x, y, r, k, hit, left, col = 0xff3a3f) => { D.put(x, -y, r, col, hit ? 1 : Math.min(1, k), hit); if (!hit && left < .55) T0.push(x, y, r); };
+    for (const q of s.slams) disc(q.x, q.y, q.r, q.t / q.T, q.hit, q.T - q.t);
+    for (const u of s.units) if (u.fuse > 0) disc(u.x, u.y, 2.3, 1 - u.fuse / 1.15, 0, u.fuse);
+    for (const b of s.balls) if (b.side) disc(b.x, b.y, b.r, b.t / b.T, 0, b.T - b.t);
     D.end();
     A.begin(); for (const a of s.arrows) A.put(a.x, .8, -a.y, yaw(a.dir || 0), 1.1, a.side ? 0xff9dbb : 0xffe27a); A.end();
     Q.begin();
@@ -557,7 +593,7 @@ export class RivalView extends View {
         this.slips.put(p.x, .16 + Math.sin(t * 3 + p.id) * .08, -p.y, t + p.id, 1.15, 0xffffff); continue;
       }
       let m = this.propM.get(p.id);
-      if (!m) { m = new T.Mesh(this.x.geo(p.k, propGeo), toy()); m.castShadow = true; this.scene.add(m); this.propM.set(p.id, m); }
+      if (!m) { m = new T.Mesh(this.x.geo(p.k, propGeo), toy()); m.castShadow = p.k === 'decoy'; this.scene.add(m); this.propM.set(p.id, m); }
       this.x.place(p, m, t);
       if (p.max && p.hp < p.max) bar(this.labels, p.x, p.k === 'paper' ? 3.4 : 2.6, -p.y, p.hp / p.max, .8);
     }
@@ -574,7 +610,8 @@ export class RivalView extends View {
         G.put(h.x + Math.sin(a) * d, .7, -h.y + Math.cos(a) * d, a, .8, col);
       }
     }
-    if (!s.over) { this.soon(s, h, G, t); this.path(s, G, t); }
+    if (!s.over) this.path(s, G, t);
+    this.soon(s, t);
     G.end();
   }
   // whichever way you hit Kevin, also when he is on his way to yours, he ends up at their flag: arrows on the ground show how he gets there
@@ -587,16 +624,11 @@ export class RivalView extends View {
       G.put(x, .3, -y, yaw(Math.atan2(b, a)), .62, 0xffc23d);
     }
   }
-  // more of them are on the way: how many, over the place where they will turn up, and an arrow if that is off the screen
-  soon(s, h, G, t) {
-    const at = new Map(); // two lots for one square are one number
-    for (const w of s.due || []) { const q = s.f.sq[w.i].side ? s.f.sq[w.i] : s.f.f1; at.set(q, (at.get(q) || 0) + w.n); }
-    for (const [q, n] of at) {
-      const x = q.x * CELL, y = q.y * CELL, d = Math.hypot(x - h.x, y - h.y);
-      this.labels.text('+' + n, x, 3.4 + Math.sin(t * 9) * .12, -y - 1.7, 1.1 + Math.sin(t * 9) * .1, COL.bad); // behind the square, over nobody's head
-      if (d < 8) continue;
-      const a = Math.atan2(x - h.x, -(y - h.y));
-      G.put(h.x + Math.sin(a) * 2.6, .7, -h.y + Math.cos(a) * 2.6, a, .7, 0xe2557f);
-    }
+  // more of them are on the way: a sign in their colour with how many, over the place where they will turn up
+  soon(s, t) {
+    const at = new Map(), list = []; // two lots for one square are one sign
+    if (!s.over) for (const w of s.due || []) { const q = s.f.sq[w.i].side ? s.f.sq[w.i] : s.f.f1; at.set(q, (at.get(q) || 0) + w.n); }
+    for (const [q, n] of at) list.push([q.x * CELL, -q.y * CELL, n]);
+    this.signs.draw(list, this.camera, t, this.say.loud || this.choosing || this.paused);
   }
 }
