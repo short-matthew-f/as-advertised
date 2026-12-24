@@ -24,7 +24,7 @@ export const TOOLS = {
   radio: { name: 'Wind-up radio', text: 'Leave it somewhere. They all go to listen.', n: 2, verb: 'Radio' },
   camera: { name: 'Camera', text: 'One flash drops everything in front of you.', n: 3, verb: 'Flash' },
   wedge: { name: 'Door wedge', text: 'In a doorway: a door that holds three times as long.', n: 3, verb: 'Wedge' },
-  night: { name: 'Night light', text: 'Plug it in. A small safe circle, for good.', n: 2, verb: 'Plug in' }
+  night: { name: 'Night light', text: 'Plug it in. A small safe circle, for good.', n: 3, verb: 'Plug in' }
 };
 const BASIC = ['flare', 'radio', 'camera'], DECO = ['shelf', 'plant', 'chair', 'crate'];
 const HR = .32, SEARCH = .8, SWITCH = 1.05, REACH = 1.55;
@@ -109,7 +109,7 @@ export class HouseSim extends HouseMap {
     const h = this.h, Q = this.tools[0];
     if (!Q || (this.phase !== 'search' && this.phase !== 'run')) return;
     if (Q.id === 'flare') this.glows.push({ k: 'flare', x: h.x, y: h.y, r: 2.5, t: 9 });
-    if (Q.id === 'night') this.glows.push({ k: 'night', x: h.x, y: h.y, r: 1.9, t: 1e9 });
+    if (Q.id === 'night') this.glows.push({ k: 'night', x: h.x, y: h.y, r: 2.1, t: 1e9 });
     if (Q.id === 'radio') this.radio = { x: h.x, y: h.y, t: 10, path: this.flow(h.x, h.y) };
     if (Q.id === 'wedge') {
       const D = this.doorway(h.x, h.y, 1.2);
@@ -500,7 +500,9 @@ export class HouseSim extends HouseMap {
       if (l.st === 'flee') { const n = this.next(l.x | 0, l.y | 0, l.path); l.tm -= dt; if (n && l.tm > 0) this.move(l, n.x + .5, n.y + .5, 4.6, dt); else { l.st = 'hid'; l.knock = 2; } }
       if (l.st === 'home' && Math.hypot(l.tx - l.x, l.ty - l.y) > .1) this.move(l, l.tx, l.ty, 2, dt);
     }
-    if (this.phase === 'search' && h.safe && i) this.bring();
+    // They let go where it is light, but only when you stop. Run through and the whole line comes along: bank them, or fetch one more?
+    this.stood = this.phase === 'search' && h.safe && i && h.mv < .1 && !this.busy ? (this.stood || 0) + dt : 0;
+    if (this.stood > .7) this.bring();
   }
 
   // ---------- the Landlord ----------
@@ -622,12 +624,11 @@ export class HouseSim extends HouseMap {
 
   // ---------- the score ----------
   // Three goals that fit this very house: finish it, its own special one, and the photograph.
-  get line() { return this.nLodgers > 2 ? 3 : this.nLodgers; }
   goal() {
     if (this.twist === 'flicker') return [`Lose no more than 1 lamp to the wiring (${this.outs} so far)`, this.outs <= 1];
     if (this.twist === 'landlord') return ['The Landlord never touches you', this.lordHits === 0];
     if (this.twist === 'mimic') return ['Never get bitten by the furniture', this.bites === 0];
-    if (this.nLodgers) { const n = this.line; return [n > 1 ? `Lead ${n} lodgers in at the same time (best ${this.chain})` : 'Bring the lodger into the light', this.chain >= n]; }
+    if (this.nLodgers) { const n = this.nLodgers; return [n > 1 ? `Lead ${n > 2 ? 'all ' + n : 'both'} lodgers in at the same time (best ${this.chain})` : 'Bring the lodger into the light', this.chain >= n]; }
     return ['Finish with 2 hearts or more', this.h.hp >= 2];
   }
   result() {

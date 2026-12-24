@@ -61,7 +61,7 @@ export class HouseView extends View {
     this.dv = s.doors.map(D => ({ a: D.st ? 0 : OPEN, side: 1, sh: 0 })); // how far each door hangs open
     this.rap = new Map();
 
-    this.cam = { x: s.h.x, z: s.h.y }; this.zoom = ZOOM; this.flash = 0; this.beat = 0; this.mt = 0; this.yaw = PI;
+    this.cam = { x: s.h.x, z: s.H - 4.6 }; this.zoom = ZOOM; this.flash = 0; this.beat = 0; this.mt = 0; this.yaw = PI;
     // ---------- on the glass ----------
     const h = this.hud(); h.pill('l', 'lamp', '0'); this.hearts = document.createElement('div'); this.hearts.className = 'hearts hzhearts'; h.box.append(this.hearts); h.gap(); this.pauseBtn(); h.action('', input);
     this.hz = new HouseHud(s, () => { s.h.tool = true; });
@@ -151,7 +151,7 @@ export class HouseView extends View {
       case 'lordstun': snd('stagger', 1); L.pop('!?', e.x, 3, e.y, COL.prize, 1.2, { life: 1.4 }); break;
       // him
       case 'lordwarn': this.above(e, 12, .5); if (once('warn')) toast('Heavy steps overhead. They stop where he will come down.', 4600); break;
-      case 'lord': snd('boss_roar', .8); if (once('lord')) bossCard({ img: 'por_boss_4', name: 'The Landlord', line: 'He does not mind your torch. He cannot stand a lit room.', ms: 2900 }); else callout('The Landlord', 'Steps mark him on your map', 'bad'); break;
+      case 'lord': snd('boss_roar', .8); if (once('lord')) bossCard({ name: 'The Landlord', line: 'He does not mind your torch. He cannot stand a lit room.', ms: 2900 }); else callout('The Landlord', 'Steps mark him on your map', 'bad'); break;
       case 'lordstep': { const v = clamp(1.2 - e.d / 16, .08, 1); sfx('boss_step', { vol: v, pan, gap: .1 }); this.shake.add(v * (s.phase === 'run' ? .2 : .14)); if (e.d < 16) this.hz.step(e.x, e.y); R.add(e.x, e.y, 1.2, 0xff5a6a, .5, .06, .5 * v); break; }
       case 'lordsee': sfx('boss_roar'); callout('He sees you', s.lodgers.length ? '' : 'Run', 'bad'); this.punch(.5); break;
       case 'lordgone': if (s.phase === 'search') toast(e.lit ? 'He will not stand in a lit room. The steps go away.' : 'The steps go quiet. He has gone back up.'); break;
@@ -186,16 +186,17 @@ export class HouseView extends View {
     const s = this.s, first = (S.seen.house || 0) < 2;
     if (p === 'glow') { callout('Every light is on', '', 'huge'); sfx('jackpot', { vol: .7 }); this.later(.9, () => { sfx('popup', { vol: .5, rate: .4 }); this.sag = 1; }); }
     if (p === 'dark') {
+      document.querySelectorAll('.toast').forEach(e => e.remove());
       this.cine = { t: 0, box: e.box, entry: e.entry }; this.sag = 0; sfx('breaker_trip'); look.flash = .5; this.shake.add(.6); this.stop(.08);
       this.box.position.set(e.box.x, 0, e.box.y); this.box.rotation.y = yawOf(e.box.f); this.box.position.x -= FACE[e.box.f][0] * .02; this.box.visible = true;
       this.later(.35, () => voice('ann_23'));
-      this.later(1.95, () => { sfx('door_burst'); sfx('boss_roar', { vol: .9 }); this.shake.add(.8); this.flash = 1; this.bits.burst(e.entry.x, .7, e.entry.y, C.wood, 30, { v: 6, up: 6 }); bossCard({ img: 'por_boss_4', name: 'The Landlord', line: 'He has come about the electricity.', ms: 1700 }); });
+      this.later(1.95, () => { sfx('door_burst'); sfx('boss_roar', { vol: .9 }); this.shake.add(.8); this.flash = 1; this.bits.burst(e.entry.x, .7, e.entry.y, C.wood, 30, { v: 6, up: 6 }); bossCard({ name: 'The Landlord', line: 'He has come about the electricity.', ms: 1700 }); });
     }
     if (p === 'run') { this.cine = null; theme('chase'); drive(1); sfx('rush'); callout('Run', first ? 'Shut the doors behind you' : '', 'huge'); this.later(4, () => { if (s.phase === 'run') voice('ann_24'); }); }
   }
   shot() { // where the camera should be looking during the two seconds that nobody is in control
     const q = this.cine, h = this.s.h; if (!q) return null;
-    if (q.t < .55) return [h.x, h.y, ZOOM * .92]; if (q.t < 1.75) return [q.box.x, q.box.y + 1, .8]; if (q.t < 3.05) return [q.entry.x, q.entry.y, .86]; return [h.x, h.y, ZOOM];
+    if (q.t < .55) return [h.x, h.y, ZOOM * .92]; if (q.t < 1.75) return [q.box.x, q.box.y + 1, .8]; if (q.t < 3.05) return [q.entry.x, q.entry.y + 1.5, .8, 1]; // his face above the name card return [h.x, h.y, ZOOM];
   }
 
   // ---------- drawing ----------
@@ -222,19 +223,23 @@ export class HouseView extends View {
   }
   camera3(dt) {
     const s = this.s, h = s.h, cam = this.camera, out = s.phase === 'dawn' || this.won, c = this.shot(), P = this.cam;
-    let x = h.x + Math.cos(h.a) * 1.1, z = h.y + Math.sin(h.a) * 1.1, zoom = s.phase === 'glow' ? ZOOM * 1.35 : s.phase === 'run' ? ZOOM * 1.06 : ZOOM, k = 3.6;
-    if (c) { [x, z, zoom] = c; k = 5.5; }
+    let low = 0, x = h.x + Math.cos(h.a) * 1.1, z = h.y + Math.sin(h.a) * 1.1, zoom = s.phase === 'glow' ? ZOOM * 1.35 : s.phase === 'run' ? ZOOM * 1.06 : ZOOM, k = 3.6;
+    if (!c) { x = clamp(x, 2.6, s.W - 2.6); z = clamp(z, 5.6, s.H - 4.6); } // no point in looking at the garden
+    if (c) { [x, z, zoom, low = 0] = c; k = 5.5; }
     if (out) { const w = Math.tan(21 * PI / 180); x = s.W / 2; z = s.H / 2 + .4; zoom = Math.max((s.W + 1.6) / (2 * w * cam.aspect), (s.H + 5) * .88 / (2 * w)) / DIST; k = 1.7; }
     if (s.doing?.k === 'switch') zoom *= .86;
     P.x = damp(P.x, x, k, dt); P.z = damp(P.z, z, k, dt); this.zoom = damp(this.zoom, zoom, out ? 1.5 : c ? 5 : 3, dt);
-    const q = this.zoom; cam.position.set(P.x, 16.4 * q, P.z + 9 * q); cam.lookAt(P.x, 0, P.z + .2);
+    const q = this.zoom, w = this.low = damp(this.low || 0, low, 6, dt); // `low`: from knee height, so you see his face under the hat
+    cam.position.set(P.x, (16.4 - 9.6 * w) * q, P.z + (9 + 3.4 * w) * q); cam.lookAt(P.x, w * 1.1, P.z + .2);
     this.scene.fog.near = 26 * q; this.scene.fog.far = 48 * q;
   }
   lights(dt) {
     const s = this.s, h = s.h, t = this.time, out = s.phase === 'dawn' || this.won;
     s.rooms.forEach((q, i) => { rooms.lit.value[i] = q.glow * (q.bad ? .35 + .65 * (Math.sin(t * 31 + i) * Math.sin(t * 7) > -.2) : this.sag ? .55 + .45 * Math.abs(Math.sin(t * 17)) : .97 + .03 * Math.sin(t * 9 + i * 3)); });
     this.flash = Math.max(0, this.flash - dt * 2.6); const fl = this.flash ** 2;
-    this.amb.intensity = 1.05 + fl * 4 + (out ? .35 : 0) + (s.phase === 'run' ? .12 : 0); this.moon.intensity = .8 + fl * 4;
+    // The blackout really is black for a moment. Then your eyes get used to it, or nobody could play.
+    this.eyes = damp(this.eyes ?? 1, s.phase === 'dark' ? .22 : 1, s.phase === 'dark' ? 14 : 2.2, dt);
+    this.amb.intensity = 1.05 * this.eyes + fl * 4 + (out ? .35 : 0) + (s.phase === 'run' ? .12 : 0); this.moon.intensity = .8 * this.eyes + fl * 4;
     const on = h.torch && !out && !this.won && s.phase !== 'glow', weak = h.bat < .2 ? (Math.sin(t * 40) * Math.sin(t * 13) > .3 ? .25 : 1) : 1, sp = this.spot, ca = Math.cos(h.a), sa = Math.sin(h.a);
     sp.intensity = damp(sp.intensity, on ? 56 * weak * (h.safe ? .7 : 1) : 0, 22, dt); sp.position.set(h.x + ca * .58, .62, h.y + sa * .58); sp.target.position.set(h.x + ca * 5, .12, h.y + sa * 5); sp.castShadow = sp.intensity > 1;
     this.pool.position.set(h.x - ca * .5, 2.1, h.y - sa * .5 + .4); this.pool.intensity = 3.8;
@@ -336,6 +341,7 @@ export class HouseView extends View {
     this.meet();
     if (s.lord?.st === 'chase' && !h.safe) return H.say(N?.k === 'shut' ? 'Shut the door on him' : 'Get to a lit room', 'bolt', 'bad');
     if (near && !h.safe && (novice || near.k !== 'walker')) { if (near.k === 'listener') return H.say('It hears you. Get to a lit room', 'bolt', 'bad'); return H.say(near.frozen ? 'Hold it there. It will fall over' : N?.k === 'shut' ? 'Shut the door on it' : 'Turn round. Light stops it', 'bolt', 'bad'); }
+    if (F && h.safe) return H.say(F > 1 ? 'Stop here and they are safe' : 'Stop here and the lodger is safe', 'crew');
     if (F && !s.bulbs) return H.say(F > 1 ? `Lead all ${F} to a lit room` : 'Lead the lodger to a lit room', 'crew');
     if (s.bulbs) { const q = s.rooms[s.room(h.x, h.y)]; return H.say(s.toLight - s.lit + 1 === 1 ? 'Last lamp. Light it' : q && !q.done && novice ? 'Stand by the lamp and hold the button' : s.twist === 'flicker' && !s.steady ? 'Light a room. The boiler, if you can' : 'Put the bulb in a dark lamp', 'lamp'); }
     H.say(novice ? 'Find a bulb. Try the drawers' : 'Find a bulb', 'ico_bulb');

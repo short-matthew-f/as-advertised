@@ -38,9 +38,8 @@ export function houseBot(s, skill = 1) {
 
   // ---------- trouble ----------
   for (const k of s.husks) if (k.k === 'mimic' && k.st === 'still' && k.fool == null && far(k, h) < 5 && s.see(k.x, k.y, h.x, h.y)) k.fool = (k.x * 13 + k.y * 7 + (s.o.seed || 0)) % 10 < (skill > 1 ? 2 : skill ? 5 : 9); // looks like a drawer to me
-  const F = s.followers(), more = skill > 1 && s.chain < s.line && F.length < s.line && h.hp > 1 && s.lodgers.some(l => l.st === 'hid'); // one more, while we are at it
+  const F = s.followers(), more = skill > 1 && s.chain < s.nLodgers && F.length < s.nLodgers && h.hp > 1 && s.lodgers.some(l => l.st === 'hid'); // one more, while we are at it
   const hot = up.filter(k => far(k, h) < 5 && (k.st === 'chase' || k.st === 'hunt' || (k.st === 'still' && k.creep && !k.fool && far(k, h) < (skill > 1 ? 4.5 : 2.6)))), big = L && L.stun <= 0 && ((far(L, h) < 5.5 && s.see(L.x, L.y, h.x, h.y)) || (L.st === 'chase' && far(L, h) < 9)) ? L : null;
-  const dodge = p => { const D = more && F.length ? s.flow(...p, true) : null; return D && s.at(D, h.x, h.y) >= 0 ? D : s.flow(...p); }; // with a lodger in tow and another to fetch, stay out of the light
   const nearest = ok => { const D = s.flow(h.x, h.y); let b = null, bv = 1e9; for (const q of s.rooms) if (ok(q)) for (let y = q.y; y < q.y + q.h; y++) for (let x = q.x; x < q.x + q.w; x++) { const v = D[y * s.W + x]; if (v >= 0 && v < bv) { bv = v; b = [x + .5, y + .5]; } } return b; };
   // Getting nowhere for a while: go and stand by the nearest lamp until they lose interest, then make a run for it.
   const mark = s.lit * 100 + s.stuff.filter(f => f.open).length + s.bulbs; if (mark !== B.mark) { B.mark = mark; B.since = B.n; }
@@ -64,7 +63,7 @@ export function houseBot(s, skill = 1) {
 
   // ---------- errands ----------
   const left = s.rooms.filter(q => !q.done);
-  if (F.length && skill && !more && !(s.bulbs && !h.safe && !s.rooms[s.room(h.x, h.y)]?.done && s.husks.every(k => far(k, h) > 5))) { const b = nearest(q => q.on); if (b && go(s.flow(...b))) return out(); }
+  if (F.length && skill && !more && !(s.bulbs && !h.safe && !s.rooms[s.room(h.x, h.y)]?.done && s.husks.every(k => far(k, h) > 5))) { const b = nearest(q => q.on); if (h.safe) return out(); if (b && go(s.flow(...b))) return out(); }
   const rest = s.stuff.filter(f => f.k === 'drawer' && !f.open), short = left.reduce((a, q) => a + q.need - q.put, 0), last = left.length === 1 && s.bulbs >= short;
   const photo = skill > 1 && !s.photo && h.hp > 1 && rest.length, crowd = skill && s.lodgers.some(l => l.st === 'hid' && l.f.heard) && h.hp > (skill > 1 ? 1 : 2);
   const ok = g => g && (g.k === 'fix' ? !g.q.done && s.bulbs > 0 && !(last && (photo || (skill > 1 && crowd))) : g.k === 'ward' ? !g.f.open && g.f.lodger != null && F.length < (more ? 4 : 2) : g.k === 'ring' ? g.f.ring : !g.f.open || (g.f.item === 'bulb' && s.bulbs < s.cap));
@@ -83,6 +82,6 @@ export function houseBot(s, skill = 1) {
   if (N?.hold && (g.k === 'fix' ? N.k === 'fix' : N.ref === g.f)) { h.held = true; return out(); }
   if (N?.k === 'take' && N.ref === g.f) { h.hit = true; return out(); }
   const p = g.q ? [g.q.fx.x + .6, g.q.fx.y + .6] : s.front(g.f), aim = g.q ? g.q.fx : g.f, hush = skill > 1 && s.husks.some(k => (k.k === 'listener' && k.st !== 'down' || k.st === 'sleep') && far(k, h) < 7);
-  if (!go(dodge(p), hush ? .5 : 1)) { const l = far(aim, h) || 1; h.mx = (aim.x - h.x) / l * .5; h.my = (aim.y - h.y) / l * .5; }
+  if (!go(s.flow(...p), hush ? .5 : 1)) { const l = far(aim, h) || 1; h.mx = (aim.x - h.x) / l * .5; h.my = (aim.y - h.y) / l * .5; }
   out();
 }

@@ -12,9 +12,9 @@ const each = (n, f) => { for (let i = 0; i < n; i++) f(i); };
 // ---------- furniture, built facing +z ----------
 const chest = (k, c) => k.box(.82, .74, .55, c, { y: .39, z: -.14, r: .05 });
 export const PIECE = {
-  drawer: k => { chest(k, C.wood); each(2, i => { k.box(.68, .26, .06, C.woodL, { y: .24 + i * .32, z: .15, r: .02 }); k.ball(.045, C.brass, { y: .24 + i * .32, z: .2, seg: 6, rows: 4 }); }); },
+  drawer: k => { chest(k, C.wood); each(2, i => { k.box(.68, .26, .06, C.woodL, { y: .24 + i * .32, z: .15, flat: 1 }); k.ball(.045, C.brass, { y: .24 + i * .32, z: .2, seg: 5, rows: 3 }); }); },
   open: k => { chest(k, C.wood); k.box(.68, .26, .06, C.woodL, { y: .24, z: .15, r: .02 }); k.box(.68, .24, .34, C.woodL, { y: .56, z: .22, r: .02 }); k.box(.56, .05, .26, C.dark, { y: .67, z: .22, flat: 1 }); },
-  wardrobe: k => { k.box(.94, 1.42, .62, C.woodD, { y: .72, z: -.12, r: .06 }); for (const s of [-1, 1]) { k.box(.38, 1.18, .05, C.wood, { x: s * .21, y: .72, z: .21, r: .03 }); k.ball(.045, C.brass, { x: s * .06, y: .72, z: .26, seg: 6, rows: 4 }); } },
+  wardrobe: k => { k.box(.94, 1.42, .62, C.woodD, { y: .72, z: -.12, r: .06 }); for (const s of [-1, 1]) { k.box(.38, 1.18, .05, C.wood, { x: s * .21, y: .72, z: .21, flat: 1 }); k.ball(.045, C.brass, { x: s * .06, y: .72, z: .26, seg: 5, rows: 3 }); } },
   wardopen: k => { k.box(.94, 1.42, .1, C.woodD, { y: .72, z: -.38, r: .03 }); k.box(.94, .1, .62, C.woodD, { y: 1.39, z: -.12, r: .03 }); for (const s of [-1, 1]) { k.box(.08, 1.42, .62, C.woodD, { x: s * .44, y: .72, z: -.12, r: .03 }); k.box(.05, 1.18, .38, C.wood, { x: s * .47, y: .72, z: .36, r: .02 }); } k.box(.8, .05, .5, C.dark, { y: .08, z: -.1, flat: 1 }); },
   shelf: k => { k.box(.86, 1.1, .3, C.woodD, { y: .55, z: -.28, r: .03 }); each(3, i => each(4, j => k.box(.13, .22, .16, [C.red, C.teal, C.gold, C.lilac][(i + j) % 4], { x: -.28 + j * .18, y: .22 + i * .33, z: -.14, flat: 1 }))); },
   plant: k => { k.cyl(.24, .18, .34, 0xb8623c, { y: .17, seg: 10 }); each(5, i => k.ball(.2, C.leaf, { x: Math.cos(i * 1.26) * .18, y: .55 + (i % 2) * .16, z: Math.sin(i * 1.26) * .18, seg: 7, rows: 5 })); },
@@ -31,8 +31,8 @@ export const lampGeo = () => { const k = new Kit(); k.cyl(.26, .3, .08, C.dark, 
 // Half of a double door, hinged at x = 0. The second one has been through a lot.
 export const leafGeo = broken => {
   const k = new Kit(), w = .86, wood = broken ? 0x9a6a44 : 0xb9814d;
-  if (!broken) { k.box(w, .84, .11, wood, { x: w / 2, y: .43, r: .03 }); for (const y of [.24, .62]) k.box(w - .24, .26, .14, C.woodL, { x: w / 2, y, r: .02 }); } else { k.box(.3, .84, .11, wood, { x: .16, y: .43, r: .02 }); k.box(.24, .6, .11, wood, { x: .45, y: .33, rz: .06, r: .02 }); k.box(.22, .74, .11, wood, { x: .72, y: .42, rz: -.05, r: .02 }); k.box(w, .12, .13, C.woodD, { x: w / 2, y: .2, rz: .05, r: .02 }); k.box(.5, .1, .13, C.woodD, { x: .5, y: .68, rz: -.25, r: .02 }); }
-  k.ball(.055, C.brass, { x: w - .1, y: .45, z: .09, seg: 7, rows: 5 }); k.ball(.055, C.brass, { x: w - .1, y: .45, z: -.09, seg: 7, rows: 5 });
+  if (!broken) { k.box(w, .84, .11, wood, { x: w / 2, y: .43, r: .03 }); for (const y of [.24, .62]) k.box(w - .24, .26, .14, C.woodL, { x: w / 2, y, flat: 1 }); } else { k.box(.3, .84, .11, wood, { x: .16, y: .43, r: .02 }); k.box(.24, .6, .11, wood, { x: .45, y: .33, rz: .06, r: .02 }); k.box(.22, .74, .11, wood, { x: .72, y: .42, rz: -.05, r: .02 }); k.box(w, .12, .13, C.woodD, { x: w / 2, y: .2, rz: .05, r: .02 }); k.box(.5, .1, .13, C.woodD, { x: .5, y: .68, rz: -.25, r: .02 }); }
+  for (const z of [.09, -.09]) k.ball(.055, C.brass, { x: w - .1, y: .45, z, seg: 5, rows: 3 });
   return k.geo();
 };
 export const wedgeGeo = () => new Kit().box(.5, .16, .3, 0xffc23d, { y: .08, rz: .16, r: .02 }).geo();
@@ -67,9 +67,9 @@ export function shell(s, mat) {
   const W = new Kit(), paper = (x, y) => { const q = s.rooms[s.room(x, y)]; return q ? PAPER[q.type] : 0x5a4a44; };
   for (const w of s.walls) {
     const L = w.b - w.a, m = (w.a + w.b) / 2, h = WALL * (w.out && !w.v && w.c === s.H ? .4 : 1);
-    const slab = (a, b, c, o) => w.v ? W.box(a, b, L + o.e, c, { x: w.c + (o.d || 0), y: o.y, z: m, r: o.r }) : W.box(L + o.e, b, a, c, { z: w.c + (o.d || 0), y: o.y, x: m, r: o.r });
-    slab(.09, h, w.v ? paper(w.c - .5, m) : paper(m, w.c - .5), { e: .2, d: -.05, y: h / 2, r: .02 });
-    slab(.09, h, w.v ? paper(w.c + .5, m) : paper(m, w.c + .5), { e: .2, d: .05, y: h / 2, r: .02 });
+    const slab = (a, b, c, o) => { const u = o.r ? { r: o.r } : { flat: 1 }; w.v ? W.box(a, b, L + o.e, c, { x: w.c + (o.d || 0), y: o.y, z: m, ...u }) : W.box(L + o.e, b, a, c, { z: w.c + (o.d || 0), y: o.y, x: m, ...u }); };
+    slab(.09, h, w.v ? paper(w.c - .5, m) : paper(m, w.c - .5), { e: .2, d: -.05, y: h / 2 });
+    slab(.09, h, w.v ? paper(w.c + .5, m) : paper(m, w.c + .5), { e: .2, d: .05, y: h / 2 });
     slab(.24, .1, C.cream, { e: .24, y: h, r: .03 });
   }
   for (const D of s.doors) for (const e of [D.a, D.b]) D.v ? W.box(.36, WALL + .22, .24, C.cream, { x: D.c, y: (WALL + .22) / 2, z: e, r: .05 }) : W.box(.24, WALL + .22, .36, C.cream, { x: e, y: (WALL + .22) / 2, z: D.c, r: .05 });
