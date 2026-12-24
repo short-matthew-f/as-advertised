@@ -265,7 +265,7 @@ export class HouseView extends View {
       if (q.done || !busy) { if (q.done && !q.on && busy) L.text('!', q.fx.x, 2 + Math.sin(t * 5) * .1, q.fx.y, 1, COL.coin); continue; }
       const l = Math.hypot(q.fx.x - h.x, q.fx.y - h.y); if (l > 9) continue; // a ghost of every bulb it still wants
       for (let i = q.put; i < q.need; i++) M.bulb.put(q.fx.x + (i - (q.need - 1) / 2) * .7, 1.62 + Math.sin(t * 2.4 + i) * .07, q.fx.y, t * .8, l < 5 ? 1.1 : .9, 0xffffff, s.bulbs ? .3 + Math.sin(t * 8) * .3 : 0);
-      if (q.i === here && l < 6) L.text(ROOMS[q.type].name, q.fx.x, 2.5, q.fx.y, .5, COL.white, .85);
+      if (q.i === here && l < 6 && s.doing?.ref !== q) L.text(ROOMS[q.type].name, q.fx.x, 2.5, q.fx.y, .5, COL.white, .85);
     }
     for (let i = 0; i < s.bulbs && busy; i++) M.bulb.put(h.x + (i - (s.bulbs - 1) / 2) * .42, 1.5 + Math.sin(t * 3 + i) * .04, h.y, t * .8, .72, 0xffffff, .2);
     if (s.doing && s.doing.k !== 'switch' && s.prog > 0) L.text('-'.repeat(Math.ceil(s.prog * 8)), s.doing.x, 2.35, s.doing.y, .8, COL.good);
