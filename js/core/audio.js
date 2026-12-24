@@ -37,3 +37,5 @@ export const hasVoice = () => !!man && Object.keys(man).some(k => k.startsWith('
 // iPhones mute web games when the side switch is on silent, unless the page asks to be treated like a music player.
 export function session() { try { if ('audioSession' in navigator) navigator.audioSession.type = S.set.loud ? 'playback' : 'ambient'; } catch { } }
 export const audioState = () => ac ? ac.state : 'none';
+// For games that play their own instruments: the context and the sound-effects channel, or null while nothing may sound.
+export const instrument = () => ac && ac.state === 'running' && !document.hidden ? { ac, out: sBus } : null;
