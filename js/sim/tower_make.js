@@ -1,6 +1,6 @@
 // The Tower, how levels are made: walk a hidden solution, price every room just under what you would have, then prove it.
 import { Rng } from '../core/rng.js';
-import { KIND, RELICS, seal, fresh, step, value, cleared, grab, blast } from './tower_rules.js';
+import { KIND, RELICS, seal, fresh, step, value, cleared, grab, blast, beats, nextOf } from './tower_rules.js';
 import { search, bestOf, pathOf, totals, greedy, luck, survey, Solver, work } from './tower_solve.js';
 
 // ---------- which rooms a tower gets ----------
@@ -32,8 +32,17 @@ const SOUR = .34, endsSour = (T, q) => T.rooms[q.i].k === 'div';
 // The same for whoever arrives with another number than the one the tower was priced for (also: some of those numbers).
 // If every way out had the ÷ last, so would the best one, and that is quick to ask.
 const forced = (T, also = []) => T.rooms.some(q => q.k === 'div') && also.some(n => { const b = bestOf(T, fresh(T, n)); return b && endsSour(T, b); });
+// A bomb has to earn its room: the best way through keeps it for somebody too big to fight, or for the room he was about to take.
+function idleBomb(T, s, q) {
+  if (!T.rooms.some(r => r.k === 'bomb')) return false;
+  for (const i of pathOf(q)) {
+    if (T.rooms[i].k === 'bomb' && blast(T, s, i).some(j => KIND[T.rooms[j].k].fight && !beats(T, s, j) || j === nextOf(T, s))) return false;
+    s = step(T, s, i);
+  }
+  return true;
+}
 export function makeTower(r, n0, size, tier, o = {}) {
-  let spare = null, off = Infinity, looks = o.twist === 'funnel' ? 24 : 700; // spare: the nearest miss that still keeps both promises. A funnel is slow to look through
+  let spare = null, off = Infinity, looks = o.twist === 'funnel' ? 12 : 700; // spare: the nearest miss that still keeps both promises. A funnel is slow to look through
   const keep = (T, look, path) => withChest(r, Object.assign(T, { start: n0, luck: look.luck, traps: look.traps, path }), n0, o);
   for (let att = 0; att < 700; att++) {
     const T = draft(r, n0, size, tier, o);
@@ -50,7 +59,7 @@ export function makeTower(r, n0, size, tier, o = {}) {
     const miss = Math.max(0, lo - look.traps, look.traps - hi) + Math.max(0, look.luck - most) * 10;
     if (miss >= off) continue;
     const b = top(search(T, s0, false, true)); // and it must work without guessing what is behind a curtain
-    if (!b || endsSour(T, b) || forced(T, o.also)) continue;
+    if (!b || endsSour(T, b) || idleBomb(T, s0, b) || forced(T, o.also)) continue;
     if (!miss) return keep(T, look, pathOf(b));
     spare = [T, look, pathOf(b)];
     off = miss;
@@ -118,13 +127,21 @@ function withChest(r, T, n0, o) {
   if (!r.chance(p) || T.rooms.length > 7) return T;
   let s = fresh(T, n0), seen = [n0];
   for (const i of T.path) { s = step(T, s, i); if (!cleared(T, s)) seen.push(s.n); }
-  const n = seen[Math.floor(seen.length * r.r(.3, .8))], at = r.i(0, T.rooms.length);
-  T.rooms.splice(at, 0, { k: 'chest', n: Math.max(1, Math.round(n * r.r(.1, .25))), c: r.i(3, 5) });
-  for (const q of T.rooms) if (q.tw >= at) q.tw++;
-  T.path = null;
-  return seal(T);
+  const n = seen[Math.floor(seen.length * r.r(.3, .8))], b = T.rooms.findIndex(q => q.k === 'bomb');
+  let at = r.i(0, T.rooms.length);
+  if (b >= 0 && (at === b || at === b + 1)) at = b > 1 ? 0 : T.rooms.length; // never next to a bomb, which would take it instead of somebody
+  const up = i => i >= at ? i + 1 : i, rooms = T.rooms.map(q => q.tw >= 0 ? { ...q, tw: up(q.tw) } : q);
+  rooms.splice(at, 0, { k: 'chest', n: Math.max(1, Math.round(n * r.r(.1, .25))), c: r.i(3, 5) });
+  const C = seal({ ...T, rooms, path: T.path.map(up) });
+  // The way through has to work as before. It may not: the chest can end up next to a bomb after all, once somebody is gone.
+  let q = fresh(C, n0);
+  for (const i of C.path) q = q && step(C, q, i);
+  return q && cleared(C, q) ? C : T;
 }
 // ---------- a tower with him in it ----------
+/* A race that is settled early fizzles out. So the last wrong turn should still be there when no more than two or three rooms are
+   left, on the best way through, and also for somebody who walks in a quarter bigger, as a good relic makes you. */
+const settled = q => (q.open <= 2 ? 0 : q.open === 3 ? .1 : q.open === 4 ? .3 : .3 + (q.open - 4) * .25) + Math.max(0, q.edge - 1.3) * .4;
 /* Everything in here stands still (no growers, twins or keys), so the room marked as his next one really is. */
 export function makeDuel(r, n0, size, tier, o = {}) {
   let keep = null, score = -1;
@@ -144,12 +161,17 @@ export function makeDuel(r, n0, size, tier, o = {}) {
     r.shuffle(T.rooms);
     seal(T);
     if (!legal(T)) continue;
-    const s0 = fresh(T, n0), { luck, traps, real, ends } = survey(T, s0);
-    if (ends.length < 3 || !real) continue;
-    const hi = o.twist === 'duel' ? .3 : tier < 2 ? .5 : tier < 5 ? .36 : tier < 9 ? .24 : .17, want = o.twist === 'duel' ? (size > 7 ? 2.6 : 1.7) : 1.6 + tier * .16, eager = greedy(T, s0, (T, s, i) => KIND[T.rooms[i].k].fight ? -value(T, s, i) : -s.n * .9);
-    // Best ones: several ways to win, but neither aimless nor plain greedy play is one of them.
-    const q = Math.min(ends.length, 8) / 8 - Math.abs(traps - want) * .5 - Math.max(0, luck - hi) * 6 - (tier >= 3 && eager ? .5 : 0);
-    if (q > score || !keep) { score = q; keep = T; T.luck = luck; T.traps = traps; T.start = n0; }
+    const s0 = fresh(T, n0), look = survey(T, s0), { luck, traps, real, ends } = look;
+    if (ends.length < 3 || !real || idleBomb(T, s0, bestOf(T, s0))) continue;
+    const hi = o.twist === 'duel' ? .3 : tier < 2 ? .5 : tier < 5 ? .36 : tier < 9 ? .24 : .17, want = o.twist === 'duel' ? (size > 7 ? 3.7 : 2.8) : 1.6 + tier * .16 + (tier > 6 ? 1.8 : 0), eager = greedy(T, s0, (T, s, i) => KIND[T.rooms[i].k].fight ? -value(T, s, i) : -s.n * .9);
+    // Best ones: several ways to win, but neither aimless nor plain greedy play is one of them, and it stays open to the end.
+    let q = Math.min(ends.length, 8) / 8 - settled(look) - Math.abs(traps - want) - Math.max(0, luck - hi) * 6 - (tier >= 3 && eager ? .5 : 0);
+    if (keep && q <= score) continue;
+    q -= settled(survey(T, fresh(T, Math.round(n0 * 1.25))));
+    if (keep && q <= score) continue;
+    score = q;
+    keep = T;
+    Object.assign(T, { luck, traps, start: n0 });
     if (score > .8) break;
   }
   return keep;
@@ -167,7 +189,7 @@ export function build(o) {
     // The next one is priced for a good finish of this one, not only for the very best.
     const all = totals(T, [n], 0, 0);
     n = all[Math.floor((all.length - 1) * (tier < 2 ? .5 : o.twist === 'duel' ? .4 : tier < 6 ? .3 : tier < 9 ? .12 : .05))];
-    also = [.1, .3, .5, .7, .9].map(q => all[Math.floor((all.length - 1) * q)]).filter(q => q !== n);
+    also = [0, .14, .29, .43, .57, .71, .86, 1].map(q => all[Math.floor((all.length - 1) * q)]).filter(q => q !== n);
     if (!n || all[0] > (o.twist === 'funnel' ? 4e6 : 5e5)) return null;
   }
   return L;
@@ -199,21 +221,43 @@ const NEEDS = { wrap: 'add', loupe: 'veil', receipt: 'div', hourglass: ['grow', 
 export const RUNGS = ['shoes', 'loupe', 'receipt', 'hourglass', 'skeleton', 'ladder']; // earned on the Tower's own ladder
 export const pool = un => RELICS.filter(id => !un || !RUNGS.includes(id) || un.includes(id));
 export const ahead = (L, ti, id) => { const k = [].concat(NEEDS[id] || []); return L.towers.slice(ti).reduce((a, T) => a + T.rooms.filter(q => k.includes(q.k)).length, 0); };
+/* A relic only goes on the shelf when it changes how the tower behind it can end, for the numbers people walk in with.
+   Long arms are no help where everybody can be beaten anyway. */
+const WORTH = 1.02;
+function helps(L, ti) {
+  const all = totals(L.towers[ti - 1], [L.towers[ti - 1].start]), T = L.towers[ti], finish = e => bestOf(T, fresh(T, e.n, e.rel))?.s.n || 0;
+  const at = [...new Set([.05, .4].map(q => all[Math.floor((all.length - 1) * q)]))].map(n => { const e = { n, rel: 0, used: 0 }; return { e, bare: finish(e) }; }).filter(q => q.bare);
+  return id => at.every(q => finish(grab(q.e, id)) > q.bare * WORTH);
+}
 function stock(L, r, un) {
   const cnt = L.towers.length, size = un && !un.includes('four') ? 3 : un ? 4 : 3, held = new Set(), where = cnt < 3 ? [] : L.tier < DUELS ? [1] : [1, cnt - 1];
   L.shelves = [];
+  const fit = [];
   for (const ti of where) {
-    const c = pool(un).filter(id => !held.has(id) && (!NEEDS[id] || ahead(L, ti, id)) && !(id === 'ladder' && ti > 1)).map(id => {
+    const good = helps(L, ti), ids = pool(un).filter(id => (!NEEDS[id] || ahead(L, ti, id)) && !(id === 'ladder' && ti > 1) && good(id));
+    if (ids.length < 2) return false;
+    fit.push(ids);
+  }
+  for (const [k, ti] of where.entries()) {
+    const later = fit[k + 1], c = fit[k].filter(id => !held.has(id)).map(id => {
       const t = { ...L, shelves: [] };
       t.shelves[ti] = [id];
       return { id, w: rough(t) };
     }).filter(q => q.w);
-    if (c.length < 3) return false;
-    const take = Math.min(size, c.length); // four cards when there are four to be had
-    // Any set of neighbours in this list is worth about the same. Take one of the closest sets, not always the closest.
+    // Any set of neighbours in this list is worth about the same.
     c.sort((a, b) => a.w - b.w);
-    const sets = c.slice(0, c.length - take + 1).map((q, i) => ({ i, gap: c[i + take - 1].w / q.w })).sort((a, b) => a.gap - b.gap), near = sets.filter(q => q.gap < 1.12), { i } = r.pick(near.length ? near : sets.slice(0, 1));
-    L.shelves[ti] = r.shuffle(c.slice(i, i + take)).map(q => q.id);
+    let sets = [];
+    // As many cards as there are good ones (two good cards beat three with a blank), without robbing the next shelf.
+    for (const [now, rest] of [[size, size], [size, 3], [3, 3], [size, 2], [3, 2], [2, 3], [2, 2]]) {
+      const take = Math.min(now, Math.max(2, c.length));
+      sets = c.slice(0, Math.max(0, c.length - take + 1)).map((q, i) => ({ ids: c.slice(i, i + take).map(q => q.id), gap: c[i + take - 1].w / q.w })).filter(q => !later || later.filter(id => !q.ids.includes(id)).length >= rest);
+      if (sets.length) break;
+    }
+    if (!sets.length) return false;
+    // Take one of the closest sets, not always the closest.
+    sets.sort((a, b) => a.gap - b.gap);
+    const near = sets.filter(q => q.gap < 1.12);
+    L.shelves[ti] = r.shuffle(r.pick(near.length ? near : sets.slice(0, 1)).ids);
     L.worth = [...(L.worth || []), Object.fromEntries(c.map(q => [q.id, q.w]))];
     for (const id of L.shelves[ti]) held.add(id);
   }
@@ -252,21 +296,24 @@ export function judge(L) {
 const EVERYONE = []; // what is on offer to somebody who has earned nothing
 function restock(L, un, seed) {
   if (!un.length || !L.shelves.some(Boolean)) return L;
-  const own = { ...L, shelves: [], worth: undefined, bargain: un.includes('bargain') };
-  return stock(own, new Rng(seed ^ 0x5bd1), un) && judge(own) ? own : L;
+  for (let k = 0; k < 4; k++) { // some choices make you too big for a doorman: then try another shelf
+    const own = { ...L, shelves: [], worth: undefined, bargain: un.includes('bargain') };
+    if (stock(own, new Rng(seed ^ 0x5bd1 + k), un) && judge(own)) return own;
+  }
+  return L;
 }
 /* Two towers made to the same recipe can still be far apart, and the first one a place shows is the one everybody meets. So
    those were chosen: these numbers pick, per tier, one that competent play gets through about as often as it should there
    (devtools/tower_choose.mjs finds them). Every new try brings another tower of the same kind.
    They belong to the seeds in data/world.js and to the recipes above: change either, and choose again. */
-const CHOSEN = { 2: 15, 7: 276, 9: 73, 10: 13, 11: 306, 13: 108 };
+const CHOSEN = { 2: 31, 3: 108, 5: 44, 7: 82, 9: 587, 10: 179, 11: 241, 13: 185 };
 const EFFORT = 5e4; // states looked at per try: about 70 ms on a PC
 // Try a few and keep the one with the most to be good at: many different endings, not all on top of each other.
 export function makeLevel(o) {
   const un = o.un || [...RUNGS, 'bargain']; // no list given: everything there is
   let pick = null, score = -1, from = 0;
   const w0 = work.n, first = o.seed + (CHOSEN[o.tier] || 0) * 104729;
-  for (let k = 0; k < 40 && !(pick && (k > 7 || work.n - w0 > EFFORT * 3)); k++) {
+  for (let k = 0; k < 40 && !(pick && (k > 7 || work.n - w0 > EFFORT)); k++) {
     const seed = first + k * 7919;
     let L = null;
     work.max = work.n + (k < 20 ? EFFORT : EFFORT * 4);
@@ -276,9 +323,9 @@ export function makeLevel(o) {
     } catch (e) { if (e !== work) throw e; L = null; }
     work.max = Infinity;
     if (!L) continue;
-    const q = Math.min(L.ways, 6) / 6 + Math.min(L.spread, .15) / .15 - L.towers.filter(T => T.fallback).length;
+    const q = Math.min(L.ways, 6) / 6 + Math.min(L.spread, .15) / .15 - L.towers.filter(T => T.fallback).length - L.shelves.filter(c => c?.length < 3).length * .2;
     if (q > score) { score = q; pick = L; from = seed; }
-    if (L.ways >= 5 && L.spread >= .1 && score > 1.4) break;
+    if (L.ways >= 5 && L.spread >= .1 && score > 1.4 - k * .1) break; // less picky with every try
   }
   return pick && restock(pick, un, from);
 }
