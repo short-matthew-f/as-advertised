@@ -32,8 +32,8 @@ for (const st of ST) {
       const LL = [], c = { w: 0, stars: 0, three: 0, left: 0, keep: 0, par: 0, flips: 0, best: 0, sea: 0, down: 0, bonus: 0, close: 0 }, T = []; let par = 0;
       for (let i = 0; i < N; i++) {
         const s = new RivalSim(options(sets[i % sets.length][k], i)); let f = 0;
-        if (A.pick) { s.pickId = A.pick; if (s.offer && !s.offer.options.some(q => q.id === A.pick)) s.offer.options[0] = { id: A.pick }; }
-        while (!s.over && f++ < 30 * 200) { rivalBot(s, sk); s.update(1 / 30); s.ev.length = 0; }
+let forced = !A.pick; // pick=: the first card is this one, whatever was dealt
+        while (!s.over && f++ < 30 * 200) { if (!forced && s.offer) { forced = true; s.offer = null; if (A.pick !== 'none') s.learn(A.pick); } rivalBot(s, sk); s.update(1 / 30); s.ev.length = 0; }
         const r = s.result(); T.push(s.t); par = s.par(); c.down += s.st.down; c.flips += s.st.flips; c.best += s.st.best; c.sea += s.st.sea;
         if (!r.win) continue;
         FT.push(s.t); FL.push(s.st.lost / s.n0); FF.push(s.flags[0].hp / s.flags[0].max); c.w++; LL.push(s.st.lost / s.n0); c.stars += r.stars; c.three += r.stars === 3; c.left += r.left / r.crew0; c.keep += r.crit[1][1]; c.par += r.crit[2][1]; c.bonus += r.bonus;

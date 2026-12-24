@@ -27,18 +27,18 @@ export const TACTICS = {
   boats: { name: 'Word gets round', text: 'Every new square you take brings two more people.' },
   crowbar: { name: 'Crowbar', text: 'Their flag opens one square sooner and breaks faster.' },
   decoy: { name: 'Cardboard Nobody', text: 'A cut-out of you at the front. They fight it first.' },
-  soap: { name: 'Soap', text: 'People you bowl over slide much further. Mind the edge.' },
+  soap: { name: 'Soap', text: 'People you bowl over slide further and get up slower.' },
   shields: { name: 'Shield wall', text: 'Charges hit harder, and nobody is hurt while charging.', need: 1 },
   bombard: { name: 'Bombard', text: 'Shells fall on their biggest one, again and again.', need: 1 },
   ambush: { name: 'Ambush', text: 'Six of you land behind them.', need: 1 },
-  banner: { name: 'The banner', text: 'Land flips twice as fast near you.', need: 1 },
+  banner: { name: 'The banner', text: 'Land turns much faster near you.', need: 1 },
 };
 export const CAPTAIN = { snooze: 0, coupon: 1, clock: 2, lawyer: 3, reviewer: 4 }; // twist id -> which captain
 // Star goals for each place: people lost (as a share of the crew you came with) and seconds. Fitted to what a sharp player
 // manages about three times in four with devtools/bench_rival.sh fit=1, so both at once is about half.
 export const GOAL = {
-  asleep: [.4, 30], snooze: [.36, 50], idle: [.24, 40], sale: [.34, 45], coupon: [.4, 65], afk: [.14, 55], one: [1.7, 105],
-  clock: [.8, 90], review: [.42, 70], terms: [.5, 55], lawyer: [1.4, 95], loot: [.46, 65], elite: [.6, 70], reviewer: [1, 115],
+  asleep: [.4, 30], snooze: [.36, 47], idle: [.23, 37], sale: [.33, 42], coupon: [.42, 60], afk: [.12, 45], one: [1.65, 100],
+  clock: [.78, 85], review: [.44, 70], terms: [.65, 54], lawyer: [1.2, 88], loot: [.58, 66], elite: [.65, 70], reviewer: [1, 112],
 };
 export const EASE = [1, .82, .88, .97, .85]; // each captain's island, against a plain one of its tier: their powers do the rest
 // How hard each tier is. A real campaign brings about 7 + 3.2 per tier people, each hitting for more every sea.

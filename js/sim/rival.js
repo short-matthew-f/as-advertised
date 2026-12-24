@@ -24,7 +24,7 @@ export class RivalSim {
     this.o = o; this.d = o.tier; this.r = this.rng = new Rng(o.seed);
     this.power = o.power ?? 1; this.foe = o.foe || 1; this.twist = o.twist;
     if (this.d < 1) { this.foe = Math.min(this.foe, 1.25); this.power = Math.max(this.power, .9); } // the first one is fun for everybody, however early they sail at it
-    this.capI = CAPTAIN[o.twist] ?? (o.cap ? o.region ?? 0 : -1); this.isCap = this.capI >= 0; if (this.isCap) this.foe *= EASE[this.capI];
+    this.capI = CAPTAIN[o.twist] ?? (o.cap ? o.region ?? 0 : -1); this.isCap = this.capI >= 0; this.foe *= this.isCap ? EASE[this.capI] : this.d > 7 ? 1.14 : 1;
     this.un = o.un ? new Set(o.un) : null;
     this.t = 0; this.acc = 0; this.over = 0; this.ev = []; this.offer = null; this.nid = 1; this.chId = 0;
     this.units = []; this.by = new Map(); this.balls = []; this.arrows = []; this.slams = []; this.props = [];
@@ -260,7 +260,7 @@ export class RivalSim {
     const sh = e.sh; let d = K.ch * 1.7 * u.dmg * (.7 + 1.1 * g) * (this.tac.shields ? 1.4 : 1) * (e.boss ? .45 : 1);
     if (sh) { e.sh = 0; d *= .35; L.broke++; this.st.broke++; this.ev.push({ e: 'shield', x: e.x, y: e.y }); }
     const v = (5 + 6.5 * g) * (this.tac.soap ? 1.7 : 1) / (e.boss ? 7 : e.lv ** .55), side = (e.x - u.x) * -u.cy + (e.y - u.y) * u.cx, a = Math.atan2(u.cy, u.cx) + clamp(side, -1, 1) * .5;
-    e.kx += Math.cos(a) * v; e.ky += Math.sin(a) * v; e.stun = Math.max(e.stun, e.boss ? (e.hard ? 0 : .25) : .7 + .8 * g); if (!e.boss) { L.n++; e.fuse = e.fuse ? Math.max(e.fuse, .5) : 0; }
+    e.kx += Math.cos(a) * v; e.ky += Math.sin(a) * v; e.stun = Math.max(e.stun, e.boss ? (e.hard ? 0 : .25) : (.7 + .8 * g) * (this.tac.soap ? 1.6 : 1)); if (!e.boss) { L.n++; e.fuse = e.fuse ? Math.max(e.fuse, .5) : 0; }
     if (e.lone) this.rule.tip(this, e, u, L);
     this.ev.push({ e: 'bowl', x: e.x, y: e.y, n: L.n, big: !!mass }); this.cap?.struck?.(this, e, d, 1); this.hit(e, d);
   }
@@ -453,7 +453,7 @@ export class RivalSim {
       if (q.done) { q.cap = 0; continue; }
       const a = q.side ? q.p0 : q.p1, d = q.side ? q.p1 : q.p0;
       if (a > d) {
-        let k = .6 + .4 * Math.min(1, (a - d) / 4); if (!q.side) k *= .62 * (1 - this.help.wall); else if (this.tac.banner && h.dead <= 0 && hyp(q.x * CELL - h.x, q.y * CELL - h.y) < 5.5) k *= 2;
+        let k = .6 + .4 * Math.min(1, (a - d) / 4); if (!q.side) k *= .62 * (1 - this.help.wall); else if (this.tac.banner && h.dead <= 0 && hyp(q.x * CELL - h.x, q.y * CELL - h.y) < 5.5) k *= 1.7;
         q.cap += k * dt / (this.flipT * slow); q.hot = 1; if (q.cap >= 1) this.flip(q, 1 - q.side);
       } else if (q.cap > 0) { if (!a || d > a) q.cap = Math.max(0, q.cap - dt * (d ? .5 : .18)); q.hot = a ? 1 : 0; }
     }
