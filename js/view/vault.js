@@ -63,7 +63,7 @@ export class VaultView extends View {
     this.pauseBtn(); h.bar(0, 'Gold');
     // Until the first pull: how, and in the first vault (it has no cards that could say it) what the stars are for. It waits for you, it does not run out.
     const how = !S.seen.vault && 'Tap a gold ring to pull its pin.';
-    const goal = s.easy && ['Open all three', 'No disasters', `${s.par} gold home`].map(q => `<span>${g('star', 18)} ${q}</span>`).join(' ') + '<br>The cups at the end multiply your gold, up to x5.';
+    const goal = s.easy && ['Open all three', 'No disasters', `${s.par} gold (end cups: up to x5)`].map(q => `<span>${g('star', 18)} ${q}</span>`).join(' ');
     if (!this.demo && (how || goal)) { this.opening = 1; h.hint([how, goal].filter(Boolean).join('<br>')); h.he.classList.add('low', 'vlt', 'stars3'); }
   }
   cost() { const s = this.s; return [s.pot && `${s.price} gold`, !s.falls && !s.resets && 'the star for a clean run'].filter(Boolean).join(' and '); }
@@ -182,7 +182,7 @@ export class VaultView extends View {
   on_retry() { this.h.hint(''); this.newBoard(false); }
   on_stuck() {
     const cost = this.cost(); this.hintT = 0; sfx('back');
-    this.say(`Whichever pin goes next, this one is lost. Starting over costs ${cost || 'nothing'}${this.s.easy ? '' : ' and rings no bell'}.`);
+    this.say(`No order of these pins looks right any more. Starting over costs ${cost || 'nothing'}${this.s.easy ? '' : ' and rings no bell'}.`);
   }
   why(w) { const q = WHY[w]; return typeof q === 'function' ? q(this.s.b) : q || 'That was not it.'; }
   on_got(e) { sfx('coin', { gap: .05, vol: .22, rate: 1.1 }); }
@@ -328,7 +328,7 @@ export class VaultView extends View {
   task(s, b, full, hk) {
     const gold = b.hero.gold, husk = b.husks.length > 1 ? 'husks' : 'husk';
     if (b.over < 0) return s.phase === 'caught' ? 'Caught' : 'Gone';
-    if (s.stuck) return 'Stuck: no pin left that helps';
+    if (s.stuck) return 'Looks stuck: no order left that works';
     if (hk) return full ? `Gold done. Now stop the ${husk}` : `Gold ${gold} of ${b.need}, and stop the ${husk}`;
     if (!full) return `${s.at.L.kill ? `${b.husks.length > 1 ? 'Husks' : 'Husk'} gone. ` : ''}Gold ${gold} of ${b.need}`;
     if (s.choice) return `Leave with ${s.sight.now}, or go for ${s.sight.then}`;
@@ -336,7 +336,9 @@ export class VaultView extends View {
   }
   // Who is who, and what lava and the husk do to him, each the first time it matters: a name and a few words, one after the other, until the first pin goes.
   names(s, bd, L, t) {
-    const b = s.b, y = this.oy; if (this.ride || b.over || s.phase !== 'board' || (s.stage && t - this.since < 1.8)) return; // what the last board was worth goes first
+    const b = s.b, y = this.oy;
+    const wait = 1.9;
+    if (this.ride || b.over || s.phase !== 'board' || t - this.since < wait) return; // the title, or what the last board was worth, goes first
     const lava = s.at.L.fill.filter(f => f[0] === 'L').sort((p, q) => Math.abs((p[1] + p[3]) / 2 - b.hero.x) - Math.abs((q[1] + q[3]) / 2 - b.hero.x))[0];
     const all = [
       ['vnobody', b.hero, 'You', 'bring all the gold down here'],
@@ -345,7 +347,7 @@ export class VaultView extends View {
     ].filter(q => q && !S.seen[q[0]]);
     if (b.pulls) { for (const k of this.met || []) S.seen[k] = 1; this.met = null; return; }
     if (!all.length || window.__bot) return;
-    const i = Math.floor((t - this.since) / 2.6) % all.length, [key, f, name, line] = all[i]; (this.met ||= new Set()).add(key);
+    const i = Math.floor((t - this.since - wait) / 2.6) % all.length, [key, f, name, line] = all[i]; (this.met ||= new Set()).add(key);
     const x = clamp(f.x, bd.x0 + line.length * .235, Math.max(bd.x0 + line.length * .235, bd.x1 - line.length * .235));
     const low = f.y < 3, at = low ? -2 : f.y + 3.75; // whoever stands on the ground gets his name under the board: over his head it would cover rings
     L.text(name, x, at + y, 2, 1.15, key === 'vnobody' ? COL.prize : COL.white); L.text(line, x, at - 1.05 + y, 2, .85, COL.white);

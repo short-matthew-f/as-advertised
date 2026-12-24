@@ -208,7 +208,7 @@ export class HeistSim {
     if (this.stuck || this.o.quick) return; // the benches do not need to be told
     const at = b.pulls * 1e4 + b.hero.gold, pins = pinsOf(b);
     if (this.asked !== at) { this.asked = at; this.way = pins.length && pins.length < 4 && !b.pins.some(p => p.alt) ? hope(b) : null; }
-    for (let i = 0; this.way && i < LOOK / 2; i++) {
+    for (let i = 0; this.way && i < LOOK; i++) {
       const q = this.way.next(); if (!q.done) continue;
       this.way = null; if (!q.value) { this.stuck = 1; this.ev.push({ e: 'stuck' }); }
     }
@@ -312,12 +312,14 @@ function* foresee(b, sol, key) {
   return out;
 }
 
-// Does any order of the pins that are left still win?
-function* hope(b) {
+// Does any order of the pins that are left still win? Tried by somebody who waits until all is still (0), by a quick one and by a slow one.
+function* hope(b) { for (const pace of pinsOf(b).length > 1 ? [0, 2.5, 5, 10] : [0]) if (yield* tries(b, pace)) return true; return false; }
+function* tries(b, pace) {
   for (const i of pinsOf(b)) {
-    const c = b.clone(); c.pull(i); const t0 = c.t;
-    while (!c.over && !c.open && c.t - t0 < 9 && !(c.idle > .5 && c.t - t0 > .6 && c.t - (c.tg || 0) > .8 && !c.hold)) { c.update(); c.ev.length = 0; yield; }
-    if (c.open || c.over > 0 || (!c.over && (yield* hope(c)))) return true;
+    const c = b.clone(); c.pull(i); const t0 = c.t, last = !pinsOf(c).length;
+    const done = () => pace && !last ? c.t - t0 > pace : c.t - t0 > 9 || (c.idle > .5 && c.t - t0 > .6 && c.t - (c.tg || 0) > .8);
+    while (!c.over && !c.open && c.t - t0 < 15 && (c.hold || !done())) { c.update(); c.ev.length = 0; yield; }
+    if (c.open || c.over > 0 || (!c.over && !last && (yield* tries(c, pace)))) return true;
   }
   return false;
 }
