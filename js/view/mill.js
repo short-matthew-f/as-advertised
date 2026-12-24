@@ -444,7 +444,7 @@ export class MillView extends View {
   }
   on_wave(e) {
     this.run = 0;
-    if (e.w > 1 && !e.last) { big('Wave ' + e.w, this.s.endless ? '' : 'of ' + e.of); sfx('horn', { vol: .6 }); }
+    if (e.w > 1 && !e.last && !e.boss) { big('Wave ' + e.w, this.s.endless ? '' : 'of ' + e.of); sfx('horn', { vol: .6 }); }
   }
   on_clear(e) {
     if (!e.grow) callout('Clear!', '', 'prize'); sfx('confirm');

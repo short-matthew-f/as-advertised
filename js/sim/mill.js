@@ -310,7 +310,7 @@ export class MillSim {
     this.queue = L.slice(this.shown || 0).map(g => ({ ...g })).sort((a, b) => a.at - b.at);
     this.shown = 0; this.next = this.ahead();
     this.script = this.wave === this.waves.length ? 'end' : '';
-    this.ev.push({ e: 'wave', w: this.wave, of: this.waves.length, last: this.wave === this.waves.length });
+    this.ev.push({ e: 'wave', w: this.wave, of: this.waves.length, last: this.wave === this.waves.length, boss: L.some(g => g.k === 'boss') }); // a boss brings his own card
   }
   ahead() { const w = this.waves[this.wave]; return typeof w === 'function' ? w() : w || null; } // some waves are only decided when it is their turn
   // What has to come off the belt every second so that nobody in this wave touches the wall.

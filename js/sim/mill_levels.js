@@ -37,8 +37,8 @@ export const LEVELS = {
       { h: 4.5, L: [G(2, 28, 0, { side: -1, cols: 3, gap: 1.5 }), G(.6, 28, 0, { side: 1, cols: 1, gap: 1.8 })] },
       { h: 6.5, L: [G(1.8, 28, 0, { side: 1, cols: 3, gap: 1.6 }), S(.6, 20, 4, { side: 1, cols: 2, gap: 3 }), G(.5, 28, 0, { side: -1, cols: 1, gap: 2 })] },
       { h: 9, L: [R(3, 14, 0, { side: -1, cols: 3, gap: 1 }), R(3, 14, 15, { side: 1, cols: 3, gap: 1 }), G(1, 28)] },
-      { h: 9.5, L: [G(2.4, 30), B(3, 4, 6, { side: 1 }), B(2, 14, 6, { side: -1 }), S(.6, 14, 10)] },
-      { h: 9, L: [BOSS(240), G(1.2, 60, 1), R(2.4, 14, 8, { side: 1, cols: 3, gap: 1.2 }), R(2.4, 14, 26, { side: -1, cols: 3, gap: 1.2 }), R(2.4, 14, 44, { side: 1, cols: 3, gap: 1.2 })] },
+      { h: 8.7, L: [G(2.4, 30), B(3, 4, 6, { side: 1 }), B(2, 14, 6, { side: -1 }), S(.6, 14, 10)] },
+      { h: 8.1, L: [BOSS(240), G(1.2, 60, 1), R(2.4, 14, 8, { side: 1, cols: 3, gap: 1.2 }), R(2.4, 14, 26, { side: -1, cols: 3, gap: 1.2 }), R(2.4, 14, 44, { side: 1, cols: 3, gap: 1.2 })] },
     ],
   },
   // Infinite Scroll: every so often the whole floor slides down one row. What sticks out at the bottom lands in the tray.
