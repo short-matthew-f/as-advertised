@@ -39,19 +39,28 @@ function cooldown(s, f) {
 // The Battle Pass: while his guards stand, he hardly feels a thing.
 function guards(s, f, L) {
   const n = 3 + Math.min(2, Math.floor(s.d / 4));
-  for (let i = 0; i < n; i++) { const g = s.spawn({ k: i % 3 === 2 ? 'runner' : 'shield', lane: f.lane, s: Math.max(0, f.s + 1.2 - (i % 2) * 2.4) }); if (g) { g.off = (i - (n - 1) / 2) * .8; g.guards = 1; const p = s.at(L, g.s, g.off); g.x = p.x; g.y = p.y; } }
+  for (let i = 0; i < n; i++) {
+    const g = s.spawn({ k: i % 3 === 2 ? 'runner' : 'shield', lane: f.lane, s: Math.max(0, f.s + 1.2 - (i % 2) * 2.4) });
+    if (g) { g.off = (i - (n - 1) / 2) * .8; g.guards = 1; const p = s.at(L, g.s, g.off); g.x = p.x; g.y = p.y; }
+  }
 }
 function pass(s, f) { for (const g of s.foes) if (g.guards && !g.dead && dist(g, f) < 9) f.guard++; return false; }
 // The Algorithm: ignores you, your gates and the road. Walks to whatever you spent most on, and takes a level off it.
 function algorithm(s, f, L, sp, dt) {
   if (Math.hypot(f.x, f.y) > 15) return false;
   const good = s.plots.filter(p => p.lv && (WORKS[p.type] || p.type === 'wall'));
-  if (!f.tgt?.lv || f.done) { f.done = 0; f.tgt = good.sort((a, b) => worth(b) - worth(a) || dist(a, f) - dist(b, f))[0]; f.smash = 0; if (f.tgt) s.ev.push({ e: 'target', p: f.tgt }); }
+  if (!f.tgt?.lv || f.done) {
+    f.done = 0; f.tgt = good.sort((a, b) => worth(b) - worth(a) || dist(a, f) - dist(b, f))[0];
+    f.smash = 0;
+    if (f.tgt) s.ev.push({ e: 'target', p: f.tgt });
+  }
   const q = f.tgt || { x: 0, y: 0 };
   f.st = 'free';
   if (dist(f, q) > (f.tgt ? 1.7 : 2.4)) { go(f, q.x, q.y, sp * 1.12, dt); return true; }
   f.smash += dt; f.face = Math.atan2(q.y - f.y, q.x - f.x);
-  if (f.tgt) { if (f.smash >= 5) { f.done = 1; s.lower(f.tgt); } else f.tgt.fl = Math.max(f.tgt.fl, .5); } else if (f.smash > 1) { f.smash = 0; s.hurtHearth(FK.boss.dps * .7); }
+  if (f.tgt) {
+    if (f.smash >= 5) { f.done = 1; s.lower(f.tgt); } else f.tgt.fl = Math.max(f.tgt.fl, .5);
+  } else if (f.smash > 1) { f.smash = 0; s.hurtHearth(FK.boss.dps * .7); }
   return true;
 }
 // Terms & Conditions: a rope from him to your gate. Run through it, or lose the gate.
@@ -60,7 +69,12 @@ function terms(s, f, L, sp, dt) {
   if (R) {
     R.t += dt; f.face = Math.atan2(R.p.y - f.y, R.p.x - f.x); R.x = f.x; R.y = f.y; R.p.fl = Math.max(R.p.fl, .4);
     const dx = R.p.x - f.x, dy = R.p.y - f.y, l2 = dx * dx + dy * dy, u = ((h.x - f.x) * dx + (h.y - f.y) * dy) / l2, off = Math.hypot(h.x - f.x - dx * u, h.y - f.y - dy * u);
-    if (h.dead <= 0 && u > .1 && u < .93 && off < .7) { s.rope = null; f.stun = 2.2; f.next = 7 - f.stage; s.drop(h.x, h.y, 5); s.ev.push({ e: 'cut', x: h.x, y: h.y }); return true; }
+    if (h.dead <= 0 && u > .1 && u < .93 && off < .7) {
+      s.rope = null; f.stun = 2.2;
+      f.next = 7 - f.stage; s.drop(h.x, h.y, 5);
+      s.ev.push({ e: 'cut', x: h.x, y: h.y });
+      return true;
+    }
     if (!R.p.lv) { s.rope = null; f.next = 5; return true; }
     if (R.t >= R.T) { s.rope = null; f.next = 6; s.lower(R.p); }
     return true;

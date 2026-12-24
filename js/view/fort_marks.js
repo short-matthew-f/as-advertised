@@ -23,10 +23,25 @@ export class Marks {
   begin() { for (const e of this.m.values()) e.want = 0; this.w = root.clientWidth; this.h = root.clientHeight; }
   // id: one badge each. col: 'bad' trouble, 'good' something for you, '' information. n: small number under the icon.
   put(id, icon, x, z, col = 'bad', n = '') {
-    v.set(x, .8, z).project(this.cam); const behind = v.z > 1; let sx = (v.x + 1) / 2 * this.w, sy = (1 - v.y) / 2 * this.h; if (behind) { sx = this.w - sx; sy = this.h * 2; }
-    const L = 30, R = this.w - 30, U = 128, D = this.h - 158; if (!behind && sx > 6 && sx < this.w - 6 && sy > U - 34 && sy < D + 90) return; // already in sight
-    let e = this.m.get(id); if (!e) { const b = el('div', 'fmark live ' + col, `<i></i><svg viewBox="0 0 24 24">${I[icon]}</svg><b></b>`); root.append(b); e = { b, a: b.firstChild, t: b.lastChild, n: '' }; this.m.set(id, e); }
-    const cx = this.w / 2, cy = this.h * .46, a = Math.atan2(sy - cy, sx - cx), px = Math.max(L, Math.min(R, sx)), py = Math.max(U, Math.min(D, sy)); e.want = 1; e.b.style.transform = `translate(${px.toFixed(1)}px,${py.toFixed(1)}px)`; e.a.style.transform = `rotate(${a.toFixed(2)}rad)`; if (e.n !== n) e.t.textContent = e.n = n; if (e.off) { e.off = 0; e.b.style.display = ''; }
+    v.set(x, .8, z).project(this.cam); const behind = v.z > 1;
+    let sx = (v.x + 1) / 2 * this.w, sy = (1 - v.y) / 2 * this.h;
+    if (behind) { sx = this.w - sx; sy = this.h * 2; }
+    // already in sight
+    const L = 30, R = this.w - 30, U = 128, D = this.h - 158;
+    if (!behind && sx > 6 && sx < this.w - 6 && sy > U - 34 && sy < D + 90) return;
+    let e = this.m.get(id);
+    if (!e) {
+      const b = el('div', 'fmark live ' + col, `<i></i><svg viewBox="0 0 24 24">${I[icon]}</svg><b></b>`);
+      root.append(b);
+      e = { b, a: b.firstChild, t: b.lastChild, n: '' };
+      this.m.set(id, e);
+    }
+    const cx = this.w / 2, cy = this.h * .46, a = Math.atan2(sy - cy, sx - cx), px = Math.max(L, Math.min(R, sx)), py = Math.max(U, Math.min(D, sy));
+    e.want = 1;
+    e.b.style.transform = `translate(${px.toFixed(1)}px,${py.toFixed(1)}px)`;
+    e.a.style.transform = `rotate(${a.toFixed(2)}rad)`;
+    if (e.n !== n) e.t.textContent = e.n = n;
+    if (e.off) { e.off = 0; e.b.style.display = ''; }
   }
   end() { for (const e of this.m.values()) if (!e.want && !e.off) { e.off = 1; e.b.style.display = 'none'; } }
   clear() { for (const e of this.m.values()) e.b.remove(); this.m.clear(); }

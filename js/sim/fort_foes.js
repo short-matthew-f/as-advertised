@@ -87,7 +87,8 @@ function kill(s, f) {
 
 // ---------- behaviour ----------
 export function foeAI(s, dt) {
-  const h = s.h, fury = s.endless ? 1 + s.wave / 6 : 1, wallHurt = (1 + s.d * .035) * fury; // in endless they hit harder and harder, or a good gate would hold for ever
+  // in endless they hit harder and harder, or a good gate would hold for ever
+  const h = s.h, fury = s.endless ? 1 + s.wave / 6 : 1, wallHurt = (1 + s.d * .035) * fury;
   for (const f of s.foes) {
     if (f.dead) continue;
     const K = FK[f.k], L = s.lanes[f.lane]; f.fl = Math.max(0, f.fl - dt * 7); f.mv = 0; f.at -= dt; f.tr = Math.max(0, (f.tr || 0) - dt);
@@ -111,21 +112,31 @@ export function foeAI(s, dt) {
     if (D && D.lane === f.lane && f.k !== 'thief' && f.k !== 'boss' && d2(D.x, D.y, f.x, f.y) < 36) {
       if (d2(D.x, D.y, f.x, f.y) > (f.r + .6) ** 2) go(f, D.x, D.y, sp, dt);
       else if (f.k === 'bomber') { f.hp = 0; kill(s, f); s.hurtDecoy(20); }
-      else { f.face = Math.atan2(D.y - f.y, D.x - f.x); s.hurtDecoy(K.dps * dt * wallHurt); if (s.pairs.cactus) hit(s, f, 7 * s.bite() * dt, { quiet: 1, splash: 1 }); }
+      else {
+        f.face = Math.atan2(D.y - f.y, D.x - f.x); s.hurtDecoy(K.dps * dt * wallHurt);
+        if (s.pairs.cactus) hit(s, f, 7 * s.bite() * dt, { quiet: 1, splash: 1 });
+      }
       f.st = 'free'; continue;
     }
     let foe = null; for (const c of s.crew) if (d2(c.x, c.y, f.x, f.y) < (f.r + .75) ** 2) { foe = c; break; }
     if (foe && f.k !== 'bomber') { f.face = Math.atan2(foe.y - f.y, foe.x - f.x); s.hurtCrew(foe, K.dps * dt * (1 + s.d * .03) * fury); continue; }
     if (hq < aggro && f.k !== 'bomber' && f.k !== 'thief') {
-      f.st = 'hero'; if (hq > (f.r + .55) ** 2) go(f, h.x, h.y, sp * 1.08, dt); else if (!f.tr) s.hurtHero(K.dps * dt * 1.6 * (1 + s.d * .05) * Math.sqrt(fury)); continue;
+      f.st = 'hero';
+      if (hq > (f.r + .55) ** 2) go(f, h.x, h.y, sp * 1.08, dt);
+      else if (!f.tr) s.hurtHero(K.dps * dt * 1.6 * (1 + s.d * .05) * Math.sqrt(fury));
+      continue;
     }
     if (f.st === 'guard') continue;
     if (f.st !== 'road' && !rejoin(s, f, L, sp, dt)) continue;
     const wall = s.wallOf(f.lane);
     if (wall?.lv && wall.hp > 0 && f.s > L.gs - f.r - .75 && f.s < L.gs + .4) {
       f.face = L.a + Math.PI;
-      if (f.k === 'bomber') { f.dead = 1; s.hurtWall(wall, FK.bomber.boom * (1 + s.d * .08) * (wall.fork === 'stone' ? .35 : 1)); s.boom(f.x, f.y, 2.2, 12 * s.bite()); } else {
-        s.hurtWall(wall, K.dps * dt * wallHurt); let b = 0; if (wall.fork === 'spikes') { b += 9; f.slow = .3; } if (s.good('thorns')) b += s.good('thorns') * 4;
+      if (f.k === 'bomber') {
+        f.dead = 1; s.hurtWall(wall, FK.bomber.boom * (1 + s.d * .08) * (wall.fork === 'stone' ? .35 : 1)); s.boom(f.x, f.y, 2.2, 12 * s.bite());
+      } else {
+        s.hurtWall(wall, K.dps * dt * wallHurt); let b = 0;
+        if (wall.fork === 'spikes') { b += 9; f.slow = .3; }
+        if (s.good('thorns')) b += s.good('thorns') * 4;
         if (b) hit(s, f, b * s.bite() * dt, { quiet: 1, splash: 1 });
       }
       continue;
@@ -147,16 +158,28 @@ export function foeAI(s, dt) {
   }
 }
 export function walk(s, f, L, sp, dt) { f.s += sp * dt; f.mv = 1; f.ph += sp * dt * 1.5; const p = s.at(L, f.s, f.off); f.x = p.x; f.y = p.y; f.face = p.a; }
-export function go(f, x, y, sp, dt) { const dx = x - f.x, dy = y - f.y, q = Math.hypot(dx, dy) || 1; f.x += dx / q * sp * dt; f.y += dy / q * sp * dt; f.face = Math.atan2(dy, dx); f.mv = 1; f.ph += sp * dt * 1.5; }
+export function go(f, x, y, sp, dt) {
+  const dx = x - f.x, dy = y - f.y, q = Math.hypot(dx, dy) || 1; f.x += dx / q * sp * dt;
+  f.y += dy / q * sp * dt; f.face = Math.atan2(dy, dx);
+  f.mv = 1; f.ph += sp * dt * 1.5;
+}
 export function rejoin(s, f, L, sp, dt) { // find the nearest bit of road again; true once back on it
-  let bs = f.s, bd = 1e9; for (let q = Math.max(0, f.s - 5); q < Math.min(L.total, f.s + 7); q += 1) { const p = s.at(L, q, f.off), v = d2(p.x, p.y, f.x, f.y); if (v < bd) { bd = v; bs = q; } }
+  let bs = f.s, bd = 1e9;
+  for (let q = Math.max(0, f.s - 5); q < Math.min(L.total, f.s + 7); q += 1) {
+    const p = s.at(L, q, f.off), v = d2(p.x, p.y, f.x, f.y);
+    if (v < bd) { bd = v; bs = q; }
+  }
   if (bd > .5) { const p = s.at(L, bs, f.off); go(f, p.x, p.y, sp, dt); return false; }
   f.s = bs; f.st = 'road'; return true;
 }
 function thief(s, f, L, sp, dt) {
   let c = null, bd = 90; if (!(f.loot >= 5)) for (const o of s.coins) { const q = d2(o.x, o.y, f.x, f.y); if (o.z <= .05 && q < bd) { bd = q; c = o; } }
   if (c) { go(f, c.x, c.y, sp, dt); if (bd < .5) { c.got = 1; f.loot = (f.loot || 0) + c.v; } f.st = 'free'; return true; }
-  if (f.loot >= 5) { const p = s.at(L, L.s0); go(f, p.x, p.y, sp, dt); if (Math.hypot(p.x - f.x, p.y - f.y) < 1) { f.dead = 1; s.ev.push({ e: 'stolen', n: f.loot }); } return true; }
+  if (f.loot >= 5) {
+    const p = s.at(L, L.s0); go(f, p.x, p.y, sp, dt);
+    if (Math.hypot(p.x - f.x, p.y - f.y) < 1) { f.dead = 1; s.ev.push({ e: 'stolen', n: f.loot }); }
+    return true;
+  }
   return false;
 }
 // A siege tower: slow and tough on the road, and a stair over your gate once it gets there.
@@ -172,7 +195,11 @@ function roller(s, f, L, sp, dt) {
 // ---------- the boulder ----------
 export function hitBoulder(s, d) {
   const b = s.boulder; if (!b || b.back) return; const p = b.push.find(p => p.hp > 0); if (!p) return; p.hp -= d; p.fl = 1;
-  if (p.hp <= 0) { s.pops++; const q = s.at(s.lanes[b.lane], Math.max(0, b.s - 1.3)); s.drop(q.x, q.y, 6); s.charge(3); s.ev.push({ e: 'pop', x: q.x, y: q.y, k: 'brute', m: 1 }); }
+  if (p.hp <= 0) {
+    s.pops++; const q = s.at(s.lanes[b.lane], Math.max(0, b.s - 1.3));
+    s.drop(q.x, q.y, 6); s.charge(3);
+    s.ev.push({ e: 'pop', x: q.x, y: q.y, k: 'brute', m: 1 });
+  }
   if (b.push.every(p => p.hp <= 0)) { b.back = 1; b.v = 0; s.ev.push({ e: 'rollback' }); }
 }
 export function rock(s, dt) {
@@ -180,7 +207,12 @@ export function rock(s, dt) {
   if (!b.back) {
     const v = .75 + b.push.filter(p => p.hp > 0).length * .17; b.s += v * dt; b.roll += v * dt; const wall = s.wallOf(b.lane);
     if (wall?.lv && b.s > L.gs - 1.4 && b.s < L.gs + .5) {
-      if (wall.fork === 'stone') { s.boulder = null; s.drop(wall.x, wall.y, 12); s.ev.push({ e: 'smash', x: wall.x, y: wall.y }); s.hurtWall(wall, WALLHP[3]); return; }
+      if (wall.fork === 'stone') {
+        s.boulder = null; s.drop(wall.x, wall.y, 12);
+        s.ev.push({ e: 'smash', x: wall.x, y: wall.y });
+        s.hurtWall(wall, WALLHP[3]);
+        return;
+      }
       wall.lv = 0; wall.hp = 0; wall.paid = 0; wall.fork = null; s.ev.push({ e: 'broke', p: wall, big: 1 });
     }
     if (b.s > L.total - 2) { s.boulder = null; s.ev.push({ e: 'rockhit' }); s.hurtHearth(s.hearth.max * .3); return; }

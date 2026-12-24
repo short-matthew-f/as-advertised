@@ -40,7 +40,11 @@ const FILL = {
 const card = (s, id) => {
   const g = GOODS[id] || FILL[id], lv = s.good(id), P = GOODS[id] && lv === 0 && PAIRS.find(p => (p.a === id && s.good(p.b)) || (p.b === id && s.good(p.a)));
   const o = { id, name: g.name + (lv ? ' 2' : ''), text: lv ? g.two : g.text };
-  if (P) { const other = P.a === id ? P.b : P.a; o.pair = P.id; o.text = `${g.text} With your ${GOODS[other].name}: ${P.text[0].toLowerCase()}${P.text.slice(1)}.`; o.tag = P.name; }
+  if (P) {
+    const other = P.a === id ? P.b : P.a; o.pair = P.id;
+    o.text = `${g.text} With your ${GOODS[other].name}: ${P.text[0].toLowerCase()}${P.text.slice(1)}.`;
+    o.tag = P.name;
+  }
   return o;
 };
 export function pool(s) {
@@ -57,7 +61,8 @@ export function pool(s) {
 export const makeOffer = (s, title, sub, ids) => ({ title, sub, options: restock(s, ids).map(id => card(s, id)) });
 // Three things for the cart. Handed the goods already on it, keeps those that still make sense and tops up the rest.
 export function restock(s, ids = []) {
-  const r = s.rng, ok = pool(s), pick = ids.filter(id => ok.includes(id) || FILL[id]), all = r.shuffle(ok), add = id => { if (id && !pick.includes(id)) pick.push(id); }; if (pick.length === 3) return pick;
+  const r = s.rng, ok = pool(s), pick = ids.filter(id => ok.includes(id) || FILL[id]), all = r.shuffle(ok), add = id => { if (id && !pick.includes(id)) pick.push(id); };
+  if (pick.length === 3) return pick;
   // Lean towards something that goes with what you carry, so a plan can come together.
   const fits = all.filter(id => !s.good(id) && PAIRS.some(p => (p.a === id && s.good(p.b)) || (p.b === id && s.good(p.a))));
   if (fits.length && r.chance(.7)) add(fits[0]);
