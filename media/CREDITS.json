@@ -580,6 +580,31 @@
   "licence": "Apache-2.0"
  },
  {
+  "file": "por_boss_1.webp",
+  "made_with": "Juggernaut Moss V1, cut out with BiRefNet v2",
+  "licence": "Apache-2.0; MIT"
+ },
+ {
+  "file": "por_boss_2.webp",
+  "made_with": "Juggernaut Moss V1, cut out with BiRefNet v2",
+  "licence": "Apache-2.0; MIT"
+ },
+ {
+  "file": "por_boss_3.webp",
+  "made_with": "Juggernaut Moss V1, cut out with BiRefNet v2",
+  "licence": "Apache-2.0; MIT"
+ },
+ {
+  "file": "por_boss_4.webp",
+  "made_with": "Juggernaut Moss V1, cut out with BiRefNet v2",
+  "licence": "Apache-2.0; MIT"
+ },
+ {
+  "file": "por_boss_5.webp",
+  "made_with": "Juggernaut Moss V1, cut out with BiRefNet v2",
+  "licence": "Apache-2.0; MIT"
+ },
+ {
   "file": "sfx_rush.m4a",
   "made_with": "Stable Audio 3 Medium + coded layer",
   "licence": "Stability AI Community License (outputs ours)"
@@ -818,5 +843,95 @@
   "file": "mus_drop.m4a",
   "made_with": "original composition (Python/MIDI) played with FluidR3 GM soundfont",
   "licence": "composition ours; FluidR3 soundfont MIT"
+ },
+ {
+  "file": "vo_ann_17.m4a",
+  "made_with": "Qwen3-TTS 1.7B (designed voice, no real person)",
+  "licence": "Apache-2.0"
+ },
+ {
+  "file": "vo_ann_18.m4a",
+  "made_with": "Qwen3-TTS 1.7B (designed voice, no real person)",
+  "licence": "Apache-2.0"
+ },
+ {
+  "file": "vo_ann_19.m4a",
+  "made_with": "Qwen3-TTS 1.7B (designed voice, no real person)",
+  "licence": "Apache-2.0"
+ },
+ {
+  "file": "vo_ann_20.m4a",
+  "made_with": "Qwen3-TTS 1.7B (designed voice, no real person)",
+  "licence": "Apache-2.0"
+ },
+ {
+  "file": "vo_ann_21.m4a",
+  "made_with": "Qwen3-TTS 1.7B (designed voice, no real person)",
+  "licence": "Apache-2.0"
+ },
+ {
+  "file": "vo_ann_22.m4a",
+  "made_with": "Qwen3-TTS 1.7B (designed voice, no real person)",
+  "licence": "Apache-2.0"
+ },
+ {
+  "file": "vo_ann_23.m4a",
+  "made_with": "Qwen3-TTS 1.7B (designed voice, no real person)",
+  "licence": "Apache-2.0"
+ },
+ {
+  "file": "vo_ann_24.m4a",
+  "made_with": "Qwen3-TTS 1.7B (designed voice, no real person)",
+  "licence": "Apache-2.0"
+ },
+ {
+  "file": "vo_ann_25.m4a",
+  "made_with": "Qwen3-TTS 1.7B (designed voice, no real person)",
+  "licence": "Apache-2.0"
+ },
+ {
+  "file": "vo_ann_26.m4a",
+  "made_with": "Qwen3-TTS 1.7B (designed voice, no real person)",
+  "licence": "Apache-2.0"
+ },
+ {
+  "file": "vo_ann_27.m4a",
+  "made_with": "Qwen3-TTS 1.7B (designed voice, no real person)",
+  "licence": "Apache-2.0"
+ },
+ {
+  "file": "vo_ann_28.m4a",
+  "made_with": "Qwen3-TTS 1.7B (designed voice, no real person)",
+  "licence": "Apache-2.0"
+ },
+ {
+  "file": "vo_ann_29.m4a",
+  "made_with": "Qwen3-TTS 1.7B (designed voice, no real person)",
+  "licence": "Apache-2.0"
+ },
+ {
+  "file": "vo_ann_30.m4a",
+  "made_with": "Qwen3-TTS 1.7B (designed voice, no real person)",
+  "licence": "Apache-2.0"
+ },
+ {
+  "file": "vo_ann_31.m4a",
+  "made_with": "Qwen3-TTS 1.7B (designed voice, no real person)",
+  "licence": "Apache-2.0"
+ },
+ {
+  "file": "vo_ann_32.m4a",
+  "made_with": "Qwen3-TTS 1.7B (designed voice, no real person)",
+  "licence": "Apache-2.0"
+ },
+ {
+  "file": "vo_ann_33.m4a",
+  "made_with": "Qwen3-TTS 1.7B (designed voice, no real person)",
+  "licence": "Apache-2.0"
+ },
+ {
+  "file": "vo_ann_34.m4a",
+  "made_with": "Qwen3-TTS 1.7B (designed voice, no real person)",
+  "licence": "Apache-2.0"
  }
 ]
