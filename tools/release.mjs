@@ -1,7 +1,7 @@
 // node tools/release.mjs ["notes"]  -> stamps version.json and dist-ready sw.js from sw.src.js
 import { createHash } from 'node:crypto'; import { readFileSync, writeFileSync, readdirSync, statSync, existsSync } from 'node:fs'; import { join, relative } from 'node:path';
 const root = new URL('..', import.meta.url).pathname;
-const skip = /^(\.git|tools|sw\.js|sw\.src\.js|version\.json|README\.md|LICENSE|\.nojekyll|\.gitignore|tests)/;
+const skip = /^(\.git|tools|sw\.js|sw\.src\.js|version\.json|add\.html|README\.md|LICENSE|\.nojekyll|\.gitignore|tests)/;
 const files = {};
 (function walk(d) { for (const f of readdirSync(d).sort()) { const p = join(d, f), r = relative(root, p); if (skip.test(r)) continue; if (statSync(p).isDirectory()) walk(p); else { const b = readFileSync(p); files[r] = { h: createHash('sha256').update(b).digest('hex').slice(0, 20), s: b.length, c: /^media\/(mus|amb|vo|card|key|por|sky)_/.test(r) ? 0 : 1 }; } } })(root);
 const hash = createHash('sha256').update(JSON.stringify(files)).digest('hex').slice(0, 7);

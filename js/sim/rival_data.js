@@ -22,7 +22,7 @@ export const FIRST = { // one line, the first time each is met
 };
 // Tactics: pick one of three. `need` is the mastery rung that adds it to the pool.
 export const TACTICS = {
-  drum: { name: 'War drum', text: 'Gathering is a third faster and Charges go further.' },
+  drum: { name: 'War drum', text: 'The button fills a third faster, and Charges go further.' },
   lunch: { name: 'Packed lunch', text: 'All of you have a third more health.' },
   boats: { name: 'Word gets round', text: 'Every new square you take brings three more people.' },
   crowbar: { name: 'Crowbar', text: 'Their flag opens sooner. Both flags break faster, yours too.' },

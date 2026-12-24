@@ -27,19 +27,19 @@ export class Coach {
     this.ghost.renderOrder = 5; this.ghost.frustumCulled = false; this.ghost.matrixAutoUpdate = false; this.ghost.visible = false; scene.add(this.ghost);
     this.hero = hero;
   }
-  // step and why come from the rules (lesson() in sim/rival.js)
+  // one short line beside the button: what to do this very second. step and why come from the rules (lesson() in sim/rival.js)
   tell(step, why) {
+    if (step === 'go') step = ''; // the button says that itself
     const key = step && step + why; if (key === this.key) return; this.key = key; this.e.hidden = !key; if (!key) return;
-    const at = { hold: 0, keep: 0, face: 1, go: 2 }[step], L = why === 'call' ? ['Hold until it is full', 'More people come'] : ['Hold until it is full', FACE[why], 'Let go'];
-    this.e.innerHTML = L.map((t, i) => `<span class="${i === at ? 'on' : i < at ? 'done' : ''}"><i>${i < at ? '✓' : i + 1}</i>${t}</span>`).join('');
+    this.e.textContent = step === 'face' ? FACE[why] : why === 'call' ? 'Hold: more people come' : 'Hold until it is full';
   }
-  draw(k, x, z, t) {
+  draw(k, x, z, t, covered) {
     if (this.m !== k) { this.m = k; this.b.style.setProperty('--m', k.toFixed(3)); }
     const r = this.ring; r.visible = k > 0;
     if (r.visible) {
       const full = k >= 1; r.position.set(x, .15, z); r.geometry.setDrawRange(0, Math.round(this.N * k) * 6);
       r.material.color.set(full ? 0xfff1a8 : 0xffc23d); r.material.opacity = full ? .75 + .25 * Math.sin(t * 14) : .85; r.scale.setScalar(full ? 1.04 : 1);
     }
-    const G = this.ghost, H = this.hero; G.visible = H.n > 0; if (G.visible) { G.matrix.fromArray(H.a, 0); G.matrixWorld.copy(G.matrix); }
+    const G = this.ghost, H = this.hero; G.visible = covered && H.n > 0; if (G.visible) { G.matrix.fromArray(H.a, 0); G.matrixWorld.copy(G.matrix); }
   }
 }
