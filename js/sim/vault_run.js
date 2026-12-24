@@ -1,8 +1,8 @@
 // The heist: three boards, a pot of gold on your arm, three alarm bells, and the drop at the end.
 //   Before each board: the plain one or the marked one (harder, everything in it counts double).
 //   On a board: bring home what the door asks for. If there is more to get and a way to die getting it, then it is your choice: leave, or stay.
-//   If the rest is safe it is fetched for you, and if there is nothing left to get he goes by himself. Nobody has to watch gold dribble.
-//   A disaster spills a quarter of the pot and rings a bell. When the last bell has rung: caught. Three hang there, in the deepest vaults only two.
+//   Only you ever pull a pin. When there is nothing left to get he goes by himself: nobody has to watch gold dribble.
+//   A disaster spills a quarter of the pot and rings a bell. When the last bell has rung: caught. Three hang there, from the second island on only two.
 //   At the end all of it goes through the pegs. See vault_drop.js.
 import { Rng, clamp, hash } from '../core/rng.js';
 import { VaultSim } from './vault.js';
@@ -20,24 +20,23 @@ const near = (list, d, r, used) => { // the closest in difficulty that has not b
   used.add(b.i); return b;
 };
 // How hard a board should be, for this tier, this stage, plain or marked.
-export const wish = (tier, stage, marked) => clamp(.04 + tier * .016 + stage * (.05 + tier * .004) + (marked ? .4 + tier * .045 : 0), 0, 2.2);
+export const wish = (tier, stage, marked) => clamp(.03 + tier * .011 + stage * (.04 + tier * .003) + (marked ? .4 + tier * .035 : 0), 0, 2.2);
 // What a board is worth to a fair player with this much in the pot already: the gold in it, less what the disasters on the way cost.
 // A bell has a price too: every one that rings brings "caught" nearer, and caught is everything.
-const BELL = 15;
+const BELL = 15, NEAR = 5;
 export const worth = (b, x, pot) => (b.L.take || 32) * x - b.d * (BELL + pot / 4);
 const POT = [0, 40, 85]; // about what somebody has by then
 // The pair is a choice when the marked one is worth something like the plain one, a little more for those who dare. Not when it is four times as much.
-const fair = (plain, marked, stage) => { const w = worth(marked, 2, POT[stage]) / Math.max(8, worth(plain, 1, POT[stage])); return w > .85 && w < 1.6; };
+const fair = (plain, marked, stage) => { const w = worth(marked, 2, POT[stage]) / Math.max(8, worth(plain, 1, POT[stage])); return w > .78 && w < 1.8; };
 // The first vault of all: one that cannot go wrong, one with lava, and one where something comes walking.
-const FIRST = [17, 4, 6];
-// The vaults with something new in them are set by hand, [plain, marked] for each stage: first a clear one, then its uses, then the twist in the tail.
+const FIRST = [17, 90, 126];
+// The vaults with something new in them are set by hand, [plain, marked] for each stage. Every pair passes pair() below, and about half of these boards bite (L.bite).
 // ask: how many times the gold of a fair mix of cards the third star wants. Tuned with tools/sim_vault.mjs so that a sharp player gets it about every other time.
-// Every pair is a choice: see worth(). 51, 76, 77 and 80 have a second pocket that is a risk of its own: leave, or stay.
 const SETS = {
-  gas: { ask: 2.95, boards: [[47, 48], [49, 7], [51, 43]] },
-  bombs: { ask: 2.85, boards: [[53, 57], [55, 56], [80, 82]] },
-  key: { ask: 2.8, boards: [[64, 74], [77, 29], [71, 86]] },
-  slide: { ask: 2.8, boards: [[76, 67], [74, 68], [70, 73]] }, // the last vault has all of it
+  gas: { ask: 2.95, boards: [[47, 120], [51, 43], [13, 49]] },
+  bombs: { ask: 2.95, boards: [[55, 116], [107, 114], [24, 118]] },
+  key: { ask: 3.05, boards: [[64, 96], [14, 112], [110, 113]] },
+  slide: { ask: 2.95, boards: [[75, 124], [22, 68], [111, 113]] }, // the last vault has all of it
 };
 export function plan(o) {
   if (o.boards) return Array.from({ length: STAGES }, (_, k) => ({ plain: o.boards[k % o.boards.length], marked: o.boards[(k + 1) % o.boards.length] })); // tools: exactly these
@@ -47,45 +46,54 @@ export function plan(o) {
   if (!tier) return FIRST.map(i => ({ plain: POOL[i], marked: null }));
   const met = ORDER.filter((_, i) => (o.region ?? 0) > i + 1);
   const list = USE.filter(b => !b.L.stay && b.things.every(q => met.includes(q)));
-  // the plain ones choose first: the road everybody can take has to fit. Then a meaner one beside each.
-  const solid = list.filter(b => worth(b, 1, POT[1]) >= 15); // not the ones where a fair player loses more than there is to win
-  for (let k = 0; k < STAGES; k++) out.push({ plain: near(solid, wish(tier, k, false), r, used), marked: null });
-  const g = r.i(0, STAGES - 1), deep = USE.filter(b => b.L.stay); out[g].plain = near(deep, 0, r, used); // one with a second pocket in every visit
-  for (const [k, q] of out.entries()) {
-    const free = b => !used.has(b.i), meaner = list.filter(b => b.d > q.plain.d + .2), even = meaner.filter(b => fair(q.plain, b, k));
-    if (even.some(free)) { q.marked = near(even, wish(tier, k, true), r, used); continue; }
-    const off = b => Math.abs(worth(b, 2, POT[k]) / Math.max(8, worth(q.plain, 1, POT[k])) - 1.2); // nothing fits: the closest there is
-    q.marked = list.filter(b => free(b) && b !== q.plain).sort((a, b) => off(a) - off(b))[0]; used.add(q.marked.i);
+  // The plain one chooses first: the road everybody can take has to fit. On about half of them the first idea bites (L.bite, see devtools/vault_bite.mjs).
+  const solid = list.filter(b => worth(b, 1, POT[1]) >= 15), teeth = r.shuffle([1, 0, r.i(0, 1)]), bites = (from, y) => { const q = from.filter(b => !!b.L.bite === !!y && !used.has(b.i)); return q.length ? q : from; };
+  const beside = (p, k) => list.filter(b => !used.has(b.i) && b !== p && pair(p, b, k));
+  for (let k = 0; k < STAGES; k++) {
+    const free = solid.filter(b => !used.has(b.i)), some = free.filter(b => beside(b, k).length); // only a board that a meaner one can stand beside
+    const p = near(bites(some.length ? some : free, teeth[k]), wish(tier, k, false), r, used), fit = beside(p, k), off = b => Math.abs(worth(b, 2, POT[k]) / Math.max(8, worth(p, 1, POT[k])) - 1.2);
+    let m; if (fit.length) m = near(bites(fit, 1), wish(tier, k, true), r, used);
+    else { // nothing fits: the closest there is, and rather one that looks the part
+      const q = list.filter(b => !used.has(b.i) && b.d > p.d), looks = q.filter(b => meaner(b.L, p.L).length && risk(b.L) >= risk(p.L) - .11);
+      m = (looks.length ? looks : q).sort((a, b) => off(a) - off(b))[0] || near(list, 2, r, used); used.add(m.i);
+    }
+    out.push({ plain: p, marked: m });
   }
   return out;
 }
 
-const NUM = ['no', 'One', 'Two', 'Three', 'Four', 'Five', 'Six'];
-// What is meaner about one board than about the one beside it, in the words of somebody standing in front of both. The worst two.
+// How many of its pins lose the board when they go first, out of how many. The cards say it, and the marked one never has fewer.
+export const loose = L => L.pins.length - (L.locks || []).length;
+const risk = L => (L.trap || 0) / loose(L);
+// What is meaner about one board than about the one beside it, as somebody sees it standing in front of both. The worst two, and only things that are there to be seen.
 export function meaner(L, than) {
   const [q, p] = [L, than].map(B => {
     const over = (x, y, list) => list.some(f => f[1] < x + 1 && f[3] > x - 1 && f[2] < y), lava = B.fill.filter(f => f[0] === 'L');
     return {
       bombs: (B.bombs || []).length, above: (B.bombs || []).filter(b => over(b[0], b[1], B.fill.filter(f => f[0] === 'G'))).length, husks: (B.husks || []).length,
-      gas: B.fill.some(f => f[0] === 'P') ? 1 : 0, trap: B.trap || 0, wet: B.fill.some(f => f[0] === 'W') ? 0 : 1, long: String(B.sol).length,
-      top: lava.some(f => B.fill.some(g => g[0] === 'G' && g[1] < f[3] - 1 && g[3] > f[1] + 1 && g[2] < f[2])) ? 1 : 0, lock: B.key ? 1 : 0, slide: Object.keys(B.slide || {}).length, pins: B.pins.length,
+      gas: B.fill.some(f => f[0] === 'P') ? 1 : 0, lock: B.key ? 1 : 0, slide: Object.keys(B.slide || {}).length, pins: B.pins.length,
+      top: lava.some(f => B.fill.some(g => g[0] === 'G' && g[1] < f[3] - 1 && g[3] > f[1] + 1 && g[2] < f[2])) ? 1 : 0,
       head: lava.some(f => f[1] < B.hero[0] && f[3] > B.hero[0]) ? 1 : 0, lava: lava.reduce((a, f) => a + (f[3] - f[1]) * (f[4] - f[2]), 0),
     };
   });
   const more = (k, one, again) => q[k] > p[k] && (p[k] ? again : one), n = q.pins - p.pins;
   return [
-    more('above', 'a bomb over the gold', 'one more bomb') || more('bombs', 'a bomb', 'one more bomb'), more('husks', q.husks > 1 ? 'two husks' : 'a husk', 'one more husk'),
-    more('trap', `${(NUM[q.trap] || '').toLowerCase()} deadly pin${q.trap > 1 ? 's' : ''}`, `${(NUM[q.trap] || '').toLowerCase()} deadly pins`), more('gas', 'gas'), more('lock', 'a padlock'), more('slide', 'a sliding pin', 'one more sliding pin'), more('head', 'lava over your head'), more('top', 'lava over the gold'),
-    n > 0 && (n > 1 ? 'more pins' : 'one pin more'), q.lava > p.lava * 1.25 && 'more lava', more('wet', 'no water'), more('long', '', 'a longer way'), 'a nastier order',
-  ].filter(Boolean).slice(0, 2).filter((w, i, all) => w !== 'a nastier order' || all.length < 2);
+    more('husks', q.husks > 1 ? 'two husks' : 'a husk', 'one more husk'), more('above', 'a bomb over the gold', 'one more bomb') || more('bombs', 'a bomb', 'one more bomb'), more('gas', 'gas'),
+    more('head', 'lava over your head'), more('top', 'lava over the gold'), more('lock', 'a padlock'), more('slide', 'a sliding pin', 'one more sliding pin'),
+    q.lava > p.lava * 1.25 && 'more lava', n > 0 && (n > 1 ? 'more pins' : 'one pin more'),
+  ].filter(Boolean).slice(0, 2);
 }
+const figures = L => (L.husks || []).length + (L.bombs || []).length;
+// May these two stand side by side? The marked one has to look meaner and be meaner, and what it is worth has to make it a choice.
+const hard = b => b.d + (b.L.bite ? .3 : 0); // the bots look one pull ahead and hardly feel a bite. People do
+export const pair = (p, m, k) => m.d >= p.d && hard(m) > hard(p) + .2 && risk(m.L) >= risk(p.L) - (m.d > p.d + .6 ? .11 : .06) && (m.L.trap || 0) >= (p.L.trap || 0) && figures(m.L) >= figures(p.L) && meaner(m.L, p.L).length > 0 && fair(p, m, k);
 
 export class HeistSim {
   constructor(o) {
     this.o = o; this.has = id => !o.un || o.un.includes(id);
     this.t = 0; this.ev = []; this.over = 0; this.tier = o.tier || 0;
     this.easy = this.tier < 1; // the first vault: no cards, no bells, you are simply let out when it is enough
-    this.hung = this.tier < 9 ? BELLS : BELLS - 1; // bells over the board
+    this.hung = this.tier < 6 ? BELLS : BELLS - 1; // bells over the board
     this.plan = plan(o); this.stage = -1;
     this.pot = 0; this.bells = 0; this.spills = 0; this.falls = 0; this.resets = 0; this.marks = 0; this.cleans = 0; this.bestChain = 0;
     this.looks = this.has('tip') ? 1 : 0; this.tip = -1; this.wait = 0;
@@ -96,7 +104,7 @@ export class HeistSim {
     const g = b => (b.L.take || new VaultSim(b.L).gold) + (this.has('magnet') ? 5 : 0), sum = this.plan.reduce((a, s) => a + (this.easy ? g(s.plain) : (g(s.plain) + 2 * g(s.marked)) / 2), 0);
     // What you have unlocked brings more gold home. The goal grows by about half of that, so it still helps and the star is still earned.
     const more = Object.entries({ handful: 1.33, gold: 1.1, kind: 1.07, wide: 1.05 }).reduce((a, [id, f]) => this.has(id) ? a * f : a, 1);
-    return Math.max(20, Math.round(sum * more * (this.easy ? 2.2 : SETS[this.o.twist]?.ask || 2.8) / 5) * 5);
+    return Math.max(20, Math.round(sum * more * (this.easy ? 2.55 : SETS[this.o.twist]?.ask || 2.8) / 5) * 5);
   }
 
   // ---------- before a board ----------
@@ -108,9 +116,12 @@ export class HeistSim {
     this.offerBoards(s.plain, s.marked);
   }
   offerBoards(plain, marked, again) {
-    // only gold that can really be had, and of that the part that is a risk of its own by itself
-    const gold = b => b.L.door ? `${b.L.door} gold, and ${b.L.get - b.L.door} more if you dare` : `${b.L.get || new VaultSim(b.L).gold} gold`;
-    const card = (b, x) => ({ id: x ? 'marked' : 'plain', name: x ? 'The marked one' : 'The plain one', text: x ? `${gold(b)}, counted twice. Meaner: ${meaner(b.L, plain.L).join(', ')}` : gold(b) + (b.L.trap ? `. ${NUM[b.L.trap]} deadly pin${b.L.trap > 1 ? 's' : ''}` : '. The kinder one'), tag: x ? 'x2 gold' : '', b, x });
+    // the number the bar is going to ask for, and the gold that can really be had
+    const card = (b, x) => {
+      const asks = new VaultSim(b.L).need, holds = b.L.get || new VaultSim(b.L).gold, bad = b.L.trap || 0, worse = x ? meaner(b.L, plain.L) : [];
+      const text = [`Asks for ${asks} gold, holds ${holds}`, bad ? `${bad} of ${loose(b.L)} pins deadly` : 'No deadly first pull', worse.length && `Meaner: ${worse.join(', ')}`].filter(Boolean).join('<br>');
+      return { id: x ? 'marked' : 'plain', name: x ? 'The marked one' : 'The plain one', text, tag: x ? 'x2 gold' : '', b, x };
+    };
     const left = this.hung - this.bells, bells = left > 1 ? `${left} bells left` : 'One bell left, then you are caught';
     this.offer = {
       title: again ? 'Again, or swap?' : ['Which one first?', 'Which one next?', 'Last one. Which?'][this.stage],
@@ -149,7 +160,9 @@ export class HeistSim {
     this.pot -= n; this.spills += n; this.ev.push({ e: 'spill', n, why, safe }); return n;
   }
   retry() { this.b = new VaultSim(this.at.L); this.b.stay = 1; this.fresh(); this.ev.push({ e: 'retry' }); }
-  fresh() { this.phase = 'board'; this.link = null; this.extra = 0; this.chain = 0; this.tip = -1; this.stuck = 0; this.path = ''; this.seen = -1; this.job = this.sight = null; this.choice = 0; this.told = 0; }
+  fresh() { this.phase = 'board'; this.link = null; this.extra = 0; this.near = 0; this.chain = 0; this.tip = -1; this.stuck = 0; this.path = ''; this.seen = -1; this.job = this.sight = null; this.choice = 0; }
+  // A husk stopped when he was already on his way, and nearly there. That takes nerve, and pays.
+  close(e) { if (!(e.close > 0 && e.close < 5.2)) return; this.near += NEAR; this.ev.push({ e: 'near', pay: NEAR, x: e.x, y: e.y }); }
   // Two or more different things from one pull is a chain, and pays.
   linked(what) {
     const l = this.link; if (!l || l.did.has(what)) return;
@@ -161,7 +174,7 @@ export class HeistSim {
     const b = this.b; b.update();
     for (const e of b.ev) {
       if (e.e !== 'end') this.ev.push(e);
-      if (e.e === 'pop') this.linked('husk');
+      if (e.e === 'pop') { this.linked('husk'); this.close(e); }
       if (e.e === 'boom' || e.e === 'burn') this.linked('blast');
       if (e.e === 'unlock') this.linked('lock');
       if (e.e === 'crack') this.linked('crack');
@@ -187,10 +200,8 @@ export class HeistSim {
     }
     for (let i = 0; this.job && i < LOOK; i++) { const q = this.job.next(); if (q.done) { this.sight = q.value; this.job = null; } }
     const v = this.sight; if (!v || this.choice) return;
-    const full = b.gold * .95, sweep = b.hero.gold < full && b.hero.gold + v.gain >= full ? b.gold * .2 : 0; // the last few coins are worth more than their number
-    if (v.gain + sweep < Math.max(3, b.gold * (v.harm ? .12 : .06))) { b.leave(); this.end({ win: 1 }); } // nothing worth staying for
-    else if (v.harm) { this.choice = 1; this.ev.push({ e: 'choice', gain: v.gain }); }
-    else { if (!this.told) this.ev.push({ e: 'rest', gain: v.gain }); this.told = 1; this.pull(v.best); }
+    if (v.gain < 2) { b.leave(); this.end({ win: 1 }); } // nothing left to get
+    else { this.choice = 1; this.ev.push({ e: 'choice', gain: v.gain, harm: v.harm }); }
   }
   end(e) {
     if (this.phase !== 'board') return;
@@ -198,8 +209,8 @@ export class HeistSim {
     if (e.win) {
       if (this.has('magnet')) { let n = 0; for (const p of b.g) if (p.t === 'G' && !p.got && n < 8) { p.got = 1; p.fly = 1; n++; } b.hero.gold += n; this.drawn = n; if (n) this.ev.push({ e: 'magnet', n }); }
       const got = b.hero.gold, clean = got >= b.gold * .95; if (clean) this.cleans++;
-      const over = Math.max(0, got - b.need), tidy = clean ? Math.round(b.gold * .2) : 0, x = this.marked ? 2 : 1, sum = (got + this.extra + tidy) * x;
-      this.gain = { got, over, clean, tidy, close: b.close, chain: this.extra, x, sum }; this.pot += sum; this.phase = 'won'; this.wait = 1.9;
+      const over = Math.max(0, got - b.need), tidy = clean ? Math.round(b.gold * .2) : 0, x = this.marked ? 2 : 1, sum = (got + this.extra + this.near + tidy) * x;
+      this.gain = { got, over, clean, tidy, close: b.close, chain: this.extra, near: this.near, x, sum }; this.pot += sum; this.phase = 'won'; this.wait = 1.9;
       this.ev.push({ e: 'won', ...this.gain, stage: this.stage });
       return;
     }
@@ -329,7 +340,7 @@ function ahead(s, b, can, bad, path, r, eye) {
 }
 // The door is open. A sharp player takes what is safe to take, the others go.
 function stayOrGo(s, b, can, skill, r, path) {
-  if (skill < 1 ? r.chance(.5) : skill < 2 && r.chance(.6)) return s.leave();
+  if (skill < 1 ? r.chance(.5) : skill < 2 && s.sight?.harm && r.chance(.6)) return s.leave(); // with nothing dangerous left everybody takes the rest
   let best = -1, more = 3;
   for (const i of can) { const w = peek(s, b, i, path); if (w.dead) continue; const g = w.gold - b.hero.gold; if (g > more) { more = g; best = i; } }
   if (best < 0 || r.chance(.03)) return s.leave();

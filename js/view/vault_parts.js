@@ -20,7 +20,7 @@ export function boardMesh(B, marked) {
   for (const i in B.slide || {}) rail(k, B.pins[i], B.slide[i]);
   G.add(k.mesh());
   for (const i of cracked) { const m = crackMesh(B.walls[i]); cracks[i] = m; G.add(m); }
-  const pins = B.pins.map((p, i) => { const m = B.slide?.[i] ? sliderMesh(p) : pinMesh(p, cx, (B.locks || []).includes(i)); G.add(m); return m; });
+  const pins = B.pins.map((p, i) => { const m = B.slide?.[i] ? sliderMesh(p) : pinMesh(p, { x0, x1, y1, mid: cx }, (B.locks || []).includes(i)); G.add(m); return m; });
   return { G, pins, cracks, x0, x1, y1, cx, w };
 }
 const len = q => Math.hypot(q[2] - q[0], q[3] - q[1]);
@@ -32,15 +32,22 @@ function crackMesh(q) {
   for (let i = 0; i < n; i++) { const u = -l / 2 + (i + .5) * l / n, s = i % 2 ? 1 : -1; k.box(l / n * 1.25, .12, .06, C.ink, { x: cx + Math.cos(a) * u, y: cy + Math.sin(a) * u, z: .77, rz: a + s * .62, flat: 1 }); }
   return k.mesh();
 }
-// A pin sticks out of the side of the board and ends in a ring. A locked one is steel and ends in a padlock.
-function pinMesh(p, mid, locked) {
-  const q = new Kit(), dx = p[2] - p[0], dy = p[3] - p[1], l = Math.hypot(dx, dy), color = locked ? STEEL : C.brass;
-  q.cyl(.2, .2, l + 1.7, color, { x: l / 2 + .75, rz: Math.PI / 2, seg: 10 }); q.cone(.2, .4, color, { x: -.28, rz: Math.PI / 2, seg: 10 });
-  if (locked) { q.box(1.35, 1.25, .7, KEY, { x: l + 2.05, z: .1, r: .16 }); q.ball(.2, C.ink, { x: l + 2.05, y: .1, z: .46, seg: 8, rows: 6 }); q.box(.12, .4, .1, C.ink, { x: l + 2.05, y: -.16, z: .46, flat: 1 }); q.tor(.4, .12, STEEL, { x: l + 2.05, y: .66, seg: 14, tseg: 6, arc: Math.PI }); for (let i = 0; i < 3; i++) q.box(.24, .52, .52, KEY, { x: l * (.25 + i * .25), r: .08 }); }
-  else q.tor(.62, .17, C.gold, { x: l + 2.1, seg: 18, tseg: 8 });
-  const m = q.mesh(), flip = Math.abs(dx) > Math.abs(dy) && (p[0] + p[2]) / 2 < mid;
+// Where the ring of a pin is. Outside the frame if the pin ends there. Otherwise on the pin itself, in front of everything:
+// a ring in the room next door, in somebody else's lava or behind a wall belongs to nobody. dir: which way it comes out.
+export function ringAt(p, F) {
+  const flat = Math.abs(p[2] - p[0]) > Math.abs(p[3] - p[1]), l = Math.hypot(p[2] - p[0], p[3] - p[1]), left = flat && (p[0] + p[2]) / 2 < F.mid;
+  const out = flat ? (left ? Math.min(p[0], p[2]) < F.x0 + .3 : Math.max(p[0], p[2]) > F.x1 - .3) : Math.max(p[1], p[3]) > F.y1 - .3;
+  return { flip: left, out, at: out ? l + 2.1 : l / 2 };
+}
+// A pin with its ring. A locked one is steel and has a padlock instead.
+function pinMesh(p, F, locked) {
+  const q = new Kit(), dx = p[2] - p[0], dy = p[3] - p[1], l = Math.hypot(dx, dy), color = locked ? STEEL : C.brass, { flip, out, at } = ringAt(p, F), z = out ? 0 : 1.05;
+  q.cyl(.2, .2, out ? l + 1.7 : l, color, { x: out ? l / 2 + .75 : l / 2, rz: Math.PI / 2, seg: 10 }); if (!out) q.cyl(.3, .3, 1, color, { x: at, z: .5, rx: Math.PI / 2, seg: 12 }); // the stem that carries the ring q.cone(.2, .4, color, { x: -.28, rz: Math.PI / 2, seg: 10 });
+  if (locked) { q.box(1.35, 1.25, .7, KEY, { x: at, z: z + .1, r: .16 }); q.ball(.2, C.ink, { x: at, y: .1, z: z + .46, seg: 8, rows: 6 }); q.box(.12, .4, .1, C.ink, { x: at, y: -.16, z: z + .46, flat: 1 }); q.tor(.4, .12, STEEL, { x: at, y: .66, z, seg: 14, tseg: 6, arc: Math.PI }); for (let i = 0; i < 3; i++) q.box(.24, .52, .52, KEY, { x: l * (.25 + i * .25), r: .08 }); }
+  else { if (!out) q.cyl(.6, .6, .12, 0x6b4326, { x: at, z: z - .1, rx: Math.PI / 2, seg: 20 }); q.tor(out ? .62 : .66, .17, C.gold, { x: at, z, seg: 18, tseg: 8 }); }
+  const m = q.mesh();
   m.position.set(flip ? p[2] : p[0], flip ? p[3] : p[1], .25); m.rotation.z = Math.atan2(dy, dx) + (flip ? Math.PI : 0);
-  const a = m.rotation.z; m.userData = { bx: m.position.x, by: m.position.y, dx: Math.cos(a), dy: Math.sin(a), rx: m.position.x + Math.cos(a) * (l + 2.1), ry: m.position.y + Math.sin(a) * (l + 2.1), l, locked };
+  const a = m.rotation.z; m.userData = { bx: m.position.x, by: m.position.y, dx: Math.cos(a), dy: Math.sin(a), rx: m.position.x + Math.cos(a) * at, ry: m.position.y + Math.sin(a) * at, l, locked, out };
   return m;
 }
 // A sliding pin never leaves the board. Violet, with a knob in the middle and arrows both ways, on a dark rail that shows where it can go.
@@ -92,6 +99,11 @@ export function boardPic(B, marked) {
   const doll = (x, y, c, h) => { out.push(`<path d="M${x - .75} ${Y(y)}q.1-1.3.75-1.4q.65.1.75 1.400z" fill="${hex(c)}"/>`); dot(x, y + 1.75, .62, h); };
   doll(...B.hero, C.gold, C.skin); for (const h of B.husks || []) doll(...h, C.plum, 0xb45a90);
   return `<svg class="vb" viewBox="${frame.map(v => Math.round(v * 100) / 100).join(' ')}" aria-hidden="true">${out.join('')}</svg>`;
+}
+// One ring for every pin on the board, the deadly ones red with a cross: how much can go wrong, at a glance.
+export function ringRow(n, bad) {
+  const one = i => { const x = 12 + i * 22, d = i < bad; return `<circle cx="${x}" cy="12" r="7.500" fill="${d ? '#c8313f' : 'none'}" stroke="${d ? '#8d1f2c' : '#e0a02c'}" stroke-width="3"/>${d ? `<path d="M${x - 3} 9l6 6m0-6l-6 6" stroke="#fff" stroke-width="2.200" stroke-linecap="round"/>` : ''}`; };
+  return `<svg class="vr" viewBox="0 0 ${n * 22 + 2} 24" style="width:${n * 22 + 2}px" aria-hidden="true">${Array.from({ length: n }, (_, i) => one(i)).join('')}</svg>`;
 }
 // The chest at the very bottom: what falls out of the cups is yours.
 export function chestMesh() {
