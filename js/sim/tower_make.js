@@ -42,7 +42,7 @@ function idleBomb(T, s, q) {
   return true;
 }
 export function makeTower(r, n0, size, tier, o = {}) {
-  let spare = null, off = Infinity, looks = o.twist === 'funnel' ? 24 : 700; // spare: the nearest miss that still keeps both promises. A funnel is slow to look through
+  let spare = null, off = Infinity, looks = o.twist === 'funnel' ? 12 : 700; // spare: the nearest miss that still keeps both promises. A funnel is slow to look through
   const keep = (T, look, path) => withChest(r, Object.assign(T, { start: n0, luck: look.luck, traps: look.traps, path }), n0, o);
   for (let att = 0; att < 700; att++) {
     const T = draft(r, n0, size, tier, o);
@@ -186,7 +186,7 @@ export function build(o) {
     // The next one is priced for a good finish of this one, not only for the very best.
     const all = totals(T, [n], 0, 0);
     n = all[Math.floor((all.length - 1) * (tier < 2 ? .5 : o.twist === 'duel' ? .4 : tier < 6 ? .3 : tier < 9 ? .12 : .05))];
-    also = [.1, .3, .5, .7, .9].map(q => all[Math.floor((all.length - 1) * q)]).filter(q => q !== n);
+    also = [0, .14, .29, .43, .57, .71, .86, 1].map(q => all[Math.floor((all.length - 1) * q)]).filter(q => q !== n);
     if (!n || all[0] > (o.twist === 'funnel' ? 4e6 : 5e5)) return null;
   }
   return L;
@@ -303,7 +303,7 @@ function restock(L, un, seed) {
    those were chosen: these numbers pick, per tier, one that competent play gets through about as often as it should there
    (devtools/tower_choose.mjs finds them). Every new try brings another tower of the same kind.
    They belong to the seeds in data/world.js and to the recipes above: change either, and choose again. */
-const CHOSEN = { 2: 31, 3: 108, 5: 44, 7: 82, 9: 587, 10: 179, 11: 31, 13: 185 };
+const CHOSEN = { 2: 31, 3: 108, 5: 44, 7: 82, 9: 587, 10: 179, 11: 241, 13: 185 };
 const EFFORT = 5e4; // states looked at per try: about 70 ms on a PC
 // Try a few and keep the one with the most to be good at: many different endings, not all on top of each other.
 export function makeLevel(o) {

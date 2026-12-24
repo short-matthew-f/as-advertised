@@ -122,8 +122,7 @@ export class TowerView extends View {
   clean(aloud) {
     const ok = this.o.endless || this.g.result().clean;
     if (ok === this.cleanWas) return;
-    if (!ok && aloud) this.unlesson();
-    if (!ok && aloud) toast('That fall costs the star for no falls. Nothing else is lost.', 4200);
+    if (!ok && aloud) this.calm(() => { this.unlesson(); toast('That fall costs the star for no falls. Nothing else is lost.', 4200); });
     this.cleanWas = ok;
     this.cl.classList.toggle('lost', !ok);
   }
@@ -338,7 +337,9 @@ export class TowerView extends View {
     this.clean();
     sfx('gate_good');
   }
-  // Big words use the same open ground as a line of explanation, so that one goes first.
+  // Big words use the same open ground as a line of explanation. So the line goes when they come, and a new one waits for them.
+  get loud() { return !!root.querySelector('.callout,.big'); }
+  calm(f) { if (this.loud) this.later = f; else f(); }
   shout(...a) { this.unlesson(); callout(...a); }
   hush() { root.querySelectorAll('.toast').forEach(e => e.remove()); } // advice about a moment that has passed
   stairs() { if (!this.script && !this.ended && !this.g.offer) { this.g.stairs(); this.asked = null; } }
@@ -736,7 +737,7 @@ export class TowerView extends View {
   // It stays until you move on: no clock, somebody may be reading.
   lesson(k, text) {
     if (window.__bot || S.seen['t_' + k] || this.rest || this.lessonAt && k !== 'duel') return false;
-    if (root.querySelector('.callout,.big')) { this.later = [k, text]; return false; } // as soon as those are gone
+    if (this.loud) { this.calm(() => this.lesson(k, text)); return false; }
     S.seen['t_' + k] = 1;
     this.tell(text, k);
     return true;
@@ -812,7 +813,7 @@ export class TowerView extends View {
     if (k > 0 && !this.ended) {
       if (this.tapped && !this.script) { const q = this.tapped; this.tapped = null; if (this.time - q.t < .7 && !G.offer && (q.r.hall || q.r.where === 'there')) this.tap(q.r); }
       if (window.__bot && !this.script) this.botTurn(k);
-      if (this.later && !root.querySelector('.callout,.big')) { const q = this.later; this.later = null; this.lesson(...q); }
+      if (this.later && !this.loud) { const f = this.later; this.later = null; f(); }
       if (!this.script) { this.cards(G); if (!G.offer && this.time > 2.6) this.teach(); }
     }
     // Portraits for the relic cards are drawn ahead, one at a time, so that nothing stutters when the cards come up.
@@ -974,6 +975,7 @@ export class TowerView extends View {
   pair(a, b) {
     const half = n => .31 * String(num(n)).length * fit(num(n)) + .12, wa = half(this.shownN), wb = half(this.shownE), c = -.15;
     const edge = Math.tan(this.camera.fov * PI / 360) * (this.camD - 3.2) * this.camera.aspect - .32, mid = (a + b) / 2;
+    if (!this.face) return [Math.max(a, c - edge + wa), Math.min(b, c + edge - wb)];
     b = Math.min(Math.max(b, mid + wb), c + edge - wb);
     a = Math.max(Math.min(a, b - wa - wb), c - edge + wa);
     return [a, Math.max(b, a + wa + wb)];
@@ -983,7 +985,7 @@ export class TowerView extends View {
     const s0 = this.tall(this.shownN) * (1 + H.puff * .28), bob = quiet && !this.g.beaten ? Math.abs(Math.sin(t * 2.4)) * .05 : 0;
     this.hero.put(H.x, H.y + bob, H.z, H.r, s0, 0xffc23d, 0, H.sq, H.lean, H.roll);
     if (this.brolly) this.dress.umbrella.put(H.x + .1, H.y + 1.75 * s0, H.z, t * 6, 1.15, 0xffffff);
-    const [nx, ex] = this.face ? this.pair(H.x, E.x) : [H.x, E.x];
+    const [nx, ex] = this.pair(H.x, E.x);
     if (!this.close) L.text(num(this.shownN), nx, H.y + 1.36 * s0 + .5, 1.2 + H.z, 1.12 * fit(num(this.shownN)), COL.me);
     if (E.on && !E.gone) {
       const ahead = this.shownE >= this.shownN, s = (this.hall ? 1.9 : .25 + this.tall(this.shownE)) * (1 + E.puff * .2), lift = E.laugh || E.no ? Math.abs(Math.sin(t * 9)) * .35 : quiet ? Math.abs(Math.sin(t * 2)) * .08 : 0;
