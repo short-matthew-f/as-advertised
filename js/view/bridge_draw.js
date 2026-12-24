@@ -142,7 +142,7 @@ function stairs(V) {
     const side = -3.3 + .9 * clamp((z + 12) / 12, 0, 1); // the screen is narrower close by
     if (z < 6) L.text('×' + (1 + i * .2).toFixed(0), side, y + .5, z + .4, past ? 1.1 : 1.6, past ? COL.good : 0xffffff);
     // what that step asks for. Gold: you have enough. Pink: you do not
-    if (z < 0 && !past) { const need = V.s.need(i); L.text(need + ' people', -side * .72, y + .5, z + .4, .85, V.s.foot >= need ? 0xffe27a : COL.bad); }
+    if (z < -8.5 && !past) { const need = V.s.need(i); L.text(need + ' people', -side * .72, y + .5, z + .4, .85, V.s.foot >= need ? 0xffe27a : COL.bad); }
   }
   const [ty, tz] = at(STEPS); V.drum.position.set(0, ty, tz - 4.4);
   V.drum.rotation.z = V.cheer ? Math.sin(V.time * 30) * .03 : 0; V.drum.scale.setScalar(1 + (V.cheer ? Math.abs(Math.sin(V.time * 9)) * .05 : 0));
@@ -200,7 +200,7 @@ function guests(V, dt, gold) {
 function crewWords(V, dt, cold) { // the number, and what stands between it and trouble
   const s = V.s, L = V.labels, R = s.radius, top = V.numY = 2.5 + R * .5 + (s.toy ? 2.4 : 0); V.show = damp(V.show, s.n, 14, dt);
   // The number ducks down onto its own people while a gate is behind it: what a gate says always comes first.
-  const hides = q => q.y > 0 && q.y < 9 + (s.toy ? 4 : 0) && Math.abs(q.x - s.x) < q.w / 2 + 1.5;
+  const hides = q => q.y > 0 && q.y < s.v * 1.3 + (s.toy ? 4 : 0) && Math.abs(q.x - s.x) < q.w / 2 + 1.5;
   const d = V.duck = damp(V.duck || 0, s.gates.some(hides) || s.tolls.some(q => q.y > 0 && q.y < 13) ? 1 : 0, 12, dt), size = 1.35 + Math.min(.5, s.n / 260);
   if (s.n > 0) L.text(fmt(Math.round(V.show)), s.x, top + (.55 - top) * d, -R * .4 + (R * 1.2 + .5) * d, size * (1 - .2 * d), cold ? 0xbfefff : COL.me);
   if (s.shield) L.text('+' + s.shield, s.toy ? s.x - 1.9 : s.x, s.toy ? 2 : top - 1, s.toy ? -R * .8 - 1.3 : .4, .7, COL.prize);
@@ -280,7 +280,9 @@ function shot(V, b, t) { // each evolved weapon has its own silhouette
       V.notes.put(b.x, .7 + q * .3, z + q, yaw, (.75 + b.r * .75) * (1 - q * .22) * grow, own || NOTE[Math.floor(b.y * .3 + q) % 3] || GOLD, own ? 0 : .25);
   }
   else if (b.flake) { V.flakes.put(b.x, .9, z, 0, 1.25, own || 0xfff6cf, own ? .1 : .5, 1, .5, t * 7 + b.x * 3); A.put(b.x, .8, z + .7, yaw, .8, own || SHOT.frost); }
-  else if (b.paper) A.put(b.x, .8, z, yaw + t * 9 + b.vx, .5, CONFETTI[Math.floor(Math.abs(b.vx * 9)) % 5], 0, 1, t * 11 + b.vx);
+  else if (b.paper) {
+    const i = Math.floor(Math.abs(b.vx * 9)) % 5; A.put(b.x, .8, z, yaw + t * 9 + b.vx, .55, own && i < 2 ? own : CONFETTI[i], 0, 1, t * 11 + b.vx);
+  }
   else A.put(b.x, .75, z, yaw, b.kid ? .6 : b.w === 'lance' ? 1.6 : .9, own || SHOT[b.w] || SHOT.pea);
 }
 // Every jump is two thick strokes with a kink, drawn with the same bars as the shots.

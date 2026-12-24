@@ -174,7 +174,7 @@ input[type=range]{width:46%;accent-color:var(--teal);height:28px;touch-action:pa
 .ups span{position:relative;width:38px;height:38px;border-radius:12px;background:#2b162699;display:grid;place-items:center;animation:rusharrive .4s cubic-bezier(.2,1.5,.4,1)}
 .ups img{width:33px;height:33px}.ups b{position:absolute;right:-4px;bottom:-4px;min-width:17px;padding:0 3px;border-radius:9px;background:var(--gold);color:var(--ink);font-size:12px;line-height:17px;text-align:center}
 .pill.evo{background:linear-gradient(#ffe88f,#ffb92e);color:var(--ink);box-shadow:0 0 14px #ffcf4d99}
-.pill.gun{font-size:14px;gap:4px;padding:0 10px 0 7px}
+.hud:has(.gun) .pill{font-size:15px;gap:4px;padding:0 9px 0 7px}.hud:has(.gun) .pill.gun{font-size:13px;gap:3px}
 .pill.met b{color:#ffcf4d}
 .big small br{line-height:1.5}
 /* where he will stagger */

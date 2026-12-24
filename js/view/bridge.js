@@ -21,9 +21,9 @@ const TRICK = {
 const near = (list, y = 34) => { for (const q of list) if (q.y < y) return true; return false; };
 const RUSH_TIP = 'Rush is full. Press it: five seconds where nobody can touch you.';
 const FIRST = [
-  [s => s.meter >= 1 && !s.rushes, RUSH_TIP],
   [s => s.rushT > 0, 'Run them over! And every plus counts double.'],
   [s => s.foes.some(f => f.big && f.y < 40), 'A big one! Keep your crew in front of him.'],
+  [s => s.meter >= 1 && !s.rushes, RUSH_TIP],
   [s => s.boss && s.zones.length, 'Get off the striped ground'],
   [s => s.boss?.inst > .35, 'Hurt him before that bar fills'],
   [s => s.boss, 'Keep him in front of you'],
@@ -247,8 +247,11 @@ export class BridgeView extends View {
     this.shout(e.y < 9 ? 'Close one!' : 'Down!', '', 'prize', 2);
   }
   say(t) { this.h.hint(t); this.h.he?.classList.add('low'); }
-  // floating numbers go up beside the crew, never through the crew number
-  get aside() { const s = this.s; return s.x + (s.x > .2 ? -1 : 1) * (s.radius + 1.25); }
+  // floating words go up beside the crew, on the side with room, never through the crew number
+  beside(text, y, col, size) {
+    const s = this.s, off = s.radius + .5 + String(text).length * size * .36;
+    this.labels.pop(text, s.x + (s.x > .2 ? -off : off), y, .2, col, size, { jit: .2 });
+  }
 }
 
 // ---------- what the rules report, as noise, sparks and words ----------
@@ -267,7 +270,7 @@ const ON = {
   lose(e, s) {
     if (e.why === 'giant') { this.shout('He got through', 'He took ' + e.n, 'bad', 3); this.stop(.08); }
     if (e.why !== 'grunt' && e.why !== 'runner') {
-      this.labels.pop('-' + e.n, this.aside, 2.4, 0, COL.bad, 1.2); this.shake.add(.35);
+      this.beside('-' + e.n, 2.4, COL.bad, 1.2); this.shake.add(.35);
       this.hurtFx = 1;
     } else this.lossT = (this.lossT || 0) + e.n;
     sfx('hurt', { vol: .5, gap: .12 });
@@ -276,8 +279,8 @@ const ON = {
     if (this.time - (this.shr || 0) > .3) { this.shr = this.time; this.rings.add(s.x, 0, 3, 0xffe27a, .3); sfx('hit_wood', { vol: .5 }); }
   },
   gate(e, s) {
-    const L = this.labels, c = e.good ? COL.good : COL.bad;
-    L.pop((e.d >= 0 ? '+' : '') + e.d, this.aside, 2, .2, e.twice ? 0xffcf4d : c, (e.small ? .75 : 1.35) * (e.twice ? 1.25 : 1));
+    const c = e.good ? COL.good : COL.bad;
+    this.beside((e.d >= 0 ? '+' : '') + e.d, e.small ? 2 : 2.8, e.twice ? 0xffcf4d : c, (e.small ? .75 : 1.35) * (e.twice ? 1.25 : 1));
     this.rings.add(s.x, 0, e.small ? 1.8 : 3.4, e.good ? C.gold : C.plum, .4);
     this.chain = e.small && this.time - (this.ct || 0) < 1 ? (this.chain || 0) + 1 : 0; this.ct = this.time;
     sfx(e.good ? 'gate_good' : 'gate_bad', { vol: e.small ? .4 : .8, rate: e.small ? 1 + Math.min(.8, this.chain * .06) : 1 });
@@ -285,7 +288,7 @@ const ON = {
   },
   swap() { sfx('flip'); this.shout('Swapped', '', 'bad', 0); },
   close(e, s) {
-    this.labels.pop('Close! ' + e.cm + ' cm', s.x, Math.max(5.6, (this.numY || 0) + 1.9), 0, 0xffe27a, .85, { jit: 0, life: 1.1 });
+    this.labels.pop('Close! ' + e.cm + ' cm', clamp(s.x, -1.7, 1.7), Math.max(5.6, (this.numY || 0) + 1.9), 0, 0xffe27a, .85, { jit: 0, life: 1.1 });
     this.rings.add(s.x, 0, 2.6, 0xffe27a, .35); sfx('streak', { vol: .6, rate: 1.1 });
     this.stop(.05);
   },
@@ -344,7 +347,7 @@ const ON = {
     sfx('shield_break'); this.shake.add(.3);
   },
   block(e, s) {
-    this.labels.pop('blocked', this.aside, 2.4, 0, COL.prize, .8); sfx('hit_wood');
+    this.beside('blocked', 2.4, COL.prize, .8); sfx('hit_wood');
   },
   boom(e) {
     this.rings.add(e.x, -e.y, e.r, 0xffb75e, .35);
@@ -377,7 +380,7 @@ const ON = {
     this.shout('Freed!', '+' + e.n + ' crew', 'prize', 2);
   },
   joined(e, s) {
-    this.labels.pop('+' + e.n, this.aside, 2.5, 0, COL.good, 1.3); sfx('gate_good');
+    this.beside('+' + e.n, 2.5, COL.good, 1.3); sfx('gate_good');
   }, taken() {
     this.shout('Taken', 'They got away with them', 'bad', 1);
   },

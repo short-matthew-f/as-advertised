@@ -35,9 +35,9 @@ function stagger(s, b) {
   b.st = 'stagger'; b.tm = 0;
   b.inst = 0; b.got = 0;
   b.wait = 1; b.atk = 1;
-  // Five short tiers and a strong crew: the Pass could die without lifting a hand. A tier that did not get its turn is owed one.
-  if (pass) { b.owes = !b.swung && b.mark < 4; b.swung = 0; if (b.owes) b.atk = 0; }
   s.zones = s.zones.filter(z => z.hit || z.owed); s.bolts.length = 0;
+  // Five short tiers and a strong crew: the Pass could die without lifting a hand. A tier that did not get its turn drops its stamp as it breaks.
+  if (pass) { if (!b.swung && b.mark < 4) { slam(s, b); s.zones.at(-1).owed = 1; } b.swung = 0; }
   s.frost.length = 0; s.ev.push({ e: 'stagger', stage: b.stage, x: b.x, y: b.y, pass, mark: b.mark });
   if (pass) { // a tier unlocked: one is a reward, one is a bill. Both are readable in time.
     const g = s.rng.chance(.5) ? 1 : -1, free = s.rng.chance(.5);
@@ -103,7 +103,6 @@ const TRICKS = {
   pass(s, b, dt) {
     if (!timer(b, dt, Math.max(1.9, 3.7 - b.stage * .5 - s.d * .04))) return;
     b.swung = 1;
-    if (b.owes) { b.owes = 0; slam(s, b); s.zones.at(-1).owed = 1; return; } // and this one lands, whatever you do to him meanwhile
     if (b.stage === 3) return slam(s, b, b.i % 2 === 0);
     if (b.i % 3 === 1) {
       s.horde(s.rng.pick([-2.5, 2.5]), 4.6, 1.3, 'shield'); s.ev.push({ e: 'bossmove', m: 'add' });

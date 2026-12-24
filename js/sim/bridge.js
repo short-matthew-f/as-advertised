@@ -237,6 +237,7 @@ export class BridgeSim {
   bossDead(b) {
     this.ev.push({ e: 'bossdead', x: b.x, y: b.y });
     for (const f of this.foes) if (!f.dead) { f.dead = 1; this.ev.push({ e: 'pop', x: f.x, y: f.y, type: f.type }); }
+    this.foes = [];
     this.q.length = 0;
     this.zones.length = this.logs.length = this.walls.length = this.bolts.length = this.frost.length = this.trail.length = 0;
     for (const g of this.boards) g.tm = 0;
@@ -348,7 +349,7 @@ export class BridgeSim {
     for (const j of this.jars) if (!j.dead && near(j.x, j.y, 0)) this.hitJar(j, s.d * this.solidMul);
     for (const b of this.boards) if (!b.dead && near(b.xx, b.y, 0)) this.hitBoard(b, s.d);
     if (this.boss && near(this.boss.x, this.boss.y, 1)) this.hitBoss(s.d * this.solidMul);
-    if (s.lava) this.lava.push({ x: s.x, y: s.y, r: s.r * .8, t: 2.6, d: s.d * .16 });
+    if (s.lava && !this.stairs) this.lava.push({ x: s.x, y: s.y, r: s.r * .8, t: 2.6, d: s.d * .16 });
   }
   // What an upgrade does to anyone who is hit.
   touch(f, d) {
@@ -550,9 +551,10 @@ export class BridgeSim {
   walkThrough(dt) { // gates and booths
     for (const g of this.gates) {
       g.fl = Math.max(0, g.fl - dt * 6); const py = g.y;
-      // The little ones stand alone, so touching one with the edge of the crowd is enough. Of two big ones, your middle decides.
-      const edge = g.small && g.val > 0 ? Math.max(.15, this.radius * .8) : .15;
-      g.y -= this.v * dt; if (!(py > 0 && g.y <= 0 && Math.abs(this.x - g.x) < g.w / 2 + edge)) continue;
+      g.y -= this.v * dt; if (!(py > 0 && g.y <= 0)) continue;
+      // Touching a plus that stands alone with the edge of the crowd is enough. Of two side by side, your middle decides.
+      const lone = g.op === '+' && g.val > 0 && !this.gates.some(o => o !== g && Math.abs(o.y - g.y) < 1);
+      if (Math.abs(this.x - g.x) > g.w / 2 + Math.max(.15, lone ? this.radius * .8 : 0)) continue;
       g.used = 1; const b = this.n; let twice = 0;
       if (g.op === '×') this.gain(this.n * (g.val - 1));
       // a gate can gut you but never finish you: you cannot always go round
