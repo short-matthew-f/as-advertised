@@ -19,6 +19,10 @@ export class Say {
   }
   // key: S.seen, set once it has really been on the screen. wait: how long it is still about something
   tell(key, html, wait = 2, ms = 4000) { if (!S.seen[key] && !this.q.some(l => l.key === key)) this.q.push({ key, html, ms, till: this.t + wait }); }
+  // something you are looking at this second and have never seen: other advice makes room for it, a shout does not
+  now(key, html) {
+    if (this.q[0]?.key === key) return; this.still(); this.q = [{ key, html, ms: 4000, till: this.t + 3 }]; this.rest = 0;
+  }
   // cut off before anybody could read it: it may come once more
   again(l) { if (!this.cut[l.key]) { this.cut[l.key] = 1; delete S.seen[l.key]; } }
   // a choice is opening: nothing is said over the cards

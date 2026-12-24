@@ -5,7 +5,7 @@ import { el, root } from '../ui/ui.js';
 import { REACH } from '../sim/rival.js';
 
 const GOLD = 0xffc23d;
-const FACE = { kevin: 'Face Kevin', flag: 'Face their flag', foe: 'Face them' };
+const FACE = { kevin: 'Turn to Kevin', flag: 'Turn to their flag', foe: 'Turn to them' };
 
 // the hero's shape with his colour already in it: the plain material knows nothing about dyed clothes
 function dyed(from) {
