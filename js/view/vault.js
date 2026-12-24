@@ -133,7 +133,7 @@ export class VaultView extends View {
   on_won(e) {
     const H = this.s.b.hero, n = Math.min(44, e.sum); look.flash = .22; sfx('jar_burst', { vol: .6 }); this.punch(.4);
     for (let i = 0; i < n; i++) this.fly.push({ x: H.x + (Math.random() - .5) * 2, y: H.y + 1 + this.oy, t: -.15 - i * .022, w: (Math.random() - .5) * 5, v: e.sum / n, last: i === n - 1 });
-    const bits = []; if (e.x > 1) bits.push('double'); if (e.chain) bits.push(`chain +${e.chain}`); if (e.tidy) bits.push(`clean +${e.tidy}`); else if (e.over > 0) bits.push(`${e.over} more than asked`);
+    const bits = []; if (e.close) bits.push('out just in time'); if (e.x > 1) bits.push('double'); if (e.chain) bits.push(`chain +${e.chain}`); if (e.tidy) bits.push(`clean +${e.tidy}`); else if (e.over > 0) bits.push(`${e.over} more than asked`);
     callout(e.clean ? 'Clean sweep!' : `+${e.sum} gold`, (e.clean ? `+${e.sum} gold. ` : '') + bits.join(', '), e.clean ? 'huge' : '');
   }
   on_spill(e) {
@@ -219,7 +219,7 @@ export class VaultView extends View {
   }
   words(s, bd, L, t) {
     const b = s.b, q = b.hero, full = q.gold >= b.need, hk = s.at.L.kill && b.husks.some(k => !k.dead), y = this.oy;
-    this.h.bar(q.gold / Math.max(1, b.need), b.over < 0 ? 'Gone' : full && hk ? 'Enough gold. Now deal with the husk' : full ? (b.open && !s.easy && b.left() > q.gold ? `The door is open. ${b.left() - q.gold} more up there` : 'That is enough') : `Gold ${q.gold} of ${b.need}`);
+    this.h.bar(q.gold / Math.max(1, b.need), b.over < 0 ? 'Gone' : full && hk ? 'Enough gold. Now deal with the husk' : full ? (b.open && !s.easy && b.left() > q.gold ? `The door is open. ${b.left() - q.gold} still in there` : 'That is enough') : `Gold ${q.gold} of ${b.need}`);
     if (s.marked) { L.text('×2', bd.x0 + .4, bd.y1 + 1.9 + y, 1, 2.3, 0xffd23d); L.text('×2', bd.x1 - .4, bd.y1 + 1.9 + y, 1, 2.3, 0xffd23d); }
     if (!q.dead && s.phase === 'board' && q.gold > 0) L.text(q.gold, q.x, q.y + 2.7 + y, 1, 1.1, full ? COL.prize : COL.coin);
     if (full && hk) for (const k of b.husks) if (!k.dead) L.text('!', k.x, k.y + 3.1 + y + Math.sin(t * 6) * .2, 1, 1.6, COL.bad);

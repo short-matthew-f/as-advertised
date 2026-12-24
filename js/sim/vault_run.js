@@ -3,7 +3,7 @@
 //   On a board: bring home what the door asks for, then leave, or stay and pull for the rest.
 //   A disaster spills a quarter of the pot and rings a bell. When the last bell has rung: caught. Three hang there, in the deepest vaults only two.
 //   At the end all of it goes through the pegs. See vault_drop.js.
-import { Rng, clamp } from '../core/rng.js';
+import { Rng, clamp, hash } from '../core/rng.js';
 import { VaultSim } from './vault.js';
 import { DropSim, dropBot } from './vault_drop.js';
 import { BOARDS } from '../data/boards.js';
@@ -19,13 +19,13 @@ const near = (list, d, r, used) => { // the closest in difficulty that has not b
   used.add(b.i); return b;
 };
 // How hard a board should be, for this tier, this stage, plain or marked.
-export const wish = (tier, stage, marked) => clamp(.04 + tier * .045 + stage * (.05 + tier * .02) + (marked ? .3 + tier * .03 : 0), 0, 2.2);
+export const wish = (tier, stage, marked) => clamp(.04 + tier * .025 + stage * (.05 + tier * .007) + (marked ? .3 + tier * .03 : 0), 0, 2.2);
 // The vaults with something new in them are set by hand, [plain, marked] for each stage: first a clear one, then its uses, then the twist in the tail.
 // ask: how many times the gold of a fair mix of cards the third star wants. Tuned with tools/sim_vault.mjs so that a sharp player gets it about every other time.
 const SETS = {
-  gas: { ask: 2.85, boards: [[49, 50], [51, 47], [19, 48]] }, // the last plain one is an old friend: three lessons in a row are enough
-  bombs: { ask: 3.2, boards: [[54, 56], [57, 55], [58, 45]] },
-  key: { ask: 3.1, boards: [[64, 72], [34, 24], [74, 16]] },
+  gas: { ask: 2.95, boards: [[49, 50], [51, 47], [19, 48]] }, // the last plain one is an old friend: three lessons in a row are enough
+  bombs: { ask: 3.45, boards: [[54, 56], [57, 55], [58, 45]] },
+  key: { ask: 2.7, boards: [[64, 72], [36, 24], [74, 16]] },
   slide: { ask: 2.8, boards: [[69, 68], [71, 74], [70, 76]] }, // the last vault has all of it
 };
 export function plan(o) {
@@ -55,8 +55,10 @@ export class HeistSim {
   }
   // What the third star asks for. Taken from the two cards of this very visit: plain boards alone will not do it, all three marked ones are more than enough.
   goal() {
-    const g = b => b.L.take || new VaultSim(b.L).gold, sum = this.plan.reduce((a, s) => a + (this.easy ? g(s.plain) : (g(s.plain) + 2 * g(s.marked)) / 2), 0);
-    return Math.max(20, Math.round(sum * (this.has('handful') ? 1.33 : 1) * (this.easy ? 2.2 : SETS[this.o.twist]?.ask || 2.6) / 5) * 5);
+    const g = b => (b.L.take || new VaultSim(b.L).gold) + (this.has('magnet') ? 5 : 0), sum = this.plan.reduce((a, s) => a + (this.easy ? g(s.plain) : (g(s.plain) + 2 * g(s.marked)) / 2), 0);
+    // What you have unlocked brings more gold home. The goal grows by about half of that, so it still helps and the star is still earned.
+    const more = Object.entries({ handful: 1.33, gold: 1.1, kind: 1.07, wide: 1.05 }).reduce((a, [id, f]) => this.has(id) ? a * f : a, 1);
+    return Math.max(20, Math.round(sum * more * (this.easy ? 2.2 : SETS[this.o.twist]?.ask || 2.8) / 5) * 5);
   }
 
   // ---------- before a board ----------
@@ -136,7 +138,7 @@ export class HeistSim {
       if (this.has('magnet')) { let n = 0; for (const p of b.g) if (p.t === 'G' && !p.got && n < 8) { p.got = 1; p.fly = 1; n++; } b.hero.gold += n; this.drawn = n; if (n) this.ev.push({ e: 'magnet', n }); }
       const got = b.hero.gold, clean = got >= b.gold * .95; if (clean) this.cleans++;
       const over = Math.max(0, got - b.need), tidy = clean ? Math.round(b.gold * .2) : 0, x = this.marked ? 2 : 1, sum = (got + this.extra + tidy) * x;
-      this.gain = { got, over, clean, tidy, chain: this.extra, x, sum }; this.pot += sum; this.phase = 'won'; this.wait = 1.9;
+      this.gain = { got, over, clean, tidy, close: b.close, chain: this.extra, x, sum }; this.pot += sum; this.phase = 'won'; this.wait = 1.9;
       this.ev.push({ e: 'won', ...this.gain, stage: this.stage });
       return;
     }
@@ -181,7 +183,7 @@ export class HeistSim {
 // skill 0 pulls anything. skill 1 looks one pull ahead and remembers what went wrong. skill 2 has worked it out, and slips now and then.
 const settle = s => { const t0 = s.t; while (!s.over && !s.open && s.t - t0 < 7 && !(s.idle > .35 && s.t - t0 > .5)) { s.update(); s.ev.length = 0; } return s; };
 export function vaultBot(s, skill = 1) {
-  const m = s.mem ||= { r: new Rng((s.o.bot || 0) * 977 + (s.o.seed || 1) * 7 + skill), t: 0, bad: {} }, r = m.r;
+  const m = s.mem ||= { r: new Rng(hash(`${s.o.bot || 0}:${s.o.seed || 1}:${skill}`)), t: 0, bad: {} }, r = m.r;
   if (s.over) return;
   if (s.offer) { // the marked one is for those who are sure of themselves and have bells to spare
     const like = s.o.like ?? (skill > 1 ? (s.bells === 0 ? .8 : s.bells === 1 ? .35 : 0) : skill > 0 ? (s.bells ? .1 : .35) : .5);

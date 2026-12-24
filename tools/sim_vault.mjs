@@ -3,6 +3,7 @@
 //   MODE=picks : always the plain board against always the marked one (no option may be a trap)
 //   ONLY=6,9 : just these tiers. UN=nothing : skip the runs with everything unlocked
 //   MODE=free  : the three random vaults of free play
+//   FROM=100 : other visitors. A rate only counts when two separate ranges agree.
 import { HeistSim, vaultBot, POOL } from '../js/sim/vault_run.js';
 import { readFileSync } from 'node:fs';
 const [visits = 40, skills = '0,1,2', part = 0, of = 1] = process.argv.slice(2);
@@ -26,8 +27,8 @@ export function table(label, opts, skill) {
   console.log(`${label.padEnd(26)} s${skill} win ${pct(w, m)} | calm ${pct(s2, w)} rich ${pct(s3, w)} all ${pct(all, w)} | spills ${(falls / m).toFixed(1)} restarts ${(resets / m).toFixed(1)} marked ${(marks / m).toFixed(1)} | carried ${(carried / W).toFixed(0)} home ${(n / W).toFixed(0)} = ${(x / W).toFixed(2)} of par | ${(t / W).toFixed(0)}s | bonus ${(bonus / W).toFixed(0)}${stuck ? ' STUCK ' + stuck : ''} ${JSON.stringify(why)}`);
 }
 if (process.argv[1].endsWith('sim_vault.mjs')) {
-  const N = +visits, mode = process.env.MODE, each = f => Array.from({ length: N }, (_, k) => f(k));
-  if (mode === 'free') { for (let tier = 1; tier < 14; tier += 4) for (const sk of skills) if (sk !== ',') table(`free tier ${tier}`, each(k => ({ tier, region: Math.min(4, Math.ceil(tier / 3)), seed: 1 + k * 37, bot: k })), +sk); }
+  const N = +visits, mode = process.env.MODE, each = f => Array.from({ length: N }, (_, k) => f(k + (+process.env.FROM || 0)));
+  if (mode === 'free') { for (let tier = 1; tier < 14; tier += 4) if (!process.env.ONLY || process.env.ONLY.split(',').includes(String(tier))) for (const sk of skills) if (sk !== ',') table(`free tier ${tier}`, each(k => ({ tier, region: Math.min(4, Math.ceil(tier / 3)), seed: 1 + k * 37, bot: k })), +sk); }
   else for (const [i, p] of vaults.entries()) if (i % of == part && (!process.env.ONLY || process.env.ONLY.split(',').includes(String(p.tier)))) for (const sk of skills.split(',')) {
     if (mode === 'picks') { for (const like of [0, 1]) table(`t${p.tier} ${p.twist || 'plain'} ${like ? 'always marked' : 'always plain'}`, each(k => ({ ...p, un: [], bot: k, like })), +sk); continue; }
     for (const un of process.env.UN === 'nothing' ? [[]] : [[], undefined]) table(`t${p.tier} ${p.twist || 'plain'} ${un ? 'nothing' : 'everything'}`, each(k => ({ ...p, un, bot: k })), +sk);

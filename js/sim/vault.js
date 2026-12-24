@@ -154,7 +154,7 @@ export class VaultSim {
   }
   lose(why) {
     if (this.over) return;
-    if (this.open && this.pulls === this.sure) return this.leave(); // the door was open and you touched nothing more: you were out in time
+    if (this.open && this.pulls === this.sure) { this.close = 1; return this.leave(); } // the door was open and you touched nothing more: you were out in time
     this.over = -1; this.why = why; this.hero.dead = why === 'empty' ? 0 : 1; this.ev.push({ e: 'end', win: 0, why });
   }
   pop(k) { k.dead = 1; this.ev.push({ e: 'pop', x: k.x, y: k.y + .8 }); }
