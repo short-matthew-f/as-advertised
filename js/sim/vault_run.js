@@ -32,13 +32,13 @@ const POT = [0, 40, 85]; // about what somebody has by then
 const fair = (plain, marked, stage) => { const w = worth(marked, 2, POT[stage]) / Math.max(8, worth(plain, 1, POT[stage])); return w > .78 && w < 1.8; };
 // The first vault of all: one that cannot go wrong, one with lava, and one where something comes walking.
 const FIRST = [17, 36, 126];
-// The vaults with something new in them are set by hand, [plain, marked] for each stage. Every pair passes pair() below. On the marked ones looking one pull ahead is not enough.
+// The vaults with something new in them are set by hand, [plain, marked] for each stage. Every pair passes pair() below. On the marked ones looking one pull ahead is not enough. The third pair holds the most gold.
 // ask: how many times the gold of a fair mix of cards the third star wants. Tuned with tools/sim_vault.mjs so that a sharp player gets it about every other time.
 export const SETS = {
-  gas: { ask: 2.85, boards: [[51, 48], [47, 130], [50, 145]] },
-  bombs: { ask: 2.95, boards: [[53, 128], [117, 130], [88, 141]] },
-  key: { ask: 2.95, boards: [[110, 74], [61, 128], [88, 141]] },
-  slide: { ask: 3.05, boards: [[123, 135], [88, 143], [22, 68]] }, // the last vault has all of it
+  gas: { ask: 3.2, boards: [[47, 130], [50, 145], [51, 43]] },
+  bombs: { ask: 3.1, boards: [[53, 128], [117, 130], [24, 48]] },
+  key: { ask: 2.9, boards: [[110, 74], [133, 29], [36, 48]] },
+  slide: { ask: 3.05, boards: [[123, 135], [88, 143], [66, 43]] }, // the last vault has all of it
 };
 export function plan(o) {
   if (o.boards) return Array.from({ length: STAGES }, (_, k) => ({ plain: o.boards[k % o.boards.length], marked: o.boards[(k + 1) % o.boards.length] })); // tools: exactly these
