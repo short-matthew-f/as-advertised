@@ -35,7 +35,9 @@ function threat(s) {
   return b;
 }
 function shop(s, skill, plan) { // what to walk to with this many coins. Coins put in stay in, so big things are paid for in trips
-  const h = s.h; let best = null, bs = -1e9; if (h.stack < 3) return null; const next = s.phase === 'wave' ? s.cur : s.next, theme = next?.id;
+  const h = s.h; let best = null, bs = -1e9;
+  if (s.on && s.payN && !s.lock && h.stack > 0) return { x: s.on.x, y: s.on.y, p: s.on.p, stop: .5, busy: 1 }; // started paying: stay until it is bought or the pack is empty
+  if (h.stack < 3) return null; const next = s.phase === 'wave' ? s.cur : s.next, theme = next?.id;
   for (const p of s.plots) {
     if (!s.open(p)) continue; const c = s.cost(p), rem = c - p.paid, pads = s.pads(p), side = s.forked(p) ? fork(s, p, plan) : 0, at = pads[side] || pads[0];
     if (h.stack < Math.min(rem, Math.max(10, h.cap * .35))) continue;
@@ -56,7 +58,12 @@ function shop(s, skill, plan) { // what to walk to with this many coins. Coins p
     }
     v += (p.paid ? 1.5 : 0) - Math.hypot(at.x - h.x, at.y - h.y) * .12; if (v > bs) { bs = v; best = { x: at.x, y: at.y, p, stop: .3, busy: 1 }; }
   }
-  return best;
+  return best && stepOff(s, best);
+}
+// The box you just paid at takes nothing until you have been out of it, so walk out and come back.
+function stepOff(s, t) {
+  const K = s.lock; if (!K || K.p !== t.p) return t;
+  const a = Math.atan2(s.home.y - K.y, s.home.x - K.x); return { ...t, x: K.x + Math.cos(a) * 1.7, y: K.y + Math.sin(a) * 1.7, stop: .1 };
 }
 function fork(s, p, plan) {
   if (plan.fork != null) return plan.fork; const t = s.next?.id;
@@ -102,7 +109,7 @@ function siege(s, skill, plan, close, foe, away) {
   const h = s.h, G = s.tgate, c = s.camp, back = s.rally(); if (skill && h.hp < h.max * .35) return { x: back.x, y: back.y, stop: .5 };
   if (close > (skill ? 2 : 5) && foe) return away(foe);
   const w = skill && close < 2 ? s.plots.filter(p => (p.type === 'watch' || p.type === 'ram' || (p.type === 'hire' && D(p, h) < 9)) && s.open(p) && s.cost(p) - p.paid <= h.stack && (p.type !== 'ram' || G.hp > G.max * .4)).sort((a, b) => D({ x: a.px, y: a.py }, h) - D({ x: b.px, y: b.py }, h))[0] : null;
-  if (w) return { x: w.px, y: w.py, stop: .3 };
+  if (w) return stepOff(s, { x: w.px, y: w.py, p: w, stop: .3 });
   const coin = skill && close < 2 ? coins(s, skill) : null; if (coin && D(coin, h) < 5) return coin;
   if (foe && D(foe, h) < 5) return { x: h.x, y: h.y };
   const t = targets(s).sort((a, b) => D(a, h) - D(b, h))[0] || c; return { x: t.x, y: t.y, stop: 5.4 };

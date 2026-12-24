@@ -17,6 +17,13 @@ const RED = 0xff5a7d, ROAD = [0xc99a63, 0xa8683f, 0xb9c6cf, 0x75608f, 0x6d4038];
 const CREW = { shields: 0x35b5ab, wild: 0xe8663c };
 export const yaw = a => Math.atan2(Math.cos(a), -Math.sin(a));
 const word = (x, y) => Math.abs(x) > Math.abs(y) ? (x > 0 ? 'the right' : 'the left') : y > 0 ? 'the top' : 'below';
+// A one-time line goes the moment it is no longer true, whatever time it had left.
+const fight = s => s.phase === 'wave' || s.phase === 'push';
+const HOLDS = {
+  horn: s => fight(s) && s.hornC >= s.need(), hornwait: s => fight(s) && s.hornC < s.need(), cart: s => s.owed > 0, bounty: fight,
+  over: s => s.h.stack >= s.h.cap, sneak: s => s.foes.some(f => f.sneak), runner: s => !!s.runner, hire: s => s.phase === 'push' && !s.st.hired,
+};
+const STACK = n => Math.min(.1, 2.7 / Math.max(1, n)); // how thick a coin is on your back: a full pack stays about as tall as you can see past
 const poly = n => n > 0 ? '+' + n : '' + n;
 
 export class FortView extends View {
@@ -24,7 +31,7 @@ export class FortView extends View {
     super(o, { fov: 44, near: 30, far: 60, bits: 340 });
     const s = this.s = new FortSim(o), h = this.hud(); this.light({ size: 15 }); this.addSea({ y: -1.6, far: 75 });
     this.brief(o.name || 'The Fort', o.endless ? 'Hold as long as you can' : `Hold ${s.waves} waves, then take their camp`);
-    this.help = s.twist === 'clock' ? 'Move with your thumb. You attack by yourself. Pick up coins, then stand on a marked plot to spend them. Waves come on the clock, ready or not.' : 'Move with your thumb. You attack by yourself. Pick up coins, then stand on a marked plot to spend them. The button calls the next wave early, or sounds the horn once kills have filled it.';
+    this.help = s.twist === 'clock' ? 'Move with your thumb. You attack by yourself. Pick up coins, then stop on a marked plot to spend them. Waves come on the clock, ready or not.' : 'Move with your thumb. You attack by yourself. Pick up coins, then stand on a marked plot to spend them. The button calls the next wave early, or sounds the horn once kills have filled it.';
     this.ground(); this.crowds();
     this.cam = { x: s.h.x, z: -s.h.y };
     this.sway = [0, 0];
@@ -148,6 +155,7 @@ export class FortView extends View {
       }
       s.update(k);
     }
+    if (this.stars && s.began && !this.told) { this.told = 1; this.tip('stars', 'Two more stars: beat the clock, and keep the hearth above the black mark', 7); }
     for (const e of s.ev) this.event(e); s.ev.length = 0; this.ask(s); this.draw(dt); this.fx(dt);
   }
   // One line, once ever. It only counts as told after it has really been on screen, and it does not wait for ever for its turn.
@@ -157,6 +165,7 @@ export class FortView extends View {
     const q = { text, t: sec, key, up: 0, till: this.time + sec + 14, always };
     if (this.say1 && !always) this.wait1.push(q); else this.say1 = q;
   }
+  hornTip() { this.tip('horn', 'The horn is full. Tap it: it throws back everyone near you', 8); }
   say(line) { // two lines in a run at most, and one already heard comes back only now and then
     const n = this.said ||= new Set(); if (n.has(line) || n.size > 1 || (S.seen['v_' + line] && Math.random() < .7)) return;
     n.add(line); S.seen['v_' + line] = 1;
@@ -194,12 +203,12 @@ export class FortView extends View {
           big('Wave ' + e.w, s.d > 0 || s.endless ? THEMES[e.theme].name : 'of ' + s.waves); drive(Math.min(.5, e.w * .08));
         }
         sfx('horn');
+        if (s.hornC >= s.need()) this.hornTip();
         if (s.good('bounty')) this.tip('bounty', 'Shoot the ones with a gold tag. Each tag is 9 coins', 6);
         break;
       case 'clear':
         sfx('confirm'); drive(0);
         if (!s.owed) toast('Clear. Coins by the hearth.');
-        if (e.w === 1 && this.stars) this.tip('stars', 'Two more stars up there: beat the clock, and keep the hearth above its mark', 8);
         break;
       case 'sneak':
         callout('Behind you', 'they came over the back fence', 'bad');
@@ -225,7 +234,7 @@ export class FortView extends View {
         R.add(e.x, -e.y, e.r * .75, C.cream, .7); sfx('horn');
         this.shake.add(.4); this.punch(.7);
         this.stop(.05); break;
-      case 'hornfull': sfx('charge', { vol: .5 }); this.tip('horn', 'The horn is full. Tap it: it throws back everyone near you', 8); break;
+      case 'hornfull': sfx('charge', { vol: .5 }); this.hornTip(); break;
       case 'spill': L.pop('-' + e.n, s.h.x, 2.4, -s.h.y, COL.bad, 1); sfx('spill'); this.shake.add(.25); this.hurtFx = 1; break;
       case 'herodown':
         b.burst(...at(e.x, e.y), C.gold, 24, { v: 6 });
@@ -265,7 +274,8 @@ export class FortView extends View {
       case 'clang':
         sfx('sword', { vol: .22, gap: .1 });
         break;
-      case 'volley': sfx('shot_scatter', { vol: .55 }); L.pop('VOLLEY', s.h.x, 2.8, -s.h.y, COL.coin, .6, { jit: 0 }); break;
+      case 'volley': // its name once; after that the sound is enough, and the road stays clear
+        sfx('shot_scatter', { vol: .55 }); if (!this.named1) { this.named1 = 1; L.pop('VOLLEY', s.h.x, 2.8, -s.h.y, COL.coin, .6, { jit: 0 }); } break;
       case 'bump':
         sfx('hit_wood', { vol: .5, rate: 1.3 });
         b.burst(...at(e.x, e.y), C.cream, 4, { v: 4 });
@@ -337,10 +347,23 @@ export class FortView extends View {
         b.burst(e.x, 2, -e.y, C.gold, 24, { v: 6, up: 6 });
         if (e.id === 2) callout('Tier ' + (e.stage + 1), 'more guards. Guards first', 'bad');
         else callout('He staggers', 'and he is not happy', ''); break;
+      case 'wind': // someone heavy is about to come down inside the red
+        sfx('charge', { vol: .4, gap: .25, rate: e.k === 'boss' ? .6 : .8 });
+        if (e.jump) this.tip('leap', 'Big ones jump at you. Step out of the red circle', 4);
+        break;
+      case 'slam':
+        R.add(e.x, -e.y, e.r, e.hero ? RED : C.cream, .4);
+        b.burst(...at(e.x, e.y), 0xb99a72, e.big ? 26 : 16, { v: e.big ? 6 : 4.5, up: 3, s: 1.2 });
+        sfx('boss_step', { vol: e.big ? .8 : .6, gap: .1 }); this.shake.add(e.big ? .4 : .28); break;
       case 'popup':
-        sfx('popup_big');
+        sfx('popup_big'); this.popN = (this.popN || 0) + 1;
+        if (this.popN < 3) callout(p.lv ? PLOTS[p.type].name + ' off' : 'Popup', 'shoot the popup. It bills you', 'bad');
         R.add(p.x, -p.y, 2.4, 0x3f7fd0, .4); break;
+      case 'bill':
+        sfx('coin_spend', { vol: .4, rate: .6 }); L.pop('-1', s.h.x, 2.6, -s.h.y, COL.bad, .85);
+        this.fly.push({ x0: s.h.x, y0: 1.3, z0: -s.h.y, x: e.x, z: -e.y, t: 0 }); break;
       case 'popx':
+        if (p?.lv) L.pop('BACK ON', e.x, 3, -e.y, COL.good, .6, { jit: 0 });
         sfx('close');
         b.burst(e.x, 1.4, -e.y, C.white, 20, { v: 5 });
         R.add(e.x, -e.y, 2, C.white, .3); break;
@@ -447,7 +470,7 @@ export class FortView extends View {
   }
   flyCoin(p, side) {
     const h = this.s.h, q = this.s.pads(p)[side || 0] || p;
-    if (this.fly.length < 30) this.fly.push({ x0: h.x, y0: 1.2 + h.stack * .085, z0: -h.y, x: q.x, z: -q.y, t: 0 });
+    if (this.fly.length < 30) this.fly.push({ x0: h.x, y0: .7 + h.stack * STACK(h.stack), z0: -h.y, x: q.x, z: -q.y, t: 0 });
   }
 
   draw(dt) {
@@ -492,7 +515,7 @@ export class FortView extends View {
       for (const q of pads) {
         const near = Math.hypot(q.x - h.x, q.y - h.y);
         if (up && near > 7.5) continue;
-        const on = s.on?.p === p && s.on.side === q.side, x = q.x, z = -q.y, sc = (up ? .74 : 1) * (1 + (on ? .08 : 0) + Math.sin(t * 3 + p.id) * .015), sale = s.sale === p;
+        const on = !s.lock && s.on?.p === p && s.on.side === q.side, x = q.x, z = -q.y, sc = (up ? .74 : 1) * (1 + (on ? .08 : 0) + Math.sin(t * 3 + p.id) * .015), sale = s.sale === p;
         P.put(x, .05 + drop, z, 0, sc, on ? 0xffd45e : sale ? 0xff7a8f : can ? 0xfff1d6 : 0xcdbfa8);
         F.put(x, .04 + drop, z, 0, sc, on ? C.goldD : 0x4a3a32);
         if (p.paid > 0) { F.put(x, .06 + drop, z + (1 - p.paid / c) * .9 * sc, 0, sc, C.gold); F.a[(F.n - 1) * 16 + 10] *= p.paid / c; }
@@ -537,7 +560,8 @@ export class FortView extends View {
     }
     E.end();
     const o = s.at(s.lanes[s.out], s.lanes[s.out].gs - (R - 8.2));
-    if (k > .3 && !s.endless && Math.hypot(o.x - h.x, o.y - h.y) < 6) this.labels.text('THEIR SIDE. NOT YET', o.x, .5, -o.y - .9, .6, COL.bad, k);
+    const room = !s.foes.some(f => Math.hypot(f.x - o.x, f.y - o.y) < 9); // never written across somebody who is coming
+    if (k > .3 && room && !s.endless && Math.hypot(o.x - h.x, o.y - h.y) < 6) this.labels.text('THEIR SIDE. NOT YET', o.x, .5, -o.y - .9, .6, COL.bad, k);
   }
   nearestFork() {
     const h = this.s.h; let b = null, bd = 4.6;
@@ -580,7 +604,10 @@ export class FortView extends View {
     const vx = h.mv ? Math.cos(h.face) * h.mv : 0, vz = h.mv ? -Math.sin(h.face) * h.mv : 0;
     this.sway[0] = damp(this.sway[0], vx, 3.2, dt); this.sway[1] = damp(this.sway[1], vz, 3.2, dt);
     if (h.dead <= 0) {
-      const n = Math.min(70, h.stack), a = this.yw, bx = h.x - Math.sin(a) * .42, bz = -h.y - Math.cos(a) * .42, step = n > 40 ? 3.4 / n * 1.2 : .1, hop = h.mv > .05 ? Math.abs(Math.sin(h.walk * .52 * Math.PI)) * .26 : 0;
+      // It never stands between you and the camera: when your back is turned to us it rides on the shoulder instead.
+      const n = Math.min(70, h.stack), a = this.yw, away = Math.max(0, -Math.cos(a)), want = Math.abs(Math.sin(a)) > .12 ? -Math.sign(Math.sin(a)) : Math.sign(this.sideK || 1);
+      this.sideK = damp(this.sideK || 1, want, 9, dt);
+      const bx = h.x - Math.sin(a) * .42 * (1 - away) + this.sideK * .66 * away, bz = -h.y - Math.max(-.1, Math.cos(a)) * .42 - away * .06, step = STACK(n), hop = h.mv > .05 ? Math.abs(Math.sin(h.walk * .52 * Math.PI)) * .26 : 0;
       for (let i = 0; i < n; i++) {
         const q = i / 40, w = q * q * 1.5, wob = Math.sin(t * 9 - i * .16) * .05 * q * (.3 + h.mv);
         C1.put(bx - this.sway[0] * w + wob, .62 + hop * (1 - q * .5) + i * step + (this.cb || 0) * .05 * q, bz - this.sway[1] * w, i, 1.15, 0xffffff);
@@ -594,12 +621,12 @@ export class FortView extends View {
     this.fly = this.fly.filter(f => f.t < 1); C1.end();
     K.begin();
     for (const c of s.crew) {
-      K.hop(c.x, -c.y, yaw(c.face), 1.05 + Math.min(2, c.lv) * .07 + (c.fork === 'shields' ? .16 : c.fork ? -.06 : 0), c.rage ? 0xffdf6e : CREW[c.fork] || (c.home === -2 ? 0xb9c2c6 : 0xffb92e), c.ph + t * (c.mv ? 2.4 : 0), c.mv, c.fl * .7, 0, (c.lun || 0) * .5 + (c.fork === 'wild' && c.mv ? .25 : 0));
+      K.hop(c.x, -c.y, yaw(c.face), 1.05 + Math.min(2, c.lv) * .07 + (c.fork === 'shields' ? .16 : c.fork ? -.06 : 0), c.rage ? 0xffdf6e : CREW[c.fork] || (c.home === -2 ? 0xb9c2c6 : 0xffb92e), c.ph + t * (c.mv ? 2.4 : 0), c.mv, c.fl * .7, c.thrown > .5 ? Math.sin((c.thrown - .5) * 7.8) * .9 : 0, c.thrown > 0 ? -.7 : (c.lun || 0) * .5 + (c.fork === 'wild' && c.mv ? .25 : 0));
       if (c.hp < c.max) bar(L, c.x, 1.7, -c.y, c.hp / c.max, .5);
     }
     K.end();
     A.begin();
-    for (const p of s.plots) if ((p.type === 'tower' || p.type === 'watch') && p.lv && !p.pop && p.fork !== 'firepot') A.put(p.x, archerY(p), -p.y, yaw(p.aim ?? s.lanes[p.lane].a), p.fork ? 1.12 : .95, p.fork ? 0x35b5ab : 0xffb92e);
+    for (const p of s.plots) if ((p.type === 'tower' || p.type === 'watch') && p.lv && !p.pop && p.fork !== 'firepot') A.put(p.x, archerY(p), -p.y, yaw(p.aim ?? s.lanes[p.lane].a), p.fork ? 1.12 : .95, p.popup || p.ice ? 0x9a948e : p.fork ? 0x35b5ab : 0xffb92e);
     if (s.helper && h.dead <= 0) A.hop(s.helper.x, -s.helper.y, yaw(s.helper.face), 1, 0x35b5ab, t * 2.6, s.helper.mv);
     A.end();
     Q.begin();
@@ -648,8 +675,9 @@ export class FortView extends View {
         if (f.burn > 0 && Math.random() < .4) this.bits.burst(f.x, 2.4, -f.y, 0xff8a3c, 1, { v: 1, up: 3, glow: 1 });
         continue;
       }
-      const sc = f.k === 'brute' ? 1.75 : f.st === 'guard' ? 1.12 : 1.02, col = f.burn > 0 ? 0xe8623a : f.slow > 0 ? 0x7da7c9 : f.stun > 0 ? 0xc9b8c4 : FC[f.k];
-      X[f.k].hop(f.x, -f.y, yaw(f.face), sc, col, f.ph * .55, f.mv, f.fl * .8, f.sneak ? Math.max(0, 1 - Math.abs(Math.hypot(f.x, f.y) - 8.2)) * 1.3 : 0, f.mv ? .1 : .1 + Math.sin(t * 12 + f.ph) * .2);
+      const J = f.leap, duck = J && J.t < J.T - .62 ? Math.min(1, J.t * 4) : 0; // down on his heels before he jumps
+      const sc = f.k === 'brute' ? 1.75 * (1 - duck * .15) : f.st === 'guard' ? 1.12 : 1.02, col = f.burn > 0 ? 0xe8623a : f.slow > 0 ? 0x7da7c9 : f.stun > 0 ? 0xc9b8c4 : FC[f.k];
+      X[f.k].hop(f.x, -f.y, yaw(f.face), sc, col, f.ph * .55, f.mv, f.fl * .8, f.sneak ? Math.max(0, 1 - Math.abs(Math.hypot(f.x, f.y) - 8.2)) * 1.3 : f.z || 0, J ? duck * .4 : f.mv ? .1 : .1 + Math.sin(t * 12 + f.ph) * .2);
       if (f.mark) {
         const m = this.lazyMark ||= new Crowd(this.scene, new Kit().cyl(.3, .3, .08, C.gold, { rx: Math.PI / 2, seg: 12 }).cyl(.18, .18, .11, C.goldD, { rx: Math.PI / 2, seg: 8 }).geo(), 8, { cast: false, mat: { glow: 1.1 } });
         if (!m.open) { m.begin(); m.open = 1; }
@@ -691,11 +719,19 @@ export class FortView extends View {
         this.boss.castShadow = true; this.scene.add(this.boss);
       }
       const m = this.boss, st = B.stun > 0;
-      m.visible = true; m.position.set(B.x, st ? 0 : Math.abs(Math.sin(t * 3)) * .3, -B.y);
-      m.rotation.set(0, yaw(B.face), st ? Math.sin(t * 22) * .07 : 0);
-      m.scale.setScalar(2.9 * (1 + B.fl * .03));
-      L.text(fmt(Math.ceil(B.hp)), B.x, 4.8, -B.y, 1.2, B.guard ? 0xb9c2c6 : COL.bad);
-      if (B.guard) { this.hoop.put(B.x, .09, -B.y, 0, 2.2 + Math.sin(t * 6) * .06, 0xb9c2c6); L.text('GUARDS FIRST', B.x, 5.8, -B.y, .5, COL.white); }
+      // Standing still he is hitting somebody: he throws himself into it, and you see it land.
+      const J = B.leap, duck = J && J.t < J.T - .62 ? Math.min(1, J.t * 3) : 0, busy = !st && !J && !B.mv && !s.rope, sw = busy ? Math.max(0, Math.sin(t * 6)) ** 2 : 0;
+      if (busy && sw > .9 && !this.swung) { this.shake.add(.1); sfx('hit_wood', { vol: .5, rate: .7, gap: .3 }); this.bits.burst(B.x + Math.cos(B.face) * 1.7, .5, -B.y - Math.sin(B.face) * 1.7, 0xd8c29a, 7, { v: 3.4, up: 2.5 }); }
+      this.swung = sw > .5;
+      m.visible = true; m.position.set(B.x, st ? 0 : J ? B.z || 0 : busy ? 0 : Math.abs(Math.sin(t * 3)) * .3, -B.y);
+      m.rotation.order = 'YXZ'; m.rotation.set(sw * .3 - duck * .12 - (s.rope ? .14 : 0), yaw(B.face), st ? Math.sin(t * 22) * .07 : 0);
+      const big1 = 2.9 * (1 + B.fl * .03); m.scale.set(big1, big1 * (1 - duck * .14), big1);
+      const at = this.fit(fmt(Math.ceil(B.hp)), 1.2, B.x, 4.8, -B.y, 170); // his number stays below the counters
+      if (at) L.text(fmt(Math.ceil(B.hp)), at.x, at.y, at.z, 1.2, B.guard ? 0xb9c2c6 : COL.bad);
+      if (B.guard) {
+        this.hoop.put(B.x, .09, -B.y, 0, 2.2 + Math.sin(t * 6) * .06, 0xb9c2c6);
+        const g = this.fit('GUARDS FIRST', .5, B.x, 5.8, -B.y, 170); if (g) L.text('GUARDS FIRST', g.x, g.y, g.z, .5, COL.white);
+      }
       if (B.tgt?.lv && B.boss === 3) {
         const p = B.tgt;
         for (const k of [0, .5]) this.hoop.put(p.x, .09, -p.y, 0, 2.2 - (t * .7 + k) % 1 * 1.1, RED);
@@ -710,6 +746,7 @@ export class FortView extends View {
         q.fl = Math.max(0, q.fl - .1);
         G.put(q.x, Math.sin(t * 3 + q.x) * .06, -q.y, Math.sin(t * 2) * .05, 1 + q.fl * .08, 0xffffff, q.fl * .5);
         bar(L, q.x, 3.3, -q.y, q.hp / q.max);
+        const str = q.p.lv ? 'SWITCHED OFF' : 'NOT FOR SALE', at = this.fit(str, .5, q.x, 3.9, -q.y); if (at) L.text(str, at.x, at.y, at.z, .46, COL.bad);
       }
       G.end();
     }
@@ -765,6 +802,7 @@ export class FortView extends View {
     for (const p of s.patches) D.put(p.x, .06, -p.y, 0, p.r * Math.min(1, p.t * 2), 0xff8a3c);
     B.begin();
     for (const b of s.lobs) {
+      if (b.by) continue; // that is somebody jumping, not a stone
       const u = b.t / b.T; B.put(b.x0 + (b.x - b.x0) * u, 2 + Math.sin(u * 3.14) * 7 - 2 * u, -(b.y0 + (b.y - b.y0) * u), 0, 1.6, 0x3b2a3a);
     }
     for (const b of s.shells) {
@@ -784,7 +822,9 @@ export class FortView extends View {
     if (this.won) return;
     const T0 = G.hp > 0 ? [G] : c.stage === 1 ? s.tents.filter(q => q.hp > 0) : [c];
     for (const q of T0) {
-      L.text(fmt(Math.ceil(q.hp)), q.x, q === c ? 3.6 : 3.2, -q.y, q === c ? 1.4 : 1, COL.bad);
+      const held = q === c && c.held; // his number waits for the red circles: grey, and it says why
+      L.text(fmt(Math.ceil(q.hp)), q.x, q === c ? 3.6 : 3.2, -q.y, q === c ? 1.4 : 1, held ? 0xb9c2c6 : COL.bad);
+      if (held) L.text('READ THE RED', q.x, 4.7, -q.y, .5, COL.white);
       if (q.fl > .8) this.bits.burst(q.x + (Math.random() - .5) * 1.6, 1.2, -q.y + 1, q === c ? C.gold : 0x7a4a68, 2, { v: 3, up: 4 });
       this.hoop.put(q.x, .09, -q.y, 0, (q === c ? 2.7 : 2) + Math.sin(t * 5) * .1, 0xffd45e);
     }
@@ -873,11 +913,11 @@ export class FortView extends View {
 
   shout(str, x, y, z, color, size) { const at = this.fit(str, size * 1.2, x, y, z) || { x, y, z }; this.labels.pop(str, at.x, at.y, at.z, color, size, { life: 1.6, jit: 0 }); }
   // Slides a label so that all of it is on screen and clear of the counters. If it would have to go far, the badge on the edge says it instead.
-  fit(str, size, x, y, z) {
+  fit(str, size, x, y, z, slack = 95) {
     const cam = this.camera, W = this.marks.w || 393, H = this.marks.h || 852, v = (this.v3 ||= new T.Vector3()).set(x, y, z), far = v.distanceTo(cam.position), px = H / (2 * Math.tan(cam.fov * Math.PI / 360) * far) * size;
     v.project(cam);
     const sx = (v.x + 1) / 2 * W, sy = (1 - v.y) / 2 * H, half = str.length * .33 * px + 10, nx = clamp(sx, half, W - half), ny = clamp(sy, 112 + px, H - 150);
-    if (v.z > 1 || Math.hypot(nx - sx, ny - sy) > 95) return null;
+    if (v.z > 1 || Math.hypot(nx - sx, ny - sy) > slack) return null;
     return v.set(nx / W * 2 - 1, 1 - ny / H * 2, v.z).unproject(cam);
   }
 
@@ -941,6 +981,7 @@ export class FortView extends View {
     const left = s.par() - s.t, t = Math.floor(Math.max(0, left > 0 ? Math.ceil(left) : s.t));
     U.set('t', Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'));
     if (!this.notch) { U.p.t.e.classList.add('ftime'); this.notch = el('u', 'fnotch'); U.br.querySelector('.bar').append(this.notch); }
+    const tell = this.say1?.key === 'stars' && this.say1.up > 0; U.p.t.e.classList.toggle('tell', tell); this.notch.classList.toggle('tell', tell); // while the line about them is up
     U.p.t.e.classList.toggle('gone', left <= 0); U.p.t.e.classList.toggle('soon', left > 0 && left < 20);
     this.notch.classList.toggle('gone', s.low < .75);
   }
@@ -948,13 +989,16 @@ export class FortView extends View {
     const s = this.s, h = s.h, N = this.nearPlot;
     if (this.bossTip > 0) this.bossTip -= dt;
     // a new thing is said once and comes first, unless you are standing on a plot and paying
-    if (!this.say1 && this.wait1.length) { this.say1 = this.wait1.shift(); this.say1.till = this.time + this.say1.t + 14; }
+    const stale = q => HOLDS[q.key] && !HOLDS[q.key](s);
+    if (this.say1 && stale(this.say1)) this.say1 = null;
+    while (!this.say1 && this.wait1.length) { const q = this.wait1.shift(); if (!stale(q)) { this.say1 = q; q.till = this.time + q.t + 14; } }
     const Q = this.say1; if (Q && this.time > Q.till && !Q.up) this.say1 = null;
-    if (Q && this.say1 && !(s.on && h.stack > 0)) {
+    if (Q && this.say1 && !(s.on && !s.lock && h.stack > 0)) {
       Q.t -= dt; Q.up += dt; if (Q.up > 1.5 && !Q.always) S.seen['f_' + Q.key] = 1;
       if (Q.t <= 0) this.say1 = null;
       return Q.text;
     }
+    if (s.lock && s.on && h.stack > 0) return 'Bought. Step off and on again<br>to pay for the next one';
     if (N && s.open(N.p)) {
       const p = N.p, P = PLOTS[p.type];
       if (s.forked(p)) { const f = P.fork[N.side]; return `<b>${f[1]}</b><br>${f[2]}`; }
@@ -962,7 +1006,7 @@ export class FortView extends View {
     }
     if (this.bossOn && this.bossTip > 0) return BOSSES[s.bossId()].line;
     if (this.tipT < 99) {
-      if (!s.began) return 'Drag to walk. Stand on a plot to buy it';
+      if (!s.began) return 'Drag to walk. Stop on a plot to buy it';
       if (s.wave < 2 && s.coins.some(c => c.t > 1.5) && s.phase === 'wave') return 'Walk over the coins to pick them up';
       if (!s.wave || (s.wave === 1 && s.phase === 'wave')) return 'You shoot by yourself. Husks drop coins';
       if (s.wave > 1) { S.seen.fort = 1; this.tipT = 99; }

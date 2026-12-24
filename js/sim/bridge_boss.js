@@ -8,9 +8,11 @@ const slamShare = s => novice(s) ? .12 : .22 + Math.min(.2, s.d * .012); // how 
 // time to get out of the way; sliding needs more
 const warn = s => (novice(s) ? 1.7 : Math.max(.95, 1.45 - s.d * .03)) + (s.twist === 'ice' ? .4 : 0);
 
+export const bossLoad = s => s.load(s.d < 1 ? 13 : BS + s.d * .25, true, .9);
 export function enterBoss(s, o = {}) {
   const first = s.queue.length > 0, id = first ? s.queue[0] : (s.o.boss ?? s.o.region ?? 0) % 5, b = BOSSES[id];
-  const hp = s.load(s.d < 1 ? 13 : BS + s.d * .25, true, .9) * (first ? .55 : s.twist === 'finale' ? .85 : 1), left = s.bossLeft ?? 1;
+  const hp = (s.sized ?? bossLoad(s)) * (first ? .55 : s.twist === 'finale' ? .85 : 1), left = s.bossLeft ?? 1;
+  s.sized = null;
   s.boss = {
     ...b, x: 0, y: 48, hold: o.visit ? 17 : 15, visit: o.visit, hp: hp * left, max: hp,
     st: 'in', stage: 1, mark: 0, marks: b.id === 'pass' ? [.8, .6, .4, .2] : [2 / 3, 1 / 3],
@@ -33,7 +35,10 @@ function stagger(s, b) {
   b.st = 'stagger'; b.tm = 0;
   b.inst = 0; b.got = 0;
   b.wait = 1; b.atk = 1;
-  s.zones = s.zones.filter(z => z.hit); s.bolts.length = 0;
+  s.zones = s.zones.filter(z => z.hit || z.owed); s.bolts.length = 0;
+  // Five short tiers and a strong crew: the Pass could die without lifting a hand. A tier that did not get its turn drops its stamp as it breaks.
+  // Never two of those in the air at once: there must always be ground to run to.
+  if (pass) { if (!b.swung && b.mark < 4 && !s.zones.some(z => !z.hit)) { slam(s, b); s.zones.at(-1).owed = 1; } b.swung = 0; }
   s.frost.length = 0; s.ev.push({ e: 'stagger', stage: b.stage, x: b.x, y: b.y, pass, mark: b.mark });
   if (pass) { // a tier unlocked: one is a reward, one is a bill. Both are readable in time.
     const g = s.rng.chance(.5) ? 1 : -1, free = s.rng.chance(.5);
@@ -98,6 +103,7 @@ const TRICKS = {
   // Five tiers of armour. Every tier that falls off opens a free reward and a premium one.
   pass(s, b, dt) {
     if (!timer(b, dt, Math.max(1.9, 3.7 - b.stage * .5 - s.d * .04))) return;
+    b.swung = 1;
     if (b.stage === 3) return slam(s, b, b.i % 2 === 0);
     if (b.i % 3 === 1) {
       s.horde(s.rng.pick([-2.5, 2.5]), 4.6, 1.3, 'shield'); s.ev.push({ e: 'bossmove', m: 'add' });

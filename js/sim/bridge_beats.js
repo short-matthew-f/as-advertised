@@ -56,7 +56,7 @@ export const BEATS = {
   // ---------- spike ----------
   signature(s, c) { // the advert itself: +1s on one side, a jar on the other, everyone else in the middle
     for (let i = 0; i < 14; i++) s.gate(c.side * 3.5, 2.6, '+', small(c.n), .3 + i * .6, { small: 1 });
-    s.jar(-c.side * 3.5, 3 * c.hard);
+    s.jar(-c.side * 3.5, (c.d < 1 && !s.o.demo ? 2.2 : 3) * c.hard);
     s.horde(0, 3.6, 3.6 * c.hard, 'grunt', 1.2);
     if (c.d >= 1) s.horde(0, 3.2, 1.2 * c.hard, 'brute', 5.5);
     return 11.5;
@@ -64,8 +64,10 @@ export const BEATS = {
   flood(s, c) { // the whole width of the deck, more than you can shoot: this is what Rush is for
     s.ev.push({ e: 'flood' });
     s.horde(0, 9, 4.4 * c.hard, 'grunt', .8);
-    s.horde(0, 9, 1.4 * c.hard, c.d >= 3 ? 'shield' : 'grunt', 3.4);
+    if (c.d < 1 && !s.endless) s.q.push({ at: s.t + 3.4, k: 'giant', x: 0 }); // first level: one big one instead of the second row
+    else s.horde(0, 9, 1.4 * c.hard, c.d >= 3 ? 'shield' : 'grunt', 3.4);
     s.gate(c.side * LANE, 2.9, '+', s.plus(.45), 4.2);
+    if (c.d < 1 && !s.endless) return 11; // time to get your breath back after him
     return 9.6;
   },
   elite(s, c) {

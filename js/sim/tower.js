@@ -1,7 +1,7 @@
 // The Tower: beat anyone smaller, take their number, never touch anyone bigger. The game itself, its endless climb and its bot.
 // Rules are in tower_rules.js, exact answers in tower_solve.js, level making in tower_make.js.
 import { Rng } from '../core/rng.js';
-import { KIND, REL, isFight, fresh, value, barred, step, cleared, won, grab, might, beats, shelter, blast, hidden, nextOf } from './tower_rules.js';
+import { KIND, REL, isFight, fresh, value, barred, step, cleared, won, grab, might, beats, shelter, blast, hidden, nextOf, isDone } from './tower_rules.js';
 import { search, totals, Solver } from './tower_solve.js';
 import { makeLevel, makeTower, makeDuel, pool, ahead } from './tower_make.js';
 export * from './tower_rules.js';
@@ -13,7 +13,7 @@ export const RELIC = {
   ladle: ['Ladle', 'Everyone you beat gives a tenth more.'],
   umbrella: ['Umbrella', 'Once: beat someone up to twice your size. Costs you a quarter.'],
   lunch: ['Packed lunch', 'A quarter bigger, right now.'],
-  arms: ['Long arms', 'Beat anyone up to a tenth bigger than you.'],
+  arms: ['Long arms', 'Beat anyone up to a quarter bigger than you.'],
   wrap: ['Gift wrap', 'Every + gives double.'],
   gong: ['Opening gong', 'The first one you beat in each tower gives half as much again.'],
   shoes: ['Big shoes', 'The next × is one bigger.'],
@@ -46,6 +46,7 @@ export class TowerGame {
     this.undos = this.hints = this.deaths = this.over = 0;
     this.offer = null;
     this.beaten = false; // the tower is empty and he is bigger: only undo is left
+    this.warned = ''; // the last tower where somebody too big was pointed out before it cost anything
     this.tally = NOTHING;
     this.setup();
   }
@@ -62,14 +63,22 @@ export class TowerGame {
     this.ti = ti;
     this.st = this.atBoss ? { ...e, mask: 0, moves: 0, m: 0, his: 0 } : fresh(this.T, e.n, e.rel, e.used);
   }
+  /* The first time in each tower, a tap on somebody who is plainly too big gets a warning instead of a fall: a slip of the
+     thumb should not cost a star. Behind a drawn curtain nothing is plain, so that is still a gamble, unless you have looked before (seen). */
+  slip(i, v, seen) {
+    const here = `${this.built || 0}:${this.ti}`;
+    if (this.warned === here || !this.atBoss && !seen && this.hides(i)) return null;
+    this.warned = here;
+    return { r: 'warn', v };
+  }
   // Tap room i. Says what happened, so the picture never has to work out a rule again.
-  try(i) {
+  try(i, seen) {
     if (this.over || this.offer || this.beaten) return { r: 'no' };
     if (this.atBoss) return this.top();
     const T = this.T, s = this.st, why = barred(T, s, i);
     if (why) return { r: why === 'gone' ? 'no' : why };
     const r = T.rooms[i], v = value(T, s, i), saved = isFight(r) && shelter(T, s, i, v), s2 = step(T, s, i);
-    if (!s2) { this.fall(); return { r: 'die', v }; }
+    if (!s2) { const w = this.slip(i, v, seen); if (w) return w; this.fall(); return { r: 'die', v }; }
     this.hist.push({ ti: this.ti, st: s, tally: this.tally, i });
     this.st = s2;
     const res = { r: 'ok', k: r.k, v, d: s2.got - s.n, stolen: s2.got - s2.n, saved, gone: r.k === 'bomb' ? blast(T, s, i) : [], took: s2.took, tookD: s2.m - s.m, coins: 0, photo: 0, after: s2, was: s };
@@ -121,7 +130,12 @@ export class TowerGame {
   // The single check at the top of the first two towers in the game.
   top() {
     const win = this.st.n > this.L.boss, by = this.st.n - this.L.boss;
-    if (win) this.over = 1; else this.fall();
+    if (win) this.over = 1;
+    else {
+      const w = this.slip(0, this.L.boss);
+      if (w) return w;
+      this.fall();
+    }
     return { r: win ? 'win' : 'die', v: this.L.boss, margin: by, photo2: win && isPhoto(this.st.n, this.L.boss) };
   }
   fall() { this.deaths++; }
@@ -157,6 +171,23 @@ export class TowerGame {
   // The rooms you have carried home from this tower, in order.
   get mine() { return this.hist.filter(h => h.ti === this.ti && this.T.rooms[h.i].k !== 'chest').map(h => h.i); }
   hides(i) { return hidden(this.T, this.st, i); }
+  // Nothing left for him in this tower: the race is over, and the rest is yours alone.
+  get alone() { return !this.atBoss && !this.beaten && !this.offer && !this.over && isDone(this.T, this.st); }
+  /* And when it does not matter any more in which order you take that rest (everybody smaller than you, every order ends on the
+     same number), these are the rooms, smallest first. Otherwise null: then there is still something to get right. */
+  rest() {
+    if (!this.alone) return null;
+    if (this.rested?.st === this.st) return this.rested.list;
+    const T = this.T, s = this.st, left = T.rooms.map((r, i) => i).filter(i => !(s.mask >> i & 1)), todo = left.filter(i => T.req >> i & 1);
+    let list = null;
+    if (left.every(i => T.rooms[i].k !== 'chest' && (!isFight(T.rooms[i]) || !this.hides(i) && beats(T, s, i)))) {
+      const bombs = left.filter(i => T.rooms[i].k === 'bomb').reduce((a, i) => a | 1 << i, 0); // no use to anybody now
+      const ends = new Set(search(T, { ...s, mask: s.mask | bombs }, true).map(q => q.s.n));
+      if (ends.size === 1) list = todo.sort((a, b) => value(T, s, a) - value(T, s, b));
+    }
+    this.rested = { st: this.st, list };
+    return list;
+  }
   result() {
     const L = this.L, win = this.over > 0, n = this.st.n, t = this.tally, falls = Math.max(0, this.deaths - (this.o.forgive || 0)), clean = falls + this.hints === 0, near = n >= L.goal;
     return {
@@ -213,7 +244,7 @@ export class Climb extends TowerGame {
   }
   settle() { if (this.wait) { this.wait = false; this.onwards(); } }
   get next() { return this.wait ? -1 : super.next; }
-  try(i) { return this.wait ? { r: 'no' } : super.try(i); }
+  try(i, seen) { return this.wait ? { r: 'no' } : super.try(i, seen); }
   undo() { return !this.wait && super.undo(); }
   onwards() {
     this.wave++;
@@ -345,7 +376,7 @@ export function playStep(g, b) {
   if (a.do === 'quit') return false;
   if (a.do === 'take') g.take(a.i);
   else if (a.do === 'stairs') g.stairs();
-  else if (a.do === 'tap') { const at = b.where(g); b.last = { at, i: a.i, up: b.last }; const r = g.try(a.i); if (r.r === 'die') b.learned(g, a.i); }
+  else if (a.do === 'tap') { const at = b.where(g); b.last = { at, i: a.i, up: b.last }; const r = g.try(a.i); if (r.r === 'die' || r.r === 'warn') b.learned(g, a.i); }
   else { g.undo(); if (b.last) { b.bad.set(b.last.at, [...(b.bad.get(b.last.at) || []), b.last.i]); b.last = b.last.up; } }
   return true;
 }

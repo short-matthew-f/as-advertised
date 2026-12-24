@@ -168,13 +168,23 @@ export function cageGeo() {
   for (const x of [-.9, .9]) k.cyl(.07, .07, 3.2, C.woodL, { x, y: .55, rx: Math.PI / 2, seg: 6 }); return k.geo();
 }
 
-// ---------- evolved shots ----------
-export function poleGeo() { // one unit wide between the ends; the view stretches it to the crew
-  const k = new Kit(); k.cyl(.17, .2, 1, 0x8a5a34, { rz: Math.PI / 2, seg: 10 }); return k.geo();
+// ---------- what flies. One rule for the whole deck: gold with a tail is yours, pink with spikes is his ----------
+export function cometGeo() { // 1.5 long, flying towards -z
+  const k = new Kit(); k.box(.21, .21, .42, C.white, { z: -.54, tint: 1, flat: 1 });
+  k.cone(.12, 1.08, 0xb4b4b4, { z: .21, rx: Math.PI / 2, seg: 4, tint: 1 }); return k.geo();
+}
+export function harmGeo() {
+  const k = new Kit(); k.ball(.24, C.white, { seg: 8, rows: 6, tint: 1 });
+  for (let i = 0; i < 6; i++) k.cone(.09, .24, 0xd0d0d0, { x: Math.cos(i * 1.047) * .3, y: Math.sin(i * 1.047) * .3, rz: i * 1.047 - Math.PI / 2, seg: 5, tint: 1 });
+  return k.geo();
+}
+export function poleGeo() { // one unit wide between the ends; the view stretches it to the crew. The thinner bars behind it are its tail
+  const k = new Kit(); k.cyl(.12, .12, 1, C.white, { rz: Math.PI / 2, seg: 8, tint: 1 });
+  [[.5, .09], [.95, .06], [1.4, .035]].forEach(([z, h], i) => k.box(.94 - i * .12, .02, h, 0xe0e0e0, { z, tint: 1, flat: 1 })); return k.geo();
 }
 export function poleArmGeo() {
-  const k = new Kit(); k.box(.14, .14, 1.5, 0x6d4426, { r: .03 });
-  for (const z of [-.6, -.2, .2, .6]) k.cyl(.07, .09, .24, 0x9ff5ec, { y: .17, z, seg: 8 }); return k.geo();
+  const k = new Kit(); k.box(.1, .1, 1.3, C.white, { tint: 1, flat: 1 });
+  for (const z of [-.52, .52]) k.cyl(.08, .1, .24, 0x9ff5ec, { y: .15, z, seg: 6 }); return k.geo();
 }
 export function noteGeo() {
   const k = new Kit();
@@ -183,7 +193,7 @@ export function noteGeo() {
   return g;
 }
 export const flakeGeo = () => {
-  const k = new Kit(); for (let i = 0; i < 3; i++) k.box(.07, .5, .07, C.white, { rz: i * Math.PI / 3, tint: 1, flat: 1 }); return k.geo();
+  const k = new Kit(); for (let i = 0; i < 3; i++) k.box(.09, .56, .07, C.white, { rz: i * Math.PI / 3, tint: 1, flat: 1 }); return k.geo();
 };
 export const discGeo = () => new Kit().cyl(1, 1.08, .06, C.white, { seg: 18, y: .04, tint: 1 }).geo();
 
@@ -207,6 +217,12 @@ export function shardGeo() {
   k.cone(.09, .3, 0xcdf4ff, { x: -.17, y: .14, z: .06, seg: 5, rz: .5 }); return k.geo();
 }
 
+// a coin on the road. It stands up and spins
+export function coinGeo() {
+  const k = new Kit(); k.cyl(.36, .36, .1, C.gold, { rx: Math.PI / 2, seg: 14 });
+  k.cyl(.25, .25, .13, 0xffe88f, { rx: Math.PI / 2, seg: 12 }); return k.geo();
+}
+
 // ---------- the way out ----------
 export function stepGeo() {
   const k = new Kit(); k.box(9.2, .8, 1.56, C.white, { y: -.4, r: .05, tint: 1 });
@@ -228,12 +244,12 @@ export function flagGeo() {
 }
 
 // ---------- five seas, five decks. Same bridge, different day ----------
-export const DECKS = [ // planks, lane paint, what floats in the air
-  { plank: [0xa97646, 0x9d6d40, 0xb27d4b, 0xa3723f], paint: 0xf0cd94, air: null },
-  { plank: [0xc4ab88, 0xb79d7a, 0xcfb794, 0xbda380], paint: 0xfff1d6, air: 0xffd9a0 },
-  { plank: [0xaebcc6, 0xa1b0bb, 0xbac7cf, 0xa7b6c0], paint: 0x5fa6c8, air: 0xffffff },
-  { plank: [0x8d74a6, 0x80689a, 0x9a82b2, 0x866da0], paint: 0xe7dcf5, air: 0xfff1d6 },
-  { plank: [0x6f5560, 0x644c57, 0x7a5f69, 0x695059], paint: 0xe0664a, air: 0xff8a3c },
+export const DECKS = [ // planks, lane paint (quiet: it must never look like a shot), what floats in the air
+  { plank: [0xa97646, 0x9d6d40, 0xb27d4b, 0xa3723f], paint: 0xc7935a, air: null },
+  { plank: [0xc4ab88, 0xb79d7a, 0xcfb794, 0xbda380], paint: 0xa98c68, air: 0xffd9a0 },
+  { plank: [0xaebcc6, 0xa1b0bb, 0xbac7cf, 0xa7b6c0], paint: 0x5fa6c8, air: 0xffffff, gold: 0xf59a14 },
+  { plank: [0x8d74a6, 0x80689a, 0x9a82b2, 0x866da0], paint: 0xb39ccb, air: 0xfff1d6 },
+  { plank: [0x6f5560, 0x644c57, 0x7a5f69, 0x695059], paint: 0x97757c, air: 0xff8a3c },
 ];
 export function sideA(r) { // the bigger thing that stands beside the rail now and then
   const k = new Kit();
