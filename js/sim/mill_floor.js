@@ -126,35 +126,44 @@ export class Floor {
   rate() { return this.stats().total; }
 
   // ---------- what would happen if you let go here ----------
-  // fx, fy: where the top left corner of the held shape hovers, in squares. Returns the nearest thing that works, or null.
+  // fx, fy: where the top left corner of the held shape hovers, in squares. Returns what a drop would do, or null for "back it goes".
+  // A drop looks for the nearest place that is free. Only when the thumb has stayed over a machine on purpose (o.deep) does that one
+  // make room, and the last machine that makes anything is never thrown out for one that makes nothing.
   // moves: what else has to go where. The view draws exactly this, and put() does exactly this.
   plan(p, fx, fy, o = {}) {
-    const c = cellsOf(p), m = this.map(p), reach = o.reach ?? 1.45, over = 1.5;
+    const c = cellsOf(p), m = this.map(p), over = 1.5;
     const mx = this.w - c.w, my = this.h - c.h; if (mx < 0 || my < 0) return null;
-    if (fx < -over || fy < -over || fx > mx + over || fy > my + .95) return null; // clearly off the floor: that means "put it back"
+    if (fx < -over || fy < -over || fx > mx + over || fy > my + .95) return null; // clearly off the floor
     const X = Math.min(mx, Math.max(0, fx)), Y = Math.min(my, Math.max(0, fy));
-    let best = null, room;
+    let free = null, pair = null, swap = null, room;
     for (let y = 0; y <= my; y++) for (let x = 0; x <= mx; x++) {
-      const d = Math.hypot(x - X, y - Y);
-      if (d > reach || (best && d >= best.cost)) continue;
-      const hit = this.hits(m, c, x, y);
-      if (!hit || (p.junk && hit.length) || hit.some(q => q.junk)) continue; // junk is nobody's to push around
-      let cost = d - (o.keep && o.keep.x === x && o.keep.y === y ? .2 : 0), q = null;
-      if (!hit.length) q = { type: 'free', moves: [] };
-        else if (this.merge && hit.length === 1 && alike(p, hit[0])) {
-        cost -= .15; const lay = this.grown(p, hit[0], x, y);
-        q = { type: 'merge', into: hit[0], moves: [], lay };
+      const d = Math.hypot(x - X, y - Y) - (o.keep && o.keep.x === x && o.keep.y === y ? .2 : 0);
+      if (d > 2.3) continue;
+      const hit = this.hits(m, c, x, y), at = { x, y, r: p.r, cost: d };
+      if (!hit) continue;
+      if (!hit.length) {
+        if (!free || d < free.cost) free = { type: 'free', moves: [], ...at };
+        continue;
       }
-        else {
-        room ??= (this.tray ?? TRAY) - this.p.filter(q => q.at === 'tray' && q !== p).length;
-        cost += .3 + .2 * hit.length; if (best && cost >= best.cost) continue;
-        const mv = this.aside(p, c, x, y, hit, m, room); if (!mv) continue;
-        cost += mv.filter(v => v.at === 'tray').length * .3;
-        q = { type: 'swap', moves: mv };
+      if (p.junk || hit.some(q => q.junk)) continue; // junk is nobody's to push around
+      if (this.merge && hit.length === 1 && alike(p, hit[0]) && d < 1.1 && (!pair || d < pair.cost)) {
+        pair = { type: 'merge', into: hit[0], moves: [], lay: this.grown(p, hit[0], x, y), ...at };
       }
-      if (!best || cost < best.cost) best = { ...q, x, y, r: p.r, cost };
+      if (!o.deep || d > .85) continue;
+      const cost = d + .15 * hit.length; if (swap && cost >= swap.cost) continue;
+      room ??= (this.tray ?? TRAY) - this.p.filter(q => q.at === 'tray' && q !== p).length;
+      const mv = this.aside(p, c, x, y, hit, m, room);
+      if (mv && !this.stops(p, mv)) swap = { type: 'swap', moves: mv, ...at, cost };
     }
-    return best;
+    if (pair && (!free || pair.cost < free.cost + .5)) return pair;
+    if (swap && (!free || free.cost > .5)) return swap;
+    return free;
+  }
+  // Would this leave the floor with nothing that makes anything?
+  stops(p, moves) {
+    if (makes(p.k)) return false;
+    const out = new Set(moves.filter(v => v.at === 'tray').map(v => v.p));
+    return out.size > 0 && !this.p.some(q => q.at === 'floor' && makes(q.k) && !out.has(q));
   }
   // Those in the way move over: a step to the side if there is room, else where the held one came from, else into the tray.
   aside(p, c, x, y, hit, m, room) {

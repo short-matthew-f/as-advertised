@@ -28,11 +28,12 @@ export const maxLv = k => MACHINES[k].lv.length;
 export const makes = k => !!MACHINES[k].make;
 export const helps = k => !!(MACHINES[k].step || MACHINES[k].twin || MACHINES[k].fire);
 
-// Who picks up what. every: ticks between two shots. bag: how many one of them can hold.
+// Who picks up what. every: ticks between two shots. bag: how many one of them can hold. With a nearly full bag they fire twice as fast,
+// so more goods on the belt always means more in the air.
 export const CREW = {
-  gunner: { n: 'Gunner', wants: 'shot', every: 16, bag: 8 },
-  archer: { n: 'Archer', wants: 'bolt', every: 24, bag: 5 },
-  baker: { n: 'Pie thrower', wants: 'pie', every: 32, bag: 4 },
+  gunner: { n: 'Gunner', wants: 'shot', every: 16, bag: 8, quick: 6 },
+  archer: { n: 'Archer', wants: 'bolt', every: 24, bag: 5, quick: 4 },
+  baker: { n: 'Pie thrower', wants: 'pie', every: 32, bag: 4, quick: 3 },
   drummer: { n: 'Drummer', wants: null, every: 0, bag: 0 },
 };
 // Husks. hp and speed are for the first sea; hit is what one knock does to the wall.

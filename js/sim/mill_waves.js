@@ -1,6 +1,6 @@
 // The Mill: who comes, and what you may choose from in between.
 import { MACHINES, CREW, SHAPE, makes, helps, maxLv, TRAY } from './mill_data.js';
-import { base, pack, turns, alike } from './mill_floor.js';
+import { base, pack, places, turns, alike } from './mill_floor.js';
 
 // A block of husks walking in rows: n of them, cols wide.
 function block(r, k, n, at, o = {}) {
@@ -14,7 +14,7 @@ function block(r, k, n, at, o = {}) {
 // A steady stream of small ones, a little more than the floor can deal with as it stood when the last wave ended.
 // So the new machine is what tips it, for everybody, and a better floor gets a bigger horde to melt (and more coins).
 function stream(s, k, least, secs, more) {
-  const rate = Math.min(4.6, Math.max(least, k * Math.min(s.st.total, s.hands()))), cols = Math.max(4, Math.min(8, Math.round(rate * 2.4))), gap = cols / rate;
+  const rate = Math.min(6, Math.max(least, k * Math.min(s.st.total, s.hands()))), cols = Math.max(4, Math.min(8, Math.round(rate * 2.4))), gap = cols / rate;
   return [...block(s.rng, 'grunt', cols * Math.round(secs / gap), 0, { cols, gap, hp: 1, wide: Math.min(.92, 5.2 / cols) }), ...more];
 }
 export function planWaves(s) {
@@ -24,8 +24,8 @@ export function planWaves(s) {
     () => stream(s, 1.2, 1.9, 24, [...block(r, 'runner', 6, 12, { cols: 3, gap: 8, hp: 1 })]),
     () => stream(s, 1.2, 2.4, 25, [{ k: 'brute', x: -.6, at: 9, w: .5, hp: 14 }, ...block(r, 'runner', 6, 14, { cols: 3, gap: 7, hp: 1 })]),
     () => {
-      const make = Math.min(s.st.total, s.hands()), k = Math.max(.55, Math.min(1.1, make / 5.5)); // he is as big as the floor deserves
-      return [{ k: 'boss', x: 0, at: 0, w: .5, hp: Math.round(24 * k) * 10 }, ...block(r, 'grunt', 24, .6, { cols: 6, gap: 2.8, hp: 1 }), ...block(r, 'grunt', Math.round(6 * k) * 6, 14, { cols: 6, gap: 4 / k, hp: 1 })];
+      const make = Math.min(s.st.total, s.hands()), k = Math.max(.55, Math.min(1.1, make / 5.5)), hp = Math.round(Math.max(13, Math.min(64, make * 4.4))) * 10; // he is as big as the floor deserves
+      return [{ k: 'boss', x: 0, at: 0, w: .5, hp }, ...block(r, 'grunt', 24, .6, { cols: 6, gap: 2.8, hp: 1 }), ...block(r, 'grunt', Math.round(6 * k) * 6, 14, { cols: 6, gap: 4 / k, hp: 1 })];
     },
   ];
   const n = s.endless ? 60 : d < 8 ? 5 : 6, W = [];
@@ -43,7 +43,7 @@ export function planWaves(s) {
 // ---------- one of three ----------
 const card = {
   machine: (s, k, tag) => ({ id: k, name: MACHINES[k].n, text: MACHINES[k].t, toy: 'mill_' + k, tag, do: { machine: k } }),
-  hire: (k, n, tag) => ({ id: 'crew_' + k, name: n > 1 ? 'Two ' + CREW[k].n.toLowerCase() + 's' : CREW[k].n, text: k === 'drummer' ? 'Wants nothing. Everything runs faster to the beat' : 'More hands. They bring eight bullets each', toy: 'mill_crew', tag, do: { crew: k, n } }),
+  hire: (k, n, tag) => ({ id: 'crew_' + k, name: n > 1 ? 'Two ' + CREW[k].n.toLowerCase() + 's' : CREW[k].n, text: k === 'drummer' ? 'Wants nothing. Everything runs faster to the beat' : 'Two more to shoot. Their bags are full', toy: 'mill_crew', tag, do: { crew: k, n } }),
   team: k => {
     const m = { archer: 'fletcher', baker: 'oven' }[k];
     return { id: 'team_' + k, name: CREW[k].n, text: `Brings a ${MACHINES[m].n.toLowerCase()}. ${MACHINES[m].t.split('. ')[1]}`, toy: 'mill_' + m, do: { crew: k, n: 1, machine: m } };
@@ -57,7 +57,7 @@ export function canFit(s, k) {
 }
 const cells = s => s.floor.p.reduce((a, p) => a + (p.junk ? 0 : p.c.length), 0);
 export function makeOffer(s) {
-  const r = s.rng, f = s.floor, crowded = s.st.made > s.hands() * .7, title = 'One of these is yours', out = [];
+  const r = s.rng, f = s.floor, crowded = s.st.made > s.hands() * .8, title = 'One of these is yours', out = [];
   const add = o => { if (o && !out.some(q => q.id === o.id)) out.push(o); };
   if (s.first) {
     // lone: one Press with two helpers already; a third helper would be a trap, so it is not offered
@@ -98,7 +98,22 @@ export function growFloor(s) {
 export function applyOption(s, o) {
   const d = o.do; if (d.crew) s.hire(d.crew, d.n || 1, true);
   if (d.grow) growFloor(s);
-  if (d.machine) s.deliver(d.machine);
+  if (d.machine) s.deliver(d.machine, 1, { r: untaught(s, d.machine) });
 }
 // Everybody he has left, all at once. They are paper: one hit each. They are there to be melted.
 export const flood = (s, n) => block(s.rng, 'runner', n, 0, { cols: 6, gap: .3, hp: 1, sp: 1.15 });
+
+// In the first level, until somebody has turned one, machines arrive lying the least useful way round: then turning is worth something.
+export function untaught(s, k) {
+  if (!s.first || s.wave < 1 || s.turned) return 0;
+  const g = s.floor.clone(), q = s.machine(k), n = turns(q.c).length; s.ids--; g.p.push(q);
+  let r = 0, low = 1e9;
+  for (let i = 0; i < n; i++) { const v = gainOf(g, q, i); if (v < low - .01) { low = v; r = i; } }
+  return r;
+}
+// The most that the floor can make with q laid the i-th way round somewhere free. 0 if it does not go in like that.
+export function gainOf(g, q, i) {
+  let best = 0;
+  for (const c of places(g, q)) if (c.r === i) { Object.assign(q, { at: 'floor', ...c }); best = Math.max(best, g.rate()); }
+  q.at = 'tray'; return best;
+}

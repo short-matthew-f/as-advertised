@@ -15,7 +15,7 @@ export function millBot(s, skill = 1, dt = 1 / 60) {
     // finish the drag that was started
     const t = b.goal; b.goal = null;
     const p = s.hand; if (t && t.turn != null) p.r = t.r;
-    const q = t && s.plan(t.x, t.y, t); b.busy = lv > 1 ? .12 : .35;
+    const q = t && s.plan(t.x, t.y, t, true); b.busy = lv > 1 ? .12 : .35;
     if (q && q.x === t.x && q.y === t.y && (q.type !== 'merge' || t.merge)) s.put(q); else {
       s.back(); b.fail++;
       b.todo.length = 0;

@@ -2,6 +2,8 @@
 // and never about something that is already done. Whatever you touch says its name and what it does.
 import { S, sfx, callout } from './base.js';
 import { MACHINES, helps, makes } from '../sim/mill_data.js';
+import { gainOf } from '../sim/mill_waves.js';
+import { RUSH } from '../sim/mill.js';
 import { cellsOf, turns, solve, places } from '../sim/mill_floor.js';
 import { Rng } from '../core/rng.js';
 import { root, el } from '../ui/ui.js';
@@ -41,6 +43,7 @@ export class Teach {
       }
       S.seen.mill_touch = 1; this.gain(e.p);
     }
+    if (this.first && this.s.wave === 2 && this.fill == null) this.fill = 5; // the third star, said while there is time to go for it
   }
   // What it brought, where it was put: only when it helped, and never on top of the big moment.
   gain(p) {
@@ -53,12 +56,22 @@ export class Teach {
   empty() { }
   stomped(e) {
     if (e.first) this.helping = false; // everybody gets a fair go at the last one before the hand shows it
-    this.idle = 0; this.once(e.first ? '' : 'refill', e.first ? '' : 'Hold Rush. It fills the belt twice as fast', 5); }
+    this.idle = 0;
+    if (!e.first) this.refill = 6; // seconds in which "hold Rush" is worth saying, as soon as it can be held
+  }
+  // After every early release it says what was missing; after the first good one, what it was good for.
   rushed(e) {
-    S.seen.mill_rush = 1;
-    if (!e.gold && !this.soon) {
-      this.soon = 1; this.once('soon', 'Longer. Let go when the ring is gold', 5);
+    if (e.gold) {
+      if (!S.seen.mill_gold) this.once('gold', 'That was <b>everything on the belt</b> in one big shot', 4);
+      S.seen.mill_gold = 1; S.seen.mill_rush = 1; return;
     }
+    if (this.early = (this.early || 0) + 1, this.early < 4) this.once('early', 'Hold on until the button turns <b>gold</b>', 4);
+  }
+  // The lesson is over when it lies the way the outline shows, or when somebody has clearly got the idea.
+  turned(p) {
+    this.idle = .6; this.goal = null; this.taps = (this.taps || 0) + 1;
+    if (this.turnTo && p === this.new && p.r !== this.turnTo.r && this.taps < 4) return;
+    this.hasTurned = 1; S.seen.mill_turn = 1;
   }
   once(key, text, sec = 5) { if (!text || this.bot) return; this.line = { key, text, t: sec }; }
 
@@ -68,19 +81,27 @@ export class Teach {
     if (this.bot || s.over || s.offer) return '';
     const p = this.what;
     if (p) { const M = MACHINES[p.k]; return `<b>${p.name || M.n}</b> ${p.junk ? M.t : M.t + '.'}`; }
+    if (s.rushing && !S.seen.mill_gold) return s.heat < RUSH.gold ? 'Keep holding: everything runs double' : '<b>Now let go</b>';
     if (this.line) return this.line.text;
     if (s.phase === 'wait') return this.t > 1.7 ? 'Drag the <b>Press</b> onto the floor' : '';
     const jam = f.p.find(q => q.jam > 0); if (jam) return 'Tap the machine that stopped';
-    if (s.last && s.last.at === 'tray') return f.fits(s.last.c) && !this.v.fitsNow(s.last) ? '<b>Make it fit.</b> Tap it to turn it' : '<b>Make it fit.</b> You may move the others';
+    if (this.goal?.lesson) return '<b>Tap</b> it: it turns';
+    if (s.last && s.last.at === 'tray') return turns(s.last.c).length > 1 && f.fits(s.last.c) && !this.v.fitsNow(s.last) ? '<b>Make it fit.</b> Tap it to turn it' : '<b>Make it fit.</b> You may move the others';
     if (loose.length) {
       const q = loose[loose.length - 1], M = MACHINES[q.k];
       return `<b>${M.n}.</b> ${M.t}`;
     }
     const alone = this.first && !s.boss && !s.st.full && f.on().find(q => helps(q.k) && !s.st.per.get(q.id)?.by);
     if (alone && f.on().some(q => makes(q.k))) return `Put the <b>${MACHINES[alone.k].n}</b> right next to a Press`;
-    if (s.rushOn() && !S.seen.mill_rush && s.foes.some(q => q.y < 9)) return 'Hold <b>Rush</b> to go faster. Let go in the gold';
+    if (this.first && s.wave === 1 && s.t < 14 && f.on().length === 1 && this.isShort()) return `You make <b>${s.st.total}</b> a second. They need more`;
+    if (s.rushOn() && !s.cool && !s.rushing) {
+      if (!S.seen.mill_rush && s.foes.some(q => q.y < 9)) return 'Hold <b>Rush</b>. When it turns gold, let go';
+      if (this.refill > 0) return 'Hold <b>Rush</b> to fill the belt again';
+    }
+    if (this.fill > 0) return 'Fill <b>every square</b>: that is a star';
     return '';
   }
+  isShort() { const s = this.s; return s.st.total < s.need(); }
   // Where the drawn hand points: the first machine, the first neighbour, and the last piece if it takes long.
   find() {
     const s = this.s, f = s.floor;
@@ -97,6 +118,14 @@ export class Teach {
       this.helping = true; // whoever has waited once does not have to wait again for the next step
       if (p) return { p, c: turns(p.c)[q.r], x: q.x, y: q.y, r: q.r, turn: q.r !== p.r };
     }
+    // The first time that turning is worth something: the hand taps, and the outline shows how it would lie.
+    const n = this.new;
+    if (!this.hasTurned && !s.last && s.wave > 1 && n?.at === 'tray' && this.idle > .6 && turns(n.c).length > 1) {
+      const sig = 't' + n.id + f.on().map(p => [p.id, p.x, p.y].join()).join(';');
+      if (sig !== this.tsig) { this.tsig = sig; this.turnTo = this.better(n); }
+      if (this.turnTo && this.turnTo.r !== n.r) return { p: n, ...this.turnTo, turn: true, lesson: true };
+    }
+    if (this.hasTurned && this.turnTo && n?.at === 'tray' && n.r === this.turnTo.r && s.wave > 1) return { p: n, ...this.turnTo }; // and now over there
     if (this.told || s.wave > 1) return null;
     const p = f.p.find(q => q.k === 'bellows' && (q.at === 'tray' || !s.st.per.get(q.id)?.by)), m = f.on().find(q => makes(q.k));
     if (!p || !m || this.idle < 1.2) return null;
@@ -108,12 +137,25 @@ export class Teach {
     }
     return b && { p, c: turns(p.c)[b.r], x: b.x, y: b.y, r: b.r };
   }
-  spot() { return this.goal && !this.goal.turn ? this.goal : null; }
+  // Would another way round do more? Then where, and how it lies there.
+  better(p) {
+    const g = this.s.floor.clone(), q = g.get(p.id), now = gainOf(g, q, p.r);
+    let b = null, bs = now + .4;
+    for (const c of places(g, q)) {
+      if (c.r === p.r) continue;
+      Object.assign(q, { at: 'floor', ...c }); const v = g.rate();
+      q.at = 'tray'; if (v > bs) { bs = v; b = { c: turns(p.c)[c.r], ...c }; }
+    }
+    return b;
+  }
+  spot() { return this.goal; }
 
   update(dt) {
     const v = this.v, s = this.s; if (v.paused || v.choosing) dt = 0;
     this.t += dt; this.idle += dt;
     if (this.line && (this.line.t -= dt) <= 0) this.line = null;
+    if (this.refill > 0) this.refill -= dt;
+    if (this.fill > 0 && !this.line) this.fill -= dt;
     const text = this.now();
     if (text !== this.text) {
       this.text = text; v.h.hint(text);

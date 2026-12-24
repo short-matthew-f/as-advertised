@@ -6,6 +6,7 @@ import { view } from '../core/engine.js';
 
 // px before a press is a drag; seconds after which holding still lifts it; a tap may wander this far and last this long
 const PULL = 9, SLOW = .26, TAP = 14, TAPT = .45;
+const DEEP = .38; // seconds over one spot before a machine that lies there makes room
 const CLEAR = 42; // px between the thumb and the lowest edge of what it holds
 
 export class Hand {
@@ -50,6 +51,7 @@ export class Hand {
     if (this.up || !this.p) return;
     if (this.v.s.grab(this.p.id)) {
       this.up = true; this.ease = 0;
+      this.spot = null; this.stay = 0;
       this.v.lifted(this.p);
     } else this.clear();
   }
@@ -97,7 +99,10 @@ export class Hand {
     this.cx = Math.max(16, Math.min(view.w - 16, this.cx));
     const q = v.toGrid(this.cx, this.cy); this.gridX = q[0];
     this.gridY = q[1];
-    const was = this.plan, n = v.s.plan(q[0] - c.w / 2, q[1] - c.h / 2, was);
+    // staying in one place means it: only then does what lies there move over
+    if (!this.spot || Math.hypot(q[0] - this.spot[0], q[1] - this.spot[1]) > .55) { this.spot = q; this.stay = 0; }
+    this.stay += dt;
+    const was = this.plan, n = v.s.plan(q[0] - c.w / 2, q[1] - c.h / 2, was, this.stay > DEEP);
     this.plan = n;
     if (n && (!was || was.x !== n.x || was.y !== n.y || was.type !== n.type || was.r !== n.r)) v.aimed(n, was); else if (!n && was) v.aimed(null, was);
   }
