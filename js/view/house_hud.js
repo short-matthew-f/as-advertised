@@ -16,7 +16,9 @@ export class HouseHud {
     this.tool.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); onTool(); });
     const W = 98, H = Math.round(W * s.H / s.W);
     this.map = el('canvas', 'mapbox hzmap live'); this.map.width = s.W * K + 8; this.map.height = s.H * K + 8; this.map.style.cssText = `width:${W}px;height:${H}px`;
-    root.append(this.goal, this.bat, this.hands, this.map, this.tool);
+    // the two stars you can still win on the way, right under the map
+    this.stars = el('div', 'hzstars live'); this.stars.style.top = `calc(var(--st) + ${70 + H}px)`;
+    root.append(this.goal, this.bat, this.hands, this.map, this.stars, this.tool);
     this.reveal = 0; this.steps = [];
   }
   // One instruction at a time. `mood`: '', 'bad' when something is after you, 'huge' in the finish.
@@ -34,7 +36,13 @@ export class HouseHud {
     if (this.hk !== hk) { this.hk = hk; this.hands.style.display = hide ? 'none' : ''; this.hands.innerHTML = Array.from({ length: s.cap }, (_, i) => `<span class="${i < s.bulbs ? 'full' : ''}">${pic('ico_bulb')}</span>`).join(''); }
     const tk = T && !hide ? T.id + T.n : '';
     if (this.tk !== tk) { this.tk = tk; this.tool.style.display = tk ? '' : 'none'; if (tk) this.tool.innerHTML = `${toyPic(T.id)}<b>${TOOLS[T.id].verb}</b><em>${T.n}</em>`; }
-    this.map.style.opacity = hide ? 0 : 1;
+    this.map.style.opacity = this.stars.style.opacity = hide ? 0 : 1;
+    const S2 = s.star(), sk = S2.now + S2.ok + !!S2.lost + s.photo;
+    if (this.sk !== sk) {
+      const row = (ok, lost, what) => `<span class="${lost ? 'lost' : ok ? 'ok' : ''}">${glyph('star', 17)}${what}</span>`;
+      if (this.sk) { this.stars.classList.remove('bump'); void this.stars.offsetWidth; this.stars.classList.add('bump'); }
+      this.sk = sk; this.stars.innerHTML = row(S2.ok, S2.lost, `${glyph(S2.icon, 17)}${S2.now}`) + row(s.photo, false, s.photo ? 'Photo' : 'Photo ?');
+    }
   }
   draw(t) {
     const c = this.map.getContext('2d'), s = this.s, h = s.h, blink = t * 2.4 % 1 < .5;

@@ -101,7 +101,7 @@ export class HouseSim extends HouseMap {
       const more = this.tools.length > 0, left = pool.filter(id => !this.tools.some(q => q.id === id)).slice(0, 3);
       this.offer = { title: more ? 'And one more' : 'Take one thing in', sub: more ? 'It waits in your other pocket.' : 'Left on the porch. It is free.', options: left.map(id => ({ id, name: TOOLS[id].name, text: TOOLS[id].text, tag: 'x' + (TOOLS[id].n + extra) })) };
     };
-    this.take = i => { const id = this.offer.options[i].id; this.tools.push({ id, n: TOOLS[id].n + extra }); this.offer = null; if (this.tools.length < times) ask(); };
+    this.take = i => { const id = this.offer.options[i].id; this.tools.push({ id, n: TOOLS[id].n + extra, full: TOOLS[id].n + extra }); this.kit ||= id; this.offer = null; if (this.tools.length < times) ask(); };
     ask();
   }
   inView(q) { const h = this.h, dx = q.x - h.x, dy = q.y - h.y, l = Math.hypot(dx, dy); return l < 7.5 && (l < 1.4 || Math.abs(angDiff(h.a, Math.atan2(dy, dx))) < .95) && this.see(h.x, h.y, q.x, q.y); }
@@ -114,7 +114,7 @@ export class HouseSim extends HouseMap {
     if (Q.id === 'wedge') {
       const D = this.doorway(h.x, h.y, 1.2);
       if (!D || D.st === 2 || D.wedge) { this.ev.push({ e: 'nodoor' }); return; }
-      D.tough = this.tough * 3; D.wedge = 1; if (D.st === 0) this.shut(D);
+      D.tough = this.tough * 3; D.wedge = 1; if (D.st === 0) this.shut(D, this.sides(D).side);
     }
     if (Q.id === 'camera') {
       for (const k of this.husks) if (this.inView(k)) this.topple(k);
@@ -129,7 +129,9 @@ export class HouseSim extends HouseMap {
     const h = this.h, here = this.room(h.x, h.y), q = this.rooms[here];
     if (this.phase === 'run' && here === this.box.room && far(this.box, h) < 1.45) return { k: 'switch', ref: this.box, hold: 1 };
     if (this.phase !== 'run' && this.phase !== 'search') return null;
-    const D = this.doorway(h.x, h.y), shut = D && D.st === 0 ? { k: 'shut', D } : null;
+    const D = this.doorway(h.x, h.y);
+    let shut = D && D.st === 0 ? { k: 'shut', D, ...this.sides(D) } : null;
+    if (shut?.from && shut.side === shut.from) shut = null; // it is on this side already: a shut door would keep you in with it
     if (this.phase === 'run' || (shut && this.hunted)) return shut;
     let b = null, bd = REACH;
     if (q && !q.on) { // the lamp of the room you are in. Whatever is nearest wins, with a little in the lamp's favour.
@@ -142,14 +144,14 @@ export class HouseSim extends HouseMap {
       if (l >= bd) continue;
       if (s.k === 'phone') b = s.ring ? { k: 'answer', ref: s, hold: 1 } : b;
       else if (!s.open) b = { k: 'search', ref: s, hold: 1 };
-      else if (s.item === 'bulb' || (s.item === 'bandage' && h.hp < h.max)) b = { k: 'take', ref: s };
+      else if (s.item === 'bulb') b = { k: this.bulbs < this.cap ? 'take' : 'full', ref: s };
       if (b?.ref === s) bd = l;
     }
     for (const k of this.husks) if (k.k === 'mimic' && k.st === 'still' && far(k, h) < Math.min(bd, 1.35)) { bd = far(k, h); b = { k: 'search', ref: k, mimic: 1, hold: 1 }; }
     return b || shut;
   }
   press(N) {
-    if (N?.k === 'shut') this.shut(N.D);
+    if (N?.k === 'shut') this.shut(N.D, N.side);
     if (N?.k === 'take') this.grab(N.ref);
     if (N?.k === 'nobulb') this.ev.push({ e: 'nobulb', q: N.ref });
   }
@@ -160,18 +162,26 @@ export class HouseSim extends HouseMap {
     if (N.k === 'answer') this.answer(q);
     if (N.k === 'search') { if (N.mimic) return this.bite(q); this.noise(h.x, h.y, 2.6, 'drawer'); this.open(q); }
   }
-  // Shut the door you are standing in. You end up on the side away from whatever is after you, and so do your lodgers.
-  shut(D) {
-    const h = this.h, ax = D.v ? 'x' : 'y', al = D.v ? 'y' : 'x', Q = this.chaser(9);
-    const face = D.v ? Math.cos(h.a) : Math.sin(h.a), off = h[ax] - D.c;
-    const side = Q && Math.abs(Q[ax] - D.c) > .15 ? -Math.sign(Q[ax] - D.c) : Math.abs(face) > .3 ? Math.sign(face) : Math.sign(off) || 1;
+  // Which side of a door you will be on when it shuts, and which side the trouble comes from (on foot, not as the crow flies).
+  // If you are clearly on one side you stay there. Only on the very threshold do you step away from what is after you.
+  sides(D) {
+    const h = this.h, off = (D.v ? h.x : h.y) - D.c, face = D.v ? Math.cos(h.a) : Math.sin(h.a), Q = this.chaser(9), m = clamp(Math.floor(D.v ? h.y : h.x), D.a, D.b - 1);
+    const lower = F => { const a = D.v ? this.at(F, D.c - 1, m) : this.at(F, m, D.c - 1), b = D.v ? this.at(F, D.c, m) : this.at(F, m, D.c); return a < 0 ? 1 : b < 0 || a < b ? -1 : 1; };
+    const from = Q ? lower(this.flow(Q.x, Q.y)) : 0;
+    const side = Math.abs(off) > .3 ? Math.sign(off) : from ? -from : Math.abs(face) > .3 ? Math.sign(face) : Math.sign(off) || 1;
+    return { side, from, behind: this.phase === 'run' && !!from && side === lower(this.toBox) }; // behind: between him and you, and not between you and the fuse box
+  }
+  // Shut the door you are standing in. Your lodgers end up on your side of it.
+  shut(D, side) {
+    const h = this.h, ax = D.v ? 'x' : 'y', al = D.v ? 'y' : 'x', Q = this.chaser(9), off = h[ax] - D.c;
     D.st = 1; D.lock = .7; D.push = 0;
-    h[ax] = D.c + side * .62; h[al] = clamp(h[al], D.a + .4, D.b - .4);
+    h[ax] = D.c + side * Math.max(.62, off * side); h[al] = clamp(h[al], D.a + .4, D.b - .4);
     this.collide(h, HR);
     const F = this.followers();
     if (F.length) { this.trail = []; for (let i = 8; i >= 0; i--) this.trail.push({ x: h.x + (D.v ? side * i * .16 : 0), y: h.y + (D.v ? 0 : side * i * .16) }); for (const l of F) l.slip = .5; }
     let slam = 0; // a face in the way gets the door in it
-    for (const k of [...this.husks, ...(this.lord ? [this.lord] : [])]) { if (Math.abs(k[ax] - D.c) > .55 || k[al] < D.a - .2 || k[al] > D.b + .2) continue; k[ax] = D.c - side * .6; k.stun = Math.max(k.stun, 1.1); slam++; }
+    for (const k of this.husks) if ((k.st === 'down' || k.st === 'sleep') && Math.abs(k[ax] - D.c) < .95 && k[al] > D.a - .5 && k[al] < D.b + .5) { k[ax] = D.c + (Math.sign(k[ax] - D.c) || -side) * .95; k.a = D.v ? Math.PI / 2 : 0; } // whoever is lying there gets rolled clear
+    for (const k of [...this.husks.filter(k => k.st !== 'down' && k.st !== 'sleep'), ...(this.lord ? [this.lord] : [])]) { if (Math.abs(k[ax] - D.c) > .55 || k[al] < D.a - .2 || k[al] > D.b + .2) continue; k[ax] = D.c - side * .6; k.stun = Math.max(k.stun, 1.1); slam++; }
     this.ev.push({ e: 'shut', D, x: D.v ? D.c : h.x, y: D.v ? h.y : D.c, slam, chased: !!Q });
   }
   // Whoever is closest behind you, however they got there.
@@ -232,11 +242,12 @@ export class HouseSim extends HouseMap {
     const h = this.h;
     this.busy = !!(h.held && N?.hold);
     if (!this.busy) { this.doing = null; this.prog = 0; return; }
-    if (this.doing?.ref !== N.ref) { const p = N.ref.fx || N.ref; this.doing = { ref: N.ref, k: N.k, x: p.x, y: p.y }; this.prog = 0; this.nt = 0; }
+    if (this.doing?.ref !== N.ref) { const p = N.ref.fx || N.ref; this.doing = { ref: N.ref, k: N.k, x: p.x, y: p.y }; this.prog = N.ref.part || 0; this.nt = 0; } // let go and what you have done so far is kept
     if (N.k === 'switch') return this.pull(dt);
     this.prog += dt / (N.k === 'fix' ? 2.1 / this.fix : N.k === 'relight' || N.k === 'answer' ? .9 : SEARCH);
     if (N.k === 'fix' && (this.nt -= dt) <= 0) { this.nt = .55; this.noise(h.x, h.y, 6.5, 'fix'); this.ev.push({ e: 'hammer' }); }
-    if (this.prog >= 1) { this.prog = 0; this.doing = null; this.finish(N); }
+    N.ref.part = this.prog;
+    if (this.prog >= 1) { N.ref.part = this.prog = 0; this.doing = null; this.finish(N); }
   }
   walkOn(dt) {
     const h = this.h, m = Math.min(1, Math.hypot(h.mx || 0, h.my || 0));
@@ -252,7 +263,7 @@ export class HouseSim extends HouseMap {
     // Lean on a shut door and it opens. A door you have only just shut stays shut for a moment, so your thumb cannot undo it.
     const D = this.doorway(h.x, h.y, .62);
     if (D?.st === 1) { const to = (D.c - (D.v ? h.x : h.y)) * (D.v ? ux : uy); if (to > 0 && D.lock <= 0) { D.push += dt; if (D.push > .13) this.openDoor(D, 1); } else D.push = 0; }
-    if (m >= .62) { h.st = (h.st || 0) + sp * dt; if (h.st > 1.9) { h.st = 0; this.noise(h.x, h.y, 3.7 + n * .8, 'step'); this.ev.push({ e: 'step' }); } }
+    if (m >= .62) { h.st = (h.st || 0) + sp * dt; if (h.st > 1.9) { h.st = 0; this.noise(h.x, h.y, 3.7 + n * .4, 'step'); this.ev.push({ e: 'step' }); } }
     const Q = this.trail, L = Q[Q.length - 1];
     if (!L || far(L, h) > .16) { Q.push({ x: h.x, y: h.y }); if (Q.length > 60) Q.shift(); }
   }
@@ -278,24 +289,26 @@ export class HouseSim extends HouseMap {
     const h = this.h, it = s.item;
     if (!it) { this.ev.push({ e: 'empty', s }); return; }
     if (it === 'bulb') { if (this.bulbs >= this.cap) { this.ev.push({ e: 'full', s }); return; } this.bulbs++; }
-    if (it === 'bandage') { if (h.hp >= h.max) { this.ev.push({ e: 'keep', s }); return; } h.hp++; }
-    if (it === 'battery') h.bat = 1;
+    let got = it;
+    if (it === 'bandage') got = this.mend();
+    if (it === 'battery') { if (h.bat < .85) h.bat = 1; else got = this.gift(); }
     if (it === 'coins') this.coinsGot += 5;
     if (it === 'photo') this.photo = true;
-    s.item = null; this.ev.push({ e: it === 'photo' ? 'photo' : 'item', it, s });
+    s.item = null; this.ev.push({ e: it === 'photo' ? 'photo' : 'item', it: got, s });
+  }
+  // Nothing you find is ever wasted: a heart if you are hurt, otherwise something else that is.
+  mend() { const h = this.h; if (h.hp >= h.max) return this.gift(); h.hp++; return 'heart'; }
+  gift() { // a use of your tool, if you have spent any. Coins if not.
+    const T = this.tools[0];
+    if (T && T.n < T.full) { T.n++; return 'use'; }
+    if (!T && this.kit) { this.tools.push({ id: this.kit, n: 1, full: TOOLS[this.kit].n }); return 'use'; }
+    this.coinsGot += 5; return 'coins';
   }
   light(q) { // happens once per room, so its comfort does too
     const h = this.h, k = q.type;
-    q.done = q.on = true; this.lit++; this.fuse(q); this.ev.push({ e: 'lit', q });
-    if (k === 'kitchen' || k === 'pantry') h.hp = Math.min(h.max, h.hp + 1);
-    if (k === 'greenhouse') { h.max++; h.hp++; }
-    if (k === 'bedroom') this.cap++;
-    if (k === 'bath') this.quiet *= .65;
-    if (k === 'workshop') this.drain *= .6;
-    if (k === 'study') this.known = true;
-    if (k === 'boiler') { this.fix = 1.6; if (this.twist === 'flicker') { this.steady = true; for (const p of this.rooms) if (p.done) { p.on = true; p.fail = 1e9; p.bad = 0; } this.ev.push({ e: 'steady' }); } }
-    if (k === 'nursery') this.slow = .82;
-    if (k === 'music') this.deaf = .7;
+    q.done = q.on = true; this.lit++; this.fuse(q);
+    this.ev.push({ e: 'lit', q, perk: this.perk(k) });
+    if (k === 'boiler') { if (this.twist === 'flicker') { this.steady = true; for (const p of this.rooms) if (p.done) { p.on = true; p.fail = 1e9; p.bad = 0; } this.ev.push({ e: 'steady' }); } }
     if (this.rooms.every(p => p.done)) {
       for (const p of this.rooms) { p.on = true; p.bad = 0; }
       if (this.lord) { this.lord = null; this.ev.push({ e: 'lordgone', x: h.x, y: h.y, lit: 1 }); }
@@ -306,7 +319,23 @@ export class HouseSim extends HouseMap {
     const dark = this.rooms.filter(p => !p.on && p.i !== this.room(h.x, h.y)).sort((a, b) => far(a.fx, h) - far(b.fx, h));
     if (!dark.length || this.husks.filter(k => k.k !== 'mimic').length > this.pack) return;
     const n = this.addHusk(this.d >= 7 && this.rng.chance(.3) ? 'listener' : 'walker', dark[Math.min(dark.length - 1, 1)]);
-    if (this.d >= 1 || this.lit % 2) this.send(n, 7);
+    if (this.d >= 1 || (this.siege && this.lit % 2)) this.send(n, 7); // in the first house the one at the door is the first you meet
+  }
+  // The comfort of a room, and what to say about it. One that can no longer matter is swapped for something that does.
+  perk(k) {
+    const h = this.h, last = this.rooms.every(p => p.done), need = this.rooms.reduce((a, p) => a + (p.done ? 0 : p.need - p.put), 0), say = ROOMS[k].perk;
+    const swap = first => { const g = this.mend(); return `${first} ${g === 'heart' ? 'A heart back.' : g === 'use' ? `One more use of the ${TOOLS[this.tools[0].id].name.toLowerCase()}.` : 'Five coins in a jar.'}`; };
+    if (k === 'kitchen') return swap('Something hot.');
+    if (k === 'pantry') return swap('Biscuits.');
+    if (k === 'greenhouse') { h.max++; h.hp++; return say; }
+    if (k === 'nursery') { this.slow = .82; return say; }
+    if (k === 'boiler') { this.fix = 1.6; return say; }
+    if (k === 'bedroom' && need - this.bulbs > this.cap) { this.cap++; return say; }
+    if (k === 'study' && need > this.bulbs) { this.known = true; return say; }
+    if (k === 'bath' && !last) { this.quiet *= .65; return say; }
+    if (k === 'workshop' && !last) { this.drain *= .6; return say; }
+    if (k === 'music' && !last) { this.deaf = .7; return say; }
+    return swap('Something in a drawer.');
   }
   // ---------- bad wiring ----------
   fuse(q) { if (this.twist === 'flicker' && !this.steady && q.i) { q.bad = 0; q.fail = Math.max(30, 44 - this.d * 2) + this.rng.r(0, 10); } }
@@ -324,6 +353,7 @@ export class HouseSim extends HouseMap {
     const h = this.h, r = this.rng, P = this.phone;
     if ((this.flashT -= dt) <= 0) { this.flashT = this.phase === 'run' ? r.r(3.5, 6) : r.r(17, 30); this.ev.push({ e: 'lightning' }); }
     if (this.phase !== 'search') return;
+    if (this.d < 1 && !this.siege && this.lit >= 2 && this.t > 14) this.knockKnock(dt);
     if (P && !P.done && P.ring) {
       P.ringT -= dt; P.left -= dt;
       if (P.ringT <= 0) { P.ringT = 2.6; this.ev.push({ e: 'ring', x: P.x, y: P.y }); this.noise(P.x, P.y, 7, 'phone'); }
@@ -335,6 +365,28 @@ export class HouseSim extends HouseMap {
     if (this.calm < Math.max(12, (this.d < 1 ? 26 : 20) - this.d * .8) || this.t < 14) return;
     const k = this.husks.filter(k => k.st === 'patrol' && k.k !== 'mimic').sort((a, b) => far(a, h) - far(b, h))[0];
     this.calm = 0; if (k && far(k, h) > 4) this.send(k, 9);
+  }
+  // The one scare of the first house. Half way through, in a dark room, lightning shows somebody behind a shut door.
+  // It beats on it for two seconds before it gets in, usually just as you start on a lamp: let go and point the torch (what you
+  // have done so far is kept), or stay and race it. The finish works the same way.
+  knockKnock(dt) {
+    const h = this.h, q = this.rooms[this.room(h.x, h.y)];
+    // Not with a lamp nearly lit, or nothing would come of it. Not with somebody else at your heels either: one thing at a time.
+    const busy = this.hunted || (this.doing?.k === 'fix' && this.prog > .25) || this.husks.some(k => k.st === 'chase' && far(k, h) < 5);
+    this.wait = q && !q.on && !busy ? (this.wait || 0) + dt : 0;
+    if (this.wait < .35) return;
+    let b = null, bd = 9;
+    for (const D of this.doors) {
+      if (D.st === 2 || (D.i !== q.i && D.j !== q.i)) continue;
+      const o = this.rooms[D.i === q.i ? D.j : D.i], m = (D.a + D.b) / 2, x = D.v ? D.c : m, y = D.v ? m : D.c, l = Math.hypot(x - h.x, y - h.y);
+      if (o.on || l < 2.3 || l >= bd) continue;
+      const side = (D.v ? o.fx.x : o.fx.y) > D.c ? 1 : -1; bd = l; b = { D, x: D.v ? x + side * .75 : x, y: D.v ? y : y + side * .75 };
+    }
+    if (!b) return;
+    b.D.st = 1; b.D.hp = 1; b.D.tough = .38; b.D.push = 0;
+    const k = this.putHusk('walker', b.x, b.y); k.st = 'chase'; k.tm = 9; k.stun = .5; k.told = this.t + 9;
+    this.siege = { D: b.D, k }; this.calm = 0; this.flashT = 14;
+    this.ev.push({ e: 'siege', D: b.D, x: b.D.v ? b.D.c : b.x, y: b.D.v ? b.y : b.D.c });
   }
   send(k, tm) { k.st = 'hunt'; k.tx = this.h.x; k.ty = this.h.y; k.tm = tm; k.path = null; this.ev.push({ e: 'comes', x: k.x, y: k.y }); }
   answer(P) { // somebody knows where the bulbs are
@@ -373,6 +425,7 @@ export class HouseSim extends HouseMap {
     if (k.st === 'down') return;
     k.burn = 0; k.frozen = 0;
     if (k.k === 'mimic') { k.dead = 1; this.pops++; this.coinsGot += 3; this.ev.push({ e: 'pop', x: k.x, y: k.y, k: 'mimic' }); return; }
+    const D = this.doorway(k.x, k.y, .9); if (D) k.a = D.v ? Math.PI / 2 : 0; // falls along a door, not through it
     k.st = 'down'; k.tm = Math.max(9, 17 - this.d * .5); this.ev.push({ e: 'topple', x: k.x, y: k.y });
   }
   sweep() { for (const k of this.husks) if (this.lightAt(k.x, k.y)) { k.dead = 1; this.pops++; this.ev.push({ e: 'pop', x: k.x, y: k.y, k: k.k }); } this.husks = this.husks.filter(k => !k.dead); }
@@ -433,7 +486,7 @@ export class HouseSim extends HouseMap {
       k.tm -= dt;
       if ((h.safe && k.k !== 'listener') || k.tm <= 0) { k.st = 'hunt'; k.tx = h.x; k.ty = h.y; k.tm = 2.5; k.path = null; return; }
       let w = true;
-      if (k.k === 'listener' && !fin && d > 1.4) { k.path ||= this.flow(k.tx, k.ty); w = this.step(k, k.path, run, dt); if (!w) k.tm = Math.min(k.tm, .8); } else if (d < 1.7 && this.see(k.x, k.y, h.x, h.y)) this.move(k, h.x, h.y, run, dt);
+      if (k.k === 'listener' && !fin && d > 1.4) { k.path ||= this.flow(k.tx, k.ty); w = this.step(k, k.path, run, dt); if (!w) k.tm = Math.min(k.tm, .8); } else if (this.tail(k, d)) { const l = this.tail(k, d); this.move(k, l.x, l.y, run, dt); } else if (d < 1.7 && this.see(k.x, k.y, h.x, h.y)) this.move(k, h.x, h.y, run, dt);
       else w = this.step(k, fin ? this.toHero2 : this.toHero, run, dt);
       if (w?.st === 1) { if (d < 11) k.tm = Math.max(k.tm, 3); this.beat(k, w, this.d < 1 ? 6 : 5, dt); }
     } else if (k.st === 'hunt') {
@@ -449,6 +502,8 @@ export class HouseSim extends HouseMap {
     }
     this.touch(k, d, dt);
   }
+  // The end of the line is easier to reach than you are. It goes for whoever is closest: turn round and light it.
+  tail(k, d) { let b = null, bd = Math.min(4.5, d + .8); if (this.phase === 'search' && !this.h.safe) for (const l of this.lodgers) if (l.st === 'follow' && !l.slip && far(l, k) < bd && this.see(k.x, k.y, l.x, l.y)) { bd = far(l, k); b = l; } return b; }
   // Bodies: walls, circles of light, your lodgers, you.
   touch(k, d, dt) {
     const h = this.h;
@@ -460,7 +515,8 @@ export class HouseSim extends HouseMap {
   hurt(n, by) {
     const h = this.h, L = this.lord;
     if (h.inv > 0) return;
-    h.hp -= n; h.inv = this.d >= 7 ? 1.5 : 2; this.hits++; this.busy = false; this.doing = null; this.prog = 0;
+    h.hp -= n; h.inv = this.d >= 7 ? 1.5 : 2; this.hits++; if (this.doing) this.doing.ref.part = 0; this.busy = false; // letting go keeps your progress, being grabbed does not
+    this.doing = null; this.prog = 0;
     const l = far(h, by) || 1, ux = (h.x - by.x) / l, uy = (h.y - by.y) / l, p = by === L ? 1.5 : .5;
     for (let i = 0; i < 5; i++) { h.x += ux * p / 5; h.y += uy * p / 5; this.collide(h, HR); } // knocked away in small steps, never through a wall
     this.ev.push({ e: 'hurt', x: by.x, y: by.y, lord: by === L });
@@ -477,18 +533,24 @@ export class HouseSim extends HouseMap {
   // ---------- lodgers ----------
   followers() { return this.lodgers.filter(l => l.st === 'follow'); }
   wake(l) { const [x, y] = this.front(l.f); l.st = 'follow'; l.f.lodger = null; l.x = x; l.y = y; l.slip = .6; this.ev.push({ e: 'lodger', x, y, n: this.followers().length }); this.noise(x, y, 4, 'lodger'); }
-  scare(l) { // it got too close: they let go and hide again, somewhere else
+  scare(first) { // it got hold of one: that one and everybody behind lets go, and hides again somewhere else
     this.scares++;
+    const F = this.followers();
+    F.slice(F.indexOf(first)).forEach((l, i) => this.flee(l, i));
+  }
+  flee(l, i) {
     const F = r => this.stuff.filter(s => s.k === 'wardrobe' && s.lodger == null && !this.rooms[s.room].on && far(s, l) > r);
     const f = F(5).length ? this.rng.pick(F(5)) : F(0)[0] || l.f;
-    f.lodger = l.n; f.open = 0; f.item = null; l.f = f; l.st = 'flee'; l.path = this.flow(...this.front(f)); l.tm = 14; this.ev.push({ e: 'scared', x: l.x, y: l.y });
+    f.lodger = l.n; f.open = 0; f.item = null; l.f = f; l.st = 'flee'; l.path = this.flow(...this.front(f)); l.tm = 14; f.heard = 1; this.ev.push({ e: 'scared', x: l.x, y: l.y, i, room: f.room }); // you saw where they ran: it is on your map
   }
   bring() { // everyone holding on to you is home
     const h = this.h, r = this.rng, q = this.rooms[this.room(h.x, h.y)], F = this.followers();
     this.chain = Math.max(this.chain, F.length); // the longest line you have led in at once
+    const fed = F.length && h.hp >= h.max ? this.gift() : 'heart'; // nobody to bandage: they had something else on them
     for (const l of F) {
       let g = 0; do { l.tx = r.r(q.x + .7, q.x + q.w - .7); l.ty = r.r(q.y + .7, q.y + q.h - .7); } while ((this.isSolid(l.tx, l.ty) || Math.hypot(l.tx - q.fx.x, l.ty - q.fx.y) < .7) && g++ < 30);
-      l.st = 'home'; l.slip = 0; this.saved++; h.hp = Math.min(h.max, h.hp + 1); this.ev.push({ e: 'saved', x: l.x, y: l.y, n: this.saved, of: this.nLodgers });
+      if (h.hp < h.max) h.hp++;
+      l.st = 'home'; l.slip = 0; this.saved++; this.ev.push({ e: 'saved', x: l.x, y: l.y, n: this.saved, of: this.nLodgers, all: F.length, fed, last: l === F[F.length - 1] });
     }
   }
   follow(dt) {
@@ -500,9 +562,8 @@ export class HouseSim extends HouseMap {
       if (l.st === 'flee') { const n = this.next(l.x | 0, l.y | 0, l.path); l.tm -= dt; if (n && l.tm > 0) this.move(l, n.x + .5, n.y + .5, 4.6, dt); else { l.st = 'hid'; l.knock = 2; } }
       if (l.st === 'home' && Math.hypot(l.tx - l.x, l.ty - l.y) > .1) this.move(l, l.tx, l.ty, 2, dt);
     }
-    // They let go where it is light, but only when you stop. Run through and the whole line comes along: bank them, or fetch one more?
-    this.stood = this.phase === 'search' && h.safe && i && h.mv < .1 && !this.busy ? (this.stood || 0) + dt : 0;
-    if (this.stood > .7) this.bring();
+    // Nobody lets go until everybody is there. Then any lit room is home.
+    if (this.phase === 'search' && h.safe && i && !this.lodgers.some(l => l.st === 'hid' || l.st === 'flee')) this.bring();
   }
 
   // ---------- the Landlord ----------
@@ -556,7 +617,7 @@ export class HouseSim extends HouseMap {
     }
     L.step += L.mv * dt;
     if (L.step > (L.st === 'chase' ? .42 : .62)) { L.step = 0; this.ev.push({ e: 'lordstep', d, x: L.x, y: L.y }); }
-    this.collide(L, .36);
+    this.collide(L, .36); for (const w of this.walls) this.wall(L, w, .62); // he is wide: keep his coat out of the walls
     for (const l of this.lodgers) if (l.st === 'follow' && !l.slip && far(l, L) < .8) this.scare(l);
     if (!h.safe && d < .95 && h.inv <= 0) { this.lordHits++; L.stun = 2.3; this.hurt(1, L); }
   }
@@ -572,8 +633,10 @@ export class HouseSim extends HouseMap {
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const i = y * W + x, front = y === H - 1 && Math.abs(x + .5 - (hall.x + hall.w / 2)) < 1;
       if (this.solid[i] || !(x === 0 || y === 0 || x === W - 1 || front)) continue;
-      const v = -Math.abs(D[i] - 11) - Math.max(0, mine + 5 - B[i]) * 1.5 - (D[i] < 7 ? 30 : 0) + (front ? 5 : 0);
-      if (v > bv) { bv = v; best = { x: x + .5, y: y + .5, front }; }
+      // Room to stand, and nothing tall between him and the camera (which looks from below, y growing): you have to see his face.
+      let tight = 0; for (let b = -1; b <= 2; b++) for (let a = -1; a <= 1; a++) { const p = x + a, q = y + b; if (p < 0 || q < 0 || p >= W || q >= H) continue; if (this.solid[q * W + p] || this.roomAt[q * W + p] !== this.roomAt[i]) tight += b > 0 ? 3 : 2; }
+      const v = -Math.abs(D[i] - 11) - Math.max(0, mine + 5 - B[i]) * 1.5 - (D[i] < 7 ? 30 : 0) + (front ? 5 : 0) - tight;
+      if (v > bv) { bv = v; best = { x: clamp(x + .5, .95, W - .95), y: clamp(y + .5, .95, H - .75), front }; }
     }
     this.entry = best;
     for (const q of this.rooms) q.on = false;
@@ -624,12 +687,14 @@ export class HouseSim extends HouseMap {
 
   // ---------- the score ----------
   // Three goals that fit this very house: finish it, its own special one, and the photograph.
-  goal() {
-    if (this.twist === 'flicker') return [`Lose no more than 1 lamp to the wiring (${this.outs} so far)`, this.outs <= 1];
-    if (this.twist === 'landlord') return ['The Landlord never touches you', this.lordHits === 0];
-    if (this.twist === 'mimic') return ['Never get bitten by the furniture', this.bites === 0];
-    if (this.nLodgers) { const n = this.nLodgers; return [n > 1 ? `Lead ${n > 2 ? 'all ' + n : 'both'} lodgers in at the same time (best ${this.chain})` : 'Bring the lodger into the light', this.chain >= n]; }
-    return ['Finish with 2 hearts or more', this.h.hp >= 2];
+  goal() { const g = this.star(); return [g.text + (g.count ? ` (${g.count})` : ''), g.ok]; }
+  star() { // text for the card, `now` for the little strip under the map, `lost` once it can no longer be had
+    const n = this.nLodgers, T = this.twist, on = Math.max(this.chain, this.followers().length);
+    if (T === 'flicker') return { icon: 'lamp', text: 'Lose no more than 1 lamp to the wiring', now: `${this.outs} lost`, count: `${this.outs} so far`, ok: this.outs <= 1, lost: this.outs > 1 };
+    if (T === 'landlord') return { icon: 'heart', text: 'The Landlord never touches you', now: this.lordHits ? 'touched' : 'so far', ok: !this.lordHits, lost: this.lordHits > 0 };
+    if (T === 'mimic') return { icon: 'heart', text: 'Never get bitten by the furniture', now: this.bites ? 'bitten' : 'so far', ok: !this.bites, lost: this.bites > 0 };
+    if (n) return { icon: 'crew', text: n > 1 ? `Bring ${n > 2 ? 'all ' + n : 'both'} lodgers in together` : 'Bring the lodger into the light', now: `${on}/${n}`, count: `${on} of ${n}`, ok: this.chain >= n, lost: this.phase !== 'search' && this.chain < n };
+    return { icon: 'heart', text: 'Finish with 2 hearts or more', now: this.h.hp >= 2 ? '2+' : 'only 1', ok: this.h.hp >= 2 };
   }
   result() {
     const win = this.over > 0, g = this.goal(), steps = this.margin ?? 0, late = this.phase !== 'search', sec = Math.round(this.t);
