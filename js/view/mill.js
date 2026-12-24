@@ -427,7 +427,8 @@ export class MillView extends View {
     this.punch(.3);
     this.bits.burst(at.x, at.y, at.z, C.gold, 26, { glow: .8, floor: -99 });
     const name = MACHINES[e.p.k].n + ' ' + e.p.lv;
-    if (e.out) callout(name + '!', 'Another shape. Make room for it', 'bad'); else if (this.teach.joined) this.labels.pop(name, at.x, at.y + .5, at.z, GOLD, .5, { life: 1, up: .5 }); else callout(name + '!', 'two became one, and stronger', 'prize');
+    const busy = !!root.querySelector('.bossin'); // the boss is being announced: then a line at the foot has to do
+    if (e.out && busy) this.teach.once('miss', `<b>${name}</b> is another shape. Make room for it`, 3); else if (e.out) callout(name + '!', 'Another shape. Make room for it', 'bad'); else if (this.teach.joined || busy) this.labels.pop(name, at.x, at.y + .5, at.z, GOLD, .5, { life: 1, up: .5 }); else callout(name + '!', 'two became one, and stronger', 'prize');
     this.teach.merged(e);
   }
   on_back() { sfx('back', { vol: .5 }); }
@@ -513,8 +514,8 @@ export class MillView extends View {
   }
   // A word right by the button, where the eye is, so that the ball stays in sight.
   byRush(text, good = true) {
-    const g = this.toGrid(S.set.left ? 92 : view.w - 92, this.px.tray - 14, .4), a = this.world(g[0], .4, g[1]);
-    this.labels.pop(text, a.x, a.y, a.z, good ? GOLD : COL.me, good ? .42 : .34, { life: .9, up: .4 });
+    const g = this.toGrid(S.set.left ? 108 : view.w - 108, this.px.tray - 14, .4), a = this.world(g[0], .4, g[1]);
+    this.labels.pop(text, a.x, a.y, a.z, good ? GOLD : COL.me, .34, { life: .9, up: .4 });
   }
   on_burst(e) {
     this.band.burst(); this.shake.add(.5);
