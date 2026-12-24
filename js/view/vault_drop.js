@@ -31,13 +31,20 @@ export class DropView {
     this.chest = chestMesh(); this.chest.position.set(10, CHEST, .4); G.add(this.chest); this.rain = [];
     this.heap = Array.from({ length: 70 }, (_, i) => { const l = Math.floor(i / 26), a = (i % 26) * 2.4 + l; return [Math.cos(a) * (5.2 - l * 1.5) * Math.sqrt(((i % 26) + .5) / 26), 2.8 + l * .42 + (i % 3) * .06, Math.sin(a) * (2 - l * .5), a]; });
     sc.add(G); this.show = 0; this.jolt = 0; this.pour = 0; this.told = 0; this.x5 = 0;
-    v.teach('vdrop', 'Slide your thumb to aim the pot. Let go to pour.', 12);
+    this.how = !S.seen.vdrop; S.seen.vdrop = 1;
   }
   // Which pour this is, and how far it is to the star.
   pill() {
     const d = this.d, v = this.v, n = Math.min(d.hands.length, d.hand + (d.queue || d.coins.length ? 0 : 1)); v.h.set('b', `Pour ${Math.max(1, n)}/${d.hands.length}`);
     const has = Math.round(this.show); v.h.set('goal', `${has}/${v.s.par}`);
     if (has >= v.s.par && !this.star) { this.star = 1; sfx('star'); v.h.p.goal.e.classList.add('got', 'bump'); v.punch(.3); }
+  }
+  // Until the first pour: how much there is, where the five is right now, and the first time how to pour.
+  open(v, d) {
+    if (d.hand || v.ride > 0) return;
+    const q = d.cups.find(c => c.v === 5), mid = q.x + q.w / 2, there = mid > X0 + .8 && mid < X1 - .8;
+    const five = there ? 'Aim for the five' : `The five comes round from the ${d.dir > 0 ? 'left' : 'right'}`;
+    v.say(`${v.s.pot} gold in ${d.hands.length < 4 ? 'three' : 'four'} pours. ${five}.${this.how ? '<br>Slide your thumb to aim, let go to pour.' : ''}`);
   }
   // ---------- thumb ----------
   control(input) {
@@ -66,7 +73,8 @@ export class DropView {
   // ---------- events ----------
   event(e) {
     const v = this.v, d = this.d, L = v.labels, y = v.oy;
-    if (e.e === 'pour') { this.pill(); sfx('spill', { vol: .5, rate: 1.2 }); this.pour = .7; v.h.hint(''); if (e.free) callout('One on the house', '', 'prize'); this.x5 = 0; }
+    if (e.e === 'pour') { this.pill(); for (const q of d.cups) q.sunk = q.n; // the heap starts again from the bottom of the cup
+      sfx('spill', { vol: .5, rate: 1.2 }); this.pour = .7; v.h.hint(''); if (e.free) callout('One on the house', '', 'prize'); this.x5 = 0; }
     if (e.e === 'peg') {
       // it climbs as the handful goes down: two octaves over about two hundred rings
       if (v.time - (this.rang || 0) > .026) { this.rang = v.time; this.beatN = (this.beatN || 0) + 1; ring(Math.min(9, Math.floor(e.n / 20)) + RUN[this.beatN % 4], .5); }
@@ -95,10 +103,12 @@ export class DropView {
     for (const c of this.cups) { const q = c.q; c.hot = Math.max(0, c.hot - dt * 3); c.m.position.set(q.x, c.hot * .12, 0); c.m.scale.x = q.w / CUP; const cx = q.x + q.w / 2, a = clamp((Math.min(cx - X0, X1 - cx) + .2) / 1.3, 0, 1); if (a > 0) L.text('×' + q.v, cx, .95 + y + c.hot * .3, 1.2, (q.v === 5 ? 1.75 : 1.25) + c.hot * .45, WORD[q.v], a); }
     if (d.moves) { // three arrows fill up towards the next step of the belt
       this.arr.begin(); const u = 1 - d.toBeat / d.beat; for (let i = 0; i < 3; i++) { const on = u > (i + 1) / 4 || d.moving, j = d.dir > 0 ? i : 2 - i; this.arr.put(10 + (j - 1) * 1.5, -1.75 + y, 1, 0, 1 + (on ? .15 : 0) + (d.moving ? this.jolt * .4 : 0), on ? 0xffc23d : 0x574a63, d.moving ? .3 : 0); } this.arr.end();
-      if (!S.seen.varrow) { if (d.hand > 1) S.seen.varrow = 1; else if (v.ride <= 0) L.text('Arrows full: cups move', 10, -3.1 + y, 2, 1.05, COL.white); }
+      if (!S.seen.varrow) { if (d.hand > 1) S.seen.varrow = 1; else if (v.ride <= 0 && d.ready) L.text('Arrows full: cups move', 10, -3.1 + y, 2, 1.05, COL.white); }
     }
     const C1 = v.coin; for (const c of d.coins) C1.put(c.x, c.y + y, c.z, c.id + t * 6, 1.8, 0xffffff, 0, 1, 1.45);
-    for (const c of d.landed) { const q = c.q, x = q.x + .5 + c.k * (q.w - 1); if (x < X0 + .3 || x > X1 - .3) continue; C1.put(x, .3 + Math.min(1.9, (c.n - 1) * .085) + y, c.z, c.n, 1.8, 0xffffff, Math.max(0, .5 - (d.t - c.t)), 1, .3 + (c.n % 4) * .3); }
+    for (const c of d.landed) { // seen for a moment, then they sink through into the chest: a heap that stays in a cup would only raise questions
+      const q = c.q, x = q.x + .5 + c.k * (q.w - 1), sink = Math.max(0, d.t - c.t - 1.1) * 5; if (x < X0 + .3 || x > X1 - .3 || sink > 3) continue;
+      C1.put(x, .3 + Math.min(1.9, Math.max(0, c.n - 1 - (q.sunk || 0)) * .085) - sink + y, c.z, c.n, 1.8, 0xffffff, Math.max(0, .5 - (d.t - c.t)), 1, .3 + (c.n % 4) * .3); }
     // a x5 pours five coins into the chest, a x1 pours one
     let j = 0; for (const c of this.rain) { c.vy -= 34 * k; c.x += c.vx * k; c.y += c.vy * k; c.r += k * 8; if (c.y < CHEST + 3) { sfx('coin', { gap: .045, vol: .16, rate: 1.1 }); this.jump = Math.max(this.jump, .6); continue; } C1.put(c.x, c.y + y, 1 + Math.sin(c.r) * .5, c.r, 2, 0xffffff, 0, 1, c.r * .8); this.rain[j++] = c; } this.rain.length = j;
     const full = Math.min(70, Math.round(70 * (1 - Math.exp(-this.show / 260)))); for (let i = 0; i < full; i++) { const [hx, hy, hz, a] = this.heap[i]; C1.put(10 + hx, CHEST + hy + y, .4 + hz, a, 2.6, 0xffffff, 0, 1, .4 + (i % 5) * .2, a); }
@@ -108,7 +118,7 @@ export class DropView {
     // sacks still to come
     const left = d.hands.length - d.hand; this.sacks.begin(); for (let i = 0; i < left; i++) this.sacks.put(X0 + 1 + i * 1.5, RAIL + 5.7 + y + Math.sin(t * 2 + i) * .06, 1, 0, 1, 0xffffff); this.sacks.end();
     // the number everything is about
-    this.pill(); const goal = d.total; this.show = Math.abs(goal - this.show) < .6 ? goal : this.show + (goal - this.show) * Math.min(1, dt * 14); this.jump = Math.max(0, (this.jump || 0) - dt * 6);
+    this.pill(); this.open(v, d); const goal = d.total; this.show = Math.abs(goal - this.show) < .6 ? goal : this.show + (goal - this.show) * Math.min(1, dt * 14); this.jump = Math.max(0, (this.jump || 0) - dt * 6);
     if (v.ride <= .3) { L.text(Math.round(this.show), 10, CHEST + 2 + y, 4.6, 3 + this.jump * .35, COL.coin); if (d.hand < d.hands.length) { L.text(Math.max(1, Math.round(d.n * d.hands[d.hand].each)), d.x, RAIL + 2.7 + y, 4, 1.35, COL.white); } }
   }
 }
