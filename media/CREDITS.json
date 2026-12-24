@@ -948,5 +948,125 @@
   "file": "por_landlord.webp",
   "made_with": "Juggernaut Moss V1, cut out with BiRefNet v2",
   "licence": "Apache-2.0; MIT"
+ },
+ {
+  "file": "card_quest.webp",
+  "made_with": "Juggernaut Moss V1, edited with Qwen-Image-Edit 2511 + Lightning LoRA, eyes retouched in code",
+  "licence": "Apache-2.0"
+ },
+ {
+  "file": "por_hunter.webp",
+  "made_with": "Juggernaut Moss V1, cut out with BiRefNet v2",
+  "licence": "Apache-2.0; MIT"
+ },
+ {
+  "file": "sfx_step_road_1.m4a",
+  "made_with": "Stable Audio 3 Medium + coded layer",
+  "licence": "Stability AI Community License (outputs ours)"
+ },
+ {
+  "file": "sfx_step_road_2.m4a",
+  "made_with": "Stable Audio 3 Medium + coded layer",
+  "licence": "Stability AI Community License (outputs ours)"
+ },
+ {
+  "file": "sfx_step_road_3.m4a",
+  "made_with": "Stable Audio 3 Medium + coded layer",
+  "licence": "Stability AI Community License (outputs ours)"
+ },
+ {
+  "file": "sfx_spotted.m4a",
+  "made_with": "Stable Audio 3 Medium + coded layer",
+  "licence": "Stability AI Community License (outputs ours)"
+ },
+ {
+  "file": "sfx_turned.m4a",
+  "made_with": "coded (numpy synthesis)",
+  "licence": "original code, ours"
+ },
+ {
+  "file": "sfx_sign_drop.m4a",
+  "made_with": "Stable Audio 3 Medium + coded layer",
+  "licence": "Stability AI Community License (outputs ours)"
+ },
+ {
+  "file": "sfx_lever.m4a",
+  "made_with": "Stable Audio 3 Medium + coded layer",
+  "licence": "Stability AI Community License (outputs ours)"
+ },
+ {
+  "file": "sfx_drawbridge.m4a",
+  "made_with": "Stable Audio 3 Medium + coded layer",
+  "licence": "Stability AI Community License (outputs ours)"
+ },
+ {
+  "file": "sfx_unlock.m4a",
+  "made_with": "Stable Audio 3 Medium + coded layer",
+  "licence": "Stability AI Community License (outputs ours)"
+ },
+ {
+  "file": "sfx_munch.m4a",
+  "made_with": "Stable Audio 3 Medium + coded layer",
+  "licence": "Stability AI Community License (outputs ours)"
+ },
+ {
+  "file": "sfx_join.m4a",
+  "made_with": "Stable Audio 3 Medium + coded layer",
+  "licence": "Stability AI Community License (outputs ours)"
+ },
+ {
+  "file": "sfx_goose.m4a",
+  "made_with": "Stable Audio 3 Medium",
+  "licence": "Stability AI Community License (outputs ours)"
+ },
+ {
+  "file": "sfx_gate_bell.m4a",
+  "made_with": "Stable Audio 3 Medium + coded layer",
+  "licence": "Stability AI Community License (outputs ours)"
+ },
+ {
+  "file": "sfx_nope.m4a",
+  "made_with": "coded (numpy synthesis)",
+  "licence": "original code, ours"
+ },
+ {
+  "file": "mus_quest.m4a",
+  "made_with": "original composition (Python/MIDI) played with FluidR3 GM soundfont",
+  "licence": "composition ours; FluidR3 soundfont MIT"
+ },
+ {
+  "file": "mus_hunted.m4a",
+  "made_with": "original composition (Python/MIDI) played with FluidR3 GM soundfont",
+  "licence": "composition ours; FluidR3 soundfont MIT"
+ },
+ {
+  "file": "vo_ann_35.m4a",
+  "made_with": "Qwen3-TTS 1.7B (designed voice, no real person)",
+  "licence": "Apache-2.0"
+ },
+ {
+  "file": "vo_ann_36.m4a",
+  "made_with": "Qwen3-TTS 1.7B (designed voice, no real person)",
+  "licence": "Apache-2.0"
+ },
+ {
+  "file": "vo_ann_37.m4a",
+  "made_with": "Qwen3-TTS 1.7B (designed voice, no real person)",
+  "licence": "Apache-2.0"
+ },
+ {
+  "file": "vo_ann_38.m4a",
+  "made_with": "Qwen3-TTS 1.7B (designed voice, no real person)",
+  "licence": "Apache-2.0"
+ },
+ {
+  "file": "vo_ann_39.m4a",
+  "made_with": "Qwen3-TTS 1.7B (designed voice, no real person)",
+  "licence": "Apache-2.0"
+ },
+ {
+  "file": "vo_ann_40.m4a",
+  "made_with": "Qwen3-TTS 1.7B (designed voice, no real person)",
+  "licence": "Apache-2.0"
  }
 ]
