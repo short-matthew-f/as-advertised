@@ -2,7 +2,7 @@
 //   Before each board: the plain one or the marked one (harder, everything in it counts double).
 //   On a board: bring home what the door asks for. If there is more to get and a way to die getting it, then it is your choice: leave, or stay.
 //   Only you ever pull a pin. When there is nothing left to get he goes by himself: nobody has to watch gold dribble.
-//   A disaster spills a quarter of the pot and rings a bell. When the last bell has rung: caught. Three hang there, in the deepest vaults only two.
+//   A disaster spills a quarter of the pot and rings a bell. When the last bell has rung: caught. Three hang there, from the second island on only two.
 //   At the end all of it goes through the pegs. See vault_drop.js.
 import { Rng, clamp, hash } from '../core/rng.js';
 import { VaultSim } from './vault.js';
@@ -27,17 +27,16 @@ const BELL = 15, NEAR = 5;
 export const worth = (b, x, pot) => (b.L.take || 32) * x - b.d * (BELL + pot / 4);
 const POT = [0, 40, 85]; // about what somebody has by then
 // The pair is a choice when the marked one is worth something like the plain one, a little more for those who dare. Not when it is four times as much.
-const fair = (plain, marked, stage) => { const w = worth(marked, 2, POT[stage]) / Math.max(8, worth(plain, 1, POT[stage])); return w > .85 && w < 1.6; };
+const fair = (plain, marked, stage) => { const w = worth(marked, 2, POT[stage]) / Math.max(8, worth(plain, 1, POT[stage])); return w > .85 && w < 1.7; };
 // The first vault of all: one that cannot go wrong, one with lava, and one where something comes walking.
-const FIRST = [17, 4, 6];
-// The vaults with something new in them are set by hand, [plain, marked] for each stage: first a clear one, then its uses, then the twist in the tail.
+const FIRST = [17, 94, 126];
+// The vaults with something new in them are set by hand, [plain, marked] for each stage. Every pair passes pair() below, and about half of these boards bite (L.bite).
 // ask: how many times the gold of a fair mix of cards the third star wants. Tuned with tools/sim_vault.mjs so that a sharp player gets it about every other time.
-// Every pair is a choice: see worth(). 51, 76, 77 and 80 have a second pocket that is a risk of its own: leave, or stay.
 const SETS = {
-  gas: { ask: 2.95, boards: [[47, 48], [49, 7], [51, 43]] },
-  bombs: { ask: 2.85, boards: [[53, 57], [55, 56], [80, 82]] },
-  key: { ask: 2.8, boards: [[64, 74], [77, 29], [71, 86]] },
-  slide: { ask: 2.8, boards: [[76, 67], [74, 68], [70, 73]] }, // the last vault has all of it
+  gas: { ask: 2.95, boards: [[97, 121], [51, 48], [47, 103]] },
+  bombs: { ask: 2.85, boards: [[55, 117], [92, 113], [24, 118]] },
+  key: { ask: 3.05, boards: [[64, 96], [14, 112], [110, 113]] },
+  slide: { ask: 2.75, boards: [[22, 68], [76, 103], [95, 118]] }, // the last vault has all of it
 };
 export function plan(o) {
   if (o.boards) return Array.from({ length: STAGES }, (_, k) => ({ plain: o.boards[k % o.boards.length], marked: o.boards[(k + 1) % o.boards.length] })); // tools: exactly these
@@ -85,14 +84,14 @@ export function meaner(L, than) {
 }
 const figures = L => (L.husks || []).length + (L.bombs || []).length;
 // May these two stand side by side? The marked one has to look meaner and be meaner, and what it is worth has to make it a choice.
-export const pair = (p, m, k) => m.d > p.d + .2 && risk(m.L) >= risk(p.L) && (m.L.trap || 0) >= (p.L.trap || 0) && figures(m.L) >= figures(p.L) && meaner(m.L, p.L).length > 0 && fair(p, m, k);
+export const pair = (p, m, k) => m.d > p.d + .2 && risk(m.L) >= risk(p.L) - (m.d > p.d + .6 ? .11 : .06) && (m.L.trap || 0) >= (p.L.trap || 0) && figures(m.L) >= figures(p.L) && meaner(m.L, p.L).length > 0 && fair(p, m, k);
 
 export class HeistSim {
   constructor(o) {
     this.o = o; this.has = id => !o.un || o.un.includes(id);
     this.t = 0; this.ev = []; this.over = 0; this.tier = o.tier || 0;
     this.easy = this.tier < 1; // the first vault: no cards, no bells, you are simply let out when it is enough
-    this.hung = this.tier < 9 ? BELLS : BELLS - 1; // bells over the board
+    this.hung = this.tier < 6 ? BELLS : BELLS - 1; // bells over the board
     this.plan = plan(o); this.stage = -1;
     this.pot = 0; this.bells = 0; this.spills = 0; this.falls = 0; this.resets = 0; this.marks = 0; this.cleans = 0; this.bestChain = 0;
     this.looks = this.has('tip') ? 1 : 0; this.tip = -1; this.wait = 0;
@@ -103,7 +102,7 @@ export class HeistSim {
     const g = b => (b.L.take || new VaultSim(b.L).gold) + (this.has('magnet') ? 5 : 0), sum = this.plan.reduce((a, s) => a + (this.easy ? g(s.plain) : (g(s.plain) + 2 * g(s.marked)) / 2), 0);
     // What you have unlocked brings more gold home. The goal grows by about half of that, so it still helps and the star is still earned.
     const more = Object.entries({ handful: 1.33, gold: 1.1, kind: 1.07, wide: 1.05 }).reduce((a, [id, f]) => this.has(id) ? a * f : a, 1);
-    return Math.max(20, Math.round(sum * more * (this.easy ? 2.2 : SETS[this.o.twist]?.ask || 2.8) / 5) * 5);
+    return Math.max(20, Math.round(sum * more * (this.easy ? 2.65 : SETS[this.o.twist]?.ask || 2.8) / 5) * 5);
   }
 
   // ---------- before a board ----------
