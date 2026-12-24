@@ -17,7 +17,11 @@ Object.assign(TOYS, {
   },
   split: k => {
     k.cyl(.09, .09, .55, C.woodL, { y: -.38 });
-    for (const s of [-1, 1]) { k.cyl(.08, .08, .72, C.woodL, { x: s * .24, y: .14, rz: -s * .7 }); k.cone(.19, .36, C.teal, { x: s * .56, y: .52, rz: -s * .7 }); } k.ball(.13, C.teal, { y: -.1 });
+    for (const s of [-1, 1]) {
+      k.cyl(.08, .08, .72, C.woodL, { x: s * .24, y: .14, rz: -s * .7 });
+      k.cone(.19, .36, C.teal, { x: s * .56, y: .52, rz: -s * .7 });
+    }
+    k.ball(.13, C.teal, { y: -.1 });
   },
   bounce: k => {
     for (let i = 0; i < 4; i++) k.tor(.3, .05, C.stone, { y: -.5 + i * .15, rx: Math.PI / 2, seg: 16 });
@@ -103,7 +107,8 @@ export function boothGeo() {
     k.box(.2, 3.3, .2, C.woodL, { x: s * (w / 2 - .1), y: 1.65, r: .05 }); k.ball(.2, C.gold, { x: s * (w / 2 - .1), y: 3.42 });
   }
   k.box(w - .1, .62, .16, C.cream, { y: 2.5, z: .1, r: .06 }); // the sign: the name is written on it every frame
-  for (let i = 0; i < 6; i++) k.box(w / 6 - .01, .12, 1.3, i % 2 ? C.cream : C.white, { x: -w / 2 + (i + .5) * w / 6, y: 3.12, z: .12, rx: .42, r: .02, tint: i % 2 ? 0 : 1 });
+  for (let i = 0; i < 6; i++)
+    k.box(w / 6 - .01, .12, 1.3, i % 2 ? C.cream : C.white, { x: -w / 2 + (i + .5) * w / 6, y: 3.12, z: .12, rx: .42, r: .02, tint: i % 2 ? 0 : 1 });
   k.box(w - .3, .03, 3.4, C.white, { y: .02, z: 1.2, tint: 1, flat: 1 }); // carpet
   return k.geo();
 }
@@ -185,7 +190,11 @@ export const discGeo = () => new Kit().cyl(1, 1.08, .06, C.white, { seg: 18, y: 
 // ---------- bosses' props ----------
 export function plateGeo() {
   const k = new Kit(); k.tor(.47, .07, C.white, { rx: Math.PI / 2, seg: 16, tseg: 5, tint: 1 });
-  for (let i = 0; i < 6; i++) { const a = i * 1.047; k.box(.17, .15, .07, C.gold, { x: Math.cos(a) * .52, z: Math.sin(a) * .52, ry: -a + 1.57, flat: 1 }); } return k.geo();
+  for (let i = 0; i < 6; i++) {
+    const a = i * 1.047;
+    k.box(.17, .15, .07, C.gold, { x: Math.cos(a) * .52, z: Math.sin(a) * .52, ry: -a + 1.57, flat: 1 });
+  }
+  return k.geo();
 }
 export function paperGeo() { // a block of small print, one unit wide
   const k = new Kit(); k.box(1, 2.1, .16, C.cream, { y: 1.1, r: .02 });
@@ -205,7 +214,11 @@ export function stepGeo() {
 }
 export function bigDrumGeo() {
   const k = new Kit(); k.cyl(2, 2, 1.9, C.red, { y: 2.3, rx: Math.PI / 2, seg: 30 });
-  for (const z of [-.95, .95]) { k.tor(2.02, .16, C.gold, { y: 2.3, z, seg: 30 }); k.cyl(1.86, 1.86, .06, C.cream, { y: 2.3, z: z * 1.02, rx: Math.PI / 2, seg: 30 }); } k.box(.4, 1.6, 2.2, C.woodD, { x: -1.7, y: .6, rz: -.35, r: .08 });
+  for (const z of [-.95, .95]) {
+    k.tor(2.02, .16, C.gold, { y: 2.3, z, seg: 30 });
+    k.cyl(1.86, 1.86, .06, C.cream, { y: 2.3, z: z * 1.02, rx: Math.PI / 2, seg: 30 });
+  }
+  k.box(.4, 1.6, 2.2, C.woodD, { x: -1.7, y: .6, rz: -.35, r: .08 });
   k.box(.4, 1.6, 2.2, C.woodD, { x: 1.7, y: .6, rz: .35, r: .08 }); return k.geo();
 }
 export function flagGeo() {
@@ -241,7 +254,8 @@ export function sideA(r) { // the bigger thing that stands beside the rail now a
     k.ball(.05, C.ink, { x: -.1, y: 2, z: .27 });
   }
   if (r === 3) {
-    for (let i = 0; i < 9; i++) k.box(.95 - (i % 3) * .06, .2, 1.1, i % 4 === 2 ? C.lilac : C.cream, { x: Math.sin(i * 2.3) * .1, y: .1 + i * .21, ry: Math.sin(i * 1.7) * .25, flat: 1 });
+    for (let i = 0; i < 9; i++)
+      k.box(.95 - (i % 3) * .06, .2, 1.1, i % 4 === 2 ? C.lilac : C.cream, { x: Math.sin(i * 2.3) * .1, y: .1 + i * .21, ry: Math.sin(i * 1.7) * .25, flat: 1 });
     k.box(.5, .1, .14, C.red, { y: 2.03, ry: .4, r: .03 });
   }
   if (r === 4) {
@@ -268,7 +282,9 @@ export function sideB(r) { // the light
 export function postGeo(r) {
   const k = new Kit();
   k.box(.4, 1.1, .4, [C.woodD, 0xb27a48, 0x7c8b9c, 0x6a4d70, 0x5b4a56][r], { y: .4, flat: 1 });
-  if (r === 2) k.ball(.33, C.white, { y: 1.02, sy: .7, seg: 8, rows: 5 }); else if (r === 4) k.cone(.24, .5, 0x7a5a5c, { y: 1.16, seg: 4, ry: .785 }); else k.ball(.27, [C.cream, C.gold, 0, C.lilac][r], { y: 1.06, seg: 8, rows: 5 });
+  if (r === 2) k.ball(.33, C.white, { y: 1.02, sy: .7, seg: 8, rows: 5 })
+  else if (r === 4) k.cone(.24, .5, 0x7a5a5c, { y: 1.16, seg: 4, ry: .785 });
+  else k.ball(.27, [C.cream, C.gold, 0, C.lilac][r], { y: 1.06, seg: 8, rows: 5 });
   return k.geo();
 }
 // What comes down on the red ground: somebody's enormous rubber stamp.

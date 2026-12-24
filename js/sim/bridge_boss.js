@@ -5,12 +5,17 @@ import { BOSSES, LANE } from './bridge_data.js';
 const BS = 22; // seconds of your fire a boss is worth, before he staggers
 const novice = s => s.d < 1; // the first level anyone plays: the same lessons, at half price
 const slamShare = s => novice(s) ? .12 : .22 + Math.min(.2, s.d * .012); // how much of the crew a slam takes
-const warn = s => (novice(s) ? 1.7 : Math.max(.95, 1.45 - s.d * .03)) + (s.twist === 'ice' ? .4 : 0); // time to get out of the way; sliding needs more
+// time to get out of the way; sliding needs more
+const warn = s => (novice(s) ? 1.7 : Math.max(.95, 1.45 - s.d * .03)) + (s.twist === 'ice' ? .4 : 0);
 
 export function enterBoss(s, o = {}) {
   const first = s.queue.length > 0, id = first ? s.queue[0] : (s.o.boss ?? s.o.region ?? 0) % 5, b = BOSSES[id];
   const hp = s.load(s.d < 1 ? 13 : BS + s.d * .25, true, .9) * (first ? .55 : s.twist === 'finale' ? .85 : 1), left = s.bossLeft ?? 1;
-  s.boss = { ...b, x: 0, y: 48, hp: hp * left, max: hp, st: 'in', stage: 1, mark: 0, marks: b.id === 'pass' ? [.8, .6, .4, .2] : [2 / 3, 1 / 3], tm: 0, atk: 1.4, i: 0, seen: 0, fl: 0, visit: o.visit, hold: o.visit ? 17 : 15 };
+  s.boss = {
+    ...b, x: 0, y: 48, hold: o.visit ? 17 : 15, visit: o.visit, hp: hp * left, max: hp,
+    st: 'in', stage: 1, mark: 0, marks: b.id === 'pass' ? [.8, .6, .4, .2] : [2 / 3, 1 / 3],
+    tm: 0, atk: 1.4, i: 0, seen: 0, fl: 0,
+  };
   s.ev.push({ e: 'boss', b: s.boss, first: !s.met, again: !!s.met, visit: !!o.visit }); s.met = 1;
 }
 
@@ -79,7 +84,8 @@ const TRICKS = {
   cooldown(s, b, dt) {
     if ((b.cy = (b.cy ?? 0) - dt) <= 0) {
       b.cy = 5.8 - b.stage * .5; const L = [-1, 0, 1].filter(i => i !== b.warm), w = b.warm = s.rng.pick(L);
-      for (const i of [-1, 0, 1]) if (i !== w) s.frost.push({ x: i * LANE, w: LANE + .02, t: 0, T: 1.4 + (s.twist === 'ice' ? .4 : 0), life: b.cy + 1.2 });
+      for (const i of [-1, 0, 1])
+        if (i !== w) s.frost.push({ x: i * LANE, w: LANE + .02, t: 0, T: 1.4 + (s.twist === 'ice' ? .4 : 0), life: b.cy + 1.2 });
       s.ev.push({ e: 'bossmove', m: 'frost' });
     }
     b.linger = b.stage > 1 ? 1 : .3;
@@ -93,7 +99,9 @@ const TRICKS = {
   pass(s, b, dt) {
     if (!timer(b, dt, Math.max(1.9, 3.7 - b.stage * .5 - s.d * .04))) return;
     if (b.stage === 3) return slam(s, b, b.i % 2 === 0);
-    if (b.i % 3 === 1) { s.horde(s.rng.pick([-2.5, 2.5]), 4.6, 1.3, 'shield'); s.ev.push({ e: 'bossmove', m: 'add' }); } else if (b.stage === 2 && b.i % 3 === 2) adds(s, 1.4, 'runner'); else slam(s, b);
+    if (b.i % 3 === 1) {
+      s.horde(s.rng.pick([-2.5, 2.5]), 4.6, 1.3, 'shield'); s.ev.push({ e: 'bossmove', m: 'add' });
+    } else if (b.stage === 2 && b.i % 3 === 2) adds(s, 1.4, 'runner'); else slam(s, b);
   },
   // It aims at where you are going to be, and it has been watching what you shoot.
   algorithm(s, b, dt) {

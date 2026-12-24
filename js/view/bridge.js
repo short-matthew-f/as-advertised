@@ -62,12 +62,17 @@ export class BridgeView extends View {
     // the deck
     this.deck = M.DECKS[r]; this.ice = this.s.twist === 'ice'; this.narrow = this.s.twist === 'narrow'; this.edgeY = 0;
     const plank = w => new Kit().box(w, .3, 1.42, C.white, { y: -.16, r: .06, tint: 1 }).geo();
-    this.planks = crowd(plank(this.narrow ? 7.1 : W * 2 + 1.1), 48, flat); if (this.narrow) this.edges = crowd(new Kit().box(1.96, .3, 1.42, C.white, { y: -.16, tint: 1, flat: 1 }).geo(), 96, flat);
+    this.planks = crowd(plank(this.narrow ? 7.1 : W * 2 + 1.1), 48, flat);
+    if (this.narrow) this.edges = crowd(new Kit().box(1.96, .3, 1.42, C.white, { y: -.16, tint: 1, flat: 1 }).geo(), 96, flat);
     this.paint = crowd(new Kit().box(.34, .03, 2.1, C.white, { y: .012, tint: 1, flat: 1 }).geo(), 60, flat);
     this.sideA = crowd(M.sideA(r), 8, { cast: false }); this.sideB = crowd(M.sideB(r), 8, { cast: false });
     this.posts = crowd(M.postGeo(r), 40, { cast: false });
     const rl = new Kit(), rc = [C.woodL, 0xe0a860, 0xdde8ee, 0xa58fc0, 0x5b4a56][r], rd = [C.woodD, 0x9c6a3c, 0x7c8b9c, 0x5c4468, 0x2c2028][r];
-    for (const x of [-1, 1]) { rl.box(.2, .2, 90, rc, { x: x * (W + .62), y: .74, z: -36, r: .05 }); rl.box(1.1, .5, 90, rd, { x: x * (W - 1), y: -.6, z: -36, r: .1 }); } sc.add(this.rails = rl.mesh());
+    for (const x of [-1, 1]) {
+      rl.box(.2, .2, 90, rc, { x: x * (W + .62), y: .74, z: -36, r: .05 });
+      rl.box(1.1, .5, 90, rd, { x: x * (W - 1), y: -.6, z: -36, r: .1 });
+    }
+    sc.add(this.rails = rl.mesh());
     this.piers = crowd(new Kit().cyl(.9, 1.1, 9, C.stoneD, { y: -5, seg: 10, shade: .5 }).geo(), 12, { cast: false });
     if (this.deck.air) this.motes = crowd(new Kit().box(.12, .12, .12, C.white, { tint: 1, flat: 1 }).geo(), 40, { cast: false, mat: { glow: 1.1 } });
     // people
@@ -102,7 +107,11 @@ export class BridgeView extends View {
     this.barF = crowd(new Kit().box(1, .32, .24, C.white, { tint: 1, flat: 1 }).geo(), 2, { cast: false, mat: { glow: 1.15 } });
     // marked ground: a pool of flat planes, two per mark
     const pg = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), tex = M.stripes(); this.PLAIN = 14;
-    this.marks = Array.from({ length: 24 }, (_, i) => { const m = new T.Mesh(pg, new T.MeshBasicMaterial({ transparent: true, depthWrite: false, map: i < this.PLAIN ? tex : null })); m.visible = false; m.renderOrder = 2; sc.add(m); return m; });
+    this.marks = Array.from({ length: 24 }, (_, i) => {
+      const m = new T.Mesh(pg, new T.MeshBasicMaterial({ transparent: true, depthWrite: false, map: i < this.PLAIN ? tex : null }));
+      m.visible = false; m.renderOrder = 2; sc.add(m);
+      return m;
+    });
     this.UPS = UPS;
     // only built when somebody gets that far
     this.make = {
@@ -158,7 +167,8 @@ export class BridgeView extends View {
     const wk = s.w.id + s.w.lv + s.gun.evolved;
     if (this.wk !== wk) {
       this.wk = wk; const e = h.p.w.e;
-      if (hasMedia('ico_' + s.w.id)) { const o = e.querySelector('img,svg'); if (o) o.outerHTML = img('ico_' + s.w.id); } e.classList.toggle('evo', s.gun.evolved);
+      if (hasMedia('ico_' + s.w.id)) { const o = e.querySelector('img,svg'); if (o) o.outerHTML = img('ico_' + s.w.id); }
+      e.classList.toggle('evo', s.gun.evolved);
       h.set('w', s.w.lv > 1 ? s.w.lv : '', 1);
     }
     if (this.gotN !== s.got.length) {
@@ -174,7 +184,9 @@ export class BridgeView extends View {
     this.rb.style.setProperty('--m', m.toFixed(3));
     if (this.rf !== full) { this.rf = full; this.rb.classList.toggle('full', full); } const on = s.rushT > 0;
     if (this.ro !== on) { this.ro = on; this.rb.classList.toggle('going', on); }
-    if (s.stairs) h.bar(s.stairs.i / STEPS, 'Coins ×' + s.mult.toFixed(1)); else if (s.boss && !s.boss.visit) h.bar(s.boss.hp / s.boss.max, s.boss.name, 1); else if (s.endless) h.bar((s.wave % 7) / 7, 'Wave ' + Math.max(1, s.wave));
+    if (s.stairs) h.bar(s.stairs.i / STEPS, 'Coins ×' + s.mult.toFixed(1));
+    else if (s.boss && !s.boss.visit) h.bar(s.boss.hp / s.boss.max, s.boss.name, 1);
+    else if (s.endless) h.bar((s.wave % 7) / 7, 'Wave ' + Math.max(1, s.wave));
     else h.bar(clamp((s.beat + (s.t > 1.2 ? 1 - Math.max(0, s.next - s.t) / 11 : 0)) / Math.max(1, s.total - 1), 0, 1), this.o.name || 'The Bridge');
     const seg = !!s.boss && !s.boss.visit ? (s.boss.id === 'pass' ? 's5' : 's3') : '';
     if (this.seg !== seg) { this.seg = seg; h.br.classList.remove('s3', 's5'); if (seg) h.br.classList.add(seg); }
@@ -213,7 +225,10 @@ const ON = {
     this.bits.burst(e.x, .7, -e.y, 0xffe27a, 4, { v: 6, up: 7, glow: .7 }); sfx('husk_pop', { vol: .5, gap: .04, rate: 1.3 }); this.shake.add(.05);
   },
   lose(e, s) {
-    if (e.why !== 'grunt' && e.why !== 'runner') { this.labels.pop('-' + e.n, s.x, 2.6, 0, COL.bad, 1.2); this.shake.add(.35); this.hurtFx = 1; } else this.lossT = (this.lossT || 0) + e.n;
+    if (e.why !== 'grunt' && e.why !== 'runner') {
+      this.labels.pop('-' + e.n, s.x, 2.6, 0, COL.bad, 1.2); this.shake.add(.35);
+      this.hurtFx = 1;
+    } else this.lossT = (this.lossT || 0) + e.n;
     sfx('hurt', { vol: .5, gap: .12 });
   },
   shrug(e, s) {
@@ -252,7 +267,10 @@ const ON = {
     sfx('jar_burst'); this.stop(.07);
     this.shake.add(.3); this.pulse = 1;
     look.flash = .25; if (this.demo) return;
-    const T2 = { crew: ['+' + p.n + ' crew', 'They were in there the whole time'], ally: ['Field gun', 'It fires itself'], shield: ['Shield ' + p.n, 'Takes the next hits for you'], toy: ['The big toy', 'She walks in front'] }[p.t];
+    const T2 = {
+      crew: ['+' + p.n + ' crew', 'They were in there the whole time'], ally: ['Field gun', 'It fires itself'],
+      shield: ['Shield ' + p.n, 'Takes the next hits for you'], toy: ['The big toy', 'She walks in front'],
+    }[p.t];
     if (T2) this.shout(T2[0], T2[1], 'prize', 2); else this.gunNews = p.t; // the weapon itself is named below, once the rules have handed it over
   },
   missed(e) { if (!this.demo) this.labels.pop('Jar missed', e.j.x * .7, 2, 0, COL.bad, .85, { jit: 0, life: 1.2 }); sfx('back'); },
@@ -277,7 +295,11 @@ const ON = {
   recruit(e, s) {
     this.labels.pop('+1', e.x, 1.6, -e.y, COL.good, .7); sfx('number_up', { vol: .4 }); this.runners.push({ x: e.x, z: -e.y, t: .6, T: .6 });
   },
-  toydead(e, s) { this.bits.burst(s.x, 2, -3.5, C.teal, 26, { v: 6, up: 8, s: 1.6 }); this.bits.burst(s.x, 3, -3.5, C.red, 14, { v: 5, up: 8, s: 1.4 }); sfx('shield_break'); this.shake.add(.3); }, block(e, s) {
+  toydead(e, s) {
+    this.bits.burst(s.x, 2, -3.5, C.teal, 26, { v: 6, up: 8, s: 1.6 }); this.bits.burst(s.x, 3, -3.5, C.red, 14, { v: 5, up: 8, s: 1.4 });
+    sfx('shield_break'); this.shake.add(.3);
+  },
+  block(e, s) {
     this.labels.pop('blocked', s.x, 2.4, 0, COL.prize, .8); sfx('hit_wood');
   },
   boom(e) {
@@ -291,14 +313,24 @@ const ON = {
   popup() { sfx('popup_big'); this.shake.add(.25); sayOnce('ann_20', .5); }, adhit(e) {
     if (e.on) this.bits.burst(e.x, 2.4, -e.y + .2, C.red, 1, { v: 2 });
   },
-  adclosed(e) { this.falling.push({ b: e.b, t: 0, won: 1 }); sfx('close'); this.bits.burst(e.b.xx, 2.6, -e.b.y, C.gold, 18, { v: 5, up: 6 }); this.shout('Ad closed', '', '', 1); }, adgone(e) { this.falling.push({ b: e.b, t: 0 }); },
+  adclosed(e) {
+    this.falling.push({ b: e.b, t: 0, won: 1 }); sfx('close');
+    this.bits.burst(e.b.xx, 2.6, -e.b.y, C.gold, 18, { v: 5, up: 6 }); this.shout('Ad closed', '', '', 1);
+  }, adgone(e) {
+    this.falling.push({ b: e.b, t: 0 });
+  },
   freed(e) {
     this.bits.burst(e.x, 1.4, -e.y, C.brass, 24, { v: 6, up: 6 }); this.rings.add(e.x, -e.y, 4, C.gold, .5);
     sfx('jar_burst', { rate: 1.2 }); this.stop(.05);
-    for (let i = 0; i < Math.min(9, e.n); i++) this.runners.push({ x: e.x + (Math.random() - .5) * 2, z: -e.y + (Math.random() - .5) * 2, t: .9, T: .9 });
+    for (let i = 0; i < Math.min(9, e.n); i++)
+      this.runners.push({ x: e.x + (Math.random() - .5) * 2, z: -e.y + (Math.random() - .5) * 2, t: .9, T: .9 });
     this.shout('Freed!', '+' + e.n + ' crew', 'prize', 2);
   },
-  joined(e, s) { this.labels.pop('+' + e.n, s.x, 2.5, 0, COL.good, 1.3); sfx('gate_good'); }, taken() { this.shout('Taken', 'They got away with them', 'bad', 1); },
+  joined(e, s) {
+    this.labels.pop('+' + e.n, s.x, 2.5, 0, COL.good, 1.3); sfx('gate_good');
+  }, taken() {
+    this.shout('Taken', 'They got away with them', 'bad', 1);
+  },
   edgewarn() { sfx('door_creak', { vol: .9 }); this.edgeV = 0; }, edge() { sfx('door_burst', { vol: .8 }); this.shake.add(.5); },
   // him
   boss(e, s) {
@@ -307,7 +339,9 @@ const ON = {
     sfx('boss_roar'); sfx('horn', { vol: .5 });
     this.shake.add(.3); if (this.demo) return;
     if (!e.visit) theme('boss');
-    if (e.visit) { if (e.again) this.shout('Him again', '', 'bad', 2); else bossCard({ img: 'por_boss_' + (this.bossN + 1), name: e.b.name, line: 'He came early.', ms: 2100 }); } else bossCard({ img: 'por_boss_' + (this.bossN + 1), name: e.b.name, line: e.again && s.twist === 'early' ? 'Where were we.' : e.b.line, ms: 2300 });
+    if (e.visit) {
+      if (e.again) this.shout('Him again', '', 'bad', 2); else bossCard({ img: 'por_boss_' + (this.bossN + 1), name: e.b.name, line: 'He came early.', ms: 2100 });
+    } else bossCard({ img: 'por_boss_' + (this.bossN + 1), name: e.b.name, line: e.again && s.twist === 'early' ? 'Where were we.' : e.b.line, ms: 2300 });
   },
   bossleft() { this.shout('He wanders off', 'He will be back', '', 2); },
   bossmove(e) { sfx('boss_roar', { vol: .4, gap: 1 }); this.bl = 1; }, copy(e, s) {
@@ -318,13 +352,24 @@ const ON = {
     this.stop(.12); this.punch(.8);
     this.shake.add(.6); this.bits.burst(e.x, 3, -e.y, C.gold, 30, { v: 8, up: 9 });
     this.rings.add(e.x, -e.y, 6, C.gold, .6);
-    if (e.pass) { sfx('shield_break'); this.shout('Tier ' + (e.mark + 1) + '!', 'One is free. One is not.', 'prize', 3); } else this.shout('Stage ' + e.stage, TRICK[s.boss.id][e.stage - 1], 'bad', 3);
+    if (e.pass) {
+      sfx('shield_break');
+      this.shout('Tier ' + (e.mark + 1) + '!', 'One is free. One is not.', 'prize', 3);
+    } else this.shout('Stage ' + e.stage, TRICK[s.boss.id][e.stage - 1], 'bad', 3);
     if (e.stage === 2) sayOnce('ann_19', .7);
   },
   cancel(e) { this.shout('Install cancelled', '', 'prize', 2); sfx('close'); this.bits.burst(e.x, 1, -e.y + 2, 0x2f9e6b, 20, { v: 5 }); }, installed() {
     this.shout('Installed', 'Get off his half', 'bad', 3); sfx('popup_big'); this.shake.add(.3);
   },
-  freeze(e, s) { sfx('freeze'); this.bits.burst(s.x, .8, 0, 0xcdf4ff, 16, { v: 4 }); }, bolted(e) { this.bits.burst(e.x, .7, -.3, 0xff5a7d, 10, { v: 4 }); }, declined(e, s) { this.labels.pop('Declined', s.x, 2.8, 0, COL.prize, .9, { jit: 0 }); sfx('coin', { vol: .5 }); }, agreed() { this.shout('You agreed', 'to all of it', 'bad', 2); },
+  freeze(e, s) {
+    sfx('freeze'); this.bits.burst(s.x, .8, 0, 0xcdf4ff, 16, { v: 4 });
+  }, bolted(e) {
+    this.bits.burst(e.x, .7, -.3, 0xff5a7d, 10, { v: 4 });
+  }, declined(e, s) {
+    this.labels.pop('Declined', s.x, 2.8, 0, COL.prize, .9, { jit: 0 }); sfx('coin', { vol: .5 });
+  }, agreed() {
+    this.shout('You agreed', 'to all of it', 'bad', 2);
+  },
   slam(e) {
     const z = e.z; this.bits.burst(z.x, .2, -.4, 0xff8fa3, 14, { v: 6 });
     this.rings.add(z.x, -.4, z.w * .8, 0xff5a7d, .4); sfx('boss_step', { vol: 1 });
@@ -347,7 +392,11 @@ const ON = {
   },
   stair(e, s) {
     sfx('stair_' + Math.min(5, 1 + Math.floor((e.i - 1) / 4)), { vol: .75, rate: 1 + ((e.i - 1) % 4) * .06, vary: 0, gap: .02 });
-    if (e.whole) { this.labels.pop('×' + (1 + e.i * .2).toFixed(0), 0, 5.4, -1, C.gold, 2.2, { jit: 0, life: 1 }); this.punch(.35); this.bits.burst(0, 1, -1, C.gold, 16, { v: 6, up: 7 }); } if (this.best && e.i === this.best + 1) {
+    if (e.whole) {
+      this.labels.pop('×' + (1 + e.i * .2).toFixed(0), 0, 5.4, -1, C.gold, 2.2, { jit: 0, life: 1 });
+      this.punch(.35); this.bits.burst(0, 1, -1, C.gold, 16, { v: 6, up: 7 });
+    }
+    if (this.best && e.i === this.best + 1) {
       this.newBest = 1; this.bits.burst(2, 1, -1, C.teal, 20, { v: 5, up: 7 });
     }
   },

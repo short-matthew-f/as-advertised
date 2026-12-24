@@ -69,7 +69,9 @@ if (mode === 'dps') { // a crew of 40 against one big thing, and against an endl
     const a = mk(); a.jars.push({ x: 0, y: 13, hp: 1e9, max: 1e9, tm: 1e9, fl: 0, prize: {} });
     for (let i = 0; i < 1200; i++) { a.update(1 / 60); a.ev.length = 0; } const solid = (1e9 - a.jars[0].hp) / 20 / 40;
     const b = mk(); let dealt = 0, k = 0; const hp = 60; for (let i = 0; i < 1800; i++) { // 9 wide rows, 0.6 apart, as thick as a real flood
-      if (i % 9 === 0) for (let c = 0; c < 7; c++) b.foes.push({ off: 0, type: 'grunt', x: -2.7 + c * .9 + Math.sin(i + c) * .1, y: 30, hp, max: hp, r: .42, sp: 4.6, slow: 0, burn: 0, fl: 0, ph: 0 });
+      if (i % 9 === 0)
+        for (let c = 0; c < 7; c++)
+          b.foes.push({ off: 0, type: 'grunt', x: -2.7 + c * .9 + Math.sin(i + c) * .1, y: 30, hp, max: hp, r: .42, sp: 4.6, slow: 0, burn: 0, fl: 0, ph: 0 });
       const h0 = b.foes.map(f => [f, f.hp]); b.update(1 / 60); b.ev.length = 0; b.n = 40; b.recruits = 0; if (i > 600) { k++; for (const [f, h] of h0) dealt += Math.max(0, h - Math.max(0, f.hp)) * (f.y < 1.6 && f.hp > 0 && f.dead ? 0 : 1); } }
     return [solid, dealt / (k / 60) / 40, a.solid / 40, b.dps / 40];
   };
@@ -91,13 +93,20 @@ if (mode === 'picks' || mode === 'guns') {
   // Every booth offers the same thing after the first is taken, so only the forced upgrade differs.
   if (mode === 'picks') {
     line('nothing', s => { for (const t of s.tolls) if (t.y < 1) t.used ||= 'x'; });
-    for (const u in UPS) line(u, s => { if (!s.forced && s.tolls.length) { s.forced = 1; s.giveUp(u); } for (const t of s.tolls) if (t.y < 1) t.used ||= 'x'; });
+    for (const u in UPS)
+      line(u, s => { if (!s.forced && s.tolls.length) { s.forced = 1; s.giveUp(u); } for (const t of s.tolls) if (t.y < 1) t.used ||= 'x'; });
   }
   else for (const w in WEAPONS) if (!process.env.ONLY || process.env.ONLY.split(',').includes(w)) for (const evo of [0, 1]) line(evo ? EVO[w].name : WEAPONS[w].name, s => { if (s.t < 18) return; for (const j of s.jars) if (j.prize.t === 'weapon') j.prize = { t: 'level' }; for (const t of s.tolls) if (t.y < 1) t.used ||= 'x'; if (s.w.id !== w || !!s.up[WEAPONS[w].evo] !== !!evo) { s.up = evo ? { [WEAPONS[w].evo]: 1 } : {}; s.w = { id: w, lv: s.w.lv }; s.arm(); } });
 }
 if (mode === 'endless') for (const un of (B || '0,1,2,4').split(',').map(Number)) for (const sk of [0, 1, 2]) {
   const w = [];
-  for (let i = 0; i < (+A || 8); i++) { const s = new BridgeSim({ tier: un * 1.6, region: un, seed: 500 + i * 97, start: 1 + un * 2, endless: true, boss: i % 5, un: MASTERY.bridge.slice(0, un * 2).map(m => m[0]) }); while (!s.over && s.t < 700) { bridgeBot(s, sk); s.update(1 / 60); s.ev.length = 0; } w.push(s.wave + (s.over ? '' : '+')); } console.log('sea', un, 'sk', sk, 'waves', w.sort((a, b) => parseInt(a) - parseInt(b)).join(' '));
+  for (let i = 0; i < (+A || 8); i++) {
+    const s = new BridgeSim({ tier: un * 1.6, region: un, seed: 500 + i * 97, start: 1 + un * 2, endless: true, boss: i % 5, un: MASTERY.bridge.slice(0, un * 2).map(m => m[0]) }); while (!s.over && s.t < 700) {
+      bridgeBot(s, sk); s.update(1 / 60);
+      s.ev.length = 0;
+    } w.push(s.wave + (s.over ? '' : '+'));
+  }
+  console.log('sea', un, 'sk', sk, 'waves', w.sort((a, b) => parseInt(a) - parseInt(b)).join(' '));
 }
 if (mode === 'rush') for (const p of PLACES) for (const sk of [1, 2]) {
   const N = +A || 20, w = [0, 0];

@@ -102,7 +102,8 @@ function motes(V, sc) { // dust, snow, loose pages, embers
   const M = V.motes, rising = V.o.region === 4; M.begin();
   for (let i = 0; i < 24; i++) {
     const u = (hash(i) + V.time * (.05 + hash(i + 50) * .05)) % 1, h = (rising ? u : 1 - u) * 13;
-    const x = (hash(i + 9) - .5) * 24 + Math.sin(V.time + i) * .8, z = 1 - ((hash(i + 20) * 50 + 50 - (sc * 1.1) % 50) % 50); // never right in front of the lens
+    // never right in front of the lens
+    const x = (hash(i + 9) - .5) * 24 + Math.sin(V.time + i) * .8, z = 1 - ((hash(i + 20) * 50 + 50 - (sc * 1.1) % 50) % 50);
     M.put(x, h, z, V.time + i, .5 + hash(i + 3), V.deck.air, 0, 1, V.time * 1.3 + i);
   }
   M.end();
@@ -172,15 +173,20 @@ function crew(V, dt) {
     L.text(s.toy.hp, s.x + 1.9, 2, z, .8, COL.prize);
   }
   V.big.end();
-  for (let i = 0; i < Math.min(2, s.ally); i++) prize(V, 'ally', s.x + (i ? -1 : 1) * (R + .85), .62 + Math.abs(Math.sin(t * 7 + i)) * .08, .3, .8, Math.PI);
+  for (let i = 0; i < Math.min(2, s.ally); i++)
+    prize(V, 'ally', s.x + (i ? -1 : 1) * (R + .85), .62 + Math.abs(Math.sin(t * 7 + i)) * .08, .3, .8, Math.PI);
 }
 // Whoever is in a cage, on the stairs, or running to join. They come out of the same 96 as the crew.
 function guests(V, dt, gold) {
   const s = V.s, c = V.crew, t = V.time;
-  for (const q of s.cages) if (q.st !== 'free') for (let i = 0; i < Math.min(5, q.n); i++) c.hop(q.x - .8 + (i % 3) * .8, -q.y + (i > 2 ? .5 : -.35), t * 2 + i, .62, gold, t * 5 + i * 1.7, true, 0, .75);
+  for (const q of s.cages)
+    if (q.st !== 'free')
+      for (let i = 0; i < Math.min(5, q.n); i++)
+        c.hop(q.x - .8 + (i % 3) * .8, -q.y + (i > 2 ? .5 : -.35), t * 2 + i, .62, gold, t * 5 + i * 1.7, true, 0, .75);
   if (s.stairs) for (let i = 0; i < s.stairs.left.length; i++) {
     const z = -(i + 1) * TREAD - V.footD, m = Math.min(4, s.stairs.left[i]); if (z > 8) continue;
-    for (let j = 0; j < m; j++) c.hop((j - (m - 1) / 2) * 1.5 + (i % 2) * .5 - .25, z, t * 3 + j, .8, gold, t * 6 + j + i, true, 0, (i + 1) * RISE + V.dy);
+    for (let j = 0; j < m; j++)
+      c.hop((j - (m - 1) / 2) * 1.5 + (i % 2) * .5 - .25, z, t * 3 + j, .8, gold, t * 6 + j + i, true, 0, (i + 1) * RISE + V.dy);
   }
   V.runners = V.runners.filter(r => (r.t -= dt) > 0);
   for (const r of V.runners) {
@@ -193,7 +199,8 @@ function crewWords(V, dt, cold) { // the number, and what stands between it and 
   if (s.shield) L.text('+' + s.shield, s.toy ? s.x - 1.9 : s.x, s.toy ? 2 : top - 1, s.toy ? -R * .8 - 1.3 : .4, .7, COL.prize);
   if (V.lossT && (V.lt = (V.lt || 0) + dt) > .35) { L.pop('-' + V.lossT, s.x, 2.2, .5, COL.bad, .8); V.lossT = 0; V.lt = 0; }
   if (V.demo) return;
-  if (s.twist === 'demo' && s.trialT < 6 && !s.stairs) L.text('Trial ends in ' + Math.ceil(s.trialT), s.x, top + 1.7, -R * .4, .62, s.trialT < 3 ? COL.bad : COL.coin);
+  if (s.twist === 'demo' && s.trialT < 6 && !s.stairs)
+    L.text('Trial ends in ' + Math.ceil(s.trialT), s.x, top + 1.7, -R * .4, .62, s.trialT < 3 ? COL.bad : COL.coin);
   if (cold) L.text('Cooldown', s.x, top + 1.7, -R * .4, .7, 0xbfefff);
   if (s.meter >= 1 && s.rushT <= 0 && (V.rg = (V.rg || 0) - dt) < 0) { V.rg = .9; V.rings.add(s.x, 0, R + 1.6, 0xffcf4d, .7, .06, .6); }
 }
@@ -209,7 +216,8 @@ function foes(V, k) {
     f.ph += k * (f.sp || 5) * .62; const hot = f.burn > 0, tone = hot ? 0xff7a2e : f.slow > 0 ? 0x7da7c9 : HUSK[f.type];
     m.hop(f.x, z, 0, size, tone, f.ph, true, Math.max(f.fl * .8, hot ? .08 + .08 * Math.sin(t * 30 + f.ph) : 0), far, .12);
     if (size < 1.5 && !far && f.type !== 'bomber') V.shade.hop(f.x, z, 0, size, 0, f.ph, true, 0, 0);
-    if ((f.type === 'brute' && f.hp < f.max) || (f.type === 'hauler' && f.fl > .1)) L.text(Math.ceil(f.hp), f.x, f.type === 'brute' ? 2.6 : 1.9, z, .72, COL.bad);
+    if ((f.type === 'brute' && f.hp < f.max) || (f.type === 'hauler' && f.fl > .1))
+      L.text(Math.ceil(f.hp), f.x, f.type === 'brute' ? 2.6 : 1.9, z, .72, COL.bad);
   }
   for (const q in F) F[q].end();
 }
@@ -244,7 +252,8 @@ function shot(V, b, t) { // each evolved weapon has its own silhouette
     for (const x of [-.36, .36]) V.arms.put(b.x + x * w, .95, z, 0, 1.1, 0xffffff, 0, 1, t * 9);
   } else if (b.ball) V.balls.put(b.x, .85, z, t * 6, b.r / .3, 0x86c93f, 0, 1, t * 8);
   else if (b.note) {
-    for (const q of [0, .9]) V.notes.put(b.x, .7 + q * .3, z + q, yaw, (.75 + b.r * .75) * (1 - q * .22), PAPER[Math.floor(b.y * .3 + q) % 3 + 1] ?? PAPER[1], .4);
+    for (const q of [0, .9])
+      V.notes.put(b.x, .7 + q * .3, z + q, yaw, (.75 + b.r * .75) * (1 - q * .22), PAPER[Math.floor(b.y * .3 + q) % 3 + 1] ?? PAPER[1], .4);
   }
   else if (b.flake) V.flakes.put(b.x, .9, z, 0, 1.1, 0xdff8ff, .5, 1, .5, t * 7 + b.x * 3);
   else if (b.paper) A.put(b.x, .8, z, yaw + t * 9 + b.vx, .62, PAPER[Math.floor(Math.abs(b.vx * 9)) % 5], 0, 1, t * 11 + b.vx);
@@ -271,7 +280,8 @@ function gates(V) {
   for (const g of s.gates) {
     const bad = g.op === '-' || g.val < 0, z = -g.y, bob = 1 + g.fl * .12, sm = g.small ? .72 : 1;
     const col = g.wrap ? (g.wrap === 'Free' ? 0x2f9e6b : 0xd9a02c) : bad ? 0xc23d6e : g.op === '×' ? 0xffb52e : 0x24b7ae;
-    const swap = g.pair && s.twist === 'fine' && !g.swapped && g.y < 30, blink = swap && Math.sin(t * (g.y < 22 ? 26 : 14)) > .2; // about to trade numbers
+    // about to trade numbers
+    const swap = g.pair && s.twist === 'fine' && !g.swapped && g.y < 30, blink = swap && Math.sin(t * (g.y < 22 ? 26 : 14)) > .2;
     for (const x of [-1, 1]) gp.put(g.x + x * (g.w / 2 - .1), 0, z, 0, sm, blink ? 0xfff1d6 : col);
     const i = ga.n; ga.put(g.x, 0, z, 0, 1, blink ? 0x9f7be0 : col, g.fl * .4, sm * bob);
     if (i < ga.max) { stretch(ga, i, g.w - .3); ga.a[i * 16 + 10] = 1; }
@@ -292,7 +302,8 @@ function jars(V) {
     L.text(Math.ceil(j.hp), x, 1, z + 1.2, low ? 1.35 + Math.sin(t * 14) * .08 : 1.15, low ? 0xffe27a : COL.white);
     if (j.y > 13.1) continue;
     const price = j.price ?? 2;
-    if (s.twist === 'sale' && j.tm > 0) L.text(Math.round(price * 100) + '%', x, 3.5 + Math.sin(t * 5) * .06, z, .85, price < 1 ? 0xffe27a : COL.bad); // the price, falling
+    // the price, falling
+    if (s.twist === 'sale' && j.tm > 0) L.text(Math.round(price * 100) + '%', x, 3.5 + Math.sin(t * 5) * .06, z, .85, price < 1 ? 0xffe27a : COL.bad);
     else if (j.tm < 4 && j.tm > 0) L.text(Math.ceil(j.tm), x, 3.4, z, .7, COL.bad);
     if (!V.demo && !S.seen.jar && !s.jarsOpen) L.text('Shoot', x, 4.3 + Math.sin(t * 5) * .12, z, .8, COL.prize);
   }
@@ -364,7 +375,9 @@ function hazards(V) {
   for (const f of s.frost) {
     const on = f.t > f.T, end = clamp((f.life - f.t) * 3, 0, 1);
     mark(V, f.x, -4, f.w, 16, on ? 0xbdf0ff : 0x7fd4ff, (on ? .8 : .22 + .3 * (f.t / f.T) * (.6 + .4 * Math.sin(t * 18))) * end);
-    if (on) for (let i = 0; i < 6; i++) V.shards.put(f.x + (hash(i + f.x) - .5) * 2.8, 0, 2.6 - i * 2.5, i * 2, Math.min(1, (f.t - f.T) * 6) * end * (.9 + hash(i) * .5), 0xffffff, .1);
+    if (on)
+      for (let i = 0; i < 6; i++)
+        V.shards.put(f.x + (hash(i + f.x) - .5) * 2.8, 0, 2.6 - i * 2.5, i * 2, Math.min(1, (f.t - f.T) * 6) * end * (.9 + hash(i) * .5), 0xffffff, .1);
   }
   if (b?.id === 'cooldown' && s.frost.length && b.warm != null) {
     mark(V, b.warm * LANE, -4, LANE - .2, 16, 0xffb03c, .3 + .1 * Math.sin(t * 6), 1); L.text('warm', b.warm * LANE, .4, -9.5, .8, 0xffe27a);
@@ -398,8 +411,13 @@ function him(V, b, m, dt) {
   m.put(b.x, hop, z, yaw, size, 0xffffff, b.fl * .07, 1 + V.bl * .14 - (hurt ? .12 : 0), hurt ? -.22 : V.bl * .25, roll);
   if (Math.floor(t * 1.9) !== V.bst && b.y > 16) { V.bst = Math.floor(t * 1.9); sfx('boss_step', { vol: .6 }); V.shake.add(.12); }
   if (b.fl > .8 && Math.random() < .25) V.bits.burst(b.x, 2.5, z + 1, C.plum, 1);
-  if (b.stage > 1 && Math.random() < dt * 7 * (b.stage - 1)) V.bits.burst(b.x + (Math.random() - .5) * 2, 3.8, z, 0x5b4a56, 1, { v: .6, up: 3, g: -3, life: 1.1, s: 1.5 }); // he is starting to smoke
-  if (b.id === 'pass') for (let i = b.mark; i < 4; i++) V.plates.put(b.x, .9 + (i - b.mark) * .95 + hop, z, t * (i % 2 ? .6 : -.6), 3.9, [0xb87a4a, 0xc8d2da, 0xffc23d, 0x7de0ff][i], hurt ? .4 : 0); // one ring per tier still shut
+  // he is starting to smoke
+  if (b.stage > 1 && Math.random() < dt * 7 * (b.stage - 1))
+    V.bits.burst(b.x + (Math.random() - .5) * 2, 3.8, z, 0x5b4a56, 1, { v: .6, up: 3, g: -3, life: 1.1, s: 1.5 });
+  // one ring per tier still shut
+  if (b.id === 'pass')
+    for (let i = b.mark; i < 4; i++)
+      V.plates.put(b.x, .9 + (i - b.mark) * .95 + hop, z, t * (i % 2 ? .6 : -.6), 3.9, [0xb87a4a, 0xc8d2da, 0xffc23d, 0x7de0ff][i], hurt ? .4 : 0);
   L.text(fmt(Math.ceil(b.hp)), b.x, 5.6, z, 1.7, COL.bad); if (hurt) L.text('now!', b.x, 7, z, .9 + Math.sin(t * 16) * .06, 0xffe27a);
   if (b.id === 'install' && b.st === 'fight' && b.inst > 0) installBar(V, b, z, t);
 }

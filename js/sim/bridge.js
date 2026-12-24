@@ -6,7 +6,8 @@ import { bossStep, bossHit, enterBoss } from './bridge_boss.js';
 export { W, WEAPONS, EVO, FOES, UPS, BOSSES, RUSH, STEPS } from './bridge_data.js';
 export { bridgeBot } from './bridge_bot.js';
 
-const LOCKED = new Set(['bounce', 'arc', 'locksmith', 'toy', 'twin', 'recruiter', 'pickgun', 'third']); // mastery rungs; the rest is there from the start
+// mastery rungs; the rest is there from the start
+const LOCKED = new Set(['bounce', 'arc', 'locksmith', 'toy', 'twin', 'recruiter', 'pickgun', 'third']);
 // Difficulty. All of it is measured with tools/sim_bridge.mjs places; change one, run that again.
 const HARD0 = .97, HARD1 = .052; // how much harder each tier is
 const PACE0 = .4, PACE1 = 1.9; // and how much harder a run gets as it goes on
@@ -15,7 +16,8 @@ const JAR = 1.35; // how long a jar holds you in one place
 const CH = .06; // Rush earned per second of popping
 const BACK = .8; // how much of your extra strength comes back as a bigger flood. 1 would eat every upgrade
 const GOAL = 13.5; // the crew star, per tier
-const GOAL_BY = { popups: 1.2, sale: 1.22, finale: 1.35, fine: .95, narrow: .92 }; // some rules leave you with more people than others. Star goals have to fit the level
+// some rules leave you with more people than others. Star goals have to fit the level
+const GOAL_BY = { popups: 1.2, sale: 1.22, finale: 1.35, fine: .95, narrow: .92 };
 const NARROW = 3.15; // half width while the edges are gone. Everything on an outer lane can still be reached from here.
 
 export class BridgeSim {
@@ -236,7 +238,8 @@ export class BridgeSim {
     if (j.dead) return; j.hp -= d * (1 + .6 * (this.up.locksmith || 0)); j.fl = 1;
     if (j.hp > 0) { if (this.rng.chance(.08)) this.ev.push({ e: 'crack', j }); return; }
     j.dead = 1; this.jarsOpen++; this.charge(.12); const p = j.prize;
-    if (p.t === 'weapon' && this.gun.evolved && this.w.id !== p.id && !this.up[WEAPONS[p.id].evo]) p.t = 'level'; // it evolved while the jar was on its way
+    // it evolved while the jar was on its way
+    if (p.t === 'weapon' && this.gun.evolved && this.w.id !== p.id && !this.up[WEAPONS[p.id].evo]) p.t = 'level';
     this.ev.push({ e: 'jar', j });
     if (p.t === 'level') this.setGun(this.w.id, this.w.lv + 1);
     if (p.t === 'weapon') this.setGun(p.id, this.w.id === p.id ? this.w.lv + 1 : this.w.lv);
@@ -271,10 +274,18 @@ export class BridgeSim {
       const row = (B, f) => { for (let i = 0; i < B; i++) f(B === 1 ? 0 : ((i + .5) / B - .5) * 2 * R * .92, all / B); };
       if (w.arc) this.lob(all, w.splash, false, w.lava ? 3 : 1);
       else if (w.pole) at(0, 0, all, { r: R + .8, p: w.pierce, pole: 1 });
-      else if (w.choir) for (const a of [-.17, 0, .17]) at(0, a, all, { r: .75 + R * .35, p: w.pierce, note: 1, firm: a ? .5 : 2 }); // only the middle note reaches a gate far away, so it does most of that work
+      // only the middle note reaches a gate far away, so it does most of that work
+      else if (w.choir) for (const a of [-.17, 0, .17]) at(0, a, all, { r: .75 + R * .35, p: w.pierce, note: 1, firm: a ? .5 : 2 });
       else if (w.ball) row(Math.min(this.n, 3), (dx, d) => at(dx, 0, d, { r: w.r, blast: w.blast, ball: 1 }));
       else if (w.storm) row(Math.min(this.n, 4), (dx, d) => at(dx + r.r(-.6, .6), r.r(-.12, .12), d, { blast: w.blast, flake: 1 }));
-      else if (w.n) row(Math.min(this.n, 4), (dx, d) => { for (let k = 0; k < w.n; k++) { const u = (k / (w.n - 1) - .5) * 2; at(dx, Math.sign(u) * Math.abs(u) ** 1.7 * w.fan, d, { end: w.range, paper: w.paper, p: 2 }); } });
+      else if (w.n) {
+        row(Math.min(this.n, 4), (dx, d) => {
+          for (let k = 0; k < w.n; k++) {
+            const u = (k / (w.n - 1) - .5) * 2; // -1 to 1 across the fan, crowded in the middle
+            at(dx, Math.sign(u) * Math.abs(u) ** 1.7 * w.fan, d, { end: w.range, paper: w.paper, p: 2 });
+          }
+        });
+      }
       else if (w.twin) row(Math.min(this.n, 8), (dx, d) => { at(dx - w.twin, 0, d, { p: 2 }); at(dx + w.twin, 0, d, { p: 2 }); });
       else row(Math.min(this.n, w.pierce ? 5 : 9), (dx, d) => at(dx + r.r(-.08, .08), 0, d, { p: w.pierce || 1 }));
       this.ev.push({ e: 'fire', w: w.id });
@@ -291,11 +302,14 @@ export class BridgeSim {
       const s = (y + dx * 2) * k; if (s < bd) { bd = s; best = o; drift = dr; }
     };
     for (const f of this.foes) if (!f.dead && !(f.down > 0)) see(f, f.x, f.y);
-    for (const j of this.jars) if (!j.dead) see(j, j.x, j.y, .9, j.y > 13 ? Math.min(this.v * 1.5, (j.y - 13) / .45) : 0); // it slides in and parks at 13
+    // it slides in and parks at 13
+    for (const j of this.jars) if (!j.dead) see(j, j.x, j.y, .9, j.y > 13 ? Math.min(this.v * 1.5, (j.y - 13) / .45) : 0);
     for (const b of this.boards) if (!b.dead && !(b.drop > 0)) see({ x: b.xx, y: b.y }, b.xx, b.y, .8);
     if (this.boss) see(this.boss, this.boss.x, this.boss.y);
     if (!ally) for (const g of this.gates) if ((g.op === '-' || (g.grow && g.val < (g.top ?? 1e9))) && g.y > 2 && g.y < 34 && Math.abs(g.x - this.x) < g.w / 2) {
-      const s = g.y * .8; if (s < bd && !(best && best.y < 7)) { bd = s; best = g; drift = this.v; } // gates come with the deck: without this every shell lands behind them
+      // gates come with the deck: without this every shell lands behind them
+      const s = g.y * .8;
+      if (s < bd && !(best && best.y < 7)) { bd = s; best = g; drift = this.v; }
     }
     if (!best) { if (ally) return; best = { x: this.x, y: 24, sp: 0 }; }
     const fl = .3 + best.y * .009, x = best.w ? this.x : best.x, y = Math.max(1, best.y - (drift || best.sp || 0) * fl);
@@ -335,7 +349,9 @@ export class BridgeSim {
   }
   spent(s, f) { // a shot has just hit somebody: split it, or let it skip on
     if (s.kid) return;
-    if (this.up.split) for (const a of [-.55, .55]) this.shot({ x: s.x, y: s.y, vx: Math.sin(a) * 34, vy: Math.cos(a) * 34, d: s.d * .32 * this.up.split, hit: new Set([f]), end: s.y + 7, kid: 1, w: s.w });
+    if (this.up.split)
+      for (const a of [-.55, .55])
+        this.shot({ x: s.x, y: s.y, vx: Math.sin(a) * 34, vy: Math.cos(a) * 34, d: s.d * .32 * this.up.split, hit: new Set([f]), end: s.y + 7, kid: 1, w: s.w });
     if (this.up.bounce && s.p <= 0) {
       let b = null, bd = 30;
       for (const o of this.foes) {
@@ -352,7 +368,8 @@ export class BridgeSim {
       s.x += s.vx * dt; s.y += s.vy * dt; if (s.life != null && (s.life -= dt) < 0) s.dead = 1;
       if (s.dead || s.y > s.end || s.y < -1 || Math.abs(s.x) > W + 1.4) { s.dead = 1; continue; }
       const back = Math.min(s.y, s.y - s.vy * dt) - .3, top = Math.max(s.y, s.y - s.vy * dt), r = s.r;
-      for (const b of this.boards) if (!b.dead && !(b.drop > 0) && top > b.y - .25 && back < b.y + .25 && Math.abs(s.x - b.x) < b.w / 2 + r) { // an advert stops everything except on its X
+      // an advert stops everything except on its X
+      for (const b of this.boards) if (!b.dead && !(b.drop > 0) && top > b.y - .25 && back < b.y + .25 && Math.abs(s.x - b.x) < b.w / 2 + r) {
         const on = Math.abs(s.x - b.xx) < 1 + r; this.hitBoard(b, s.d * (on ? 1 : .06));
         s.dead = 1; this.ev.push({ e: 'adhit', on, x: s.x, y: b.y });
         break;
@@ -370,28 +387,42 @@ export class BridgeSim {
       const solid = s.d * (s.firm || 1) * (s.kid ? 1 : this.solidMul), once = o => {
         if (!s.pole) { s.dead = 1; return true; } if (s.hit?.has(o)) return false; (s.hit ||= new Set()).add(o); return true;
       };
-      for (const j of this.jars) if (!j.dead && top > j.y - .9 && back < j.y + .9 && Math.abs(s.x - j.x) < 1.25 + r) { if (once(j)) this.hitJar(j, solid); if (s.dead) break; }
+      for (const j of this.jars) if (!j.dead && top > j.y - .9 && back < j.y + .9 && Math.abs(s.x - j.x) < 1.25 + r) {
+        if (once(j)) this.hitJar(j, solid);
+        if (s.dead) break;
+      }
       if (s.dead) continue; const b = this.boss;
       if (b && top > b.y - 1 && back < b.y + 1.2 && Math.abs(s.x - b.x) < 1.9 + r) {
         if (once(b)) this.hitBoss(solid); if (this.over || this.stairs) return; if (s.dead) continue;
       }
-      for (const g of this.gates) if (top > g.y - .2 && back < g.y + .2 && Math.abs(s.x - g.x) < g.w / 2 + r * .5 && (g.op === '-' || g.grow)) { if (once(g)) this.hitGate(g, solid); if (s.dead) break; }
+      for (const g of this.gates) if (top > g.y - .2 && back < g.y + .2 && Math.abs(s.x - g.x) < g.w / 2 + r * .5 && (g.op === '-' || g.grow)) {
+        if (once(g)) this.hitGate(g, solid);
+        if (s.dead) break;
+      }
     }
     this.shots = this.shots.filter(s => !s.dead);
-    for (const s of this.shells) { s.t += dt; if (s.t >= s.T) { s.dead = 1; this.land(s); if (this.over || this.stairs) return; } } this.shells = this.shells.filter(s => !s.dead);
-    for (const l of this.lava) { l.t -= dt; l.y -= this.v * .7 * dt; for (const f of this.foes) if (!f.dead && !(f.down > 0) && (f.x - l.x) ** 2 + (f.y - l.y) ** 2 < l.r * l.r) this.hurt(f, l.d * dt, 'fire'); } this.lava = this.lava.filter(l => l.t > 0 && l.y > 1.5);
+    for (const s of this.shells) { s.t += dt; if (s.t >= s.T) { s.dead = 1; this.land(s); if (this.over || this.stairs) return; } }
+    this.shells = this.shells.filter(s => !s.dead);
+    for (const l of this.lava) {
+      l.t -= dt; l.y -= this.v * .7 * dt;
+      for (const f of this.foes) if (!f.dead && !(f.down > 0) && (f.x - l.x) ** 2 + (f.y - l.y) ** 2 < l.r * l.r) this.hurt(f, l.d * dt, 'fire');
+    }
+    this.lava = this.lava.filter(l => l.t > 0 && l.y > 1.5);
     if (this.gun.storm && !(this.frozen > 0)) for (const f of this.foes) if (f.y < 22 && Math.abs(f.x - this.x) < 4.5) f.slow = Math.max(f.slow, .3);
   }
 
   // ---------- arriving ----------
   spawn(s) {
-    if (s.k === 'foe') this.foes.push({ type: s.type, x: s.x, y: 46, hp: s.hp, max: s.hp, r: FOES[s.type].r, sp: FOES[s.type].sp, slow: 0, burn: 0, fl: 0, ph: this.rng.r(0, 9), off: this.rng.r(-1, 1) }); // off: each heads for its own bit of your crowd, so a flood stays a flood
+    // off: each heads for its own bit of your crowd, so a flood stays a flood
+    if (s.k === 'foe')
+      this.foes.push({ type: s.type, x: s.x, y: 46, hp: s.hp, max: s.hp, r: FOES[s.type].r, sp: FOES[s.type].sp, slow: 0, burn: 0, fl: 0, ph: this.rng.r(0, 9), off: this.rng.r(-1, 1) });
     if (s.k === 'gate') {
       if (s.small) s.val = Math.max(s.val, Math.round(this.n / 26));
       this.gates.push({ x: s.x, w: s.w, op: s.op, val: s.val, y: s.y ?? 46, small: s.small, grow: s.grow, wrap: s.wrap, pair: s.pair, v0: s.op === '-' ? -s.val : s.val, fl: 0 });
     }
     if (s.k === 'jar') {
-      const hp = Math.max(6, this.load(s.sec * .5, true) + this.solid / this.power * s.sec * .4), up = this.twist === 'sale' ? 2 : 1; // half of it is always "this many seconds of YOUR fire"
+      // half of it is always "this many seconds of YOUR fire"
+      const hp = Math.max(6, this.load(s.sec * .5, true) + this.solid / this.power * s.sec * .4), up = this.twist === 'sale' ? 2 : 1;
       this.jars.push({ x: s.x, y: 46, hp: hp * up, max: hp * up, base: hp, prize: this.prize(), tm: 11 + 5 * Math.min(1, this.up.locksmith || 0), fl: 0 });
     }
     if (s.k === 'log') {
@@ -405,7 +436,8 @@ export class BridgeSim {
     }
     if (s.k === 'cage') {
       const hp = this.load(s.sec, true) / 4, c = { x: s.x, x0: s.x, y: 46, tm: 8.5, n: this.plus(.55), left: 4, st: 'in', t: 0 }; this.cages.push(c);
-      for (const [ox, oy] of [[-1.15, -.8], [1.15, -.8], [-1.15, .9], [1.15, .9]]) this.foes.push({ type: 'hauler', x: c.x + ox, y: 46 + oy, ox, oy, cage: c, hp, max: hp, r: .5, sp: 0, slow: 0, burn: 0, fl: 0, ph: this.rng.r(0, 9) });
+      for (const [ox, oy] of [[-1.15, -.8], [1.15, -.8], [-1.15, .9], [1.15, .9]])
+        this.foes.push({ type: 'hauler', x: c.x + ox, y: 46 + oy, ox, oy, cage: c, hp, max: hp, r: .5, sp: 0, slow: 0, burn: 0, fl: 0, ph: this.rng.r(0, 9) });
       this.ev.push({ e: 'cage' });
     }
   }
@@ -457,7 +489,8 @@ export class BridgeSim {
     if (this.twist === 'narrow') { // shake for 1.8 s, gone for 6, back again
       if (this.boss && this.edgeT <= 0 && this.boss.st === 'fight' && (this.edgeW = (this.edgeW || 0) + dt) > 7) { this.edgeT = 9.6; this.edgeW = 0; }
       const was = this.half;
-      if (this.edgeT > 0) { if (this.edgeT === 9.6) this.ev.push({ e: 'edgewarn' }); this.edgeT -= dt; } this.half = this.edgeT > 1.6 && this.edgeT < 7.8 ? NARROW : W;
+      if (this.edgeT > 0) { if (this.edgeT === 9.6) this.ev.push({ e: 'edgewarn' }); this.edgeT -= dt; }
+      this.half = this.edgeT > 1.6 && this.edgeT < 7.8 ? NARROW : W;
       if (was > this.half) {
         const out = Math.abs(this.x) + this.radius * .8 - this.half; this.ev.push({ e: 'edge' });
         if (out > 0) this.lose(Math.max(1, this.n * clamp(out / (this.radius * 1.6), .05, 1) * .4), 'edge'); else if (out > -.5) this.close(-out);
@@ -485,7 +518,8 @@ export class BridgeSim {
       g.y -= this.v * dt; if (!(py > 0 && g.y <= 0 && Math.abs(this.x - g.x) < g.w / 2 + .15)) continue;
       g.used = 1; const b = this.n; let twice = 0;
       if (g.op === '×') this.gain(this.n * (g.val - 1));
-      else if (g.op === '-' || g.val < 0) this.lose(Math.min(Math.abs(g.val), this.n - 1), 'gate'); // a gate can gut you but never finish you: you cannot always go round
+      // a gate can gut you but never finish you: you cannot always go round
+      else if (g.op === '-' || g.val < 0) this.lose(Math.min(Math.abs(g.val), this.n - 1), 'gate');
       else {
         twice = this.rushT > 0;
         this.gain(Math.round(g.val * (twice ? 2 : 1) * (1 + .5 * (this.up.greeter || 0)) + (g.small && this.up.greeter ? this.rng.n() * .5 - .25 : 0)));
@@ -494,7 +528,14 @@ export class BridgeSim {
       this.ev.push({ e: 'gate', x: g.x, good: this.n >= b, d: this.n - b, small: g.small, twice, op: g.op });
     }
     this.gates = this.gates.filter(g => g.y > -6 && !g.used);
-    for (const t of this.tolls) { t.y -= 6 * dt; if (t.y <= 0 && !t.used) { const o = t.opts.reduce((a, b) => Math.abs(b.x - this.x) < Math.abs(a.x - this.x) ? b : a); t.used = o.id; this.giveUp(o.id); } } this.tolls = this.tolls.filter(t => t.y > -7);
+    for (const t of this.tolls) {
+      t.y -= 6 * dt;
+      if (t.y <= 0 && !t.used) {
+        const o = t.opts.reduce((a, b) => Math.abs(b.x - this.x) < Math.abs(a.x - this.x) ? b : a);
+        t.used = o.id; this.giveUp(o.id);
+      }
+    }
+    this.tolls = this.tolls.filter(t => t.y > -7);
   }
   dodge(dt) { // everything you get out of the way of
     const R = this.radius;
@@ -522,10 +563,24 @@ export class BridgeSim {
       if (gap < 0) this.lose(z.soft ? Math.min(this.n - 1, this.n * .3) : Math.max(2, this.n * (z.k || .3)), 'slam'); else if (gap < .55) this.close(gap);
     }
     this.zones = this.zones.filter(z => z.t < z.T + .25);
-    for (const b of this.boards) { b.fl = Math.max(0, b.fl - dt * 6); if (b.drop > 0) b.drop -= dt; else if ((b.tm -= dt) <= 0 && !b.dead) { b.dead = 1; this.ev.push({ e: 'adgone', b }); } } this.boards = this.boards.filter(b => !b.dead);
+    for (const b of this.boards) {
+      b.fl = Math.max(0, b.fl - dt * 6);
+      if (b.drop > 0) b.drop -= dt; else if ((b.tm -= dt) <= 0 && !b.dead) { b.dead = 1; this.ev.push({ e: 'adgone', b }); }
+    }
+    this.boards = this.boards.filter(b => !b.dead);
     for (const c of this.cages) {
       c.t += dt;
-      if (c.st === 'in') { c.y -= 11 * dt; if (c.y <= 15) c.st = 'stay'; } else if (c.st === 'stay') { if ((c.tm -= dt) < 0) c.st = 'away'; } else if (c.st === 'away') { c.y += 9 * dt; if (c.y > 47) { c.st = 'gone'; for (const f of this.foes) if (f.cage === c) f.dead = 1; this.ev.push({ e: 'taken' }); } } else if (c.st === 'free' && (c.tm -= dt) < 0) {
+      if (c.st === 'in') {
+        c.y -= 11 * dt; if (c.y <= 15) c.st = 'stay';
+      } else if (c.st === 'stay') {
+        if ((c.tm -= dt) < 0) c.st = 'away';
+      } else if (c.st === 'away') {
+        c.y += 9 * dt;
+        if (c.y > 47) {
+          c.st = 'gone'; this.ev.push({ e: 'taken' });
+          for (const f of this.foes) if (f.cage === c) f.dead = 1;
+        }
+      } else if (c.st === 'free' && (c.tm -= dt) < 0) {
         c.st = 'gone'; this.gain(c.n); this.ev.push({ e: 'joined', n: c.n });
       }
       if (c.st !== 'free') c.x = clamp(c.x0 + Math.sin(c.t * .8) * 1.9, -3.4, 3.4);
