@@ -48,7 +48,7 @@ export class Land {
       if (wave >= 0 && q.home) { const d = Math.hypot(q.x - F.f1.x, q.y - F.f1.y) * 1.3; if (d < wave) { const u = Math.max(0, 1 - (wave - d) / 2.4); side = 0; y += u * .7; glow = Math.max(glow, u * .6); } else side = 1; }
       const back = q.zone === 'back', tone = cellSeed(q) & 1; tiles.put(x, y, z, 0, 1, back ? this.back : this.col[side][tone], glow, 1, 0, roll);
       const rim = side ? THEIRS : back ? 0xb98d2f : MINE; for (let i = 0; i < 4; i++) if (q.em >> i & 1 && !f) edge.put(x, y + (back ? -.06 : 0), z, i * 1.5708, 1, rim, glow + (q.cap > 0 && !back ? .25 * Math.max(0, Math.sin(time * 9)) : 0));
-      if (q.cap > .02 && !f) { const w = 3.34 * Math.sqrt(Math.min(1, q.cap)); fill.put(x, y + .115, z, 0, w, side ? 0xffc94a : 0xc04a90); }
+      if (q.cap > .02 && !f) { const w = 3.34 * Math.sqrt(Math.min(1, q.cap)); fill.put(x, y + .115, z, 0, w, side ? 0xd9962c : 0x9c3a74); }
       if (q.done) fill.put(x, y + .112, z + 1.45, 0, .4, 0xfff1d6);
       const fresh = q.b || q.p; if (q.b) { const m = I.build(q.i, q.b.t, Math.min(5, q.b.l), x, y, z, back ? .95 : 1, 0, { ry: q.b.t === 'cannon' ? q.aim : 0 }); m.rotation.z = roll; if (!back && (q.b.t === 'tent' || q.b.t === 'cannon' || q.b.t === 'forge')) flag.put(x - 1.5, y + .05, z - 1.35, Math.sin(time * 3 + q.i) * .16, 1, side ? 0x9c3a72 : 0xffb92e, 0, 1, 0, roll); }
       else if (q.p) I.build(q.i, '@' + q.p, 1, x, y, z, .9);
@@ -62,7 +62,7 @@ export class Land {
 // Where the Charge will go: a gold lane on the ground that grows while you hold.
 export class Lane {
   constructor(scene) {
-    const g = new T.BufferGeometry(), P = [-1, 0, 0, 1, 0, 0, 1, 0, 1, -1, 0, 1, -1.7, 0, 1, 1.7, 0, 1, 0, 0, 1.36], A = [.05, .05, .6, .6, .75, .75, .9];
+    const g = new T.BufferGeometry(), P = [-1, 0, 0, 1, 0, 0, 1, 0, 1, -1, 0, 1, -1.5, 0, 1, 1.5, 0, 1, 0, 0, 1.24], A = [.05, .05, .6, .6, .75, .75, .9];
     g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('a', new T.Float32BufferAttribute(A, 1)); g.setIndex([0, 2, 1, 0, 3, 2, 4, 6, 5]);
     this.mat = new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { c: { value: new T.Color(0xffc23d) }, o: { value: 0 }, t: { value: 0 } }, vertexShader: 'attribute float a;varying float v,z;void main(){v=a;z=position.z;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying float v,z;uniform vec3 c;uniform float o,t;void main(){float s=.65+.35*step(.5,fract(z*5.-t*2.4));gl_FragColor=vec4(c*1.15,v*o*(z>1.?1.:s));}' });
     this.m = new T.Mesh(g, this.mat); this.m.renderOrder = 2; this.m.visible = false; this.m.frustumCulled = false; scene.add(this.m); this.k = 0;

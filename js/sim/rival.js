@@ -38,6 +38,7 @@ export class RivalSim {
     this.count(); this.unlock(true);
     this.first = this.d > 1 || this.isCap; // a tactic to pick, once the dust of the crash has settled
   }
+  get keeper() { return this.isCap || !!this.rule?.keeper; } // the flag also needs the big one beaten
   has(id) { return this.un ? this.un.has(id) : true; }
 
   // ---------- setting up ----------
@@ -59,7 +60,7 @@ export class RivalSim {
     this.flipT = d < 1 ? 2.4 : 4.8;
   }
   setFlags() {
-    const d = this.d, F = this.f, hp1 = HARD.push(d) * (this.isCap ? 6 : d < 1 ? 4 : 14 * K.flag), hp0 = 220 + d * 60;
+    const d = this.d, F = this.f, hp1 = HARD.push(d) * (this.isCap || this.twist === 'one' ? 6 : d < 1 ? 4 : 14 * K.flag), hp0 = 220 + d * 60;
     this.flags = [{ x: F.f0.x * CELL, y: F.f0.y * CELL, hp: hp0, max: hp0, fl: 0 }, { x: F.f1.x * CELL, y: F.f1.y * CELL, hp: hp1, max: hp1, fl: 0 }];
     this.locked = true; this.opened = false;
   }
@@ -304,7 +305,7 @@ export class RivalSim {
     const d = u.dmg * (u.side ? this.hot1 : this.hot0);
     if (u.tk === 1) {
       const e = this.by.get(u.tid); this.cap?.struck?.(this, e, d, 0); this.hit(e, d);
-      if (u.lv > 2) for (const o of this.units) if (o.side !== u.side && !o.dead && o !== e && hyp(o.x - T.x, o.y - T.y) < 1.4) this.hit(o, d * .4);
+      if (u.lv > 2 && !u.lone) for (const o of this.units) if (o.side !== u.side && !o.dead && o !== e && hyp(o.x - T.x, o.y - T.y) < 1.4) this.hit(o, d * .4);
     } else if (u.tk === 2) this.ouch(d);
     else if (u.tk === 3) this.hitFlag(u.tid, d * .8);
     else if (u.tk === 5) this.hitProp(T.p, d);
@@ -486,7 +487,7 @@ export class RivalSim {
   }
   // their flag opens when enough land has changed hands (and, for captains, when he is beaten)
   unlock(quiet) {
-    const ok = this.taken >= this.need - (this.opened ? 1 : 0) && (!this.isCap || this.bossDown), was = this.locked; this.locked = !ok;
+    const ok = this.taken >= this.need - (this.opened ? 1 : 0) && (!this.keeper || this.bossDown), was = this.locked; this.locked = !ok;
     if (quiet || was === this.locked) return;
     this.ev.push({ e: ok ? 'open' : 'lock', x: this.flags[1].x, y: this.flags[1].y });
     if (ok && !this.opened) { this.opened = true; if (this.d > 0) this.send((3 + this.d * .8) * (this.rule.answer ?? 1), .6); if (this.d > 4 && !this.isCap) this.deal('Halfway', 'Pick one more tactic for the finish.'); }

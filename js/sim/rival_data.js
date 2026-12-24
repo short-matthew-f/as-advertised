@@ -37,7 +37,7 @@ export const CAPTAIN = { snooze: 0, coupon: 1, clock: 2, lawyer: 3, reviewer: 4 
 // Star goals for each place: people lost (as a share of the crew you came with) and seconds. Fitted to what a sharp player
 // manages about three times in four with devtools/bench_rival.sh fit=1, so both at once is about half.
 export const GOAL = {
-  asleep: [.4, 30], snooze: [.36, 50], idle: [.24, 40], sale: [.34, 45], coupon: [.4, 65], afk: [.14, 55], one: [2.6, 130],
+  asleep: [.4, 30], snooze: [.36, 50], idle: [.24, 40], sale: [.34, 45], coupon: [.4, 65], afk: [.14, 55], one: [1.7, 105],
   clock: [.8, 90], review: [.42, 70], terms: [.5, 55], lawyer: [1.4, 95], loot: [.46, 65], elite: [.6, 70], reviewer: [1, 115],
 };
 export const EASE = [1, .82, .88, .97, .85]; // each captain's island, against a plain one of its tier: their powers do the rest

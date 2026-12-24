@@ -48,7 +48,7 @@ export function rivalBot(s, skill = 1) {
   const f0 = s.flags[0], thief = foes.find(u => hyp(u.x - f0.x, u.y - f0.y) < 4); if (thief && skill > 1 && f0.hp < f0.max * .7) { go(thief.x, thief.y); return; }
   // 4. otherwise walk to the next job: their flag, or the nearest square that is still theirs
   let gx, gy; const f1 = s.flags[1], boss = s.bossU;
-  if (!s.locked) { gx = f1.x; gy = f1.y; } else if (s.isCap && s.taken >= s.need && boss) { gx = boss.x; gy = boss.y; } else {
+  if (!s.locked) { gx = f1.x; gy = f1.y; } else if (s.keeper && s.taken >= s.need && boss) { gx = boss.x; gy = boss.y; } else {
     let b = null, bs = 1e9; for (const q of s.squares) if (q.side) { const v = hyp(q.x * CELL - h.x, q.y * CELL - h.y) + (q.p1 || 0) * .3 - (skill > 1 && q.b ? 3 : 0) + (q === s.f.f1 ? 4 : 0) - (q.cap > 0 ? 3 : 0); if (v < bs) { bs = v; b = q; } }
     if (b) { gx = b.x * CELL; gy = b.y * CELL; } else { gx = f1.x; gy = f1.y; }
   }

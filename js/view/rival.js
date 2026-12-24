@@ -21,12 +21,13 @@ export class RivalView extends View {
     const s = this.s = new RivalSim(o), sc = this.scene;
     this.light({ size: 17 }); this.addSea({ y: -1.2 });
     this.help = 'Hold the button to gather your crew, let go and they Charge the way you face. Stand on their squares to take them, tents and cannons too. When about half their land is yours, their flag can come down.';
-    this.brief(o.name || 'Rival island', s.isCap ? 'Take land, break the captain, take the flag' : 'Take their land, then their flag');
+    // a captain gets an entrance: his card while the islands close in. Everybody else gets a title and a crash
+    this.intro = s.isCap ? 2.2 : 0; if (s.isCap) this.card(); else this.brief(o.name || 'Rival island', 'Take their land, then their flag');
     this.land = new Land(sc, s.f, o.region ?? 0, this.R); this.lane = new Lane(sc);
     this.models(sc); this.x = new Extras(this);
-    this.cam = { x: s.f.sx * CELL, z: -s.f.sy * CELL, k: 1.75 }; this.crash = 0; this.wave = -1; this.notes = []; this.noteT = 0; this.yw = Math.PI;
+    this.cam = { x: s.f.sx * CELL, z: -s.f.sy * CELL, k: 1.75 }; this.crash = 0; this.wave = -1; this.notes = []; this.late = []; this.noteT = 0; this.yw = Math.PI;
     this.look = { focus: .5, band: .36, soft: .34, blur: .8 };
-    const xs = [...s.f.mine, ...s.f.theirs, ...s.f.wrecks].map(q => q.x * CELL); this.bx = [Math.min(...xs) - 2, Math.max(...xs) + 2];
+    const xs = [...s.f.mine, ...s.f.theirs, ...s.f.wrecks].map(q => q.x * CELL); this.bx = [Math.min(...xs) - 2, Math.max(...xs) + 2]; this.topZ = -Math.max(...s.f.theirs.map(q => q.y)) * CELL + 2.4;
     const h = this.hud(); h.pill('n', 'crew', ''); h.gap(); this.pauseBtn(); this.makeBar(); h.action('Hold:<br>gather', input);
     this.tip();
   }
@@ -48,9 +49,9 @@ export class RivalView extends View {
     root.append(e); this.barL = e.querySelector('span'); this.segs = [...e.querySelectorAll('.segs i')]; this.segB = this.segs.map(q => q.firstElementChild); this.hp = e.querySelector('.bar i'); this.sub = e.querySelector('small'); this.barS = '';
   }
   setBar() {
-    const s = this.s, B = s.bossU, left = Math.max(0, s.need - s.taken), name = s.isCap ? CAPS[s.capI][0] : 'the flag'; let mode = 'land', text = left === 1 ? '1 more square opens their flag' : `${left} more squares open their flag`, k = 0;
-    if (s.isCap) text = left ? `Take ${left} more square${left > 1 ? 's' : ''}` : '';
-    if (!s.locked) { mode = 'flag'; text = 'Their flag is open. Bring it down'; k = s.flags[1].hp / s.flags[1].max; } else if (s.isCap && !left && B) { mode = 'boss'; text = 'Now break ' + name; k = B.hp / B.max; } else if (s.isCap && s.bossDown) text = `${name} is down. ` + text;
+    const s = this.s, B = s.bossU, left = Math.max(0, s.need - s.taken), name = s.isCap ? CAPS[s.capI][0] : 'the big one'; let mode = 'land', text = left === 1 ? '1 more square opens their flag' : `${left} more squares open their flag`, k = 0;
+    if (s.keeper) text = left ? `Take ${left} more square${left > 1 ? 's' : ''}` : '';
+    if (!s.locked) { mode = 'flag'; text = 'Their flag is open. Bring it down'; k = s.flags[1].hp / s.flags[1].max; } else if (s.keeper && !left && B) { mode = 'boss'; text = 'Now break ' + name; k = B.hp / B.max; } else if (s.keeper && s.bossDown) text = `${s.isCap ? name : 'He'} is down. ` + text;
     if (s.over) { mode = 'flag'; k = s.over > 0 ? 0 : k; text = s.over > 0 ? 'It is all yours' : 'Your flag is down'; }
     const id = mode + text; if (id !== this.barS) { this.barS = id; this.barL.textContent = text; this.barE.className = 'rvbar live ' + mode; }
     if (mode === 'land') { let hot = 0; for (const q of s.f.theirs) if (q.side && q.cap > hot) hot = q.cap; this.segs.forEach((e, i) => { const v = i < s.taken ? 1 : i === s.taken ? hot : 0; if (e.v !== v) { e.v = v; this.segB[i].style.width = v * 100 + '%'; e.classList.toggle('got', v === 1); } }); }
@@ -67,19 +68,21 @@ export class RivalView extends View {
   note(title, text) { this.notes.push([title, text]); }
 
   update(dt) {
-    const k = this.tick(dt), s = this.s, h = s.h;
+    let k = this.tick(dt); const s = this.s, h = s.h; if (this.intro > 0) { this.intro -= k; k = 0; }
     if (k > 0 && !s.over) { input.mode = 'stick'; if (window.__bot) rivalBot(s, window.__bot); else { h.mx = input.x; h.my = -input.y; h.held = input.act; } s.update(k); }
     for (const e of s.ev) this.event(e); s.ev.length = 0;
     if (k > 0) { this.ask(s); this.noteT -= k; if (this.noteT <= 0 && this.notes.length && s.t > 3 && !s.over) { const [a, b] = this.notes.shift(); toast(`<b>${a}.</b> ${b}`, 4200); this.noteT = 4.6; } }
+    for (const q of this.late) if ((q[0] -= k) <= 0 && !q.done) { q.done = 1; q[1](); }
+    if (this.late.length) this.late = this.late.filter(q => !q.done);
     this.draw(k > 0 || this.ended ? dt : 0, dt); this.setBar(); this.tip(); this.fx(dt);
   }
-  onPick(q) { callout(q.name, q.text, 'prize'); if (this.s.isCap && !this.carded) this.card(); }
-  card() { this.carded = 1; const c = CAPS[this.s.capI]; bossCard({ img: 'por_captain_' + (this.s.capI + 1), name: c[0], line: c[3], ms: 2400 }); theme('boss'); }
+  onPick(q) { callout(q.name, q.text, 'prize'); }
+  card() { const c = CAPS[this.s.capI]; bossCard({ img: 'por_captain_' + (this.s.capI + 1), name: c[0], line: c[3], ms: 2400 }); if (this.s.capI) theme('boss'); else voice('ann_15'); } // nobody plays a drum next to the Admiral
 
   event(e) {
     const b = this.bits, L = this.labels, s = this.s, x = e.x, z = -e.y; if (this.x.event(e)) return;
     switch (e.e) {
-      case 'ram': sfx('snap'); sfx('boss_step'); sfx('splash', { vol: .7 }); this.shake.add(.95); this.punch(.8); this.rings.add(x, z, 6, 0xfff1d6, .6); b.burst(x, .3, z, 0xe8d2b0, 34, { v: 9, up: 8 }); b.burst(x, .1, z, 0xbfe9ee, 20, { v: 7, up: 7 }); if (e.k > .1) this.note('Your sails', 'They hit harder, and knocked more of them down'); if (s.isCap && window.__bot) this.card(); break;
+      case 'ram': sfx('snap'); sfx('boss_step'); sfx('splash', { vol: .7 }); this.shake.add(.95); this.punch(.8); this.rings.add(x, z, 6, 0xfff1d6, .6); b.burst(x, .3, z, 0xe8d2b0, 34, { v: 9, up: 8 }); b.burst(x, .1, z, 0xbfe9ee, 20, { v: 7, up: 7 }); if (e.k > .1) this.note('Your sails', 'They hit harder, and knocked more of them down'); break;
       case 'gather': sfx('horn', { vol: .35, rate: 1.5, gap: .4 }); break;
       case 'full': sfx('charge', { vol: .6 }); this.rings.add(s.h.x, -s.h.y, REACH, C.gold, .4); break;
       case 'charge': sfx('rush'); this.punch(.35 + e.g * .5); this.shake.add(.25 + e.g * .3); b.burst(x, .2, z, 0xe8d2b0, 16, { v: 5, up: 3, vx: -Math.cos(e.a) * 4, vz: Math.sin(e.a) * 4 }); if (once('rvcharge')) this.tip(); break;
@@ -99,10 +102,10 @@ export class RivalView extends View {
       case 'slam': sfx('boss_step'); this.shake.add(.5); this.rings.add(x, z, e.r + .6, 0xff5a7d, .4); b.burst(x, .3, z, 0xe8d2b0, 24, { v: 7, up: 6 }); break;
       case 'flag': sfx('hit_wood', { vol: .5, gap: .12 }); if (!e.s && this.time - (this.warned || -9) > 9) { this.warned = this.time; toast('They are at your flag'); sfx('horn', { vol: .7, rate: .8 }); } break;
       case 'clank': sfx('hit_wood', { vol: .4, gap: .25, rate: 1.8 }); break;
-      case 'ouch': sfx('hurt', { vol: .5, gap: .2 }); this.shake.add(.12); this.hurtFx = Math.min(1, this.hurtFx + .25); break;
+      case 'ouch': sfx('hurt', { vol: .5, gap: .2 }); this.shake.add(.12); this.hurtFx = Math.min(.55, this.hurtFx + .2); break;
       case 'herodown': big('You are down', 'Your crew fights on. Back in five'); sfx('die'); break;
       case 'back': this.rings.add(x, z, 2, C.gold, .5); sfx('confirm'); break;
-      case 'flip': this.land.flip(e.q, e.side); sfx('flip', { rate: e.side ? .7 : 1 + Math.min(8, s.taken) * .07, vary: 0, vol: 1 }); this.rings.add(x, z, 3, e.side ? 0xb0508a : C.gold, .5); b.burst(x, .4, z, e.side ? C.plum : C.gold, 16, { v: 5, up: 6 }); this.shake.add(.15);
+      case 'flip': this.land.flip(e.q, e.side); this.late.push([.36, () => sfx('flip', { rate: e.side ? .8 : 1 + Math.min(8, s.taken) * .05, vary: 0 })]); this.rings.add(x, z, 3, e.side ? 0xb0508a : C.gold, .5); b.burst(x, .4, z, e.side ? C.plum : C.gold, 16, { v: 5, up: 6 }); this.shake.add(.15);
         if (!e.side) { once('rvland'); if (e.first) this.gained(e); } else if (e.home === 0 || Math.random() < .5) L.pop('Lost', x, 2, z, COL.bad, .7, { life: 1.1 }); break;
       case 'open': callout('The flag is open', s.isCap ? 'Finish it' : 'Bring it down', 'huge'); sfx('gate_good'); sfx('horn', { vol: .6, rate: 1.2 }); this.rings.add(x, z, 5, C.gold, .8); this.punch(.5); drive(1); break;
       case 'lock': toast('Their flag is locked again. Take a square back.'); sfx('gate_bad'); break;
@@ -116,7 +119,7 @@ export class RivalView extends View {
       case 'meet': if (FIRST[e.kind] && once('rv_' + e.kind)) this.note(...FIRST[e.kind]); break;
       case 'awake': if (e.left === 0 || e.n > 3) { sfx('husk_groan', { vol: .8 }); L.pop('!', s.bossU?.x ?? s.h.x, 3.6, -(s.bossU?.y ?? s.h.y), COL.bad, 1.5, { life: 1 }); } break;
       case 'bossdown': this.slow = .5; look.flash = .35; this.punch(1); this.shake.add(.8); b.burst(x, 1, z, C.gold, 50, { v: 9, up: 9 }); sfx('jar_burst'); sfx('number_big'); callout(e.cap ? 'Captain down!' : 'The big one is down', s.locked ? 'Now their land' : '', e.cap ? 'huge' : ''); break;
-      case 'stage': this.stop(.12); this.slow = .35; this.punch(.8); this.shake.add(.7); sfx('stagger'); b.burst(x, 1, z, 0xfff1d6, 30, { v: 8, up: 8 }); L.pop('+' + e.crew, s.h.x, 2.6, -s.h.y, COL.good, 1.1, { life: 1.4 }); if (once('rvstage')) toast('He staggers, and some people change sides. Expect a new trick.', 4200); break;
+      case 'stage': this.stop(.12); this.slow = .35; this.punch(.8); this.shake.add(.7); sfx('stagger'); b.burst(x, 1, z, 0xfff1d6, 30, { v: 8, up: 8 }); L.pop('+' + e.crew, s.h.x, 2.6, -s.h.y, COL.good, 1.1, { life: 1.4 }); if (once('rvstage')) toast('That hurt. Some of them change sides. Expect a new trick.', 4200); break;
       case 'end': if (e.win) { this.wave = 0; this.slow = .5; big('Yours', 'All of it'); sfx('jar_burst'); sfx('number_big'); look.flash = .5; const f = s.flags[1]; b.burst(f.x, 1.5, -f.y, C.gold, 70, { v: 9, up: 9 }); once('rvflag'); } else { big('Overrun', s.flags[0].hp <= 0 ? 'Your flag came down' : 'Nobody left standing'); sfx('die'); } drive(0); this.finish(s.result(), e.win ? 2.7 : 1.8); break;
     }
   }
@@ -126,7 +129,7 @@ export class RivalView extends View {
   draw(dt, real) {
     const s = this.s, L = this.labels, t = this.time, h = s.h, f1 = s.flags[1]; L.begin();
     if (this.wave >= 0) this.wave += real * 7;
-    const off = s.t < RAM ? 10 * (1 - (s.t / RAM) ** 2) : 0; this.off = off; this.camera_(real); this.land.draw(s, dt, t, this.cam, off, this.wave);
+    const off = s.t < RAM ? 10 * (1 - (s.t / RAM) ** 2) + Math.max(0, this.intro) * 5 : 0; this.off = off; this.camera_(real); this.land.draw(s, dt, t, this.cam, off, this.wave);
     this.flags(off); this.unitsDraw(off, dt); this.things(dt); this.x.draw(dt); this.land.end();
     const mine = s.left(), en = s.units.reduce((a, u) => a + (u.side ? 1 : 0), 0); this.h.set('n', `${mine} against ${en}`);
     const full1 = s.rally >= 1; this.h.act(full1 ? 'Let go:<br>Charge!' : 'Hold:<br>gather', full1 ? 0 : s.rally, h.dead > 0); if (this.glow !== full1) { this.glow = full1; this.h.ab.classList.toggle('ready', full1); }
@@ -136,7 +139,7 @@ export class RivalView extends View {
     const s = this.s, h = s.h, c = this.cam, cam = this.camera, f1 = s.flags[1]; let tx, tz, k = 1.24 + Math.min(.12, s.goal * .012) + (s.rally > .3 ? .05 : 0);
     if (this.wave >= 0) { tx = f1.x; tz = -f1.y + 1; k = 1.3; } else if (s.t < RAM + .5) { tx = s.f.sx * CELL; tz = -s.f.sy * CELL; k = 1.55; } else {
       const lo = this.bx[0] + 3.6, hi = this.bx[1] - 3.6; tx = lo < hi ? clamp(h.x, lo, hi) : (lo + hi) / 2; tx = tx * .75 + h.x * .25; tz = -h.y - 2.4;
-      const top = -f1.y - 1; if (tz < top) tz = top;
+      if (tz < this.topZ) tz = this.topZ; // near their far edge, look back over the land and not out to sea
     }
     const sp = s.t < 1.5 ? 2.6 : 3.4; c.x = damp(c.x, tx, sp, dt); c.z = damp(c.z, tz, sp, dt); c.k = damp(c.k, k, 2.4, dt);
     cam.position.set(c.x, 18.4 * c.k, c.z + 12.6 * c.k); cam.lookAt(c.x, 0, c.z - .4); this.rig.follow(c.x, 0, c.z - 2);
@@ -157,10 +160,11 @@ export class RivalView extends View {
       if (h.hp < h.max) bar(L, h.x, 2.3, -h.y, h.hp / h.max); L.text(full(S.number), h.x, 2.65, -h.y, .8, COL.me); if (s.was && Math.floor(t * 3) !== this.rl) { this.rl = Math.floor(t * 3); this.rings.add(h.x, -h.y, REACH, C.gold, .55, .05, .5); }
     } H.end();
     const a = s.was ? s.aimDir() : 0; this.lane.draw(s.was && s.rally > .2, h.x, -h.y, yaw(a), s.chargeLen + .6, s.rally >= 1, dt || .016, t);
+    const few = s.units.reduce((n, u) => n + (!u.side && u.lv === 2), 0) < 7; // a number on everybody says nothing
     const M = this.mine, B = this.bigs, E = this.en; M.begin(); B.begin(); for (const c of this.foes) c.begin(); this.capM.visible = false;
     for (const u of s.units) {
       const z = -u.y - (u.side ? off : 0), y0 = this.land.hop(s.f.at(u.x, u.y)), sc = 1.12 * (1 + (u.lv - 1) * .3), y = yaw(u.face), v = Math.hypot(u.kx, u.ky), fly = Math.min(1.5, Math.max(0, v - 2.5) * .2), lean = u.ch > 0 ? .5 : u.stun > 0 ? -.35 + Math.sin(t * 9 + u.id) * .12 : u.lun * .5 + (u.mv ? .08 : 0), fl = Math.max(u.fl * .7, u.born * .8);
-      if (!u.side) { const big = u.lv > 1; (big ? B : M).hop(u.x, z, y, sc, u.lv > 3 ? 0xffe27a : 0xffb92e, u.ph * .5, u.mv, fl, y0 + fly, lean); if (big) L.text(u.lv, u.x, 1.25 * sc + .4 + y0, z, .5, COL.me); continue; }
+      if (!u.side) { const big = u.lv > 1; (big ? B : M).hop(u.x, z, y, sc, u.lv > 3 ? 0xffe27a : 0xffb92e, u.ph * .5, u.mv, fl, y0 + fly, lean); if (big && (u.lv > 2 || few)) L.text(u.lv, u.x, 1.25 * sc + .4 + y0, z, .5, COL.me); continue; }
       if (u.boss) { this.boss(u, z, y, y0, t, dt, L); continue; }
       const c = E[u.kind] || E.grunt, col = FOE[u.kind] || PLUM, big = u.kind === 'brute' ? .9 : u.kind === 'idle' ? .82 : 1;
       if (u.slp) { c.put(u.x, .26 * sc, z, u.id * 1.7, sc * big, col, 0, 1, 0, 1.35); if ((u.id * 7 + Math.floor(t * 1.4)) % 9 === 0) L.text('z', u.x + .3, 1 + (t * 1.4 % 1) * .7, z, .55, COL.white, 1 - (t * 1.4 % 1)); continue; }

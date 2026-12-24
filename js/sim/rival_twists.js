@@ -37,16 +37,33 @@ export const TWIST = {
   },
   // One enormous member. The land is what makes him enormous: every square you take makes him smaller
   one: {
+    keeper: 1,
     answer: 0, nowaves: 1,
-    setup(s) { const B = s.bossU; B.hp = B.max = HARD.push(s.d) * 12 * s.foe; B.push = 1; B.lone = 1; for (const q of s.f.theirs) if (q.b?.t === 'tent') q.b.t = 'forge'; s.f.theirs.forEach(q => { q.at = 3; }); this.size(s); },
-    size(s) { const B = s.bossU; if (!B) return; const k = 1 - s.taken / s.goal; B.r = .8 + 1.15 * k; B.dmg = HARD.dmg(s.d) * (1.5 + 1.2 * k) * s.foe; B.sp = 3.4 - 1.1 * k; B.soft = 1 / (1 + 2.6 * k); },
+    setup(s) { const B = s.bossU; B.hp = B.max = HARD.push(s.d) * 17 * s.foe; B.push = 1; B.lone = 1; B.slam = 0; s.flopT = 5; for (const q of s.f.theirs) if (q.b?.t === 'tent') q.b.t = 'forge'; s.f.theirs.forEach(q => { q.at = 3; }); this.size(s); },
+    size(s) { const B = s.bossU; if (!B) return; const k = 1 - s.taken / s.goal; B.r = .8 + 1.15 * k; B.dmg = HARD.dmg(s.d) * (1.65 + 1 * k) * s.foe; B.sp = 3.4 - 1.1 * k; B.soft = 1 / (1 + 2.6 * k); },
     flip(s, q, side) { this.size(s); const B = s.bossU; if (B) s.ev.push({ e: 'resize', x: B.x, y: B.y, up: side }); },
     // enough people hitting him in one Charge and over he goes. The smaller he is, the fewer it takes
     tip(s, B, u, L) {
-      L.tip = (L.tip || 0) + (u.id < 0 ? 1.5 : 2 ** (Math.min(u.lv, 5) - 1)) * L.g; if (B.stun > 0 || s.t < (B.up || 0)) return;
+      L.tip = (L.tip || 0) + (u.id < 0 ? 1.5 : 2 ** (Math.min(u.lv, 5) - 1)) * L.g; if (B.air || B.down || s.t < (B.up || 0)) return;
       if (L.tip < s.n0 * (.14 + .16 * (B.r - .8))) return; B.stun = 2.6; B.open = 2.2; B.up = s.t + 9; B.down = 1; s.slT = Math.max(s.slT, 4); s.ev.push({ e: 'timber', x: B.x, y: B.y });
     },
-    step(s) { const B = s.bossU; if (B?.down && B.stun <= 0) { B.down = 0; B.open = 0; } },
+    // his one move: up in the air, down on the thickest crowd. Then he has to get up again
+    step(s, dt) {
+      const B = s.bossU; if (!B) return;
+      if (B.down && B.stun <= 0) { B.down = 0; B.open = 0; }
+      if (B.air) {
+        const q = B.air, k = Math.min(1, q.t / q.T); B.x = B.ax + (q.x - B.ax) * k; B.y = B.ay + (q.y - B.ay) * k; B.kx = B.ky = 0; B.stun = Math.max(B.stun, .1);
+        if (q.hit) { B.air = null; B.stun = 1.9; B.open = 1.7; B.down = 1; }
+        return;
+      }
+      if (B.stun > 0) return;
+      s.flopT -= dt; if (s.flopT > 0) return;
+      let b = null, bn = 0;
+      for (const u of s.units) if (!u.side && !u.dead && hyp(u.x - B.x, u.y - B.y) < 8) { let n = 0; for (const e of s.units) if (!e.side && hyp(e.x - u.x, e.y - u.y) < 2.4) n++; if (n > bn) { bn = n; b = u; } }
+      if (!b && s.h.dead <= 0 && hyp(s.h.x - B.x, s.h.y - B.y) < 8) b = s.h;
+      if (!b) { s.flopT = .5; return; }
+      s.flopT = 4.6 + 1.5 * s.taken / s.goal; s.slam(b.x, b.y, 1.5 + B.r * .8, 1.45, .75, 'flop'); B.air = s.slams[s.slams.length - 1]; B.ax = B.x; B.ay = B.y;
+    },
     think(s, u) { // he goes after whoever is standing on his land, or walks to what he has lost
       if (!u.boss) return false; const F = s.f; let b = null, bs = 1e9; for (const e of s.units) if (!e.side && !e.dead) { const q = F.at(e.x, e.y), d = hyp(e.x - u.x, e.y - u.y) + (q?.home === 1 ? 0 : 3); if (d < bs && d < 9) { bs = d; b = e; } }
       if (s.h.dead <= 0 && hyp(s.h.x - u.x, s.h.y - u.y) * 1.2 < bs) { u.tk = 2; return true; } let c = null, cs = 1e9; for (const q of F.theirs) if (!q.side) { const d = hyp(q.x * CELL - u.x, q.y * CELL - u.y); if (d < cs) { cs = d; c = q; } }
