@@ -38,11 +38,11 @@ export const CAPTAIN = { snooze: 0, coupon: 1, clock: 2, lawyer: 3, reviewer: 4 
 // manages about three times in four with devtools/bench_rival.sh fit=1, so both at once is about half.
 export const GOAL = {
   asleep: [.4, 30], snooze: [.38, 43], idle: [.2, 33], sale: [.35, 36], coupon: [.42, 55], afk: [.2, 37], one: [1.3, 82],
-  clock: [1, 77], review: [.5, 63], terms: [.78, 55], lawyer: [1.5, 77], loot: [.87, 64], elite: [.55, 66], reviewer: [1.6, 105],
+  clock: [1, 77], review: [.5, 63], terms: [.78, 55], lawyer: [1.5, 77], loot: [.87, 64], elite: [.55, 66], reviewer: [1.6, 115],
 };
-export const EASE = [.9, .95, 1, .91, .84]; // each captain's island, against a plain one of its tier: their powers do the rest
+export const EASE = [.9, .95, 1, .99, .93]; // each captain's island, against a plain one of its tier: their powers do the rest
 // the ordinary islands of the last two seas, on top of what their tier gives
-export const LATE = { sale: 1.2, afk: 1.3, one: 1, review: 1.46, terms: 1.52, loot: 1.4, elite: 1.16 };
+export const LATE = { sale: 1.2, afk: 1.3, one: 1, review: 1.46, terms: 1.52, loot: 1.52, elite: 1.26 };
 // How hard each tier is. A real campaign brings about 7 + 3.2 per tier people, each hitting for more every sea.
 export const HARD = {
   hp: d => K.hp * (d < 1 ? 20 : 29) * (1 + .24 * d), dmg: d => K.dmg * (d < 1 ? 4 : 4.7) * (1 + .18 * d),        // one plain foe
@@ -54,7 +54,8 @@ export const HARD = {
 // each can give and take; USUAL is about what a typical campaign brings to each tier. Below that they come with fewer
 // people and a little less in each arm. Both shrink more slowly than you do, so being small never pays.
 const USUAL = [13, 15, 32, 35, 38, 56, 58, 59, 99, 101, 106, 128, 136, 154];
-export const FEWER = { n: .55, foe: .33, big: .5 }; // how strongly numbers, strength and the health of the big ones follow
+// how strongly numbers, strength (a little more so in the last seas) and the health of the big ones follow
+export const FEWER = { n: .55, foe: d => d < 10 ? .33 : .43, big: .5 };
 export function helpers(cells) { // what your buildings add in people: veterans at the start, tents every quarter of a minute
   const k = t => Math.sqrt(cells.reduce((s, c) => s + (c.b?.t === t ? E[c.b.l || 1] : 0), 0));
   return { vets: Math.min(5, Math.round(k('dojo') * 1.5)), tents: Math.min(3, Math.ceil(k('tent') * .45)) };

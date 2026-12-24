@@ -248,7 +248,7 @@ export const CAPT = [
     },
   },
   { // The Reviewer: one star is a bomb, five stars is his guard, and while they stand nothing touches him.
-    setup(s) { s.cs = { next: 6, guard: 15, left: 0 }; },
+    setup(s) { s.cs = { next: 6, guard: 15, left: 0 }; const B = s.bossU; if (B) B.hp = B.max *= 1.3; }, // the last of them takes a little longer
     step(s, dt) {
       const c = s.cs, B = s.bossU;
       if (!B) return;

@@ -49,7 +49,7 @@ export const TWIST = {
   },
   // Dozens of them, standing about. Step on a square and everyone on it wakes up
   idle: {
-    answer: .35, nowaves: 1,
+    answer: .8, nowaves: 1,
     setup(s) { for (const u of s.units) if (u.side) { u.slp = 2; u.push = 0; } s.asleep = s.units.filter(u => u.slp).length; },
     step(s) {
       if (s.n % 6 || !s.asleep) return;
@@ -182,6 +182,7 @@ export const TWIST = {
     },
     think(s, u) { // he goes after whoever is standing on his land, or walks to what he has lost
       if (!u.boss || s.alone) return false;
+      if (s.angry) { u.tk = 3; u.tid = 0; return true; } // that is what his temper is for: your flag
       const F = s.f;
       let b = null, bs = 1e9;
       for (const e of s.units) if (!e.side && !e.dead) {

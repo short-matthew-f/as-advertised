@@ -32,7 +32,7 @@ export class RivalSim {
     this.foe *= this.isCap ? EASE[this.capI] : LATE[this.twist] || 1;
     // how they size you up: 1 for a usual crew of this tier, less for a smaller one
     const w = this.odds = odds({ ...o, power: this.power });
-    this.foe *= w ** FEWER.foe; this.few = w ** FEWER.n; this.big = w ** FEWER.big;
+    this.foe *= w ** FEWER.foe(this.d); this.few = w ** FEWER.n; this.big = w ** FEWER.big;
     this.un = o.un ? new Set(o.un) : null;
     this.t = 0; this.acc = 0; this.over = 0; this.ev = []; this.offer = null; this.nid = 1; this.chId = 0;
     this.units = []; this.by = new Map(); this.balls = []; this.arrows = []; this.slams = []; this.props = [];
