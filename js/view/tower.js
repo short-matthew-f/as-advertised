@@ -123,7 +123,7 @@ export class TowerView extends View {
     const ok = this.o.endless || this.g.result().clean;
     if (ok === this.cleanWas) return;
     if (!ok && aloud) this.unlesson();
-    if (!ok && aloud) toast('That fall costs the star for no falls. The other two are still there.', 4200);
+    if (!ok && aloud) toast('That fall costs the star for no falls. Nothing else is lost.', 4200);
     this.cleanWas = ok;
     this.cl.classList.toggle('lost', !ok);
   }
@@ -671,21 +671,21 @@ export class TowerView extends View {
   }
   // One new thing at a time, in one line, the first time you meet it. Never on top of another line.
   teach() {
-    if (!S.seen.tower || !this.L.tier && !this.o.endless || !this.T || this.taught === this.at || root.querySelector('.toast,.big')) return;
+    if (window.__bot || !S.seen.tower || !this.L.tier && !this.o.endless || !this.T || this.taught === this.at || root.querySelector('.toast,.big')) return;
     const R = this.T.rooms, on = k => k === 'duel' ? this.T.duel : k === 'third' ? this.T.third : k === 'sale' ? R.some(r => r.g < 0) : R.some(r => r.k === k), k = Object.keys(TEACH).find(k => on(k) && !S.seen['t_' + k]);
     if (this.T.duel && this.met && this.time - this.metAt < 1.2) return; // he is on his way in
-    this.taught = this.at;
-    if (k) this.lesson(k, TEACH[k]);
+    if (!k || this.lesson(k, TEACH[k])) this.taught = this.at;
   }
   // It stays until you move on: no clock, somebody may be reading.
   lesson(k, text) {
-    if (window.__bot || S.seen['t_' + k] || this.lessonAt && k !== 'duel') return;
+    if (window.__bot || S.seen['t_' + k] || this.lessonAt && k !== 'duel') return false;
     S.seen['t_' + k] = 1;
     this.hush();
     this.h.hint(text);
     this.h.he.className = 'hint live low lesson';
     this.lessonAt = this.time;
     this.lessonK = k;
+    return true;
   }
   // Cut short by something more urgent, it counts as not said, and comes back.
   unlesson() {
@@ -762,7 +762,7 @@ export class TowerView extends View {
     const G = this.g;
     this.bot ||= new TowerBot(+window.__bot, this.o.seed || 1);
     let a = this.helped ? { do: 'quit' } : this.bot.act(G);
-    if (a.do === 'quit') { this.helped = !this.o.endless; const p = G.plan(); a = G.offer ? { do: 'take', i: 0 } : G.atBoss ? { do: 'tap', i: 0 } : p.i >= 0 ? { do: 'tap', i: p.i } : { do: 'undo' }; } // in the real game it carries on, with help
+    if (a.do === 'quit') { this.helped = !this.o.endless; const p = G.plan(); a = G.offer ? { do: 'take', i: Math.max(0, p.pick ?? 0) } : G.atBoss ? { do: 'tap', i: 0 } : p.i >= 0 ? { do: 'tap', i: p.i } : { do: 'undo' }; } // in the real game it carries on, with help
     if (a.do === 'take') { const f = G.offer; G.take(a.i); this.onPick(f.options[a.i], f); }
     else if (a.do === 'stairs') this.stairs();
     else if (a.do === 'undo') this.undo();
