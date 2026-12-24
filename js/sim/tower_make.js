@@ -29,7 +29,7 @@ const LUCK = t => t < 1 ? .6 : t < 3 ? .38 : t < 5 ? .22 : t < 7 ? .12 : t < 9 ?
    it before the end, and so do most others. And there is at least one room that looks good and leads nowhere (survey: real). */
 const SOUR = .34, endsSour = (T, q) => T.rooms[q.i].k === 'div';
 export function makeTower(r, n0, size, tier, o = {}) {
-  let spare = null, off = Infinity; // the nearest miss that still keeps both promises
+  let spare = null, off = Infinity, looks = o.twist === 'funnel' ? 24 : 700; // spare: the nearest miss that still keeps both promises. A funnel is slow to look through
   const keep = (T, look, path) => withChest(r, Object.assign(T, { start: n0, luck: look.luck, traps: look.traps, path }), n0, o);
   for (let att = 0; att < 700; att++) {
     const T = draft(r, n0, size, tier, o);
@@ -40,6 +40,7 @@ export function makeTower(r, n0, size, tier, o = {}) {
     if (luck(T, s0, r, 30, 30 * most * 1.3 + 1) > most * 1.3 + .04) continue;
     const best = bestOf(T, s0);
     if (!best || endsSour(T, best)) continue;
+    if (spare && looks-- <= 0) break;
     const look = survey(T, s0), [lo, hi] = TRAPS(tier, o.twist);
     if (tier >= 1 && !look.real || look.sour > SOUR) continue;
     const miss = Math.max(0, lo - look.traps, look.traps - hi) + Math.max(0, look.luck - most) * 10;
@@ -252,7 +253,7 @@ function restock(L, un, seed) {
 /* Two towers made to the same recipe can still be far apart, and the first one a place shows is the one everybody meets. So
    those were chosen: these numbers pick, per tier, one that competent play gets through about as often as it should there
    (tools/sim_tower.mjs places). Every new try brings another tower of the same kind. */
-const CHOSEN = { 2: 15, 7: 276, 9: 73, 10: 13, 11: 46, 13: 82 };
+const CHOSEN = { 2: 15, 7: 276, 9: 73, 10: 13, 11: 229, 13: 82 };
 const EFFORT = 5e4; // states looked at per try: about 70 ms on a PC
 // Try a few and keep the one with the most to be good at: many different endings, not all on top of each other.
 export function makeLevel(o) {
