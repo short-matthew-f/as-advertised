@@ -24,11 +24,22 @@ export class Words {
     q.str = String(str); q.x = x; q.y = y; q.z = z; q.size = size; q.color = color; q.alpha = alpha; q.rank = rank; q.i = this.n++;
   }
   pop(str, x, y, z, color, size = .7, o = {}) { this.pops.push({ str, x, y, z, color, size, t: 0, life: o.life || .8, up: o.up ?? 1.4 }); }
+  // The caption, what is being said and the button, where they are now. Counted from the moment they start to fade in; not while the map view or his entrance hides them.
+  boxes() {
+    const R = root.getBoundingClientRect(), out = [], map = root.querySelector('.hud.qmap'), film = root.querySelector('.bossin');
+    for (const e of root.querySelectorAll('.lesson,.toast,.say,.act')) {
+      const b = e.getBoundingClientRect(), act = e.classList.contains('act');
+      if (b.width && !(act ? film : map) && getComputedStyle(e).visibility !== 'hidden') out.push({ l: b.left - R.left, r: b.right - R.left, t: b.top - R.top, b: b.bottom - R.top });
+    }
+    return out;
+  }
   // `taken`: badges already on the screen [x, y]. `far`: camera distance against the usual one, so that numbers stay readable from further away.
   end(taken, far) {
     const W = root.clientWidth, H = root.clientHeight, list = this.list.slice(0, this.n).sort((a, b) => b.rank - a.rank || a.i - b.i), put = this.put = [], grow = far > 1 ? far ** .8 : 1;
     const hush = !!root.querySelector('.callout'); // while something is shouted, the numbers behind it step back
     for (const [x, y] of taken) put.push({ x, y, w: 47, h: 18 });
+    const boxes = this.boxes();
+    this.hid = [];
     for (const q of list) {
       v.set(q.x, q.y, q.z).applyMatrix4(this.cam.matrixWorldInverse);
       const px = H / (2 * Math.tan(this.cam.fov * Math.PI / 360) * -v.z), size = q.size * grow; // pixels in one unit out there
@@ -41,6 +52,13 @@ export class Words {
       if (q.rank > 1 && w * 2 < W) x = clamp(x, w + 11, W - w - 11);
       if (q.rank >= 8) y = Math.max(y, this.top + 28 + h);
       if (q.rank >= 8 && hush && y > this.top + 40 && y - h < this.top + 118) y = this.top + 118 + h; // the two that matter step down instead
+      for (const b of boxes) { // out from under the caption and the button: a little up, or left of the button. What would have to go far steps back
+        if (x + w * .92 < b.l || x - w * .92 > b.r || y + h * .62 < b.t || y - h * .62 > b.b) continue;
+        const up = y + h * .62 - b.t + 2, left = b.l > W / 2 ? x + w * .92 - b.l + 2 : 1e4;
+        if (left < up && left < w + 16) x -= left;
+        else if (q.rank >= 8 || up < h * 2.4) y -= up;
+        else { a *= .12; this.hid.push(q.str); }
+      }
       for (let k = 0; k < 3; k++) { // up, just above whatever is in the way
         const o = put.find(o => Math.abs(o.x - x) < o.w + w - 2 && Math.abs(o.y - y) < (o.h + h) * .86);
         if (!o) break;

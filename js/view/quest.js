@@ -136,7 +136,7 @@ export class QuestView extends View {
     this.rule = box.querySelector('.qrule');
     this.sg.innerHTML = end ? `${g('map', 18)}<span>Map <b>${this.g.wave + 1}</b></span>` : `${g('star', 18)}<span>Get to <b>${full(this.M.goal)}</b></span>`;
     this.cl.innerHTML = end ? `${g('heart', 18)}<span>Three falls and out</span>` : `${g('star', 18)}<span>No falls, no hints</span>`;
-    this.sg.onclick = () => { sfx('tap'); this.tell(end ? 'Beat him, take one thing along, and on to the next map.' : `A star for ${full(this.M.goal)} or more before you ring his bell. ${full(this.g.most)} is the most there is to get here without a fall.`, 4600); };
+    this.sg.onclick = () => { sfx('tap'); this.tell(end ? 'Beat him, take one thing along, and on to the next map.' : `A star for ${full(this.M.goal)} or more before you ring his bell.${this.g.most ? ` ${full(this.g.most)} is the most there is to get here without a fall.` : ''}`, 4600); };
     this.cl.onclick = () => { sfx('tap'); this.tell(end ? 'He may catch you three times on the whole road. Undo is free.' : 'A star for no falls and no hints. Undo is free and costs nothing.', 4600); };
     h.action('Hold:<br>map', input).addEventListener('pointerdown', e => { const r = root.getBoundingClientRect(); this.actAt = [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; });
     this.measure();

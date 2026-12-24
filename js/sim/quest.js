@@ -29,7 +29,8 @@ export class QuestGame {
     if (!this.wave) have |= (U('shield') ? HAVE.shield : 0) | (U('two') ? HAVE.two : 0);
     if (this.o.endless) M = { ...M, memo: null }; // what is remembered there is any way that wins, not the best one
     this.M = M;
-    this.st = fresh(M, have);
+    this.st = this.first = fresh(M, have);
+    this.more = !!(have || this.un.length);
     this.hist = [];
     this.offer = this.planned = null;
   }
@@ -111,8 +112,8 @@ export class QuestGame {
     (this.M.memo ||= new Map()).set(this.key(this.st), this.planned);
     return this.planned;
   }
-  // The most anybody can ring with here, with what practice gives you counted in.
-  get most() { return Math.max(this.M.best, this.M.memo?.get(this.key(this.hist[0] || this.st))?.n || 0, this.st.n); }
+  // The most anybody can ring with here. With things from practice, or brought along, it is more than the map says: 0 until that is worked out.
+  get most() { return !this.more ? Math.max(this.M.best, this.st.n) : this.o.endless ? 0 : this.M.memo?.get(this.key(this.first))?.n || 0; }
   stuck() { return !this.over && !this.plan().n; }
   why() { return reason(this.M, this.st); }
   hint() {
@@ -132,7 +133,7 @@ export class QuestGame {
     if (this.o.endless) return { wave: this.wave, win: false, stars: 0, bonus: 0, facts: [{ k: 'maps', t: 'Maps in a row', v: this.wave }] };
     return {
       win, n: s.n, clean, stars: win ? 1 + (clean ? 1 : 0) + (near ? 1 : 0) : 0, bonus: s.coins + (this.bonus || 0),
-      crit: [['Beat him', win], ['No falls and no hints', clean], [`Get to ${M.goal.toLocaleString('en')} or more (you ${win ? 'had' : 'have'} ${s.n.toLocaleString('en')}, best possible ${this.most.toLocaleString('en')})`, near]],
+      crit: [['Beat him', win], ['No falls and no hints', clean], [`Get to ${M.goal.toLocaleString('en')} or more (you ${win ? 'had' : 'have'} ${s.n.toLocaleString('en')}${this.most ? ', best possible ' + this.most.toLocaleString('en') : ''})`, near]],
       facts: [{ k: 'number', t: 'Biggest number', v: win ? s.n + bossNow(M, s) : null }, { k: 'catch', t: 'Biggest catch', v: Math.max(s.cat, win ? bossNow(M, s) : 0) || null }],
     };
   }
