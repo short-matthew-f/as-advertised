@@ -151,7 +151,7 @@ export class HouseView extends View {
       case 'lordstun': snd('stagger', 1); L.pop('!?', e.x, 3, e.y, COL.prize, 1.2, { life: 1.4 }); break;
       // him
       case 'lordwarn': this.above(e, 12, .5); if (once('warn')) toast('Heavy steps overhead. They stop where he will come down.', 4600); break;
-      case 'lord': snd('boss_roar', .8); if (once('lord')) bossCard({ name: 'The Landlord', line: 'He does not mind your torch. He cannot stand a lit room.', ms: 2900 }); else callout('The Landlord', 'Steps mark him on your map', 'bad'); break;
+      case 'lord': snd('boss_roar', .8); if (once('lord')) bossCard({ img: 'por_landlord', cls: 'dim', name: 'The Landlord', line: 'He does not mind your torch. He cannot stand a lit room.', ms: 2900 }); else callout('The Landlord', 'Steps mark him on your map', 'bad'); break;
       case 'lordstep': { const v = clamp(1.2 - e.d / 16, .08, 1); sfx('boss_step', { vol: v, pan, gap: .1 }); this.shake.add(v * (s.phase === 'run' ? .2 : .14)); if (e.d < 16) this.hz.step(e.x, e.y); R.add(e.x, e.y, 1.2, 0xff5a6a, .5, .06, .5 * v); break; }
       case 'lordsee': sfx('boss_roar'); callout('He sees you', s.lodgers.length ? '' : 'Run', 'bad'); this.punch(.5); break;
       case 'lordgone': if (s.phase === 'search') toast(e.lit ? 'He will not stand in a lit room. The steps go away.' : 'The steps go quiet. He has gone back up.'); break;
@@ -190,7 +190,7 @@ export class HouseView extends View {
       this.cine = { t: 0, box: e.box, entry: e.entry }; this.sag = 0; sfx('breaker_trip'); look.flash = .5; this.shake.add(.6); this.stop(.08);
       this.box.position.set(e.box.x, 0, e.box.y); this.box.rotation.y = yawOf(e.box.f); this.box.position.x -= FACE[e.box.f][0] * .02; this.box.visible = true;
       this.later(.35, () => voice('ann_23'));
-      this.later(1.95, () => { sfx('door_burst'); sfx('boss_roar', { vol: .9 }); this.shake.add(.8); this.flash = 1; this.bits.burst(e.entry.x, .7, e.entry.y, C.wood, 30, { v: 6, up: 6 }); bossCard({ name: 'The Landlord', line: 'He has come about the electricity.', ms: 1700 }); });
+      this.later(1.95, () => { sfx('door_burst'); sfx('boss_roar', { vol: .9 }); this.shake.add(.8); this.flash = 1; this.bits.burst(e.entry.x, .7, e.entry.y, C.wood, 30, { v: 6, up: 6 }); bossCard({ img: 'por_landlord', cls: 'dim', name: 'The Landlord', line: 'He has come about the electricity.', ms: 1700 }); });
     }
     if (p === 'run') { this.cine = null; theme('chase'); drive(1); sfx('rush'); callout('Run', first ? 'Shut the doors behind you' : '', 'huge'); this.later(4, () => { if (s.phase === 'run') voice('ann_24'); }); }
   }

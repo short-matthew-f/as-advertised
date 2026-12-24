@@ -933,5 +933,20 @@
   "file": "vo_ann_34.m4a",
   "made_with": "Qwen3-TTS 1.7B (designed voice, no real person)",
   "licence": "Apache-2.0"
+ },
+ {
+  "file": "ico_pantry.webp",
+  "made_with": "Juggernaut Moss V1, cut out with BiRefNet v2",
+  "licence": "Apache-2.0; MIT"
+ },
+ {
+  "file": "ico_music.webp",
+  "made_with": "Juggernaut Moss V1, cut out with BiRefNet v2",
+  "licence": "Apache-2.0; MIT"
+ },
+ {
+  "file": "por_landlord.webp",
+  "made_with": "Juggernaut Moss V1, cut out with BiRefNet v2",
+  "licence": "Apache-2.0; MIT"
  }
 ]

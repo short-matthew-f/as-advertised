@@ -46,7 +46,7 @@ export function pick(o, done) {
 // A short shout for something good you just did. Never blocks play.
 export function callout(t, sub, cls = '') { takeTurn(800, () => shout('callout ' + cls, `<b>${t}</b>${sub ? `<small>${sub}</small>` : ''}`, 1300)); }
 // The big one walks in: letterbox, face, name, one dry line.
-export function bossCard(o) { root.querySelectorAll('.bossin').forEach(e => e.remove()); const e = el('div', 'bossin live', `<i></i><div>${o.img && have[o.img] ? img(o.img) : ''}<span><b>${o.name}</b><small>${o.line || ''}</small></span></div><i></i>`); root.append(e); setTimeout(() => e.classList.add('out'), (o.ms || 2300) - 350); setTimeout(() => e.remove(), o.ms || 2300); return e; }
+export function bossCard(o) { root.querySelectorAll('.bossin').forEach(e => e.remove()); const e = el('div', 'bossin live ' + (o.cls || ''), `<i></i><div>${o.img && have[o.img] ? img(o.img) : ''}<span><b>${o.name}</b><small>${o.line || ''}</small></span></div><i></i>`); root.append(e); setTimeout(() => e.classList.add('out'), (o.ms || 2300) - 350); setTimeout(() => e.remove(), o.ms || 2300); return e; }
 export async function fadeTo(fn) { fade.classList.add('show'); await new Promise(r => setTimeout(r, 290)); try { await fn(); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); } finally { fade.classList.remove('show'); } }
 addEventListener('aa-say', e => { root.querySelectorAll('.say').forEach(q => q.remove()); const b = el('div', 'say' + (e.detail.big ? ' huge' : ''), esc(e.detail.text)); root.append(b); setTimeout(() => b.remove(), 1500 + e.detail.text.length * 62); });
 export class Hud { // live counters along the top, one action button
