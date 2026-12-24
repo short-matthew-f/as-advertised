@@ -1138,5 +1138,85 @@
     "file": "vo_ann_43.m4a",
     "made_with": "Qwen3-TTS 1.7B (designed voice, no real person)",
     "licence": "Apache-2.0"
+  },
+  {
+    "file": "card_mill.webp",
+    "made_with": "Juggernaut Moss V1",
+    "licence": "Apache-2.0"
+  },
+  {
+    "file": "sfx_mill_press.m4a",
+    "made_with": "Stable Audio 3 Medium + coded layer",
+    "licence": "Stability AI Community License (outputs ours)"
+  },
+  {
+    "file": "sfx_mill_bellows.m4a",
+    "made_with": "Stable Audio 3 Medium + coded layer",
+    "licence": "Stability AI Community License (outputs ours)"
+  },
+  {
+    "file": "sfx_mill_stamp.m4a",
+    "made_with": "Stable Audio 3 Medium + coded layer",
+    "licence": "Stability AI Community License (outputs ours)"
+  },
+  {
+    "file": "sfx_mill_bolt.m4a",
+    "made_with": "Stable Audio 3 Medium + coded layer",
+    "licence": "Stability AI Community License (outputs ours)"
+  },
+  {
+    "file": "sfx_mill_oven.m4a",
+    "made_with": "Stable Audio 3 Medium + coded layer",
+    "licence": "Stability AI Community License (outputs ours)"
+  },
+  {
+    "file": "sfx_mill_furnace.m4a",
+    "made_with": "Stable Audio 3 Medium + coded layer",
+    "licence": "Stability AI Community License (outputs ours)"
+  },
+  {
+    "file": "sfx_mill_full.m4a",
+    "made_with": "Stable Audio 3 Medium + coded layer",
+    "licence": "Stability AI Community License (outputs ours)"
+  },
+  {
+    "file": "sfx_mill_volley.m4a",
+    "made_with": "Stable Audio 3 Medium + coded layer",
+    "licence": "Stability AI Community License (outputs ours)"
+  },
+  {
+    "file": "sfx_mill_kettle.m4a",
+    "made_with": "Stable Audio 3 Medium + coded layer",
+    "licence": "Stability AI Community License (outputs ours)"
+  },
+  {
+    "file": "sfx_mill_burst.m4a",
+    "made_with": "Stable Audio 3 Medium + coded layer",
+    "licence": "Stability AI Community License (outputs ours)"
+  },
+  {
+    "file": "sfx_mill_stomp.m4a",
+    "made_with": "Stable Audio 3 Medium + coded layer",
+    "licence": "Stability AI Community License (outputs ours)"
+  },
+  {
+    "file": "mus_mill.m4a",
+    "made_with": "original composition (Python/MIDI) played with FluidR3 GM soundfont",
+    "licence": "composition ours; FluidR3 soundfont MIT"
+  },
+  {
+    "file": "vo_ann_44.m4a",
+    "made_with": "Qwen3-TTS 1.7B (designed voice, no real person)",
+    "licence": "Apache-2.0"
+  },
+  {
+    "file": "vo_ann_45.m4a",
+    "made_with": "Qwen3-TTS 1.7B (designed voice, no real person)",
+    "licence": "Apache-2.0"
+  },
+  {
+    "file": "vo_ann_46.m4a",
+    "made_with": "Qwen3-TTS 1.7B (designed voice, no real person)",
+    "licence": "Apache-2.0"
   }
 ]

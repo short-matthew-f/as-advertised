@@ -349,3 +349,28 @@ input[type=range]{width:46%;accent-color:var(--teal);height:28px;touch-action:pa
 .btn.prgo:active{transform:translateX(-50%) translateY(2px)}
 .prthumb{position:absolute;left:50%;bottom:27%;width:74px;height:74px;margin-left:-37px;pointer-events:none;animation:prslide 3.2s infinite ease-in-out}.prthumb i{position:absolute;inset:0;border-radius:50%;border:4px solid #fff;background:#fff5;animation:prpress 3.2s infinite}.prthumb i+i{background:none;animation-name:prwave}
 @keyframes prslide{0%,45%{transform:none}65%{transform:translateX(78px)}90%,100%{transform:translateX(-60px)}}@keyframes prpress{0%{transform:scale(1.5);opacity:0}12%,92%{transform:none;opacity:1}100%{transform:scale(1.5);opacity:0}}@keyframes prwave{0%,12%{transform:none;opacity:0}14%{opacity:.9}40%,100%{transform:scale(2);opacity:0}}
+/*@mill*/
+.hud.ml{gap:5px}.hud.ml .pill{font-size:16px;gap:3px;padding:0 8px 0 6px}.hud.ml .pill svg{width:18px;height:18px}
+.duel{padding:0 8px 0 6px!important}.duel svg{flex:none}.duel span{display:flex;flex-direction:column;align-items:center;line-height:1;min-width:26px}.duel b{font-size:16px}.duel small{font-size:11px;font-weight:700;opacity:.8;margin-top:1px}
+.duel i{font-style:normal;font-weight:900;font-size:19px;margin:0 3px;color:#8fe08a}.duel.short i{color:#ff7a9c}.duel .you{color:#ffd257}
+.hud.ml .pill.s{position:relative}
+.hud.ml em{font-style:normal;color:#ffc23d;font-size:14px;margin-left:1px}.hud.ml em::before{content:"★"}.hud.ml .lost em{opacity:.35;text-decoration:line-through}
+.duel.ab{flex-direction:column;align-items:stretch;gap:0!important;padding:2px 9px 2px 5px!important}.duel.ab span{display:grid;grid-template-columns:16px 30px 14px 30px;min-width:0;align-items:center;justify-items:center;line-height:17px}.duel.ab b{font-size:14.500px}.duel.ab u{text-decoration:none;font-weight:900;font-size:12px;line-height:14px;width:15px;border-radius:4px;color:#2b1626;text-align:center}.duel.ab i{font-size:14px;margin:0}.duel.ab .short i{color:#ff7a9c}
+.duel.short i{animation:ache .5s infinite alternate}@keyframes ache{to{transform:scale(1.3)}}.duel .hop{animation:bump .25s;display:inline-block}
+/* one place for each kind of message: shouts over the field, help at the foot */
+#ui:has(.hud.ml) .big{top:calc(var(--st) + 74px);font-size:38px}#ui:has(.hud.ml) .callout{top:calc(var(--st) + 82px)}#ui:has(.hud.ml) .big small{font-size:16px;line-height:1.35}
+#ui:has(.hud.ml) .say,#ui:has(.hud.ml) .say.huge{left:50%;transform:translateX(-50%);bottom:auto;top:calc(var(--st) + 58px);max-width:92vw}#ui:has(.hud.ml) .aid{bottom:auto;top:calc(var(--st) + 58px);max-width:90vw}
+.hint.ml{bottom:calc(var(--foot,28px) - 23px);width:calc(100vw - 20px);font-size:14px;line-height:20px;white-space:nowrap;font-weight:700}.hint.ml b{color:#ffd257}
+.veil.pick.ml .shps{display:flex;gap:4px;justify-content:center;align-items:flex-end;min-height:30px}.veil.pick.ml .shps svg+svg{margin-left:2px}
+.bossin.ml>div{top:calc(var(--st) + 110px)}.bossin.ml>i{display:none}.bossin.ml img{width:104px;height:104px;margin:-24px 0 -10px}.bossin.ml b{font-size:26px}.bossin.ml small{text-wrap:balance}
+/* the cards stand over the field, so the floor they are for stays in sight */
+.veil.pick.ml{background:linear-gradient(#0b2a33f0 0 38%,#0b2a3300 46%);justify-content:flex-start;padding:calc(var(--st) + 14px) 10px 0}
+.veil.pick.ml .picks{width:100%;max-width:400px;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.veil.pick.ml h2,.veil.pick.ml .psub{grid-column:1/-1}.veil.pick.ml h2{font-size:23px}.veil.pick.ml .psub{font-size:14px;line-height:1.35;margin:-8px 0 2px}
+.veil.pick.ml .pcard{position:relative;flex-direction:column;align-items:center;text-align:center;gap:2px;padding:8px 6px 10px;min-height:196px;border-radius:18px}.veil.pick.ml .pcard img{width:76px;height:76px;margin:-2px 0 -4px}.veil.pick.ml .pcard b{font-size:17px}.veil.pick.ml .pcard small{font-size:13px;line-height:1.18}.veil.pick.ml .pcard .shp{height:32px;width:auto;margin:2px 0}.veil.pick.ml .pcard em{top:-10px;right:auto;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:11.5px}
+/* Rush: the ring is the heat. Gold at the end of it means let go */
+.act.mrush{width:88px;height:88px;bottom:calc(var(--foot,28px) + 8px);right:14px;overflow:visible;font-size:20px;color:#2b1626;background:radial-gradient(circle at 50% 30%,#fffaf0,#e9d6b8 75%);box-shadow:0 5px 0 #a58c66}
+.act.mrush.left{right:auto;left:14px}
+.act.mrush .cd{display:none}.act.mrush::before{content:"";position:absolute;inset:-9px;border-radius:50%;background:conic-gradient(var(--c,#ff8a3c) calc(var(--m,0)*360deg),#0000 0),conic-gradient(#2b1626b0 0 53%,#ffd257 53% 100%);-webkit-mask:radial-gradient(closest-side,#0000 calc(100% - 9px),#000 calc(100% - 8px));mask:radial-gradient(closest-side,#0000 calc(100% - 9px),#000 calc(100% - 8px))}
+.act.mrush.going{background:#ff7a2e;color:#fff;box-shadow:0 5px 0 #a8420f,0 0 30px #ff9a4a}.act.mrush.hot{--c:#ffc23d;background:radial-gradient(circle at 50% 30%,#fff0a8,#ffb92e 75%);box-shadow:0 5px 0 #a8720f,0 0 34px #ffd257;color:#5a2408;font-size:18px;animation:rushready .14s infinite alternate}
+.act.mrush.rest::before{background:conic-gradient(#8fd8cf calc(var(--m,0)*360deg),#2b1626b0 0)}.act.mrush.rest{background:#4a3a42;color:#fff1d680;box-shadow:0 5px 0 #1c1019}
+.act.mrush.arrive{animation:rusharrive .55s cubic-bezier(.2,1.5,.4,1)}.act.mrush.hot.arrive{animation:rushready .14s infinite alternate}

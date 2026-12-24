@@ -1,0 +1,152 @@
+// The Mill: who comes, and what you may choose from in between.
+import { FIELD, MACHINES, CREW, FOES, BOSSES, makes, helps, TRAY } from './mill_data.js';
+import { drawn } from './mill_levels.js';
+import { base, pack, places, turns, alike } from './mill_floor.js';
+
+// A block of husks walking in rows: n of them, cols wide.
+function block(r, k, n, at, o = {}) {
+  const c = o.cols ?? 5, gap = o.gap ?? .78, L = [], one = o.side; // side: only the left (-1) or the right (1) half
+  for (let i = 0; i < n; i++) {
+    const row = Math.floor(i / c), left = Math.min(c, n - row * c), x = ((i % c) - (left - 1) / 2) * (o.wide ?? .92) + r.r(-.16, .16) + (o.x || 0);
+    L.push({ k, x: one ? one * Math.max(.3, Math.min(2.7, 1.5 + x * .5)) : Math.max(-2.7, Math.min(2.7, x)), at: at + row * gap + r.r(0, .22), w: r.n(), sp: o.sp, hp: o.hp });
+  }
+  return L;
+}
+// A steady stream of small ones, a little more than the floor can deal with as it stood when the last wave ended.
+// So the new machine is what tips it, for everybody, and a better floor gets a bigger horde to melt (and more coins).
+function stream(s, k, least, secs, more) {
+  const rate = Math.min(6, Math.max(least, k * Math.min(s.st.total, s.hands()))), cols = Math.max(4, Math.min(8, Math.round(rate * 2.4))), gap = cols / rate;
+  return [...block(s.rng, 'grunt', cols * Math.round(secs / gap), 0, { cols, gap, hp: 1, wide: Math.min(.92, 5.2 / cols) }), ...more];
+}
+// A wave out of the table. The others take as much more than a small one as they always do.
+export function written(s, w) {
+  const L = [];
+  for (const [k, n, at, o] of w.L) {
+    if (k === 'boss') L.push({ k, x: 0, at, w: .5, hp: o.hp * w.h, b: w.boss });
+    else L.push(...block(s.rng, k, n, at, { ...o, hp: w.h * FOES[k].hp / FOES.grunt.hp }));
+  }
+  return L.sort((a, b) => a.at - b.at);
+}
+export function planWaves(s) {
+  const r = s.rng, d = s.d;
+  if (s.L.waves) return s.L.waves.map(w => written(s, w));
+  if (s.first) return [
+    block(r, 'grunt', 15, 0, { cols: 5, gap: 2.8, hp: 1 }),
+    () => stream(s, 1.2, 1.9, 24, [...block(r, 'runner', 6, 12, { cols: 3, gap: 8, hp: 1 })]),
+    () => stream(s, 1.2, 2.4, 25, [{ k: 'brute', x: -.6, at: 9, w: .5, hp: 14 }, ...block(r, 'runner', 6, 14, { cols: 3, gap: 7, hp: 1 })]),
+    () => {
+      const make = Math.min(s.st.total, s.hands()), k = Math.max(.55, Math.min(1.1, make / 5.5)), hp = Math.round(Math.max(13, Math.min(64, make * 4.4))) * 10; // he is as big as the floor deserves
+      return [{ k: 'boss', x: 0, at: 0, w: .5, hp }, ...block(r, 'grunt', 24, .6, { cols: 6, gap: 2.8, hp: 1 }), ...block(r, 'grunt', Math.round(6 * k) * 6, 14, { cols: 6, gap: 4 / k, hp: 1 })];
+    },
+  ];
+  // endless and the daily one: made up as it goes, from the seed
+  const n = s.endless ? 80 : 6, k = s.endless ? 1 : .85 + d * .04;
+  return Array.from({ length: n }, (_, i) => written(s, drawn(r, i, { n, k, endless: s.endless, boss: s.o.boss })));
+}
+
+// ---------- one of three ----------
+// Who comes next, in words, and whether the floor is up to it.
+export function preview(s) {
+  const L = s.next; if (!L) return '';
+  const n = { brute: 0, shield: 0 }; let few = 0, boss = 0;
+  for (const g of L) if (g.k === 'boss') boss = 1; else if (g.k in n) n[g.k]++; else few++;
+  const who = boss ? BOSSES[L.find(g => g.k === 'boss').b ?? s.o.boss ?? s.o.region ?? 0].n : [few && few + ' of them', n.shield && n.shield + ' with shields', n.brute && n.brute + (n.brute > 1 ? ' big ones' : ' big one')].filter(Boolean).join(', ');
+  const f = v => v < 9.95 ? Math.round(v * 10) / 10 : Math.round(v);
+  const him = L.find(g => g.k === 'boss')?.hp || 0;
+  if (s.L.halves) {
+    const [a, b] = s.needs(L, []);
+return `Next: ${who}<br>A: make ${f(s.st.side[0])}, need ${f(a)} · B: make ${f(s.st.side[1])}, need ${f(b)}`;
+  }
+  return `Next: ${who}<br>You make ${f(s.st.total)}. They need ${f(Math.max(s.need(L, []), him / s.power / s.leftFor(FIELD.len)))}`;
+}
+const MANY = { press: 'Presses', fletcher: 'Bolt cutters', oven: 'Pie ovens', bellows: 'Bellows', stamp: 'Stamps', furnace: 'Furnaces', grease: 'cans of Grease' };
+const card = {
+  machine: (s, k, tag, n = 1) => ({ id: k, name: n > 1 ? 'Two ' + MANY[k] : MACHINES[k].n, text: MACHINES[k].t, toy: 'mill_' + k, tag, do: { machine: k, n } }),
+  hire: (k, n, tag) => ({ id: 'crew_' + k, name: n > 1 ? 'Two ' + CREW[k].n.toLowerCase() + 's' : CREW[k].n, text: k === 'drummer' ? 'Wants nothing. Everything runs faster to the beat' : 'Two more to shoot. Their bags are full', toy: 'mill_crew', tag, do: { crew: k, n } }),
+  team: (k, n) => {
+    const m = { archer: 'fletcher', baker: 'oven' }[k];
+    return { id: 'team_' + k, name: n > 1 ? 'Two ' + CREW[k].n.toLowerCase() + 's' : CREW[k].n, text: `${n > 1 ? 'One for A, one for B, and' : 'Brings'} a ${MACHINES[m].n.toLowerCase()}. ${MACHINES[m].t.split('. ')[1]}`, toy: 'mill_' + m, do: { crew: k, hands: n, machine: m } };
+  },
+  polish: () => ({ id: 'polish', name: 'Polish', text: 'Everything you make hits a fifth harder', toy: 'mill_grease', do: { power: 1.2 } }),
+  grow: () => ({ id: 'grow', name: 'A bigger floor', text: 'One more row of squares', toy: 'mill_grow', do: { grow: 1 } }),
+};
+// Would it fit if you were willing to move things? The offer never holds only things that cannot.
+export function canFit(s, k, lv = 1) {
+  const f = s.floor, mine = f.p.filter(p => !p.junk);
+  return !!pack(f, [...mine, { c: base(k, lv), k, lv }], 6000);
+}
+// Something that comes down the hook in a wave that was not written by hand: whatever fits or joins.
+export function anyGift(s) {
+  const has = k => s.floor.p.some(p => p.k === k && p.lv === 1 && !p.cut), L = ['press', 'press', 'bellows', 'bellows', 'stamp'].filter(k => canFit(s, k) || has(k));
+  return L.length ? s.rng.pick(L) : 'grease';
+}
+const cells = s => s.floor.p.reduce((a, p) => a + (p.junk ? 0 : p.c.length), 0);
+export function makeOffer(s) {
+  const r = s.rng, f = s.floor, crowded = s.st.made > s.hands() * .8, title = 'One of these is yours', out = [];
+  const add = o => { if (o && !out.some(q => q.id === o.id)) out.push(o); };
+  if (s.first) {
+    // lone: one Press with two helpers already; a third helper would be a trap, so it is not offered
+    // leave a gap for the last machine: that is what this level is about
+    const room = s.floor.w * s.floor.h - cells(s) - [0, 3, 5, 3][s.wave], has = k => f.p.some(p => p.k === k), lone = f.p.filter(p => makes(p.k)).length < 2 && f.p.filter(p => helps(p.k)).length > 1;
+    const pool = (s.wave === 1 ? ['press', 'stamp'] : has('stamp') ? ['press', 'bellows'] : ['stamp', 'press', 'bellows']).filter(k => base(k).length <= room && canFit(s, k) && !(lone && helps(k)));
+    for (const k of pool) add(card.machine(s, k));
+    const busy = s.st.total > s.hands() * .75; // more hands are only a fair offer when there is something for them to take
+    if (busy) add(card.hire('gunner', 2, crowded ? 'your belt is full' : ''));
+    if (out.length < 3 && room > 1 && !lone && canFit(s, 'bellows')) add(card.machine(s, 'bellows'));
+    if (out.length < 3 && canFit(s, 'grease')) add(card.machine(s, 'grease'));
+    if (out.length < 3) add(card.hire('gunner', 2));
+    return { title, sub: 'Machines go on the floor. Shapes matter', options: r.shuffle(out.slice(0, 3)) };
+  }
+  const L = s.L, kinds = new Set(s.crew.map(c => c.k)), used = { fletcher: 'archer', oven: 'baker' }, twin = k => f.p.some(p => p.k === k && p.lv === 1 && !p.cut), tray = f.inTray().length < TRAY;
+  const pool = [], n = L.pairs ? 2 : 1;
+  const want = (w, o) => { if (o) pool.push([w, o]); };
+  // it fits as it is, or it joins one that is already there, or (in pairs) the two of them join and then fit
+  const ok = k => canFit(s, k) || (L.merge && k !== 'grease' && (twin(k) || (n > 1 && canFit(s, k, 2)))), join = k => L.merge && twin(k) && k !== 'grease' ? 'joins your ' + MACHINES[k].n : '';
+  if (tray) {
+    for (const k of L.makes) if ((!used[k] || kinds.has(used[k])) && ok(k)) want(3, card.machine(s, k, join(k), n));
+    for (const k of L.helps) if (ok(k)) want(k === 'grease' ? 1 : 2, card.machine(s, k, join(k), n));
+    if (s.crew.length < 14) for (const k of L.team || []) if (!kinds.has(k) && canFit(s, { archer: 'fletcher', baker: 'oven' }[k])) want(2, card.team(k, L.halves ? 2 : 1));
+  }
+  if (L.grow && (f.w < 6 || f.h < 6)) want(s.st.left < 3 ? 4 : 1.5, card.grow());
+  if (s.crew.length < 14) want(crowded ? 4 : 1, card.hire('gunner', 2));
+  if (!kinds.has('drummer') && (L.drum || s.has('drummer'))) want(1, card.hire('drummer', 1));
+  if (s.endless && s.wave > 4) want(1.5, card.polish()); // a full floor still has something to win
+  // one that makes something and one that helps, if there are such, so that no run is decided by the cards alone; the third is luck
+  for (const kind of [makes, helps]) {
+    const L = pool.filter(q => q[1].do.machine && q[1].do.machine !== 'grease' && kind(q[1].do.machine)); if (!L.length) continue;
+    const q = r.pick(L); pool.splice(pool.indexOf(q), 1); add(q[1]);
+  }
+  while (out.length < 3 && pool.length) {
+    let t = pool.reduce((a, q) => a + q[0], 0) * r.n(), i = 0;
+    while (i < pool.length - 1 && (t -= pool[i][0]) > 0) i++;
+    add(pool.splice(i, 1)[0][1]);
+  }
+  return { title, sub: preview(s), options: r.shuffle(out) };
+}
+export function growFloor(s) {
+  const f = s.floor; if (f.w <= f.h && f.w < 6) f.w++; else f.h++;
+  s.belt.size(f.w, f.h); s.changed();
+  s.ev.push({ e: 'grow' });
+}
+export function applyOption(s, o) {
+  const d = o.do; if (d.crew) s.hire(d.crew, d.hands || d.n || 1, true);
+  if (d.grow) growFloor(s); if (d.power) s.power *= d.power;
+  if (d.machine) for (let i = 0; i < (d.n || 1); i++) s.deliver(d.machine, 1, { r: untaught(s, d.machine) });
+}
+// Everybody he has left, all at once. They are paper: one hit each. They are there to be melted.
+export const flood = (s, n) => block(s.rng, 'runner', n, 0, { cols: 6, gap: .3, hp: 1, sp: 1.15 });
+
+// In the first level, until somebody has turned one, machines arrive lying the least useful way round: then turning is worth something.
+export function untaught(s, k) {
+  if (!s.first || s.wave < 1 || s.turned || (s.askew = (s.askew || 0) + 1) > 2) return 0; // twice is enough for somebody who never does
+  const g = s.floor.clone(), q = s.machine(k), n = turns(q.c).length; s.ids--; g.p.push(q);
+  let r = 0, low = 1e9;
+  for (let i = 0; i < n; i++) { const v = gainOf(g, q, i); if (v < low - .01) { low = v; r = i; } }
+  return r;
+}
+// The most that the floor can make with q laid the i-th way round somewhere free. 0 if it does not go in like that.
+export function gainOf(g, q, i) {
+  let best = 0;
+  for (const c of places(g, q)) if (c.r === i) { Object.assign(q, { at: 'floor', ...c }); best = Math.max(best, g.rate()); }
+  q.at = 'tray'; return best;
+}
