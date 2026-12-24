@@ -14,6 +14,7 @@ export const STEP = 1 / 60;   // the rules always move in these steps, whatever 
 export const RAM = .5;        // seconds until the islands meet
 export const REACH = 4.4;     // how far round you a Charge picks people up
 const ROUT = 9;               // seconds they keep away after a last stand
+const REST = 14;              // and this long before anybody new comes to help them
 const FALL = [34, 15, 6];     // seconds your own flag stands at the very least, however many are at it: while you have people, after, and once it is lost
 const LAST = 120;             // seconds until nobody else turns up, on either side
 const SHOCK = 5.5;            // seconds their people stand empty-handed when the owner goes down
@@ -206,17 +207,19 @@ export class RivalSim {
     if (this.doomed) { this.hitFlag(0, this.flags[0].max); return; }
     if (!this.stood || this.t < this.stood + 5) return;
     const us = this.left(), them = this.awake();
-    this.low = us <= Math.max(1, this.n0 * .1) && them >= Math.max(3, us * 3) ? this.low + dt : Math.max(0, this.low - dt * 2);
-    if (this.low > 6) { this.doomed = this.t; this.ev.push({ e: 'doomed' }); }
+    // a handful against three times as many: that is what no hope looks like. Next to nobody left counts for more
+    const lost = us < this.n0 * .2 && them >= Math.max(3, us * 3);
+    this.low = lost ? this.low + dt * (us <= Math.max(1, this.n0 * .1) ? 1.5 : 1) : Math.max(0, this.low - dt * 2);
+    if (this.low > 8.5) { this.doomed = this.t; this.ev.push({ e: 'doomed' }); }
   }
   awake() { return this.units.reduce((n, u) => n + (u.side && !u.slp && !u.dead && !u.ball ? 1 : 0), 0); }
   // How many more of them there can be: as many as the land they hold will feed, and never more than the job needs.
-  // Five, and two and a half for each of you: whoever is few is met by few
+  // Five, and three for every two of you: whoever is few is met by few
   room() {
     const held = this.squares.reduce((n, q) => n + q.side, 0) / this.goal, due = (this.due || []).reduce((n, w) => n + w.n, 0);
     // by the land they hold, but never an empty island for a big crew, and never a flood against a small one
     const n = Math.max(this.foeCap * clamp(.25 + .75 * held, .35, 1.2), Math.min(this.foeCap, this.left() * .45));
-    return Math.round(Math.min(n, 5 + 2.5 * this.left())) - this.awake() - due;
+    return Math.round(Math.min(n, 5 + 1.6 * this.left())) - this.awake() - due;
   }
   // the islands meet: whoever stands at the edge is thrown back
   crash() {
@@ -321,7 +324,7 @@ export class RivalSim {
     }
     for (let left = n; left > 0;) { const two = this.d > 3 && left > 1; this.crew(x + this.r.r(-1.7, 1.7), y + this.r.r(-1.7, 1.7), two ? 2 : 1); left -= two ? 2 : 1; }
     if (h.dead > .4) h.dead = .4;
-    this.rout = this.t + ROUT; this.waveT = Math.max(this.waveT, ROUT + 3);
+    this.rout = this.t + ROUT; this.waveT = Math.max(this.waveT, REST); this.rest = this.t + REST;
     const B = this.bossU; if (B?.lone) this.rule.fall(this, B);
     this.ev.push({ e: 'stand', n, x, y });
   }
@@ -768,7 +771,7 @@ export class RivalSim {
   // taking a square brings people running from whatever they still hold
   send(k, wait, horn, home) {
     const from = home ? this.f.f1 : this.f.theirs.filter(c => c.side).sort((a, b) => (b.b?.t === 'tent' ? 3 : 0) + (b === this.f.f1 ? 1 : 0) - (a.b?.t === 'tent' ? 3 : 0) - (a === this.f.f1 ? 1 : 0))[0] || this.f.f1;
-    const n = Math.min(this.room(), Math.floor(k) + (this.r.n() < k % 1 ? 1 : 0)); if (n < 1 || this.closed || this.doomed) return;
+    const n = Math.min(this.room(), Math.floor(k) + (this.r.n() < k % 1 ? 1 : 0)); if (n < 1 || this.closed || this.doomed || !home && this.t < (this.rest || 0)) return;
     (this.due ||= []).push({ t: this.t + wait, n, i: from.i });
     this.ev.push({ e: 'coming', n, horn, x: from.x * CELL, y: from.y * CELL });
   }

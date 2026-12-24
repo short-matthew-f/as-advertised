@@ -356,8 +356,8 @@ export class RivalView extends View {
     this.crewP.classList.toggle('alarm', mine < 3 && s.t > RAM && !s.over);
     // the button says what letting go would do right now
     const full1 = s.rally >= 1, go = full1 && this.aim, foe = full1 && !go && this.nearest(12);
-    this.h.act(go ? 'Let go!' : foe ? 'Face<br>them' : full1 ? 'All<br>here' : s.was ? 'Keep<br>holding' : 'Hold', 0, h.dead > 0);
-    this.coach.draw(h.dead > 0 ? 0 : s.rally, h.x, -h.y, t);
+    this.h.act(s.over ? 'Hold' : go ? 'Let go!' : foe ? 'Face<br>them' : full1 ? 'All<br>here' : s.was ? 'Keep<br>holding' : 'Hold', 0, h.dead > 0);
+    this.coach.draw(h.dead > 0 || s.over ? 0 : s.rally, h.x, -h.y, t);
     if (this.glow !== go) { this.glow = go; this.h.ab.classList.toggle('rvready', go); }
   }
   nearest(R) { // whom you would face

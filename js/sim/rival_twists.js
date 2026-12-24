@@ -63,6 +63,7 @@ export const TWIST = {
       s.asleep = s.units.filter(u => u.slp && !u.dead && !u.ball).length;
       if (hyp(f.x - B.x, f.y - B.y) > B.r + .5) return;
       if (s.locked) { if (!B.hitf) s.ev.push({ e: 'clank', x: f.x, y: f.y }); B.hitf = 1; return; }
+      if (B.bound !== 1) return; // only when somebody sent him, not while he is coming off it
       B.bound = null; B.kx *= -.2; B.ky *= -.2; s.byKevin = 1;
       if (f.hp < f.max * .7) { s.ev.push({ e: 'timber2', x: f.x, y: f.y }); s.hitFlag(1, f.max); return; }
       // the first time it only bends, and he comes back off it like a ball: at you
@@ -275,7 +276,11 @@ export const TWIST = {
         if (by) {
           p.x = by.x;
           p.y = by.y;
-          if (hyp(p.x - s.flags[1].x, p.y - s.flags[1].y) < 1.8) { p.dead = 1; for (let i = 0; i < 4; i++) s.enemy(i ? 'grunt' : 'brute', i ? 1 : 2, p.x + s.r.r(-1, 1), p.y + s.r.r(-1, 1)).push = 1; s.ev.push({ e: 'looted', x: p.x, y: p.y }); } continue;
+          if (hyp(p.x - s.flags[1].x, p.y - s.flags[1].y) < 1.8) {
+            p.dead = 1; const n = Math.max(1, Math.min(4, s.room() + 1));
+            for (let i = 0; i < n; i++) s.enemy(i ? 'grunt' : 'brute', i ? 1 : 2, p.x + s.r.r(-1, 1), p.y + s.r.r(-1, 1)).push = 1; s.ev.push({ e: 'looted', x: p.x, y: p.y });
+          }
+          continue;
         }
         p.by = 0;
         const h = s.h, near = (h.dead <= 0 && hyp(h.x - p.x, h.y - p.y) < 1.4) || s.units.some(u => !u.side && !u.dead && u.ch <= 0 && hyp(u.x - p.x, u.y - p.y) < 1);

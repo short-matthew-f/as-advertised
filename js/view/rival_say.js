@@ -33,5 +33,10 @@ export class Say {
   }
   get busy() { return !!this.on; }
   get loud() { return !!this.on && !this.on.line; }
-  get band() { return this.on.wide ? [.31, .46] : [.2, .37]; } // how far down the screen a shout is written
+  // how far down the screen a shout is written, measured once it stands there (it pops up from nothing), with some air round it
+  get band() {
+    const a = this.on; if (a.band) return a.band; const e = this.t > a.from + .35 && root.querySelector('.callout,.big');
+    if (!e) return a.wide ? [.31, .46] : [.2, .42]; const r = e.getBoundingClientRect(), H = innerHeight;
+    return a.band = [r.top / H - .02, r.bottom / H + .02];
+  }
 }
