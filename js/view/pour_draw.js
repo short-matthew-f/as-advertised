@@ -26,7 +26,7 @@ export function build(v) {
   const all = new T.Mesh(M.solid(still), toy()); all.castShadow = all.receiveShadow = true; sc.add(all);
   // on the board
   v.balls = crowd(new Kit().ball(BALL, C.white, { seg: 8, rows: 6, tint: 1 }).geo(), 720, flat);
-  v.shads = crowd(new Kit().cyl(BALL * 1.05, BALL * 1.05, .01, 0x08191c, { rx: Math.PI / 2, seg: 7 }).geo(), 360, { cast: false, mat: { alpha: .34 } });
+  v.shads = crowd(M.faceOnly(new Kit().cyl(BALL * 1.05, BALL * 1.05, .01, 0x08191c, { rx: Math.PI / 2, seg: 8 }).geo()), 360, { cast: false, mat: { alpha: .34 } });
   v.dots = crowd(new Kit().ball(.085, C.white, { seg: 6, rows: 4, tint: 1 }).geo(), 64, { cast: false, mat: { glow: 1.15 } });
   v.rings2 = crowd(M.ringGeo(), 8, flat); v.halos = crowd(M.haloGeo(), 8, { cast: false, mat: { glow: 1.2 } });
   v.parts = new Map(); // pieces, one crowd per shape, made when first needed
@@ -103,7 +103,7 @@ function board(v, f, dt, t) {
     } else if (s.place && !here && q.id && PIECES[q.id].kind === 'gate' && PIECES[s.place.id].kind === 'gate') { const p = v.at(X, q.y + .8, .9); L.text('Full', p[0], p[1], p[2], .46, 0xffd0de); }
   }
   // nine pins: brass while they sleep, gold when hit, and down in the board for a while after they have paid
-  if (f.pins.length) { v.pinT = Math.max(0, (v.pinT || 0) - dt * 2); const c = v.part('pin', () => M.pinGeo(), 9), n = f.nap > 0 ? -.55 : 0; v.pinZ = damp(v.pinZ ?? 0, n, 8, dt); for (const p of f.pins) { const h = clamp(1 - (f.t - p.hit) * 5, 0, 1); B(c, p.x, p.y, v.pinZ, 1 + h * .25 + v.pinT * .4, p.lit ? .16 + h * .3 : h * .2 + v.pinT * .3, 0, p.lit ? 0xffd23d : f.nap > 0 ? 0x5a4038 : 0xb5562f); } }
+  if (f.pins.length) { v.pinT = Math.max(0, (v.pinT || 0) - dt * 2); const c = v.part('pin', () => M.pinGeo(), 9), n = f.nap > 0 ? -.55 : 0; v.pinZ = damp(v.pinZ ?? 0, n, 8, dt); for (const p of f.pins) { const h = clamp(1 - (f.t - p.hit) * 5, 0, 1); B(c, p.x, p.y, v.pinZ, 1 + h * .25 + v.pinT * .4, p.lit ? .03 + h * .3 : h * .2 + v.pinT * .3, 0, p.lit ? 0xffa414 : f.nap > 0 ? 0x5a4038 : 0x5b8794); } }
   // the belt under the lower row
   if (s.twist === 'belt') { const c = v.part('cleat', () => M.cleatGeo(), 14, { cast: false }), q = f.sockets.find(q => q.far), o = f.gx(q) - q.x; for (let i = 0; i < 12; i++) { const x = ((i * .72 + o + 90) % 8.64) - 4.32; B(c, x, 3.03, -.05); } }
   // small print, right across
@@ -161,12 +161,12 @@ function tray(v, dt, t) {
   if (now && now.id !== v.pid && now.out > 0) { v.pid = now.id; v.show = 0; v.mark = 0; v.fl = now.flood; } v.count = now?.id === v.pid ? now.out : v.pid ? Math.max(v.count, 0) : 0;
   v.show = v.count < v.show ? v.count : v.show + (v.count - v.show) * Math.min(1, dt * 18); if (v.count - v.show < .6) v.show = v.count;
   let step = 0; while (v.mark < 8 && v.count >= [100, 250, 500, 1000, 2500, 5000, 10000, 25000][v.mark]) step = [100, 250, 500, 1000, 2500, 5000, 10000, 25000][v.mark++]; if (step) v.stepUp(step, v.fl);
-  const full = clamp(1 - Math.exp(-s.stock / 210), 0, 1), n = Math.round(96 * full);
+  const full = clamp(1 - Math.exp(-s.stock / 210), 0, 1), n = Math.round((s.f.live > 260 ? 60 : 96) * full);
   for (let i = 0; i < n; i++) { const [x, y, d, id] = v.heap[i], p = v.at(x, y + v.jolt * .03 * ((id * 5) % 3), d); v.balls.put(p[0], p[1], p[2], 0, 1.12, id % 11 === 0 && s.stock > 300 ? BIG : 0xfff6e2); }
   let j = 0; for (const b of v.spill) { b.vy -= 21 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.d += b.vd * dt; if (b.y < -4) continue; const p = v.at(b.x, b.y, b.d); v.balls.put(p[0], p[1], p[2], 0, b.big ? 1.75 : 1.05, b.big ? BIG : 0xfffaf0); v.spill[j++] = b; } v.spill.length = j;
   // how many this cup has made, and how many it needs: the groove in the lip fills up towards the star
   const k = clamp(Math.log10(Math.max(1, v.show)) / 4, 0, 1), won = v.show >= s.goal, W = TRAY * 2 - .3; v.starT = Math.max(0, (v.starT || 0) - dt); const u = v.fl ? clamp(s.flood / s.floodFor, 0, 1) : clamp(v.show / s.goal, 0, 1); v.fill.visible = u > .004; v.fill.scale.set(Math.max(.01, W * u), 1 + v.starT * .6 + (won && !v.fl ? .2 * Math.abs(Math.sin(t * 6)) : 0), 1); v.fill.position.x = -W / 2 + W * u / 2;
-  if (v.panel) return; const p = v.at(-.95, -.5, 1.15), q = v.at(1.82, -.5, 1.15); L.text(fmt(Math.round(v.show)), p[0], p[1], p[2], 1 + k * .28 + v.bump * .3 + v.jolt * .05, won && !v.fl ? 0xfff0a0 : 0xffffff);
+  if (v.panel) return; const p = v.at(-1.1, -.5, 1.15), q = v.at(1.82, -.5, 1.15); L.text(fmt(Math.round(v.show)), p[0], p[1], p[2], (v.show > 999 ? .84 : 1) + k * .28 + v.bump * .3 + v.jolt * .05, won && !v.fl ? 0xfff0a0 : 0xffffff);
   if (v.s.board.halves && v.newRule && s.wave < 4) for (const [x, w] of [[-1.5, 'He shoots'], [1.5, 'Fence']]) { const e = v.at(x, 1.5, .4); L.text(w, e[0], e[1], e[2], .42, x < 0 ? 0xffe27a : 0xa9dcff); }
   if (v.fl) L.text('Barrel', q[0] + .22, q[1], q[2], .4, 0xfff0a0); else L.text('★' + num(s.goal), q[0], q[1], q[2], .47 + v.starT * .3, s.starred ? 0xffe27a : 0xfff1d6);
 }

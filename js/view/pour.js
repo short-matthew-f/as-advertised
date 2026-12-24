@@ -34,13 +34,14 @@ const HINTS = [
   [s => s.boss?.stage === 1 && s.boss.st === 'fight', 'Get him down to half: the barrel breaks.', 5],
   [s => s.stock < 1 && !s.pouring && s.foes.some(f => f.x < 2.4), 'He is out of balls. Pour!', 20],
   [s => s.foes.some(f => f.at) && s.fence.hp < s.fence.max * .92, 'They bite the fence. If it falls, you lose.'],
-  [(s, v) => v.first && s.poured < 60 && v.gated > 0, 'Every ball through the ×3 becomes three.', 5],
-  [(s, v) => v.first && s.wave < 3 && v.time - v.lostT < 2, 'The mouths at the sides eat your balls.', 4],
-  [(s, v) => v.first && s.poured > 50 && s.wave < 3, 'The slider moves on. Stay with it: ×4, then ×5.', 9],
   [(s, v) => v.newRule === 'pins' && s.wave < 3, 'Hit all nine pins: every ball in the air doubles.', 12],
   [(s, v) => v.newRule === 'halves' && s.wave < 3, 'Gold half: he shoots it. Blue half: it mends the fence.', 12],
   [(s, v) => v.newRule === 'belt' && s.wave && s.wave < 4 && s.f.sockets.some(q => q.far && q.id), 'Your lower pieces ride to and fro. Aim ahead.', 12],
   [(s, v) => v.newRule === 'divide' && s.wave < 3, 'The plum gate halves your balls. Pour past it.', 12],
+  [(s, v) => v.first && s.poured < 60 && v.gated > 0, 'Every ball through the ×3 becomes three.', 5],
+  [(s, v) => v.first && s.wave < 3 && v.time - v.lostT < 2, 'The mouths at the sides eat your balls.', 4],
+  [(s, v) => v.first && !s.boss && s.f.balls.some(b => b.v >= 10), 'A gold ball is worth ten.', 4],
+  [(s, v) => v.first && s.poured > 50 && s.wave < 3, 'The slider moves on. Stay with it: ×4, then ×5.', 9],
   [(s, v) => v.first && s.wave > 1 && !s.boss && !s.starred, (s, v) => `One cup worth ${full(s.goal)} is a star.`, 6],
 ];
 const LINES = { plain: 'Turn one cup of 40 into 1,000.', pins: 'Nine pins. Light them all.', halves: 'One half shoots. One half mends.', belt: 'What you build will not stand still.', divide: 'One of these gates is not yours.' };
@@ -197,7 +198,7 @@ const ON = {
   },
   // a cup is down: this is what it came to
   poured(e, s) {
-    const p = e.p; if (p.flood || p.out < 1) return; const best = p.out >= (this.top || 1), q = this.at(-.9, 1.5, 1.6); this.top = Math.max(this.top || 1, p.out);
+    const p = e.p; if (p.flood || p.out < 1) return; const best = p.out >= (this.top || 1), q = this.at(-.9, s.toll ? 2.7 : 1.5, 1.6); this.top = Math.max(this.top || 1, p.out);
     this.labels.pop(fmt(p.out), q[0], q[1], q[2], best ? COL.coin : COL.white, best ? 1.1 : .8, { jit: 0, life: best ? 1.3 : .9, up: 1.1 }); if (best && p.out > 60) sfx('coin', { vol: .5, rate: .8 });
   },
   // upstairs

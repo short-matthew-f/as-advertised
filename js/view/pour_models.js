@@ -84,6 +84,8 @@ export function solid(list) { // [geometry, matrix]
     for (const q of c) k.c.push(q); for (const q of t) k.t.push(q); for (const q of g.index.array) k.ix.push(q + at); g.dispose();
   } return k.geo();
 }
+// Only the side that looks at the camera: for things nobody ever sees the back of.
+export function faceOnly(g) { const I = g.index.array, N = g.attributes.normal, out = []; for (let i = 0; i < I.length; i += 3) if (N.getZ(I[i]) + N.getZ(I[i + 1]) + N.getZ(I[i + 2]) > 1.5) out.push(I[i], I[i + 1], I[i + 2]); g.setIndex(out); return g; }
 // ---------- pieces on the board ----------
 const post = (k, x, col, h = .82) => k.box(.2, h, .62, col, { x, r: .06 });
 export function gateGeo(w, n, rail) {
@@ -120,7 +122,7 @@ export function badGeo(w) { const k = new Kit(); for (const s of [-1, 1]) { post
 export const badPane = w => new Kit().box(w - .18, .6, .08, 0xb0406f, { r: .03 }).geo();
 export const magnetGeo = () => { const k = new Kit(); magnet(k, .95); return k.geo(); };
 // Nine pins. The head takes a tint: brass asleep, bright when lit.
-export const pinGeo = () => new Kit().cyl(.09, .12, .6, C.brass, { rx: Math.PI / 2, z: -.2, seg: 8 }).ball(.23, C.white, { z: .12, seg: 12, rows: 9, tint: 1 }).geo();
+export const pinGeo = () => new Kit().cyl(.09, .12, .6, C.brass, { rx: Math.PI / 2, z: -.2, seg: 8 }).ball(.23, C.white, { z: .12, seg: 10, rows: 7, tint: 1 }).geo();
 export const cleatGeo = () => new Kit().box(.16, .1, 1.14, 0x5a7080, { r: .03 }).geo();
 export function sheetGeo() { const k = new Kit(); k.box(1.76, 1, .07, 0xfff4da, { r: .03 }); for (let i = 0; i < 6; i++) k.box(1.5 - (i % 3) * .28, .05, .03, 0xa8887c, { x: -(i % 3) * .14, y: .36 - i * .145, z: .045, flat: 1 }); return k.geo(); }
 export function boothGeo() { const k = new Kit(), w = TRAY - .1; k.box(w, .34, 1.7, C.plum, { y: .5, z: .1, r: .08 }); for (let i = 0; i < 6; i++) k.box(w / 6 - .02, .3, .12, i % 2 ? 0xffe3ec : 0xd2403f, { x: (i - 2.5) * w / 6, y: .22, z: .92, r: .05 }); k.box(w - .3, .16, 1.2, 0x1d0a17, { y: .7, z: .05, r: .04 }); for (const s of [-1, 1]) k.box(.18, .9, .3, 0x6b2447, { x: s * (w / 2 - .1), y: .1, z: .8, r: .05 }); return k.geo(); }
