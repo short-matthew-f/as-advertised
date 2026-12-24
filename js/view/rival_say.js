@@ -12,7 +12,7 @@ export class Say {
     if (a?.line && this.t < a.from + 2) this.q.unshift(a.line); // cut short: say it again later
     root.querySelectorAll('.toast').forEach(e => e.remove());
     if (this.last) this.last.life = 0;
-    this.on = { p, from: this.t, till: this.t + (wide ? 1.9 : 1.5) };
+    this.on = { p, from: this.t, till: this.t + (wide ? 1.9 : 1.5), wide };
     if (wide) big(title, sub); else callout(title, sub, cls);
     return true;
   }
@@ -32,4 +32,6 @@ export class Say {
     toast(l.html, l.ms); this.on = { p: 0, from: this.t, till: this.t + l.ms / 1000, line: l };
   }
   get busy() { return !!this.on; }
+  get loud() { return !!this.on && !this.on.line; }
+  get band() { return this.on.wide ? [.31, .46] : [.2, .37]; } // how far down the screen a shout is written
 }

@@ -9,6 +9,7 @@ import { bossGeo, captainGeo } from './models.js';
 import { yaw, dampAng, bar } from './fort.js';
 import { Extras } from './rival_extra.js';
 import { Say } from './rival_say.js';
+import { Coach } from './rival_coach.js';
 import { COL } from '../core/fx.js';
 import { clamp, full, ease } from '../core/rng.js';
 import { CAPS } from '../data/world.js';
@@ -38,7 +39,8 @@ export class RivalView extends View {
     const xs = [...s.f.mine, ...s.f.theirs, ...s.f.wrecks].map(q => q.x * CELL);
     this.bx = [Math.min(...xs) - 2, Math.max(...xs) + 2];
     this.topZ = -Math.max(...s.f.theirs.map(q => q.y)) * CELL + 2.4;
-    const h = this.hud(); h.pill('n', 'crew', '').pill('f', 'land', ''); this.flagP = h.p.f.e; this.flagP.querySelector('svg').innerHTML = FLAG; this.crewP = h.p.n.e; h.gap(); this.pauseBtn(); this.makeBar(); h.action('Hold:<br>gather', input);
+    const h = this.hud(); h.pill('n', 'crew', '').pill('f', 'land', ''); this.flagP = h.p.f.e; this.flagP.querySelector('svg').innerHTML = FLAG; this.crewP = h.p.n.e; h.gap(); this.pauseBtn(); this.makeBar(); h.action('Hold', input);
+    s.learnt = S.seen.rvch || 0; this.coach = new Coach(sc, h.ab, this.hero); this.hush();
     this.tip();
   }
   models(sc) {
@@ -47,7 +49,7 @@ export class RivalView extends View {
     this.en = { grunt: new Crowd(sc, husk('grunt'), 80, small), brute: new Crowd(sc, husk('brute'), 40, small), shield: new Crowd(sc, husk('shield'), 24, small), archer: new Crowd(sc, archer(), 24, small), bomber: new Crowd(sc, husk('bomber'), 16, { cast: false }), raider: new Crowd(sc, husk('thief'), 20, { cast: false }) };
     this.en.idle = this.en.grunt; this.foes = [...new Set(Object.values(this.en))];
     this.arrows = new Crowd(sc, new Kit().box(.08, .08, .8, C.white, { tint: 1, flat: 1 }).geo(), 50, { cast: false, mat: { glow: 1.2 } });
-    this.balls = new Crowd(sc, new Kit().ball(.34, C.ink).geo(), 30, { cast: false });
+    this.balls = new Crowd(sc, new Kit().ball(.34, C.white, { tint: 1 }).geo(), 30, { cast: false });
     this.guide = new Crowd(sc, new Kit().cone(.5, 1.3, C.white, { rx: Math.PI / 2, tint: 1, seg: 4 }).geo(), 4, { cast: false, mat: { glow: 1.15 } });
     const o = this.o, s = this.s; this.capG = s.isCap ? captainGeo(s.capI) : bossGeo((o.boss ?? o.region ?? 0) % 5); this.capM = this.bossMesh();
     this.discs = Array.from({ length: 9 }, () => { const m = new T.Mesh(new T.CircleGeometry(1, 36).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0xff5a7d, transparent: true, opacity: 0, depthWrite: false })); m.renderOrder = 2; m.visible = false; sc.add(m); return m; });
@@ -62,6 +64,14 @@ export class RivalView extends View {
     g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
     const m = new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, depthTest: false, transparent: true, side: T.DoubleSide }));
     m.renderOrder = 8; m.rotation.x = -.95; m.visible = false; return m;
+  }
+  // while a shout is up, nothing in the world is written underneath it
+  hush() {
+    const L = this.labels, text = L.text.bind(L), p = new T.Vector3();
+    L.text = (str, x, y, z, size, color, alpha = 1) => {
+      if (this.say.loud) { p.set(x, y, z).project(this.camera); const top = (1 - p.y) / 2, [a, b] = this.say.band; if (top > a && top < b) return; }
+      text(str, x, y, z, size, color, alpha);
+    };
   }
   bossMesh() { const m = new T.Mesh(this.capG, toy()); m.castShadow = true; m.visible = false; this.scene.add(m); return m; }
 
@@ -85,7 +95,7 @@ export class RivalView extends View {
       const n = s.toShake(), him = s.capI === 1 ? 'her' : 'him'; text = s.firm() ? `Take ${n} more square${n > 1 ? 's' : ''} to shake ${him}` : `Now Charge ${him}`;
     }
     if (s.isCap && B?.cast > 0) text = s.capI === 1 ? 'Charge her now!' : 'Charge him now!';
-    if (!s.locked) { mode = 'flag'; text = s.bossU?.ball ? 'Charge Kevin into their flag' : 'Charge their flag down'; k = s.flags[1].hp / s.flags[1].max; } else if (s.keeper && !left && B) {
+    if (!s.locked) { mode = 'flag'; text = s.bossU?.ball ? s.byKevin ? 'Once more, with Kevin' : 'Charge Kevin into their flag' : 'Charge their flag down'; k = s.flags[1].hp / s.flags[1].max; } else if (s.keeper && !left && B) {
       mode = 'boss'; text = !s.isCap ? 'Now break ' + name : s.capI === 1 ? 'Now finish her' : 'Now finish him'; k = B.hp / B.max;
     } else if (s.keeper && s.bossDown) text = `${s.isCap ? name : 'He'} is down. ` + text;
     if (s.over) { mode = 'flag'; k = s.over > 0 ? 0 : k; text = s.over > 0 ? 'It is all yours' : 'Your flag is down'; }
@@ -107,11 +117,8 @@ export class RivalView extends View {
   // one line at a time, only what matters now, and never again once done
   tip() {
     const s = this.s, H = this.h; let t = '';
-    if (s.over || this.ended || this.say.busy) t = '';
-    else if (s.d > 0 && s.t > 3 && s.left() < 3 && !S.seen.rvcall) t = 'Hold the button to call for help. A few more will come.';
-    else if (!S.seen.rvcharge) t = s.t < RAM + .4 ? '' : s.rally >= 1 ? this.aim ? 'Now let go. They Charge the way you face.' : 'Nobody there. Turn to face them.' : s.asleep ? 'Shh. Hold the button to gather your crew.' : 'Hold the button to gather your crew.';
-    else if (!S.seen.rvland) t = 'Stand on their square with more people than them.';
-    else if (!s.locked && !S.seen.rvflag) t = s.bossU?.ball ? 'He will not wake up. He does roll.' : 'Gather, face their flag, let go.';
+    const step = this.ended || s.t < 1.6 || window.__bot === 2 ? '' : s.lesson(); this.coach.tell(step, s.why);
+    if (!s.over && !this.ended && !this.say.busy && !step && s.good && !S.seen.rvland && s.locked) t = 'Stand on their square with more people than them.';
     H.hint(t);
   }
   note(title, text) { this.say.tell(`<b>${title}.</b> ${text}`); }
@@ -153,13 +160,12 @@ export class RivalView extends View {
         if (e.k > .1 && once('rvsails')) this.note('Your sails', 'They hit harder, and knocked more of them down');
         break;
       case 'gather': sfx('horn', { vol: .35, rate: 1.5, gap: .4 }); break;
-      case 'full': sfx('charge', { vol: .6 }); this.rings.add(s.h.x, -s.h.y, REACH, C.gold, .4); break;
+      case 'full': sfx('charge', { vol: .7 }); sfx('confirm', { vol: .5, rate: 1.3 }); this.rings.add(s.h.x, -s.h.y, REACH + .6, 0xfff1a8, .35); break;
       case 'charge':
         sfx('rush');
         this.punch(.35 + e.g * .5);
         this.shake.add(.25 + e.g * .3);
         b.burst(x, .2, z, 0xe8d2b0, 16, { v: 5, up: 3, vx: -Math.cos(e.a) * 4, vz: Math.sin(e.a) * 4 });
-        if (once('rvcharge')) this.tip();
         break;
       case 'bowl':
         sfx(e.big ? 'clash' : 'husk_pop', { vol: .65, gap: .03, rate: 1 + Math.min(12, e.n) * .06, vary: 0 });
@@ -170,6 +176,7 @@ export class RivalView extends View {
       case 'shield': sfx('shield_break', { gap: .04 }); b.burst(x, .7, z, C.wood, 12, { v: 6 }); break;
       case 'tink': sfx('hit_wood', { vol: .35, gap: .1, rate: 1.5 }); if (Math.random() < .3) b.burst(x, .8, z, 0xfff1d6, 2, { v: 3, s: .6 }); break;
       case 'strike':
+        if (e.any) S.seen.rvch = Math.min(9, (S.seen.rvch || 0) + 1);
         if (e.sea >= 3) { this.say.shout('Overboard!', e.sea + ' in the water', 'prize'); sfx('streak', { rate: 1.2 }); }
         else if (e.n >= 5) {
           const huge = e.n >= 12;
@@ -191,7 +198,7 @@ export class RivalView extends View {
       case 'merge':
         b.burst(x, .6, z, 0xffe9a8, 12, { v: 4, glow: .7 });
         this.rings.add(x, z, 1.6 + e.lv * .4, C.gold, .35);
-        if (e.lv > 2) this.say.word(L, 'Size ' + e.lv, x, 1.6 + e.lv * .4, z, COL.good, .5 + e.lv * .08, { jit: 0 });
+        if (once('rvmerge')) this.note('They pair up', 'The number over somebody is how many people he counts for');
         sfx('merge', { rate: .8 + e.lv * .14, vary: 0, gap: .05 });
         break;
       case 'clang': sfx('sword', { vol: .22, gap: .08, vary: .25 }); break;
@@ -212,7 +219,8 @@ export class RivalView extends View {
         sfx('hit_wood', { vol: .5, gap: .12 });
         if (!e.s && this.time - (this.warned || -9) > 9) {
           this.warned = this.time; sfx('horn', { vol: .7, rate: .8 });
-          this.say.shout('Your flag!', once('rvlose') ? 'If it falls, you lose. Go back and save it' : 'They are pulling it down', 'bad', 3);
+          const h = s.h, f = s.flags[0], what = h.dead > 0 ? 'Your crew has to hold them off' : Math.hypot(f.x - h.x, f.y - h.y) > 8 ? 'Go back and save it' : 'Get them away from it';
+          if (!s.doomed) this.say.shout('Your flag!', (once('rvlose') ? 'If it falls, you lose. ' : '') + what, 'bad', 3);
         } break;
       case 'clank': sfx('hit_wood', { vol: .4, gap: .25, rate: 1.8 }); break;
       case 'ouch': sfx('hurt', { vol: .5, gap: .2 }); this.shake.add(.12); this.hurtFx = Math.min(.4, this.hurtFx + .12); break;
@@ -229,7 +237,7 @@ export class RivalView extends View {
         } else this.say.word(L, 'Lost', x, 2, z, COL.bad, .8, { life: 1.1 });
         break;
       case 'open':
-        this.say.shout('Flag open!', s.bossU?.ball ? 'And Kevin is still asleep' : 'Charge it down. They all run home to save it', 'huge', 3);
+        this.say.shout('Flag open!', s.bossU?.ball ? 'Charge Kevin into it' : 'Charge it down. They all run home to save it', 'huge', 3);
         sfx('gate_good');
         sfx('horn', { vol: .6, rate: 1.2 });
         this.rings.add(x, z, 5, C.gold, .8);
@@ -243,11 +251,13 @@ export class RivalView extends View {
         break;
       case 'arrive': b.burst(x, .4, z, C.plum, 7, { v: 3, up: 4 }); sfx('husk_groan', { vol: .35, gap: .4, rate: 1.2 }); break;
       case 'stand':
-        this.say.shout('Last stand!', `${e.n} more of you turn out`, 'huge', 4);
+        this.say.shout('Last stand!', `Everybody still at home: ${e.n} more. There is nobody after them`, 'huge', 4);
         sfx('horn', { vol: .8, rate: 1.3 }); sfx('gate_good'); drive(1);
         this.rings.add(x, z, 9, C.gold, .9); this.shake.add(.4); b.burst(x, .5, z, C.gold, 30, { v: 7, up: 8 });
         break;
-      case 'ease': this.say.word(L, 'At ease', s.h.x, 2.6, -s.h.y, COL.white, .6, { jit: 0 }); break;
+      case 'closed': this.say.shout('Nobody else is coming', 'Not for them, not for you. Finish it', '', 2); sfx('horn', { vol: .6, rate: .7 }); break;
+      case 'doomed': this.say.shout('It is lost', 'They are all at your flag', 'bad', 5); sfx('boss_roar', { vol: .7 }); break;
+      case 'join': b.burst(x, .7, z, C.gold, 16, { v: 5, up: 7, glow: .6 }); this.rings.add(x, z, 1.8, C.gold, .5); sfx('gate_good', { vol: .4, gap: .08, rate: 1.3 }); break;
       case 'crack':
         sfx('snap', { vol: .8 }); sfx('hit_wood', { rate: .7 }); this.stop(.07); this.shake.add(.5); this.punch(.5);
         b.burst(x, 1.2, z, C.wood, 22, { v: 7, up: 6 }); this.rings.add(x, z, 2.6, C.gold, .4);
@@ -256,10 +266,20 @@ export class RivalView extends View {
       case 'roll':
         sfx('boss_step', { vol: .7 }); this.shake.add(.35); this.kev = { n: 0, t: 1.1 }; b.burst(x, .3, z, 0xe8d2b0, 14, { v: 5 });
         if (s.locked) this.say.shout('He rolls!', 'And he is still asleep', 'prize'); break;
+      case 'bounce':
+        sfx('snap'); sfx('boss_step'); this.stop(.1); this.shake.add(.8); this.punch(.8); b.burst(x, 1.2, z, C.wood, 24, { v: 8, up: 7 });
+        this.say.shout('He bounced!', 'He is coming back. Off the red ground', 'bad', 3); break;
+      case 'over': sfx('boss_roar', { vol: .5, rate: .7 }); if (e.self) this.say.shout('Kevin turns over', 'All by himself', 'prize', 3); break;
+      case 'sent': this.say.shout('Sent back!', 'He did not notice', 'prize', 4); break;
+      case 'flat': b.burst(x, .3, z, 0xe8d2b0, 8, { v: 4 }); sfx('husk_pop', { vol: .5, gap: .04, rate: .7 }); break;
+      case 'thump':
+        this.warned = this.time; sfx('hit_wood', { rate: .6 }); sfx('boss_step'); this.shake.add(.8); b.burst(x, 1, z, C.wood, 20, { v: 7, up: 6 });
+        this.say.shout('Your flag!', once('rvlose') ? 'If it ever falls, you lose. Roll him back' : 'Roll him back', 'bad', 4); break;
+      case 'settled': this.rings.add(x, z, 2.4, 0xe8d2b0, .5); break;
       case 'skittle': if (this.kev) this.kev.n = e.n; sfx('husk_pop', { vol: .7, rate: 1 + e.n * .1, vary: 0 }); b.burst(x, .7, z, 0xfff1d6, 8, { v: 6 }); this.shake.add(.12); break;
       case 'timber2': sfx('snap'); sfx('clash'); this.stop(.14); this.shake.add(1); this.punch(1); b.burst(x, 1.2, z, C.wood, 34, { v: 9, up: 8 }); break;
       case 'help':
-        if (e.call) S.seen.rvcall = 1;
+        if (e.call && once('rvcall')) this.note('They heard you', 'A full gather calls people from home, three times a battle');
         L.pop('+' + (e.n || 1), x, 2.2, z, e.side ? COL.bad : COL.good, e.n > 1 ? .9 : .6, { life: 1.1 });
         if (!e.side) sfx('gate_good', { vol: .3, gap: .5, rate: 1.4 });
         break;
@@ -288,7 +308,8 @@ export class RivalView extends View {
         b.burst(x, 1, z, C.gold, 50, { v: 9, up: 9 });
         sfx('jar_burst');
         sfx('number_big');
-        this.say.shout(e.cap ? 'Captain down!' : 'The big one is down', s.locked ? 'Now their land' : 'Now the flag', e.cap ? 'huge' : '', 3);
+        this.say.shout(e.cap ? 'Captain down!' : 'The big one is down', (e.n ? `${e.n} of them join you, the rest drop everything. ` : '') + (s.flags[1].hp < s.flags[1].max && !e.n ? 'Their flag cracks' : ''), 'huge', 4);
+        this.late.push([.5, () => { const f = s.flags[1]; sfx('snap'); b.burst(f.x, 1.4, -f.y, C.wood, 24, { v: 7, up: 6 }); this.rings.add(f.x, -f.y, 3, C.gold, .6); }]);
         break;
       case 'stage':
         this.stop(.12);
@@ -332,9 +353,15 @@ export class RivalView extends View {
     this.h.set('n', `${mine} against ${en}`);
     this.crewP.classList.toggle('alarm', mine < 3 && s.t > RAM && !s.over);
     // the button says what letting go would do right now
-    const full1 = s.rally >= 1, go = full1 && this.aim;
-    this.h.act(go ? 'Let go:<br>Charge!' : full1 ? 'Let go:<br>at ease' : s.was ? 'Gathering' : 'Hold:<br>gather', full1 ? 0 : s.rally, h.dead > 0);
+    const full1 = s.rally >= 1, go = full1 && this.aim, foe = full1 && !go && this.nearest(12);
+    this.h.act(go ? 'Let go!' : foe ? 'Face<br>them' : full1 ? 'All<br>here' : s.was ? 'Keep<br>holding' : 'Hold', 0, h.dead > 0);
+    this.coach.draw(h.dead > 0 ? 0 : s.rally, h.x, -h.y, t);
     if (this.glow !== go) { this.glow = go; this.h.ab.classList.toggle('rvready', go); }
+  }
+  nearest(R) { // whom you would face
+    const s = this.s, h = s.h, B = s.bossU; if (B?.ball && !s.locked) return B; let b = !s.locked && Math.hypot(s.flags[1].x - h.x, s.flags[1].y - h.y) < R ? s.flags[1] : null, bd = R;
+    for (const u of s.units) if (u.side && !u.dead && !s.stone(u)) { const d = Math.hypot(u.x - h.x, u.y - h.y); if (d < bd) { bd = d; b = u; } }
+    return b;
   }
   // Frame the hero and what is ahead of him, never more sea than the island needs
   camera_(dt) {
@@ -391,11 +418,10 @@ export class RivalView extends View {
       const B = s.bossU, duel = this.o.req && S.number > 9 && B && !B.slp && Math.hypot(B.x - h.x, B.y - h.y) < 8;
       if (duel) L.text(full(S.number), h.x, 3.1, -h.y, S.number > 99999 ? .62 : .8, COL.me);
       this.duel = duel;
-      if (s.was && Math.floor(t * 3) !== this.rl) { this.rl = Math.floor(t * 3); this.rings.add(h.x, -h.y, REACH, C.gold, .55, .05, .5); }
     } H.end();
     this.mark.visible = h.dead <= 0 && this.intro <= 0;
     if (this.mark.visible) this.mark.position.set(h.x, 2.75 + Math.sin(t * 4) * .1, -h.y);
-    const a = s.was ? s.aimDir() : 0; this.lane.draw(this.aim && s.rally > .2, h.x, -h.y, yaw(a), s.chargeLen + .6, s.rally >= 1, dt || .016, t);
+    const a = s.was ? s.aimDir() : 0; this.lane.draw(s.rally > .2 && (this.aim || s.rally >= 1 && !!this.nearest(12)), h.x, -h.y, yaw(a), s.chargeLen + .6, s.rally >= 1 && this.aim, dt || .016, t);
     const few = s.units.reduce((n, u) => n + (!u.side && u.lv === 2), 0) < 7; // a number on everybody says nothing
     const M = this.mine, B = this.bigs, E = this.en; M.begin(); B.begin(); for (const c of this.foes) c.begin(); this.capM.visible = false;
     for (const u of s.units) {
@@ -403,7 +429,7 @@ export class RivalView extends View {
       if (!u.side) {
         const big = u.lv > 1;
         (big ? B : M).hop(u.x, z, y, sc, u.lv > 3 ? 0xffe27a : 0xffb92e, u.ph * .5, u.mv, fl, y0 + fly + party, party ? 0 : lean);
-        if (big && (u.lv > 2 || few)) L.text(u.lv, u.x, 1.25 * sc + .4 + y0, z, .5, COL.me);
+        if (big && (u.lv > 2 || few)) L.text(2 ** (u.lv - 1), u.x, 1.25 * sc + .4 + y0, z, .5, COL.me);
         continue;
       }
       if (u.boss) { this.boss(u, z, y, y0, t, dt, L); continue; }
@@ -413,9 +439,10 @@ export class RivalView extends View {
         if ((u.id * 7 + Math.floor(t * 1.4)) % 9 === 0) L.text('z', u.x + .3, 1 + (t * 1.4 % 1) * .7, z, .55, COL.white, 1 - (t * 1.4 % 1));
         continue;
       }
+      if (u.limp > s.t && v < 2.5) { c.put(u.x, y0, z, y, sc * big, 0xd9a8c4, fl, .8, -.2 + Math.sin(t * 7 + u.id) * .1); continue; } // empty-handed
       if (v > 2.5) c.put(u.x, y0 + fly + .2, z, y, sc * big, col, fl, 1, -1.1 + Math.sin(u.id) * .4, t * 9 + u.id);
       else c.hop(u.x, z, y, sc * big, u.fuse && Math.sin(t * 26) > 0 ? 0xffe27a : col, u.ph * .5, u.mv, u.fuse ? Math.max(fl, .3 + .3 * Math.sin(t * 26)) : fl, y0, lean);
-      if (u.lv > 2) L.text(u.lv, u.x, 1.3 * sc + .3, z, .5, COL.bad); if (u.kind === 'raider' && u.tk === 3) L.text('!', u.x, 1.7, z, .7, COL.bad);
+      if (u.kind === 'raider' && u.tk === 3) L.text('!', u.x, 1.7, z, .7, COL.bad);
     }
     M.end(); B.end(); for (const c of this.foes) c.end();
   }
@@ -477,7 +504,7 @@ export class RivalView extends View {
     A.begin(); for (const a of s.arrows) A.put(a.x, .8, -a.y, yaw(a.dir || 0), 1.1, a.side ? 0xff9dbb : 0xffe27a); A.end();
     Q.begin();
     for (const b of s.balls) {
-      const u = b.t / b.T; Q.put(b.x0 + (b.x - b.x0) * u, .9 + Math.sin(u * 3.14) * (b.T > 1 ? 7 : 4), -(b.y0 + (b.y - b.y0) * u), 0, 1, 0xffffff);
+      const u = b.t / b.T; Q.put(b.x0 + (b.x - b.x0) * u, .9 + Math.sin(u * 3.14) * (b.T > 1 ? 7 : 4), -(b.y0 + (b.y - b.y0) * u), 0, 1, b.side ? 0xc8325c : 0xffc23d); // whose it is
     }
     Q.end();
     // props are single meshes: there are never more than a handful
@@ -491,8 +518,9 @@ export class RivalView extends View {
     // gold arrow at your feet: the next thing to do, when it is off the screen; red when your own flag needs you
     const G = this.guide, h = s.h; G.begin(); if (!s.over && h.dead <= 0 && s.t > 2) {
       const f0 = s.flags[0], f1 = s.flags[1], own = this.time - (this.warned || -9) < 5;
-      let g = null, col = 0xe2557f;
-      if (own && Math.hypot(f0.x - h.x, f0.y - h.y) > 7) g = f0;
+      let g = null, col = 0xe2557f; const T1 = s.rally >= 1 && !this.aim && this.nearest(12);
+      if (T1) { g = T1; col = 0xffc23d; } // full, and looking the wrong way
+      else if (own && Math.hypot(f0.x - h.x, f0.y - h.y) > 7) g = f0;
       else if (!s.locked && Math.hypot(f1.x - h.x, f1.y - h.y) > 7) { g = f1; col = 0xffc23d; }
       if (g) {
         const a = Math.atan2(g.x - h.x, -(g.y - h.y)), d = 2.3 + Math.sin(t * 6) * .25;
