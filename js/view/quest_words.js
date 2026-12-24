@@ -34,8 +34,8 @@ export class Words {
       const px = H / (2 * Math.tan(this.cam.fov * Math.PI / 360) * -v.z), size = q.size * grow; // pixels in one unit out there
       v.applyMatrix4(this.cam.projectionMatrix);
       let x = (v.x + 1) / 2 * W, y = (1 - v.y) / 2 * H, a = q.alpha;
-      if (q.rank < 7) a *= clamp((y - 90) / 26, 0, 1) * (hush && y > 100 && y < 250 ? .12 : 1);
       const w = wide(q.str) * size * px / 2, h = TALL * size * px / 2, x0 = x, y0 = y;
+      if (q.rank < 7) a *= clamp((y - h * .7 - 82) / 22, 0, 1) * (hush && y > 100 && y < 250 ? .12 : 1);
       const lost = q.rank > 1 ? 14 : w; // whoever is off the edge has a badge there instead
       if (x < -lost || x > W + lost || y < -40 || y > H + 40) continue;
       if (q.rank > 1 && w * 2 < W) x = clamp(x, w + 5, W - w - 5);

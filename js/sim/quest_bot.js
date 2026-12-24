@@ -96,6 +96,17 @@ export class QuestBot {
     }
     for (const q of can) q.w += 4 * q.end / top * this.r.r(.75, 1);
   }
+  // What came of a tap, and what an undo says about the tap before it: the same mistake is not made twice.
+  note(at, i, r) {
+    if (r.r !== 'ok' || r.caught) this.bad.set(at, [...(this.bad.get(at) || []), i]);
+    else this.last = { at, i, up: this.last };
+  }
+  regret() {
+    const l = this.last;
+    if (!l) return;
+    this.bad.set(l.at, [...(this.bad.get(l.at) || []), l.i]);
+    this.last = l.up;
+  }
   back(g) {
     if (this.left-- <= 0 || !g.hist.length) return { do: 'quit' };
     return { do: 'undo' };
@@ -107,12 +118,11 @@ export function playStep(g, b) {
   if (a.do === 'quit') return false;
   if (a.do === 'take') g.take(a.i);
   else if (a.do === 'tap') {
-    const at = b.where(g.st), r = g.tap(a.i, a.sure);
-    if (r.r !== 'ok' || r.caught) b.bad.set(at, [...(b.bad.get(at) || []), a.i]);
-    else b.last = { at, i: a.i, up: b.last };
+    const at = b.where(g.st);
+    b.note(at, a.i, g.tap(a.i, a.sure));
   } else {
     g.undo();
-    if (b.last) { b.bad.set(b.last.at, [...(b.bad.get(b.last.at) || []), b.last.i]); b.last = b.last.up; }
+    b.regret();
   }
   return true;
 }

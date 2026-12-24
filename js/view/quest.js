@@ -199,7 +199,7 @@ export class QuestView extends View {
   }
   *walk(res) {
     const P = res.path, chase = running(P[0]) && P.at(-1).nab, n = P.length - 1;
-    if (chase) { this.chasing = true; drive(1); }
+    if (chase) { this.chasing = true; drive(1); if (!window.__bot && !(this.time - this.cheered < 2.4)) say('ann_36'); }
     for (let k = 1; k <= n; k++) {
       const a = P[k - 1], b = P[k];
       if (b.nab) yield* this.nab(a, b, n);
@@ -302,6 +302,7 @@ export class QuestView extends View {
   *meet(b) {
     const E = this.E, p = this.at[this.M.him.from], H = this.H;
     sfx('spotted');
+    music(null);
     yield [.12];
     this.aim(p.x, p.y + 1.1, p.z + .4, 25);
     yield [.55];
@@ -328,6 +329,7 @@ export class QuestView extends View {
     this.lesson('');
     this.hush();
     this.turning = true;
+    music(null); // his tune stops dead, and yours comes in when the sign is down
     sfx('turned');
     this.stop(.12);
     look.flash = .22;
@@ -346,7 +348,6 @@ export class QuestView extends View {
     this.known = true;
     E.puff = 1;
     W.pop('!', E.x + 1.5, E.y + 1.1 * this.size(m), E.z, COL.white, 1.8, { life: .9, up: .5 });
-    sfx('spotted', { rate: .7, vol: .6 });
     yield [.34, u => { E.sq = 1 + Math.sin(u * PI) * .2; E.x += Math.sin(this.time * 70) * .014; }];
     // Down goes the sign.
     E.sign = false;
@@ -357,7 +358,7 @@ export class QuestView extends View {
     this.bits.burst(E.x, E.y + .2, E.z + .7, 0xe8d3a6, 18, { v: 5, up: 3 });
     theme('chase');
     callout('Now he runs', `${num(b.n)} against ${num(m)}`, 'huge');
-    if (!window.__bot) setTimeout(() => !this.dead && !this.script && say('ann_36'), 1100);
+    if (!window.__bot) { say('ann_40'); this.cheered = this.time; }
     const r1 = E.r, r2 = e1 + PI;
     this.shotAt = null;
     yield [.42, u => { E.lean = -.3 * (1 - u); E.r = r1 + angDiff(r1, r2) * ease(u); E.y = this.land.y(E.z) + Math.abs(Math.sin(u * PI * 2)) * .35; H.y = this.land.y(H.z) + Math.abs(Math.sin(u * PI * 2)) * .4; }];
@@ -398,7 +399,6 @@ export class QuestView extends View {
     this.shotAt = null;
     music('quest');
     drive(.45);
-    say('ann_40', .5);
   }
   // Caught you: a tap on the shoulder, a note, and you are back at the boat, a quarter lighter.
   *grabbed(b, s2) {
@@ -546,32 +546,32 @@ export class QuestView extends View {
     this.nextH = s.hs === 1 ? his1(M, s) : -1;
   }
   tap(i) {
-    const G = this.g, M = this.M, s = G.st, p = this.at[i], sure = this.dare1?.i === i && this.dare1.s === s;
+    const G = this.g, M = this.M, s = G.st, p = this.at[i], asked = this.dare1?.i === i && this.dare1.s === s ? this.dare1.t : this.time, sure = this.time - asked > .4; // a double tap is one tap
     // The bell is asked for twice: it ends the map.
     if (i === M.gate && this.see[i].kind === 'go' && !sure && !window.__bot) {
-      this.dare1 = { i, s };
+      this.dare1 = { i, s, t: asked };
       const more = left(M, s), star = s.n >= M.goal;
       this.lesson(`You <b>${full(s.n)}</b>, him <b>${full(bossNow(M, s))}</b>${more ? `, with the ${full(more)} you left alive` : ''}. ${star ? 'That is a star.' : `The star is at ${full(M.goal)}.`} Tap again to ring.`);
       sfx('knock');
       say('ann_38', .6);
-      return;
+      return { r: 'ask' };
     }
     const res = G.tap(i, sure);
     this.dare1 = null;
-    if (res.r === 'no' || res.r === 'here') { this.H.puff = .3; return; }
+    if (res.r === 'no' || res.r === 'here') { this.H.puff = .3; return res; }
     const pop = (t, c = PINK) => this.words.pop(t, p.x, p.y + 2.5, p.z + .3, c, .72, { life: 1.35, jit: 0, up: .7 });
     if (res.r !== 'ok') {
       this.H.nope = .5;
       sfx('nope');
       if (res.r === 'danger') {
-        this.dare1 = { i, s };
+        this.dare1 = { i, s, t: asked };
         pop('He gets you');
-        this.lesson('He would catch you on the way. Another road, or lead him off first. Tap again to go anyway.');
+        this.lesson(`He would catch you: <b>-${num(Math.ceil(res.path.at(-1).n / 4))}</b>, back to the boat${G.clean ? ', and the no-falls star is gone' : ''}. Tap again to go anyway.`);
       } else if (res.r === 'big' || res.r === 'him') pop(`${num(res.by)} short`);
       else if (res.r === 'locked') pop('Needs a key', COL.coin);
       else if (res.r === 'short') { pop(`${num(res.by)} short`); const m = left(M, s); if (m) this.lesson(`He has ${full(M.boss)}, and everyone you leave alive joins him: ${full(m)} more.`); }
       else pop(res.r === 'blocked' ? 'He is in the way' : 'No way there yet', COL.white);
-      return;
+      return res;
     }
     if (!S.seen.quest) S.seen.quest = 1;
     if (this.taught && this.time - this.taughtAt < 1.2) delete S.seen['q_' + this.taught]; // nobody can have read that: say it again some time
@@ -584,6 +584,7 @@ export class QuestView extends View {
     this.sum = d > 0 && (q.k === 'foe' || q.k === 'food' || last.nab) ? { a: s.n, d } : null;
     if (last.nab) sfx('rush');
     this.script = this.walk(res);
+    return res;
   }
   undo() {
     if (this.script || this.ended) return;
@@ -615,7 +616,7 @@ export class QuestView extends View {
     if (this.script || this.ended) return;
     const G = this.g;
     if (G.stuck()) { this.tell('No way through from here. Undo a step or two: it is free.'); return; }
-    if (!this.warned && G.clean) { this.warned = true; this.tell('A hint costs the star for no hints. Tap again if you want it.'); return; }
+    if (G.clean && !(this.time - this.warned > .6)) { this.warned ??= this.time; this.tell('A hint costs the star for no hints. Tap again if you want it.'); return; }
     this.tip = { i: G.hint(), t: 4 };
     this.pan.go = true;
     this.clean();
@@ -648,9 +649,9 @@ export class QuestView extends View {
     if (aloud && !p.n && !this.stuckShown) {
       this.stuckShown = true;
       sfx('gate_bad', { vol: .5 });
-      this.tell(this.fallen ? 'He has a quarter of your number, and from here he stays the bigger one. Undo is free and gives it back.' : hunting(G.st) ? 'He has eaten too much: nothing left here makes you bigger than him. Undo is free.' : 'No way past him from here. Undo is free.', 5600);
+      this.tell(this.fallen ? `That cost a quarter${this.g.falls === 1 && !this.g.hints ? ' and the no-falls star' : ''}, and now he is too big for you. Undo is free and gives the quarter back.` : hunting(G.st) ? 'He has eaten too much: nothing left here makes you bigger than him. Undo is free.' : 'No way past him from here. Undo is free.', 5600);
     } else if (aloud && p.n && lost && !this.starLost) this.tell(`That costs a star: ${full(p.n)} is the most you can ring with now. Undo is free.`, 5200);
-    else if (aloud && this.fallen) this.tell(`${this.g.lives} ${this.g.lives === 1 ? 'fall' : 'falls'} left. He stands still for three steps, writing it down. Undo is free.`, 5200);
+    else if (aloud && this.fallen) this.tell(`That cost a quarter${this.g.falls === 1 && !this.g.hints ? ' and the no-falls star' : ''}. He stands still for three steps, writing it down. Undo is free and gives the quarter back.`, 6000);
     this.fallen = false;
     if (p.n) this.stuckShown = false;
     root.querySelector('.qs [aria-label=Undo]')?.classList.toggle('now', !p.n);
@@ -704,9 +705,10 @@ export class QuestView extends View {
     this.bot ||= new QuestBot(Math.floor(+window.__bot), this.o.seed || 1);
     let a = this.helped ? { do: 'quit' } : this.bot.act(G);
     if (a.do === 'quit') { this.helped = true; const p = G.plan(); a = p.n ? { do: 'tap', i: p.route[0] } : { do: 'undo' }; } // in the real game it carries on, with help
-    if (a.do === 'undo') { this.undo(); return; }
-    if (a.sure) this.dare1 = { i: a.i, s: G.st };
-    this.tap(a.i);
+    if (a.do === 'undo') { this.undo(); this.bot.regret(); return; }
+    if (a.sure) this.dare1 = { i: a.i, s: G.st, t: -9 };
+    const at = this.bot.where(G.st);
+    this.bot.note(at, a.i, this.tap(a.i));
   }
   camera1(dt) {
     const H = this.H, E = this.E, cam = this.camera, P = this.pan, him = this.met && !E.gone && this.now.hs === 1;
@@ -752,7 +754,7 @@ export class QuestView extends View {
     this.points.begin();
     if (!this.ending && !this.shotAt && !this.held) {
       const g1 = this.at[M.gate], E = this.E;
-      this.points.put('boss', 'boss', this.B.x, g1.y + 2.2, this.B.z, num(this.shownB), this.shownB >= this.shownN ? 'bad' : 'good');
+      this.points.put('boss', 'boss', this.B.x, g1.y + 2.2, this.B.z, num(this.shownB), bossNow(M, s) >= s.n ? 'bad' : 'good');
       if (this.met && !E.gone) this.points.put('him', 'him', E.x, E.y + 1, E.z, num(this.shownE), running(s) ? 'good' : 'bad');
       const i = M.foes.find(i => M.spots[i].across && !done(s, i));
       if (i !== undefined) this.points.put('block', 'block', this.at[i].x, this.at[i].y + 1, this.at[i].z, num(value(M, s, i)), value(M, s, i) >= this.shownN ? 'bad' : 'good');
@@ -848,7 +850,7 @@ export class QuestView extends View {
       this.boss.put(B.x, y, B.z, B.r + (B.roll ? 0 : Math.sin(t * .8) * .12), z, 0xffffff, 0, B.sq, B.lean, B.roll);
       if (!B.roll && this.shownB > 0) {
         const close = this.at[s.at].z < G.z + 8 || this.held;
-        L.text(num(this.shownB), B.x, y + 1.32 * z + .7, B.z, 1.5 * fit(num(this.shownB)), this.shownB >= this.shownN ? PINK : OK, 1, this.ending ? 8 : 6.8);
+        L.text(num(this.shownB), B.x, y + 1.32 * z + .7, B.z, 1.5 * fit(num(this.shownB)), !this.ending && bossNow(this.M, s) >= s.n ? PINK : OK, 1, this.ending ? 8 : 6.8);
         if (more && close && !this.ending && !this.shotAt) L.text(`+${num(more)} coming`, B.x, y + 1.32 * z - .35, B.z + .3, .66, THEIRS, 1, 6);
       }
     }
