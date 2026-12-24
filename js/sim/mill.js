@@ -37,7 +37,8 @@ export class MillSim {
     f.tray = TRAY; this.belt = new Belt(L.w, L.h);
     for (const k in L.crew) this.hire(k, L.crew[k]);
     this.waves = planWaves(this); this.next = this.waves[0]; this.changed();
-    for (const k of L.start) this.deliver(k); if (this.has('spare') && !this.first) this.deliver('grease');
+    for (const k of L.start) this.deliver(k); if (this.has('hands')) this.hire('gunner');
+    if (this.has('stock')) for (let i = 0; i < this.belt.n; i += 3) this.belt.slots[i] = { k: 'shot', d: 1, n: 1, air: 0, side: L.halves ? i % 2 : undefined }; // every third place: enough to begin with
     this.line();
     this.sent = [0, 0]; // the wave that got something down the hook last, and how many times
     this.ev.length = 0; this.ev.push({ e: 'deliver', p: f.p[0] });
@@ -523,6 +524,7 @@ need(L = this.phase === 'wave' ? this.queue : this.next || [], foes = this.foes)
   }
   // Something hits the wall (or, in the night shift, the door). True if that was the end of it.
   knock(f, d) {
+    if (this.has('planks')) d *= .75;
     this.wall = Math.max(0, this.wall - d); if (!this.night) this.low = Math.min(this.low, this.wall);
     this.ev.push({ e: 'knock', f, d });
     if (this.wall > 0 || this.god) return false;
@@ -648,7 +650,7 @@ need(L = this.phase === 'wave' ? this.queue : this.next || [], foes = this.foes)
       }
     } else if (this.phase === 'rest' && !this.hand && (this.rest -= dt) <= 0) {
       if (this.wave >= this.waves.length) return this.won();
-      this.wall = Math.min(100, this.wall + (this.has('planks') ? 25 : 15)); this.phase = 'offer';
+      this.wall = Math.min(100, this.wall + 15); this.phase = 'offer';
       this.offer = makeOffer(this); if (!this.offer) this.beginWave();
     }
   }

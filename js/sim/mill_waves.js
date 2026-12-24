@@ -104,7 +104,7 @@ export function makeOffer(s) {
   const ok = k => canFit(s, k) || (L.merge && k !== 'grease' && (twin(k) || (n > 1 && canFit(s, k, 2)))), join = k => L.merge && twin(k) && k !== 'grease' ? 'joins your ' + MACHINES[k].n : '';
   if (tray) {
     for (const k of L.makes) if ((!used[k] || kinds.has(used[k])) && ok(k)) want(3, card.machine(s, k, join(k), n));
-    for (const k of s.has('furnace') && !L.helps.includes('furnace') ? [...L.helps, 'furnace'] : L.helps) if (ok(k)) want(k === 'grease' ? 1 : 2, card.machine(s, k, join(k), n));
+    for (const k of L.helps) if (ok(k)) want(k === 'grease' ? 1 : 2, card.machine(s, k, join(k), n));
     if (s.crew.length < 14) for (const k of L.team || []) if (!kinds.has(k) && canFit(s, { archer: 'fletcher', baker: 'oven' }[k])) want(2, card.team(k, L.halves ? 2 : 1));
   }
   if (L.grow && (f.w < 6 || f.h < 6)) want(s.st.left < 3 ? 4 : 1.5, card.grow());
