@@ -147,7 +147,8 @@ export class BridgeSim {
   hurt(f, dmg, how) {
     if (f.dead || f.down > 0) return false;
     if (f.slow > 0 && this.up.chill) dmg *= 1.25;
-    f.hp -= dmg; f.fl = 1; if (f.hp > 0) return false; return this.kill(f, how);
+    f.hp -= dmg; f.fl = Math.max(f.fl, how === 'fire' ? .25 : 1); // fire ticks all the time; flashing white all the time would hide them
+    return f.hp > 0 ? false : this.kill(f, how);
   }
   kill(f, how) {
     if (this.twist === 'renew' && !f.again && !f.cage && how !== 'fire' && !this.rushT) { f.again = 1; f.down = 1.3; f.hp = f.max * .5; f.burn = 0; this.ev.push({ e: 'down', x: f.x, y: f.y }); return true; }

@@ -46,16 +46,22 @@ export function boardGeo() {
   const k = new Kit(), w = 5, h = 3.1; for (const s of [-1, 1]) { k.box(.22, h + .5, .22, C.dark, { x: s * (w / 2 - .1), y: h / 2 + .1, r: .04 }); k.box(.16, 1.4, .16, C.dark, { x: s * (w / 2 - .1), y: .6, z: -.55, rx: -.7, r: .03 }); }
   k.box(w, .2, .26, C.dark, { y: .42, r: .05 }); k.box(w, .2, .26, C.dark, { y: h + .3, r: .05 }); k.box(w - .1, h, .1, C.dark, { y: h / 2 + .35, z: -.04, flat: 1 }); return k.geo();
 }
+// line(x, words, size, y): never wider than the board, whatever the font turns out to be
+const line = (x, t, size, y, c = '#fff', weight = 900) => {
+  x.fillStyle = c; x.font = `${weight} ${size}px system-ui`; const w = x.measureText(t).width;
+  if (w > 440) x.font = `${weight} ${Math.floor(size * 440 / w)}px system-ui`; x.fillText(t, 256, y);
+};
+const paper = (x, c) => { x.fillStyle = c; x.fillRect(0, 0, 512, 320); };
 const ADS = [
-  (x, w, h) => { x.fillStyle = '#ffcf3f'; x.fillRect(0, 0, w, h); x.fillStyle = '#d2403f'; x.font = '900 92px system-ui'; x.fillText('YOU WON!', w / 2, h * .34); x.fillStyle = '#2b1626'; x.font = '800 38px system-ui'; x.fillText('(terms: you did not)', w / 2, h * .56); pill(x, w / 2, h * .8, 'CLAIM', '#1f9e63'); },
-  (x, w, h) => { x.fillStyle = '#7a3fc0'; x.fillRect(0, 0, w, h); x.fillStyle = '#fff'; x.font = '900 58px system-ui'; x.fillText('HUSKS NEAR YOU', w / 2, h * .28); x.fillStyle = '#ffd45a'; x.font = '900 80px system-ui'; x.fillText('want to chat', w / 2, h * .53); pill(x, w / 2, h * .81, 'NO THANKS, YES', '#ff5a7d'); },
-  (x, w, h) => { x.fillStyle = '#19a3d6'; x.fillRect(0, 0, w, h); x.fillStyle = '#fff'; x.font = '900 84px system-ui'; x.fillText('99% OFF', w / 2, h * .33); x.font = '800 40px system-ui'; x.fillText('of something, somewhere', w / 2, h * .56); pill(x, w / 2, h * .8, 'HURRY', '#ff8a1f'); },
-  (x, w, h) => { x.fillStyle = '#ff6f61'; x.fillRect(0, 0, w, h); x.fillStyle = '#fff'; x.font = '900 66px system-ui'; x.fillText('Your bridge has', w / 2, h * .27); x.font = '900 86px system-ui'; x.fillText('3 VIRUSES', w / 2, h * .53); pill(x, w / 2, h * .81, 'SCAN BRIDGE', '#2b1626'); },
+  x => { paper(x, '#ffcf3f'); line(x, 'YOU WON!', 92, 108, '#d2403f'); line(x, '(terms: you did not)', 38, 178, '#2b1626', 800); pill(x, 256, 256, 'CLAIM', '#1f9e63'); },
+  x => { paper(x, '#7a3fc0'); line(x, 'HUSKS NEAR YOU', 62, 90); line(x, 'want to chat', 80, 170, '#ffd45a'); pill(x, 256, 258, 'NO THANKS, YES', '#ff5a7d'); },
+  x => { paper(x, '#19a3d6'); line(x, '99% OFF', 92, 104); line(x, 'of something, somewhere', 40, 178, '#fff', 800); pill(x, 256, 256, 'HURRY', '#ff8a1f'); },
+  x => { paper(x, '#ff6f61'); line(x, 'Your bridge has', 66, 86); line(x, '3 VIRUSES', 88, 168); pill(x, 256, 258, 'SCAN BRIDGE', '#2b1626'); },
 ];
 function pill(x, cx, cy, t, c) { x.font = '900 40px system-ui'; const w = x.measureText(t).width + 60; x.fillStyle = c; x.beginPath(); x.roundRect(cx - w / 2, cy - 34, w, 68, 34); x.fill(); x.fillStyle = '#fff'; x.fillText(t, cx, cy + 2); }
 const adCache = [];
 export function adTexture(i) {
-  i %= ADS.length; if (adCache[i]) return adCache[i]; const cv = document.createElement('canvas'); cv.width = 512; cv.height = 320; const x = cv.getContext('2d'); x.textAlign = 'center'; x.textBaseline = 'middle'; ADS[i](x, 512, 320);
+  i %= ADS.length; if (adCache[i]) return adCache[i]; const cv = document.createElement('canvas'); cv.width = 512; cv.height = 320; const x = cv.getContext('2d'); x.textAlign = 'center'; x.textBaseline = 'middle'; ADS[i](x);
   const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return adCache[i] = t;
 }
 
@@ -75,7 +81,7 @@ export const flakeGeo = () => { const k = new Kit(); for (let i = 0; i < 3; i++)
 export const discGeo = () => new Kit().cyl(1, 1.08, .06, C.white, { seg: 18, y: .04, tint: 1 }).geo();
 
 // ---------- bosses' props ----------
-export function plateGeo() { const k = new Kit(); k.tor(.47, .07, C.white, { rx: Math.PI / 2, seg: 20, tint: 1 }); for (let i = 0; i < 6; i++) { const a = i * 1.047; k.box(.17, .15, .07, C.gold, { x: Math.cos(a) * .52, z: Math.sin(a) * .52, ry: -a + 1.57, r: .02 }); } return k.geo(); }
+export function plateGeo() { const k = new Kit(); k.tor(.47, .07, C.white, { rx: Math.PI / 2, seg: 16, tseg: 5, tint: 1 }); for (let i = 0; i < 6; i++) { const a = i * 1.047; k.box(.17, .15, .07, C.gold, { x: Math.cos(a) * .52, z: Math.sin(a) * .52, ry: -a + 1.57, flat: 1 }); } return k.geo(); }
 export function paperGeo() { // a block of small print, one unit wide
   const k = new Kit(); k.box(1, 2.1, .16, C.cream, { y: 1.1, r: .02 }); for (let i = 0; i < 9; i++) k.box(i % 4 === 3 ? .5 : .9, .055, .02, 0x9a8a80, { x: i % 4 === 3 ? -.2 : 0, y: 1.98 - i * .2, z: .09, flat: 1 }); return k.geo();
 }
@@ -87,19 +93,19 @@ export function bigDrumGeo() { const k = new Kit(); k.cyl(2, 2, 1.9, C.red, { y:
 export function flagGeo() { const k = new Kit(); k.cyl(.05, .05, 2.4, C.woodL, { y: 1.2, seg: 7 }); k.box(1, .6, .05, C.teal, { x: .52, y: 2.02, r: .02 }); k.ball(.1, C.gold, { y: 2.44 }); return k.geo(); }
 
 // ---------- five seas, five decks. Same bridge, different day ----------
-export const DECKS = [
-  { plank: [0xd2d2d2, 0xc4c0ba, 0xdcd6cc, 0xcac4c4], paint: 0xd9b48a, air: null },
-  { plank: [0xdcc9a8, 0xd0b88e, 0xe8d6b4, 0xd8c09a], paint: 0xfff1d6, air: 0xffd9a0 },
-  { plank: [0xe9eef2, 0xd6dfe6, 0xf6f8fa, 0xdde6ec], paint: 0x8fc3dd, air: 0xffffff },
-  { plank: [0xc9bcd8, 0xb8a9cc, 0xd6cce2, 0xc0b2d2], paint: 0xe7dcf5, air: 0xfff1d6 },
-  { plank: [0xb8a4a8, 0xa28f95, 0xc4b0b0, 0xae9aa0], paint: 0xd2503f, air: 0xff8a3c },
+export const DECKS = [ // planks, lane paint, what floats in the air
+  { plank: [0xa97646, 0x9d6d40, 0xb27d4b, 0xa3723f], paint: 0xf0cd94, air: null },
+  { plank: [0xc4ab88, 0xb79d7a, 0xcfb794, 0xbda380], paint: 0xfff1d6, air: 0xffd9a0 },
+  { plank: [0xaebcc6, 0xa1b0bb, 0xbac7cf, 0xa7b6c0], paint: 0x5fa6c8, air: 0xffffff },
+  { plank: [0x8d74a6, 0x80689a, 0x9a82b2, 0x866da0], paint: 0xe7dcf5, air: 0xfff1d6 },
+  { plank: [0x6f5560, 0x644c57, 0x7a5f69, 0x695059], paint: 0xe0664a, air: 0xff8a3c },
 ];
 export function sideA(r) { // the bigger thing that stands beside the rail now and then
   const k = new Kit();
   if (r === 0) { k.box(.8, .7, .8, C.wood, { y: .35, r: .05 }); k.box(.84, .1, .84, C.woodD, { y: .62, r: .02 }); k.box(.84, .1, .84, C.woodD, { y: .1, r: .02 }); k.box(.46, .4, .46, C.woodL, { x: .1, y: .92, z: .1, ry: .4, r: .04 }); }
   if (r === 1) { k.box(.9, 2.2, .9, 0xd9a56b, { y: 1.1, r: .1, shade: .3 }); k.box(1.1, .25, 1.1, 0xf0cf97, { y: 2.25, r: .06 }); k.cyl(.04, .04, 1.5, C.woodD, { y: 3, seg: 6 }); k.box(.9, .5, .04, 0xd2503f, { x: .46, y: 3.45, r: .02 }); }
   if (r === 2) { k.ball(.62, C.white, { y: .5 }); k.ball(.44, C.white, { y: 1.3 }); k.ball(.3, C.white, { y: 1.9 }); k.cone(.08, .4, 0xf0862e, { y: 1.9, z: .4, rx: Math.PI / 2, seg: 6 }); k.box(.62, .12, .62, 0x3a6f92, { y: 1.52, r: .04 }); k.ball(.05, C.ink, { x: .1, y: 2, z: .27 }); k.ball(.05, C.ink, { x: -.1, y: 2, z: .27 }); }
-  if (r === 3) { for (let i = 0; i < 9; i++) k.box(.95 - (i % 3) * .06, .2, 1.1, i % 4 === 2 ? C.lilac : C.cream, { x: Math.sin(i * 2.3) * .1, y: .1 + i * .21, ry: Math.sin(i * 1.7) * .25, r: .02 }); k.box(.5, .1, .14, C.red, { y: 2.03, ry: .4, r: .03 }); }
+  if (r === 3) { for (let i = 0; i < 9; i++) k.box(.95 - (i % 3) * .06, .2, 1.1, i % 4 === 2 ? C.lilac : C.cream, { x: Math.sin(i * 2.3) * .1, y: .1 + i * .21, ry: Math.sin(i * 1.7) * .25, flat: 1 }); k.box(.5, .1, .14, C.red, { y: 2.03, ry: .4, r: .03 }); }
   if (r === 4) { k.box(.2, 3, .2, C.dark, { x: -.8, y: 1.4, rz: .1, r: .03 }); k.box(.2, 2.2, .2, C.dark, { x: .8, y: 1, rz: -.16, r: .03 }); k.box(2, 1.1, .1, 0x5b4a56, { y: 2.2, rz: .16, r: .03 }); k.box(1.2, .16, .12, C.red, { y: 2.35, z: .02, rz: .16, r: .02 }); }
   return k.geo();
 }
@@ -108,10 +114,30 @@ export function sideB(r) { // the light
   if (r === 4) { k.cyl(.1, .14, 1.4, C.dark, { y: .7, seg: 7 }); k.lathe([[.1, 0], [.45, .1], [.52, .4], [.4, .4], [.36, .16], [0, .14]], C.dark, { y: 1.35, seg: 12 }); k.lathe([[0, 0], [.32, .06], [.26, .3], [.1, .62], [0, .8]], glow, { y: 1.55, seg: 9 }); return k.geo(); }
   k.cyl(.09, .12, 2.1, r === 2 ? 0x6d86a0 : C.dark, { y: 1.05, seg: 8 }); k.box(.7, .09, .09, C.dark, { x: -.3, y: 2.05 }); k.box(.34, .42, .34, glow, { x: -.58, y: 1.76, r: .05 }); k.cone(.3, .2, r === 2 ? C.white : C.dark, { x: -.58, y: 2.04, seg: 4, ry: .785 }); if (r === 2) for (const x of [-.4, -.1, .15]) k.cone(.05, .3, 0xcdf4ff, { x, y: 1.86, rx: Math.PI, seg: 5 }); return k.geo();
 }
-export function postGeo(r) { const k = new Kit(); k.box(.42, 1.1, .42, [C.woodD, 0xb27a48, 0x7c8b9c, 0x6a4d70, 0x3a2a34][r], { y: .4, r: .08 }); if (r === 2) k.ball(.33, C.white, { y: 1.02, sy: .7 }); else if (r === 4) k.cone(.24, .5, C.dark, { y: 1.16, seg: 4, ry: .785 }); else k.ball(.27, [C.cream, C.gold, 0, C.lilac][r], { y: 1.06 }); return k.geo(); }
+export function postGeo(r) { const k = new Kit(); k.box(.4, 1.1, .4, [C.woodD, 0xb27a48, 0x7c8b9c, 0x6a4d70, 0x5b4a56][r], { y: .4, flat: 1 }); if (r === 2) k.ball(.33, C.white, { y: 1.02, sy: .7, seg: 8, rows: 5 }); else if (r === 4) k.cone(.24, .5, 0x7a5a5c, { y: 1.16, seg: 4, ry: .785 }); else k.ball(.27, [C.cream, C.gold, 0, C.lilac][r], { y: 1.06, seg: 8, rows: 5 }); return k.geo(); }
 // What comes down on the red ground: somebody's enormous rubber stamp.
 export function stampGeo() { const k = new Kit(); k.box(3.5, .5, 3.5, 0x7a1f3c, { y: .25, r: .1 }); k.box(3.7, .5, 3.7, C.wood, { y: .72, r: .14 }); k.lathe([[1.1, 0], [.5, .5], [.42, 1.5], [.8, 2.1], [.85, 2.6], [.5, 3], [0, 3.1]], C.woodD, { y: .9, seg: 18 }); k.tor(.8, .1, C.gold, { y: 1.15, rx: Math.PI / 2, seg: 20 }); return k.geo(); }
 // Hazard ground: stripes and a hard edge, so it reads as "not here" even at a glance.
 export function stripes(dark = '#0000') {
   const cv = document.createElement('canvas'); cv.width = 128; cv.height = 256; const x = cv.getContext('2d'); x.fillStyle = '#ffffff88'; x.fillRect(0, 0, 128, 256); x.strokeStyle = '#ffffff'; x.lineWidth = 15; for (let i = -6; i < 10; i++) { x.beginPath(); x.moveTo(-20, i * 48); x.lineTo(148, i * 48 + 84); x.stroke(); } x.lineWidth = 12; x.strokeRect(5, 5, 118, 246); const t = new T.CanvasTexture(cv); t.colorSpace = T.NoColorSpace; return t;
 }
+
+// ---------- cheap people ----------
+// A flood is 300 husks and a crew is 96. The dolls used elsewhere cost 466 triangles each and as many again for the shadow,
+// so this deck has its own: same shape and size, flat eyes, and one plain cone (`shadeGeo`) to throw everybody's shadow.
+const BODY = [[.27, 0], [.3, .07], [.2, .5], [.1, .62]];
+export function crewGeo() {
+  const k = new Kit(); k.lathe(BODY, 0xd9d9d9, { seg: 8, tint: 1 }); k.ball(.25, C.white, { y: .8, seg: 8, rows: 6, tint: 1 });
+  k.cyl(.18, .21, .1, C.teal, { y: .57, seg: 8 }); k.box(.08, .5, .08, C.woodD, { x: .31, y: .42, z: .1, rx: .5, flat: 1 });
+  for (const s of [-1, 1]) k.box(.06, .085, .03, C.ink, { x: s * .09, y: .82, z: .235, flat: 1 });
+  return k.geo();
+}
+export function huskGeo(kind) {
+  const k = new Kit(); k.lathe(BODY, 0xcfcfcf, { seg: 7, tint: 1, shade: .35 }); k.ball(.235, C.white, { y: .76, seg: 7, rows: 5, tint: 1 });
+  for (const [s, r] of [[1, .12], [-1, .1]]) k.box(r, r, .05, C.ink, { x: s * .092, y: .785, z: .205, rz: .78, flat: 1 });
+  if (kind === 'grunt') k.box(.12, .03, .04, C.ink, { y: .665, z: .215, flat: 1 });
+  if (kind === 'runner') k.cone(.2, .34, C.white, { y: 1.02, rx: -.5, z: -.08, seg: 6, tint: 1 });
+  if (kind === 'shield') { k.box(.58, .64, .09, C.woodD, { y: .4, z: .36, flat: 1 }); k.box(.22, .22, .1, C.white, { y: .4, z: .39, tint: 1, flat: 1 }); }
+  return k.geo();
+}
+export const shadeGeo = () => new Kit().cyl(.2, .29, 1, C.white, { y: .5, seg: 5, flat: 1 }).geo();

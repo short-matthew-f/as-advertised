@@ -10,20 +10,20 @@ import { clamp, fmt } from '../core/rng.js';
 export const SHOT = { pea: 0xffe27a, scatter: 0xffb75e, lance: 0xff8fa3, frost: 0xa8ecff, arc: 0xd2a6ff, twin: 0x7df0dd };
 const HUSK = { grunt: 0x8a3463, runner: 0xa8476a, shield: 0x5b3f7a, brute: 0x6b2447, bomber: 0x3b2a3a, hauler: 0x2f6f7c };
 const PAPER = [0xff5a7d, 0xffcf4d, 0x24b7ae, 0x9f7be0, 0xffffff];
-const ICE = [0xcdeefa, 0xb9e2f3, 0xdff6fd, 0xc4e8f6];
+const ICE = [0x86c3dc, 0x78b6d2, 0x97cfe4, 0x80bcd7];
 const RISE = .62, TREAD = 1.5; // one stair
 const hash = i => { const v = Math.sin(i * 127.1) * 43758.5; return v - Math.floor(v); };
 
 export function drawAll(V, dt, k) {
   const s = V.s;
-  V.labels.begin(); V.mk = 0; V.mp = V.PLAIN;
+  V.labels.begin(); V.shade.begin(); V.mk = 0; V.mp = V.PLAIN;
   V.rushK = damp(V.rushK, s.rushT > 0 ? 1 : 0, s.rushT > 0 ? 9 : 4, dt);
   climbing(V, dt); camera(V, dt); deck(V, dt); stairs(V);
   gates(V); jars(V); booths(V); adverts(V, dt); logs(V);
-  crew(V, dt); foes(V, k); shots(V); hazards(V); boss(V, dt); zaps(V, dt);
+  crew(V, dt); foes(V, k); shots(V, dt); hazards(V); boss(V, dt);
   for (let i = V.mk; i < V.PLAIN; i++) V.marks[i].visible = false;
   for (let i = V.mp; i < V.marks.length; i++) V.marks[i].visible = false;
-  toysDone(V);
+  V.shade.end(); toysDone(V);
 }
 
 // ---------- small tools ----------
@@ -100,7 +100,7 @@ function motes(V, sc) { // dust, snow, loose pages, embers
   const M = V.motes, rising = V.o.region === 4; M.begin();
   for (let i = 0; i < 36; i++) {
     const u = (hash(i) + V.time * (.05 + hash(i + 50) * .05)) % 1, h = (rising ? u : 1 - u) * 13;
-    const x = (hash(i + 9) - .5) * 24 + Math.sin(V.time + i) * .8, z = 8 - ((hash(i + 20) * 50 + 50 - (sc * 1.1) % 50) % 50);
+    const x = (hash(i + 9) - .5) * 24 + Math.sin(V.time + i) * .8, z = 1 - ((hash(i + 20) * 50 + 50 - (sc * 1.1) % 50) % 50); // never right in front of the lens
     M.put(x, h, z, V.time + i, .5 + hash(i + 3), V.deck.air, 0, 1, V.time * 1.3 + i);
   }
   M.end();
@@ -150,14 +150,14 @@ function crew(V, dt) {
   const size = 1 + V.rushK * .1, sc = (.78 + .22 * clamp(1 - n / 60, 0, 1)) * size, going = !s.over || V.cheer;
   const cold = s.frozen > 0, tone = cold ? 0x9fdcf2 : s.sluggish > 0 ? 0xc9e2c8 : V.rushK > .3 ? 0xffe27a : gold;
   V.pulse = Math.max(0, V.pulse - dt * 1.8);
-  const face = V.cheer ? t * 3 : Math.PI, lean = V.rushK * -.22, glow = Math.max(V.pulse * .8, V.rushK * (.28 + .12 * Math.sin(t * 24)));
+  const face = V.cheer ? t * 3 : Math.PI, lean = V.rushK * -.22, glow = Math.max(V.pulse * .8, V.rushK * (.1 + .06 * Math.sin(t * 24)));
   V.hero.begin();
   for (let i = 0; i < n; i++) {
     const f = V.form[i], tx = s.x + f.x * un, tz = f.z * un; if (i >= (V.shown || 0)) { f.px = tx; f.pz = tz + 1; }
     f.px = damp(f.px, tx, 16, dt); f.pz = damp(f.pz, tz, 9, dt); f.ph += dt * (cold ? 0 : 7.2 + V.rushK * 5);
     const y = ground(V, f.pz);
     if (i === 0) V.hero.hop(f.px, f.pz, face, 1.02 * size, cold ? tone : 0xffc23d, f.ph, going, glow, y, lean);
-    else c.hop(f.px, f.pz, face + (V.cheer ? i : 0), sc, tone, f.ph, going, glow, y, lean);
+    else { c.hop(f.px, f.pz, face + (V.cheer ? i : 0), sc, tone, f.ph, going, glow, y, lean); V.shade.hop(f.px, f.pz, 0, sc, 0, f.ph, going, 0, y); }
   }
   V.shown = n; V.hero.end(); c.end();
   crewWords(V, dt, cold);
@@ -165,8 +165,8 @@ function crew(V, dt) {
   V.big.begin();
   if (s.toy) {
     V.toyFl = damp(V.toyFl || 0, 0, 7, dt); if (s.toy.hp !== V.toyHp) { V.toyFl = 1; V.toyHp = s.toy.hp; }
-    const z = -R * .8 - 1.3; V.big.hop(s.x, z, Math.PI + Math.sin(t * 3) * .15, .92, 0xffffff, t * 3.4, true, V.toyFl * .6);
-    L.text(s.toy.hp, s.x, 3.3, z, .75, COL.prize);
+    const z = -R * .8 - 1.3; V.big.hop(s.x, z, Math.PI + Math.sin(t * 3) * .15, 1.15, 0xffffff, t * 3.4, true, V.toyFl * .6);
+    L.text(s.toy.hp, s.x + 1.9, 2, z, .8, COL.prize);
   }
   V.big.end();
   for (let i = 0; i < Math.min(2, s.ally); i++) prize(V, 'ally', s.x + (i ? -1 : 1) * (R + .85), .62 + Math.abs(Math.sin(t * 7 + i)) * .08, .3, .8, Math.PI);
@@ -183,13 +183,13 @@ function guests(V, dt, gold) {
   for (const r of V.runners) { const u = 1 - r.t / r.T; c.hop(r.x + (s.x - r.x) * u * u, r.z * (1 - u * u), Math.PI, .8, gold, t * 9 + r.x, true, .3); }
 }
 function crewWords(V, dt, cold) { // the number, and what stands between it and trouble
-  const s = V.s, L = V.labels, R = s.radius, top = 2.5 + R * .5; V.show = damp(V.show, s.n, 14, dt);
+  const s = V.s, L = V.labels, R = s.radius, top = 2.5 + R * .5 + (s.toy ? 2.4 : 0); V.show = damp(V.show, s.n, 14, dt);
   if (s.n > 0) L.text(fmt(Math.round(V.show)), s.x, top, -R * .4, 1.35 + Math.min(.5, s.n / 260), cold ? 0xbfefff : COL.me);
   if (s.shield) L.text('+' + s.shield, s.x, top - 1, .4, .7, COL.prize);
   if (V.lossT && (V.lt = (V.lt || 0) + dt) > .35) { L.pop('-' + V.lossT, s.x, 2.2, .5, COL.bad, .8); V.lossT = 0; V.lt = 0; }
   if (V.demo) return;
-  if (s.twist === 'demo' && s.trialT < 6 && !s.stairs) L.text('Trial ends in ' + Math.ceil(s.trialT), s.x, top + 1.2, 0, .62, s.trialT < 3 ? COL.bad : COL.coin);
-  if (cold) L.text('Cooldown', s.x, top + 1.1, 0, .7, 0xbfefff);
+  if (s.twist === 'demo' && s.trialT < 6 && !s.stairs) L.text('Trial ends in ' + Math.ceil(s.trialT), s.x, top + 1.7, -R * .4, .62, s.trialT < 3 ? COL.bad : COL.coin);
+  if (cold) L.text('Cooldown', s.x, top + 1.7, -R * .4, .7, 0xbfefff);
   if (s.meter >= 1 && s.rushT <= 0 && (V.rg = (V.rg || 0) - dt) < 0) { V.rg = .9; V.rings.add(s.x, 0, R + 1.6, 0xffcf4d, .7, .06, .6); }
 }
 
@@ -199,33 +199,34 @@ function foes(V, k) {
     const z = -f.y, far = z > -39 ? 0 : (z + 39) * .5, size = f.type === 'brute' ? 1.95 : f.type === 'hauler' ? 1.12 : 1, m = F[f.type] || F.grunt;
     if (f.down > 0) { m.put(f.x, .3, z, f.ph, size, f.down < .4 && Math.sin(t * 40) > 0 ? 0xffffff : 0xc9b4e6, 0, 1, -1.45); continue; } // lying there, about to renew
     f.ph += k * (f.sp || 5) * .62; const hot = f.burn > 0, tone = hot ? 0xff7a2e : f.slow > 0 ? 0x7da7c9 : HUSK[f.type];
-    m.hop(f.x, z, 0, size, tone, f.ph, true, Math.max(f.fl * .8, hot ? .25 + .2 * Math.sin(t * 30 + f.ph) : 0), far, .12);
+    m.hop(f.x, z, 0, size, tone, f.ph, true, Math.max(f.fl * .8, hot ? .08 + .08 * Math.sin(t * 30 + f.ph) : 0), far, .12);
+    if (size < 1.5 && !far && f.type !== 'bomber') V.shade.hop(f.x, z, 0, size, 0, f.ph, true, 0, 0);
     if ((f.type === 'brute' && f.hp < f.max) || (f.type === 'hauler' && f.fl > .1)) L.text(Math.ceil(f.hp), f.x, f.type === 'brute' ? 2.6 : 1.9, z, .72, COL.bad);
   }
   for (const q in F) F[q].end();
 }
 
 // ---------- everything that flies ----------
-function shots(V) {
+function shots(V, dt) {
   const s = V.s, t = V.time, B = V.balls, A = V.shots, all = [A, B, V.poles, V.arms, V.notes, V.flakes, V.lava];
   for (const q of all) q.begin();
-  for (const b of s.shots) shot(V, b, t);
+  for (const b of s.shots) shot(V, b, t); zaps(V, dt);
   // while you run, the air is drawn in lines
   if (V.rushK > .1) for (let j = 0; j < 18; j++) {
     const z = 9 - ((hash(j) * 46 + 46 - (t * 62) % 46) % 46), x = (j % 2 ? 1 : -1) * (1.8 + hash(j + 7) * 4.6);
-    A.put(x, .5 + hash(j + 3) * 2.6, z, 0, 2.2 * V.rushK, 0xfff1c0, .4, .3);
+    A.put(x, .4 + hash(j + 3) * 2.2, z, 0, .9 * V.rushK, 0xffd98a, .1);
   }
   for (const q of s.shells) {
     if (q.t < 0) continue; const u = q.t / q.T;
-    B.put(q.x0 + (q.x - q.x0) * u, .8 + Math.sin(u * Math.PI) * 5, -(q.y * u), 0, 1.25, q.lava ? 0xff7a2e : 0x3b2a3a, q.lava ? .5 : 0);
+    B.put(q.x0 + (q.x - q.x0) * u, .8 + Math.sin(u * Math.PI) * 5, -(q.y * u), 0, 1.25, q.lava ? 0xff6a1a : 0x3b2a3a);
   }
   for (const b of s.bolts) { // the Algorithm's copies are always pink, or blue if they slow you
     if (b.wait > 0) continue; const x = b.px ?? b.x;
     if (b.big) A.put(x, .8, -b.y, Math.atan2(b.vx, -b.vy), 3.4, 0xff5a7d, .4);
     else B.put(x, .8, -b.y, t * 5, b.r / .3 * 1.25, b.w === 'frost' ? 0x8fdcff : 0xff5a7d, .4 + .2 * Math.sin(t * 20));
   }
-  for (const l of s.lava) V.lava.put(l.x, 0, -l.y, 0, l.r * Math.min(1, l.t * 3), Math.sin(t * 9 + l.x) > 0 ? 0xff7a2e : 0xffa03c, .25);
-  if (V.rushK > .1) V.lava.put(s.x, 0, 0, t * 2, (s.radius + 1.1) * V.rushK, 0xffd45a, .4); // the ground under you is lit
+  for (const l of s.lava) V.lava.put(l.x, 0, -l.y, 0, l.r * Math.min(1, l.t * 3), Math.sin(t * 9 + l.x) > 0 ? 0xe8481a : 0xf06a1f);
+  if (V.rushK > .1) V.lava.put(s.x, 0, 0, t * 2, (s.radius + .7) * V.rushK, 0xffa51f); // the ground under you is lit
   for (const q of all) q.end();
 }
 function shot(V, b, t) { // each evolved weapon has its own silhouette
@@ -233,23 +234,23 @@ function shot(V, b, t) { // each evolved weapon has its own silhouette
   if (b.pole) {
     const P = V.poles, j = P.n, w = b.r * 2; P.put(b.x, .95, z, 0, 1.25, 0xffffff, .1, 1, t * 9); stretch(P, j, w);
     for (const x of [-.36, .36]) V.arms.put(b.x + x * w, .95, z, 0, 1.1, 0xffffff, 0, 1, t * 9);
-  } else if (b.ball) V.balls.put(b.x, .85, z, t * 6, b.r / .3, 0x8fd14f, .25, 1, t * 8);
+  } else if (b.ball) V.balls.put(b.x, .85, z, t * 6, b.r / .3, 0x86c93f, 0, 1, t * 8);
   else if (b.note) { for (const q of [0, .9]) V.notes.put(b.x, .7 + q * .3, z + q, yaw, (.75 + b.r * .75) * (1 - q * .22), PAPER[Math.floor(b.y * .3 + q) % 3 + 1] ?? PAPER[1], .4); }
   else if (b.flake) V.flakes.put(b.x, .9, z, 0, 1.1, 0xdff8ff, .5, 1, .5, t * 7 + b.x * 3);
-  else if (b.paper) A.put(b.x, .8, z, yaw + t * 9 + b.vx, .62, PAPER[Math.floor(Math.abs(b.vx * 9)) % 5], .35, 1, t * 11 + b.vx);
+  else if (b.paper) A.put(b.x, .8, z, yaw + t * 9 + b.vx, .62, PAPER[Math.floor(Math.abs(b.vx * 9)) % 5], 0, 1, t * 11 + b.vx);
   else A.put(b.x, .75, z, yaw, b.kid ? .6 : b.w === 'lance' ? 1.7 : .95, SHOT[b.w] || SHOT.pea);
 }
-function zaps(V, dt) { // every jump is a bent double line, so it reads as a spark and not a string
-  const a = V.zl.geometry.attributes.position; let i = 0;
+// Every jump is two thick strokes with a kink, drawn with the same bars as the shots.
+function zaps(V, dt) {
+  const A = V.shots, stroke = (x0, z0, x1, z1, wide) => {
+    const dx = x1 - x0, dz = z1 - z0, i = A.n; if (i >= A.max) return;
+    A.put((x0 + x1) / 2, .95, (z0 + z1) / 2, Math.atan2(dx, dz), wide, 0xc58bff, .35); const k = (Math.hypot(dx, dz) + .1) / (.85 * wide); for (let q = 8; q < 11; q++) A.a[i * 16 + q] *= k;
+  };
   for (const z of V.zaps) {
-    z.t -= dt; if (z.t <= 0 || i > 700) continue;
-    const mx = (z.a.x + z.b.x) / 2 + (Math.random() - .5) * .7, my = (z.a.y + z.b.y) / 2;
-    for (const w of [0, .08]) {
-      a.setXYZ(i++, z.a.x + w, .7, -z.a.y); a.setXYZ(i++, mx + w, .9, -my);
-      a.setXYZ(i++, mx + w, .9, -my); a.setXYZ(i++, z.b.x + w, .7, -z.b.y);
-    }
+    if ((z.t -= dt) <= 0) continue; z.k ??= (Math.random() < .5 ? -1 : 1) * (.25 + Math.random() * .3);
+    const mx = (z.a.x + z.b.x) / 2 + z.k, mz = -(z.a.y + z.b.y) / 2 + z.k, w = .5 + z.t * 5; stroke(z.a.x, -z.a.y, mx, mz, w); stroke(mx, mz, z.b.x, -z.b.y, w);
   }
-  V.zaps = V.zaps.filter(z => z.t > 0); V.zl.visible = i > 0; V.zl.geometry.setDrawRange(0, i); a.needsUpdate = true;
+  V.zaps = V.zaps.filter(z => z.t > 0);
 }
 
 // ---------- gates, jars, booths, adverts ----------
@@ -335,13 +336,13 @@ function hazards(V) {
     if (z.t <= 0) continue; const u = clamp(z.t / z.T, 0, 1), aiming = z.aim && z.track > 0, left = z.T - z.t, beat = .75 + .25 * Math.sin(t * (12 + u * 22));
     mark(V, z.x, -.6, z.w * (aiming ? .7 + .3 * u : 1), 9, aiming ? 0xffa03c : 0xff3d66, z.hit ? .95 : (aiming ? .4 : .42 + .4 * u) * beat);
     if (left < .32) V.stamps.put(z.x, Math.max(0, left / .32) ** 1.3 * 15, -1, 0, z.w / 3.6, 0xffffff);
-    if (z.aim && !z.hit) L.text(aiming ? 'aiming' : 'here', z.x, .3, -4.4, .62, aiming ? 0xffd9a0 : COL.bad);
+    if (z.aim && !z.hit) L.text(aiming ? 'aiming' : 'here', z.x, .3, -8.6, .62, aiming ? 0xffd9a0 : COL.bad);
   }
   for (const f of s.frost) {
     const on = f.t > f.T, end = clamp((f.life - f.t) * 3, 0, 1); mark(V, f.x, -4, f.w, 16, on ? 0xbdf0ff : 0x7fd4ff, (on ? .8 : .22 + .3 * (f.t / f.T) * (.6 + .4 * Math.sin(t * 18))) * end);
     if (on) for (let i = 0; i < 6; i++) V.shards.put(f.x + (hash(i + f.x) - .5) * 2.8, 0, 2.6 - i * 2.5, i * 2, Math.min(1, (f.t - f.T) * 6) * end * (.9 + hash(i) * .5), 0xffffff, .1);
   }
-  if (b?.id === 'cooldown' && s.frost.length && b.warm != null) { mark(V, b.warm * LANE, -4, LANE - .2, 16, 0xffb03c, .3 + .1 * Math.sin(t * 6), 1); L.text('warm', b.warm * LANE, .4, -7, .7, 0xffe27a); }
+  if (b?.id === 'cooldown' && s.frost.length && b.warm != null) { mark(V, b.warm * LANE, -4, LANE - .2, 16, 0xffb03c, .3 + .1 * Math.sin(t * 6), 1); L.text('warm', b.warm * LANE, .4, -9.5, .8, 0xffe27a); }
   for (const w of s.walls) wall(V, w);
   V.stamps.end(); V.shards.end(); V.paper.end();
 }
@@ -368,7 +369,7 @@ function him(V, b, m, dt) {
   const L = V.labels, t = V.time, z = -b.y, hurt = b.st === 'stagger', size = 3.6 + (b.stage - 1) * .22; // bigger every stage
   const hop = hurt ? 0 : Math.abs(Math.sin(t * (b.y > 16 ? 6 : 3 + b.stage * .6))) * .35;
   const yaw = Math.sin(t * 1.5) * .12 + (hurt ? Math.sin(t * 9) * .3 : 0), roll = hurt ? Math.sin(t * 7) * .16 : Math.sin(t * 3) * .05;
-  m.put(b.x, hop, z, yaw, size, 0xffffff, b.fl * .25, 1 + V.bl * .14 - (hurt ? .12 : 0), hurt ? -.22 : V.bl * .25, roll);
+  m.put(b.x, hop, z, yaw, size, 0xffffff, b.fl * .07, 1 + V.bl * .14 - (hurt ? .12 : 0), hurt ? -.22 : V.bl * .25, roll);
   if (Math.floor(t * 1.9) !== V.bst && b.y > 16) { V.bst = Math.floor(t * 1.9); sfx('boss_step', { vol: .6 }); V.shake.add(.12); }
   if (b.fl > .8 && Math.random() < .25) V.bits.burst(b.x, 2.5, z + 1, C.plum, 1);
   if (b.stage > 1 && Math.random() < dt * 7 * (b.stage - 1)) V.bits.burst(b.x + (Math.random() - .5) * 2, 3.8, z, 0x5b4a56, 1, { v: .6, up: 3, g: -3, life: 1.1, s: 1.5 }); // he is starting to smoke
@@ -376,9 +377,10 @@ function him(V, b, m, dt) {
   L.text(fmt(Math.ceil(b.hp)), b.x, 5.6, z, 1.7, COL.bad); if (hurt) L.text('now!', b.x, 7, z, .9 + Math.sin(t * 16) * .06, 0xffe27a);
   if (b.id === 'install' && b.st === 'fight' && b.inst > 0) installBar(V, b, z, t);
 }
-function installBar(V, b, z, t) {
-  const w = 5.2, u = Math.min(1, b.inst), hot = u > .6, y = 7.3, B = V.barB, F = V.barF;
+function installBar(V, b, z0, t) { // at his feet, where you are looking anyway
+  const z = z0 + 3;
+  const w = 5.2, u = Math.min(1, b.inst), hot = u > .6, y = .7, B = V.barB, F = V.barF;
   B.put(b.x, y, z, 0, 1.15, 0xffffff); stretch(B, B.n - 1, w + .25);
   F.put(b.x - w / 2 * (1 - u), y, z + .06, 0, 1.15, !hot ? 0x4be08a : Math.sin(t * 16) > 0 ? 0xff5a7d : 0xffb03c, .2); stretch(F, F.n - 1, w * u);
-  V.labels.text('Installing ' + Math.floor(u * 100) + '%', b.x, y + .95, z, .72, hot ? COL.bad : COL.white);
+  V.labels.text('Installing ' + Math.floor(u * 100) + '%', b.x, y + 1, z, .72, hot ? COL.bad : COL.white);
 }
