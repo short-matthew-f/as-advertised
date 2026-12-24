@@ -81,7 +81,7 @@ export class FortView extends View {
     if (k > 0 && !s.over) { input.mode = 'stick'; h.mx = input.x; h.my = -input.y; if (window.__bot != null && window.__bot !== 0) fortBot(s, window.__bot, k); else if (input.actHit) s.action(); s.update(k); }
     for (const e of s.ev) this.event(e); s.ev.length = 0; this.ask(s); this.draw(dt); this.fx(dt);
   }
-  tip(key, text, sec = 6, always) { if (!always && S.seen['f_' + key]) return; if (!always) S.seen['f_' + key] = 1; this.say1 = { text, t: sec }; }
+  tip(key, text, sec = 6, always) { if (!always && S.seen['f_' + key]) return; if (!always) S.seen['f_' + key] = 1; this.say1 = { text, t: sec, key }; }
   say(line) { if ((this.said ||= new Set()).has(line)) return; this.said.add(line); setTimeout(() => !this.dead && !this.ended && voice(line), 700); }
 
   event(e) {
@@ -118,7 +118,7 @@ export class FortView extends View {
       case 'stolen': toast('A thief got away with ' + e.n + ' coins'); break; case 'crewdown': b.burst(...at(e.x, e.y), C.gold, 6); break; case 'recruit': sfx('tap', { vol: .4 }); break;
       // the peddler
       case 'cart': if (e.first) { this.cartIn = 1; sfx('toll', { vol: .6 }); this.stockIds = null; } this.tip('cart', 'A peddler. Walk over to his cart and take one thing', 9); if (e.first) this.say('ann_17'); break;
-      case 'cartgo': this.cartIn = 0; break;
+      case 'cartgo': this.cartIn = 0; if (this.say1?.key === 'cart') this.say1 = null; break;
       case 'take': sfx('evolve', { vol: .5 }); L.pop(e.name, s.h.x, 2.9, -s.h.y, COL.prize, .7, { life: 1.6, jit: 0 }); R.add(s.h.x, -s.h.y, 2.6, C.prize, .5); break;
       case 'pair': setTimeout(() => this.dead || callout(p.name, p.text, 'huge'), 350); sfx('evolve'); this.punch(1); look.flash = .35; b.burst(s.h.x, 1, -s.h.y, C.prize, 26, { v: 6, up: 7, glow: .7 }); break;
       case 'lucky': toast('In the lucky chest: ' + e.name); sfx('gate_good'); break; case 'interest': L.pop('INTEREST +' + e.n, s.h.x, 2.9, -s.h.y, COL.coin, .7, { life: 1.5, jit: 0 }); break;
@@ -128,17 +128,17 @@ export class FortView extends View {
       case 'caught': b.burst(...at(e.x, e.y), C.gold, 30, { v: 6, up: 7, glow: .5 }); R.add(e.x, -e.y, 3, C.gold, .5); sfx('jar_burst'); this.punch(.7); this.stop(.06); callout('Got him', 'pick up the chest', 'prize'); break;
       case 'gone': toast('He got away with the chest'); break;
       // bosses
-      case 'boss': { const q = BOSSES[e.id]; bossCard({ img: 'por_boss_' + (e.id + 1), name: q.name, line: q.line, ms: 2600 }); sfx('boss_roar'); this.shake.add(.5); theme('boss'); this.bossTip = 14; if (e.id === 0) this.say('ann_19'); break; }
+      case 'boss': { const q = BOSSES[e.id]; bossCard({ img: 'por_boss_' + (e.id + 1), name: q.name, line: q.line, ms: 2600 }); sfx('boss_roar'); this.shake.add(.5); theme('boss'); this.bossTip = 14; this.slow = 1.1; if (e.id === 0) this.say('ann_19'); break; }
       case 'stagger': this.shake.add(.5); this.stop(.08); this.punch(.8); sfx('stagger'); b.burst(e.x, 2, -e.y, C.gold, 24, { v: 6, up: 6 }); if (e.id === 2) callout('Tier ' + (e.stage + 1), 'more guards. Guards first', 'bad'); else callout('He staggers', 'and he is not happy', ''); break;
       case 'popup': sfx('popup_big'); R.add(p.x, -p.y, 2.4, 0x3f7fd0, .4); break; case 'popx': sfx('close'); b.burst(e.x, 1.4, -e.y, C.white, 20, { v: 5 }); R.add(e.x, -e.y, 2, C.white, .3); break;
       case 'freeze': sfx('freeze'); b.burst(p.x, 1.4, -p.y, 0xbfeaff, 22, { v: 4 }); R.add(p.x, -p.y, 2.6, 0xbfeaff, .5); break; case 'thaw': sfx('ice'); b.burst(p.x, 1.4, -p.y, 0xbfeaff, 26, { v: 6 }); callout('Thawed', '', 'prize'); break;
       case 'target': sfx('charge', { vol: .6 }); R.add(p.x, -p.y, 3, RED, .6); break; case 'rope': sfx('snap'); callout('Rope', 'run through it', 'bad'); break; case 'cut': sfx('snap', { rate: 1.4 }); sfx('gate_good'); this.punch(.7); this.stop(.06); b.burst(...at(e.x, e.y), C.cream, 18, { v: 5 }); callout('Cut', '', 'prize'); break;
       // twists
-      case 'dock': callout('They are over the wall', 'bring the tower down', 'bad'); sfx('door_bang'); this.shake.add(.4); break; case 'over': b.burst(...at(e.x, e.y), C.cream, 4); break;
-      case 'sale': if (s.t > .5) toast('Half price: ' + PLOTS[p.type].name + (p.lv ? ' ' + (p.lv + 1) : '')); this.say('ann_29'); break;
+      case 'dock': callout('Over the wall', 'bring that tower down', 'bad'); sfx('door_bang'); this.shake.add(.4); break; case 'over': b.burst(...at(e.x, e.y), C.cream, 4); break;
+      case 'sale': this.saleT = 12; if (s.t > .5) toast('Half price: ' + PLOTS[p.type].name + (p.lv ? ' ' + (p.lv + 1) : '')); this.say('ann_29'); break;
       // their camp
       case 'march': sfx('drum_big'); break;
-      case 'push': big('Now take theirs', s.has('watch') ? 'Pay their watchtowers and they shoot for you' : 'Break the gate. Stay off the red.'); sfx('horn'); theme('siege'); this.say('ann_28'); break;
+      case 'push': big('Take theirs', s.has('watch') ? 'Pay their watchtowers and they shoot for you' : 'Break the gate. Stay off the red.'); sfx('horn'); theme('siege'); this.say('ann_28'); break;
       case 'taken': R.add(p.x, -p.y, 5, C.gold, .7); b.burst(p.x, 2.6, -p.y, C.gold, 30, { v: 6, up: 6 }); callout('Yours now', 'and it shoots', 'prize'); this.punch(.7); sfx('gate_good'); break;
       case 'ram': this.ramT = 0; sfx('charge'); break;
       case 'tgate': b.burst(e.x, 1, -e.y, 0x7a4a68, 50, { v: 8, up: 7, s: 1.7 }); sfx('door_burst'); this.shake.add(.8); this.punch(1); this.stop(.08); callout('Their gate is down', 'take out both tents', 'prize'); break;
@@ -178,22 +178,23 @@ export class FortView extends View {
 
   // ---------- plots ----------
   drawPlots() {
-    const s = this.s, h = s.h, P = this.pads, F = this.fill, L = this.labels, t = this.time; P.begin(); F.begin(); this.nearPlot = null; let bestD = 2.3; const Pre = this.previews ||= {}; for (const k in Pre) Pre[k].begin();
+    const s = this.s, h = s.h, P = this.pads, F = this.fill, L = this.labels, t = this.time; P.begin(); F.begin(); this.nearPlot = null; this.forkAt = this.nearestFork(); let bestD = 2.3; const Pre = this.previews ||= {}; for (const k in Pre) Pre[k].begin();
     for (const p of s.plots) {
       if (p.type === 'wall' && p.lv && p.hp < p.max) bar(L, p.x, 2.2, -p.y, p.hp / p.max); if (!s.open(p) || (p.type === 'watch' && !s.camp)) continue; const age = s.t - p.born; if (age < 0) continue;
       const c = s.cost(p), pads = s.pads(p), up = p.lv > 0 && p.type !== 'hearth', F2 = pads.length > 1, can = h.stack >= c - p.paid, drop = age < .35 && p.born > 0 ? (1 - age / .35) ** 2 * 4 : 0;
       for (const q of pads) {
         const near = Math.hypot(q.x - h.x, q.y - h.y); if (up && near > 7.5) continue; const on = s.on?.p === p && s.on.side === q.side, x = q.x, z = -q.y, sc = (up ? .74 : 1) * (1 + (on ? .08 : 0) + Math.sin(t * 3 + p.id) * .015), sale = s.sale === p;
         P.put(x, .05 + drop, z, 0, sc, on ? 0xffd45e : sale ? 0xff7a8f : can ? 0xfff1d6 : 0xcdbfa8); F.put(x, .04 + drop, z, 0, sc, on ? C.goldD : 0x4a3a32); if (p.paid > 0) { F.put(x, .06 + drop, z + (1 - p.paid / c) * .9 * sc, 0, sc, C.gold); F.a[(F.n - 1) * 16 + 10] *= p.paid / c; }
-        L.text(c - p.paid, x, .2, z + (F2 ? .25 : up ? 0 : .1), up ? .62 : .95, can ? COL.coin : COL.white); if (F2) this.preview(p, q.side, x, z, near); if (near < bestD) { bestD = near; this.nearPlot = { p, side: q.side }; }
-        if (sale) { const G = this.lazy('sale', () => new Crowd(this.scene, saleGeo(), 3, { cast: false })); this.saleOn = 1; G.begin(); G.put(x + .85, 1.05 + Math.sin(t * 4) * .08, z - .6, 0, .62, 0xffffff, 0, 1, -.62); G.end(); L.text('HALF', x + .85, 1.2, z - .55, .46, COL.white); }
+        L.text(c - p.paid, x, .2, z + (F2 ? .25 : up ? 0 : .1), up ? .62 : .95, can ? COL.coin : COL.white); if (F2 && p === this.forkAt) this.preview(p, q.side, x, z); if (near < bestD) { bestD = near; this.nearPlot = { p, side: q.side }; }
+        if (sale) { const G = this.lazy('sale', () => new Crowd(this.scene, saleGeo(), 3, { cast: false })); this.saleOn = 1; G.begin(); G.put(x + .95, 1.3 + Math.sin(t * 4) * .08, z - .8, 0, 1.15 + Math.sin(t * 6) * .05, 0xffffff, 0, 1, .6); G.end(); L.text('-50%', x + .95, 1.42 + Math.sin(t * 4) * .08, z - .74, .62, COL.white); }
       }
     }
     if (this._sale && !this.saleOn) { this._sale.begin(); this._sale.end(); } this.saleOn = 0; for (const k in Pre) Pre[k].end(); P.end(); F.end();
   }
-  preview(p, side, x, z, near) { // what each side of a fork turns into, small, above its pad
+  nearestFork() { const h = this.s.h; let b = null, bd = 4.6; for (const p of this.s.plots) if (this.s.forked(p) && this.s.open(p)) for (const q of this.s.pads(p)) { const d = Math.hypot(q.x - h.x, q.y - h.y); if (d < bd) { bd = d; b = p; } } return b; }
+  preview(p, side, x, z) { // what each side of a fork turns into, small, above its pad
     const f = PLOTS[p.type].fork[side], C2 = this.previews[f[0]] ||= new Crowd(this.scene, fortBuilding({ type: p.type, lv: 3, fork: f[0] }), 6, { cast: false }); if (C2.n === 0 && !C2.on) { C2.begin(); }
-    C2.put(x, .75 + Math.sin(this.time * 2.4 + side * 2) * .07, z - .42, Math.sin(this.time * .9 + side) * .5 + (p.type === 'wall' ? .2 : 0), p.type === 'wall' ? .27 : .36, 0xffffff); if (near < 4) this.labels.text(f[1].toUpperCase(), x, 2.15 + side * .42, z - .5, .36, COL.prize);
+    C2.put(x, .75 + Math.sin(this.time * 2.4 + side * 2) * .07, z - .42, Math.sin(this.time * .9 + side) * .5 + (p.type === 'wall' ? .2 : 0), p.type === 'wall' ? .34 : .5, 0xffffff); this.labels.text(f[1].toUpperCase(), x + (side ? .35 : -.35), 2.5 + side * .5, z - .5, .46, COL.prize);
   }
   drawHearth(dt) {
     const s = this.s, m = this.hearth; this.hh = Math.max(0, (this.hh || 0) - dt * 5); this.hp = Math.max(0, (this.hp || 0) - dt * 1.1); m.scale.set(1 + this.hh * .03, this.hp > 0 ? back(1 - this.hp) : 1 - this.hh * .04, 1 + this.hh * .03); if (Math.random() < dt * 5) this.bits.burst(.5, 2.6, -.2, 0xd8d2cc, 1, { v: .3, up: 1.2, g: -1, s: .9, life: 1.4 });
@@ -263,14 +264,14 @@ export class FortView extends View {
     if (key !== this.campKey) { this.campKey = key; const P = [{ geo: palisade({ x: c.x, z: -c.y }, CAMP_R, G.x, -G.y) }], face = yaw(s.at(s.lanes[s.out], .5).a); if (G.hp > 0) P.push({ geo: theirGate(), x: G.x, z: -G.y, ry: yaw(G.a) }); for (const q of s.tents) if (q.hp > 0) P.push({ geo: tent(), x: q.x, z: -q.y, ry: face }); P.push({ geo: this.won ? building('hearth', 2) : drumHouse(c.stage > 1), x: c.x, z: -c.y, ry: this.won ? 0 : c.stage > 1 ? 0 : face }); for (const w of s.watch) P.push({ geo: watchtower(!!w.lv), x: w.x, z: -w.y });
       if (this.campM) { this.scene.remove(this.campM); this.campM.geometry.dispose(); } const m = this.campM = new T.Mesh(bake(P), toy()); m.castShadow = m.receiveShadow = true; this.scene.add(m); }
     if (this.won) return; const T0 = G.hp > 0 ? [G] : c.stage === 1 ? s.tents.filter(q => q.hp > 0) : [c]; for (const q of T0) { L.text(fmt(Math.ceil(q.hp)), q.x, q === c ? 3.6 : 3.2, -q.y, q === c ? 1.4 : 1, COL.bad); if (q.fl > .8) this.bits.burst(q.x + (Math.random() - .5) * 1.6, 1.2, -q.y + 1, q === c ? C.gold : 0x7a4a68, 2, { v: 3, up: 4 }); this.hoop.put(q.x, .09, -q.y, 0, (q === c ? 2.7 : 2) + Math.sin(t * 5) * .1, 0xffd45e); }
-    for (const w of s.watch) if (!w.lv) L.text('PAY THEM', w.px, 1.15, -w.py + .1, .42, COL.prize); const r = s.plots.find(p => p.type === 'ram'); if (r) { const show = !r.lv || r.roll > 0, m = this.solo('ram', ramGeo); m.visible = show && G.hp > 0; if (m.visible) { const u = r.roll > 0 ? (1 - r.roll / .55) ** 2 : 0, a = Math.atan2(G.y - r.y, G.x - r.x); m.position.set(r.x + (G.x - r.x) * u * .8, .02, -(r.y + (G.y - r.y) * u * .8) - (u ? 0 : .3)); m.rotation.y = yaw(a); if (!r.lv) L.text('RAM', r.x, 1.6, -r.y, .5, COL.prize); } }
+    for (const w of s.watch) if (!w.lv) L.text('PAY THEM', w.px, .9, -w.py - 1, .42, COL.prize); const r = s.plots.find(p => p.type === 'ram'); if (r) { const show = !r.lv || r.roll > 0, m = this.solo('ram', ramGeo); m.visible = show && G.hp > 0; if (m.visible) { const u = r.roll > 0 ? (1 - r.roll / .55) ** 2 : 0, a = Math.atan2(G.y - r.y, G.x - r.x); m.position.set(r.x + (G.x - r.x) * u * .8, .02, -(r.y + (G.y - r.y) * u * .8) - (u ? 0 : .3)); m.rotation.y = yaw(a); if (!r.lv) L.text('RAM', r.x, .9, -r.y - 1, .5, COL.prize); } }
   }
 
   // ---------- signs, cart, scarecrow ----------
   drawSigns(dt) {
     const s = this.s, t = this.time, L = this.labels, h = s.h; if (s.phase === 'calm' || (s.twist === 'clock' && s.phase === 'wave' && s.tm < 9 && s.wave < s.waves)) for (const i of s.next.lanes) { // who is coming, and by which road
       const l = s.lanes[i], main = i === s.next.main, col = main ? RED : 0xc77a9a; for (let k = 0; k < (main ? 4 : 2); k++) { const u = (t * .9 + k * .5) % 2, q = s.at(l, l.gs - 6 + (k + u * .5) * 1.15); this.chev.put(q.x, .07, -q.y, yaw(q.a) + Math.PI, main ? 1 : .7, col); }
-      if (main && s.next.id !== 'boss') { const q = s.at(l, l.gs - 3.4); L.text((s.d > 0 || s.endless ? s.next.n + ' ' : '') + THEMES[s.next.id].name.replace(/^A /, '').toUpperCase(), q.x, 1.6, -q.y, .74, COL.bad); }
+      if (main && s.next.id !== 'boss') { const q = s.at(l, l.gs - 3.4); L.text(s.next.id === 'crowd' ? s.d > 0 || s.endless ? 'CROWD OF ' + s.next.n : 'A CROWD' : s.next.n + ' ' + THEMES[s.next.id].name.toUpperCase(), q.x, 1.6, -q.y, .74, COL.bad); }
     }
     const near = Math.hypot(h.x - s.cartAt.x, h.y - s.cartAt.y); this.cartK = damp(this.cartK || 0, this.cartIn ? 1 : 0, this.cartIn ? 3.4 : 5, dt); const show = this.cartK > .02;
     if (show) { const m = this.solo('cart', cart), a = Math.atan2(s.cartAt.y, s.cartAt.x), off = (1 - this.cartK) * 6, bob = Math.abs(Math.sin(t * (off > .3 ? 11 : 2.4))) * (off > .3 ? .12 : .03), x = s.cartAt.x + Math.cos(a) * off, z = -s.cartAt.y - Math.sin(a) * off; m.position.set(x, bob, z); m.scale.setScalar(Math.min(1, this.cartK * 1.6)); if (s.stock && this.stockIds !== s.stock) { this.stockIds = s.stock; if (this.stockM) { this.scene.remove(this.stockM); this.stockM.geometry.dispose(); } this.stockM = new T.Mesh(stock(s.stock), toy()); this.scene.add(this.stockM); }
@@ -280,7 +281,7 @@ export class FortView extends View {
   }
   // ---------- the one rule this fort has ----------
   drawTwist(dt) {
-    const s = this.s, t = this.time, L = this.labels; if (s.twist === 'clock' && s.wave && s.wave < s.waves && s.phase === 'wave') { // the yard is the clock face
+    const s = this.s, t = this.time, L = this.labels; if (this.saleT > 0) this.saleT -= dt; if (s.twist === 'clock' && s.wave && s.wave < s.waves && s.phase === 'wave') { // the yard is the clock face
       const G = this.lazy('tick', () => new Crowd(this.scene, new Kit().box(.22, .1, .62, C.white, { tint: 1, flat: 1 }).geo(), 32, { cast: false, mat: { glow: 1.05 } })), k = s.tm / s.every, hot = s.tm < 6; G.begin(); for (let i = 0; i < 30; i++) { const a = i / 30 * 6.283, on = i / 30 < k; G.put(Math.sin(a) * 5.4, .09, -Math.cos(a) * 5.4, -a + Math.PI, on ? (hot ? 1.2 + Math.sin(t * 12) * .15 : 1) : .6, on ? hot ? RED : 0xffd45e : 0x5b4a42); } G.end(); L.text(Math.max(0, Math.ceil(s.tm)), 0, 3.9, 0, hot ? 1.7 : 1.25, hot ? COL.bad : COL.coin); const n = Math.ceil(s.tm); if (hot && n !== this.tk) { this.tk = n; sfx('torch_click', { vol: .8 }); } } else if (this._tick) { this._tick.begin(); this._tick.end(); }
     if (this.night && s.lights) { this.night.update(s.lights, t); for (const p of s.plots) if (p.type === 'brazier' && p.lv && Math.random() < .22) this.bits.burst(p.x, 1.3, -p.y, Math.random() < .5 ? 0xffd257 : 0xff8a3c, 1, { v: .5, up: 2.6, glow: 1, g: 1, s: 1.1 }); }
   }
@@ -288,7 +289,7 @@ export class FortView extends View {
   // ---------- badges for what you cannot see ----------
   drawMarks() {
     const s = this.s, M = this.marks, h = s.h; M.begin(); if (!s.over && !this.demo) {
-      if (this.hearthT > 0) M.put('hearth', 'heart', 0, 0, 'bad'); if (this.cartIn && s.owed) M.put('cart', 'cart', s.cartAt.x, -s.cartAt.y, 'good'); if (s.chest) M.put('chest', 'chest', s.chest.x, -s.chest.y, 'good'); else if (s.runner) M.put('chest', 'chest', s.runner.x, -s.runner.y, 'good');
+      if (this.hearthT > 0) M.put('hearth', 'heart', 0, 0, 'bad'); if (this.cartIn && s.owed) M.put('cart', 'cart', s.cartAt.x, -s.cartAt.y, 'good'); if (s.sale && this.saleT > 0) M.put('sale', 'sale', s.sale.x, -s.sale.y, 'good'); if (s.chest) M.put('chest', 'chest', s.chest.x, -s.chest.y, 'good'); else if (s.runner) M.put('chest', 'chest', s.runner.x, -s.runner.y, 'good');
       if (s.boulder?.x != null && !s.boulder.back) M.put('rock', 'rock', s.boulder.x, -s.boulder.y, 'bad'); if (s.rope) M.put('rope', 'rope', (s.rope.x + s.rope.p.x) / 2, -(s.rope.y + s.rope.p.y) / 2, 'bad');
       for (const p of s.plots) { if (p.ice) M.put('ice' + p.id, 'ice', p.x, -p.y, 'bad'); if (p.popup) M.put('pop' + p.id, 'popup', p.x, -p.y, 'bad'); if (p.type === 'wall' && p.hit > s.t - 1) M.put('gate' + p.id, 'gate', p.x, -p.y, p.hp < p.max * .5 ? 'bad' : 'info'); }
       if (s.phase === 'calm') { const l = s.lanes[s.next.main].gate; M.put('next', 'foes', l.x, -l.y, 'bad'); }

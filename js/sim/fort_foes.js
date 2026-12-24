@@ -20,7 +20,7 @@ export function planWave(s, w) {
   s.lastTheme = id;
   const T = THEMES[id], main = last ? s.out : w === 1 ? 0 : r.i(0, open - 1), lanes = [main];
   for (let i = 0; i < open; i++) if (i !== main) lanes.push(i);
-  const K = s.o.K || {}, base = ((K.n0 ?? 7) + w * (K.n ?? 5)) * (1 + d * (K.nd ?? .03)) * (s.endless ? 1 + w * .06 : 1) * (s.twist === 'clock' ? .82 : s.twist === 'flash' ? 1.14 : 1);
+  const K = s.o.K || {}, base = ((K.n0 ?? 7) + w * (K.n ?? 5)) * (1 + d * (K.nd ?? .03)) * (s.endless ? 1 + w * .06 : 1) * (s.twist === 'clock' ? .74 : s.twist === 'flash' ? 1.14 : 1);
   const n = Math.max(4, Math.min(100, Math.round(base * T.n))), list = [];
   const mix = [['grunt', 6]]; if (w > 1) mix.push(['runner', 2]); if (d >= 1 && w > 2) mix.push(['shield', 1.4]); if (d >= 3 && w > 2) mix.push(['bomber', .8]);
   const tot = mix.reduce((a, m) => a + m[1], 0), pushes = w < 3 ? 3 : 4;
@@ -34,8 +34,8 @@ export function planWave(s, w) {
   const big = (T.big || 0) + Math.floor((w - 1) / 2) + (w > 3 ? Math.floor(d / 6) : 0) - (d < 2 ? 1 : 0) + (id === 'brutes' ? Math.floor(w / 3) : 0);
   for (let i = 0; i < big; i++) list.push({ at: 5 + i * 2.6, k: 'brute', lane: lanes[i % lanes.length] });
   if (last) list.push({ at: 8, k: 'boss', lane: main });
-  if (s.twist === 'towers' && w > 2) list.push({ at: 3, k: 'roller', lane: lanes[lanes.length > 1 ? 1 : 0] });
-  if ((s.o.region ?? 0) >= 1 && s.twist !== 'towers' && (w === s.waves - 1 || (s.endless && w % 4 === 3))) list.push({ at: 4, k: 'boulder', lane: lanes[lanes.length - 1] });
+  if (s.twist === 'towers' && w > 1) list.push({ at: 3, k: 'roller', lane: lanes[lanes.length > 1 ? 1 : 0] });
+  if ((s.o.region ?? 0) >= 1 && s.twist !== 'towers' && s.twist !== 'clock' && (w === s.waves - 1 || (s.endless && w % 4 === 3))) list.push({ at: 4, k: 'boulder', lane: lanes[lanes.length - 1] });
   const count = list.filter(q => q.k === T.main || T.main === 'grunt').length;
   return { w, id, main, lanes, list, n: count, last };
 }
@@ -80,14 +80,14 @@ function kill(s, f) {
   let c = K.coin + (f.loot || 0) + (f.mark ? 9 : 0); if (f.k === 'boss') c = s.endless ? 30 : 12; else if (near) c *= s.mult();
   s.drop(f.x, f.y, c); s.charge(K.horn + (f.mark && s.pairs.hunter ? 6 : 0));
   s.ev.push({ e: 'pop', x: f.x, y: f.y, k: f.k, mark: f.mark, m: near ? s.mult() : 1 });
-  if (f.k === 'bomber') s.boom(f.x, f.y, 2.3, 18 * s.hpk());
+  if (f.k === 'bomber') s.boom(f.x, f.y, 2.3, 18 * s.bite());
   if (f.burn > 0 && s.pairs.wildfire) for (const g of s.foes) if (!g.dead && g !== f && d2(g.x, g.y, f.x, f.y) < 6) ignite(s, g, f.bd);
   if (f.k === 'boss') { s.popups.length = 0; s.rope = null; for (const p of s.plots) p.ice = 0; }
 }
 
 // ---------- behaviour ----------
 export function foeAI(s, dt) {
-  const h = s.h, wallHurt = 1 + s.d * .035;
+  const h = s.h, fury = s.endless ? 1 + s.wave / 6 : 1, wallHurt = (1 + s.d * .035) * fury; // in endless they hit harder and harder, or a good gate would hold for ever
   for (const f of s.foes) {
     if (f.dead) continue;
     const K = FK[f.k], L = s.lanes[f.lane]; f.fl = Math.max(0, f.fl - dt * 7); f.mv = 0; f.at -= dt; f.tr = Math.max(0, (f.tr || 0) - dt);
@@ -111,29 +111,29 @@ export function foeAI(s, dt) {
     if (D && D.lane === f.lane && f.k !== 'thief' && f.k !== 'boss' && d2(D.x, D.y, f.x, f.y) < 36) {
       if (d2(D.x, D.y, f.x, f.y) > (f.r + .6) ** 2) go(f, D.x, D.y, sp, dt);
       else if (f.k === 'bomber') { f.hp = 0; kill(s, f); s.hurtDecoy(20); }
-      else { f.face = Math.atan2(D.y - f.y, D.x - f.x); s.hurtDecoy(K.dps * dt * wallHurt); if (s.pairs.cactus) hit(s, f, 7 * s.hpk() * dt, { quiet: 1, splash: 1 }); }
+      else { f.face = Math.atan2(D.y - f.y, D.x - f.x); s.hurtDecoy(K.dps * dt * wallHurt); if (s.pairs.cactus) hit(s, f, 7 * s.bite() * dt, { quiet: 1, splash: 1 }); }
       f.st = 'free'; continue;
     }
     let foe = null; for (const c of s.crew) if (d2(c.x, c.y, f.x, f.y) < (f.r + .75) ** 2) { foe = c; break; }
-    if (foe && f.k !== 'bomber') { f.face = Math.atan2(foe.y - f.y, foe.x - f.x); s.hurtCrew(foe, K.dps * dt * (1 + s.d * .03)); continue; }
+    if (foe && f.k !== 'bomber') { f.face = Math.atan2(foe.y - f.y, foe.x - f.x); s.hurtCrew(foe, K.dps * dt * (1 + s.d * .03) * fury); continue; }
     if (hq < aggro && f.k !== 'bomber' && f.k !== 'thief') {
-      f.st = 'hero'; if (hq > (f.r + .55) ** 2) go(f, h.x, h.y, sp * 1.08, dt); else if (!f.tr) s.hurtHero(K.dps * dt * 1.6 * (1 + s.d * .05)); continue;
+      f.st = 'hero'; if (hq > (f.r + .55) ** 2) go(f, h.x, h.y, sp * 1.08, dt); else if (!f.tr) s.hurtHero(K.dps * dt * 1.6 * (1 + s.d * .05) * Math.sqrt(fury)); continue;
     }
     if (f.st === 'guard') continue;
     if (f.st !== 'road' && !rejoin(s, f, L, sp, dt)) continue;
     const wall = s.wallOf(f.lane);
     if (wall?.lv && wall.hp > 0 && f.s > L.gs - f.r - .75 && f.s < L.gs + .4) {
       f.face = L.a + Math.PI;
-      if (f.k === 'bomber') { f.dead = 1; s.hurtWall(wall, FK.bomber.boom * (1 + s.d * .08) * (wall.fork === 'stone' ? .35 : 1)); s.boom(f.x, f.y, 2.2, 12 * s.hpk()); } else {
+      if (f.k === 'bomber') { f.dead = 1; s.hurtWall(wall, FK.bomber.boom * (1 + s.d * .08) * (wall.fork === 'stone' ? .35 : 1)); s.boom(f.x, f.y, 2.2, 12 * s.bite()); } else {
         s.hurtWall(wall, K.dps * dt * wallHurt); let b = 0; if (wall.fork === 'spikes') { b += 9; f.slow = .3; } if (s.good('thorns')) b += s.good('thorns') * 5;
-        if (b) hit(s, f, b * s.hpk() * dt, { quiet: 1, splash: 1 });
+        if (b) hit(s, f, b * s.bite() * dt, { quiet: 1, splash: 1 });
       }
       continue;
     }
     if (f.s >= L.total - .7 - f.r) {
       if (f.k === 'bomber') { f.dead = 1; s.boom(f.x, f.y, 2.2, 5); s.hurtHearth(8); } else {
-        f.face = L.a + Math.PI; f.at2 = (f.at2 || 0) + dt; if (s.good('thorns')) hit(s, f, s.good('thorns') * 5 * s.hpk() * dt, { quiet: 1, splash: 1 });
-        if (f.at2 > 1) { f.at2 = 0; s.hurtHearth(K.dps * .8 * (1 + s.d * .03)); }
+        f.face = L.a + Math.PI; f.at2 = (f.at2 || 0) + dt; if (s.good('thorns')) hit(s, f, s.good('thorns') * 5 * s.bite() * dt, { quiet: 1, splash: 1 });
+        if (f.at2 > 1) { f.at2 = 0; s.hurtHearth(K.dps * .8 * (1 + s.d * .03) * fury); }
       }
       if (s.over) return; continue;
     }

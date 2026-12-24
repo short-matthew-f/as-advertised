@@ -14,6 +14,7 @@ const I = {
   rope: '<path d="M3 12c4-6 7 6 11 0 2-3 5-3 7 0" stroke="#fff1d6" stroke-width="3.200" fill="none" stroke-linecap="round"/>',
   camp: '<path d="M12 3l9 17H3z" fill="#fff1d6"/><path d="M12 11l4 9H8z" fill="#6b2447"/>',
   foes: '<path d="M4 21V4l14 4-14 5" fill="#fff1d6" stroke="#fff1d6" stroke-width="2" stroke-linejoin="round"/>',
+  sale: '<path d="M18 5L6 19" stroke="#fff1d6" stroke-width="3" stroke-linecap="round"/><circle cx="7" cy="7" r="3" fill="none" stroke="#fff1d6" stroke-width="2.600"/><circle cx="17" cy="17" r="3" fill="none" stroke="#fff1d6" stroke-width="2.600"/>',
   target: '<circle cx="12" cy="12" r="8" fill="none" stroke="#fff1d6" stroke-width="3"/><circle cx="12" cy="12" r="2.600" fill="#fff1d6"/>',
 };
 const v = new T.Vector3();

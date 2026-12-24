@@ -19,7 +19,7 @@ export class FortSim {
     Object.assign(this, { boulder: null, camp: null, tgate: null, tents: [], runner: null, runnerAt: 0, chest: null, decoy: null, rope: null, helper: null, offer: null, on: null, payT: 0, payN: 0, sale: null });
     this.st = { goods: 0, forks: 0, horns: 0, early: 0, best: 0, taken: 0, chests: 0, deaths: 0 };
     this.goods = {}; this.pairs = {}; this.owed = 0; this.cs = 0; this.R = FENCE;
-    this.waves = o.waves ? o.waves : this.endless ? 1e9 : (d < 2 ? 5 : d < 8 ? 6 : 7) - (o.twist === 'clock' ? 1 : 0); this.every = 25;
+    this.waves = o.waves ? o.waves : this.endless ? 1e9 : (d < 2 ? 5 : d < 8 ? 6 : 7) - (o.twist === 'clock' ? 1 : 0); this.every = 28;
     const li = o.lanes ?? (d < 1 ? 0 : d < 3 ? 1 : d < 6 ? r.i(1, 3) : d < 9 ? r.i(3, 5) : r.i(4, 6));
     this.lanes = PATHS[li].map((a, i) => this.path(a * Math.PI / 180, i));
     // You march out by the road that goes most nearly up the screen, where you can see furthest.
@@ -48,7 +48,8 @@ export class FortSim {
     this.cartAt = null;
     L.forEach((l, i) => {
       const g = l.gate, a = l.a, px = -Math.sin(a), py = Math.cos(a), late = i > 0 && L.length > 2 ? 2 : 1, bx = g.x - Math.cos(a) * 1.3, by = g.y - Math.sin(a) * 1.3;
-      this.addPlot('tower', bx + px * 2.7, by + py * 2.7, i === 0 ? 1 : late, i); this.addPlot('wall', g.x, g.y, i === 0 ? 1 : late, i); this.addPlot('tower', bx - px * 2.7, by - py * 2.7, 2, i);
+      const tower = (x, y, need) => { if (this.plots.every(p => p.type !== 'tower' || Math.hypot(p.x - x, p.y - y) > 2.6)) this.addPlot('tower', x, y, need, i); }; // two roads close together share the one between them
+      tower(bx + px * 2.7, by + py * 2.7, i === 0 ? 1 : late); this.addPlot('wall', g.x, g.y, i === 0 ? 1 : late, i); tower(bx - px * 2.7, by - py * 2.7, 2);
       if (this.twist === 'night') { const b = this.at(l, l.gs - 4.6, i % 2 ? 2.1 : -2.1); this.addPlot('brazier', b.x, b.y, 1, i); }
     });
     for (let k = 0; k < 18; k++) for (const rr of [3.9, 6.6]) { const a = k / 18 * 6.283 + .17, x = Math.cos(a) * rr, y = Math.sin(a) * rr; if (this.plots.every(p => (p.x - x) ** 2 + (p.y - y) ** 2 > 6.2) && L.every(l => segDist(x, y, 0, 0, l.gate.x, l.gate.y) > 1.7)) free.push({ x, y, rr }); }
@@ -57,7 +58,15 @@ export class FortSim {
     const g = L[this.out].gate, near = free.filter(f => f.rr < 5 && (f.x ** 2 + (f.y + 2.7) ** 2) > 8).sort((a, b) => (a.x - g.x) ** 2 + (a.y - g.y) ** 2 - (b.x - g.x) ** 2 - (b.y - g.y) ** 2)[0];
     this.cartAt = near ? { x: near.x, y: near.y } : { x: 3.4, y: -1.2 };
     r.shuffle(free); free.sort((a, b) => a.y - b.y);
-    const put = (type, need) => { for (let i = 0; i < free.length; i++) { const f = free[i]; if ((f.x - this.cartAt.x) ** 2 + (f.y - this.cartAt.y) ** 2 > 5.6 && this.plots.every(p => (p.x - f.x) ** 2 + (p.y - f.y) ** 2 > 6.4)) { free.splice(i, 1); this.addPlot(type, f.x, f.y, need); return; } } };
+    const kept = [], clear = (x, y, r) => this.plots.every(p => Math.hypot(p.x - x, p.y - y) > r) && Math.hypot(this.cartAt.x - x, this.cartAt.y - y) > r;
+    for (const p of this.plots) if (p.type === 'wall' || p.type === 'tower') { const a = L[p.lane].a, b = p.type === 'wall' ? 1.55 : 1.95; for (const k of [-.98, .98]) kept.push([p.x - Math.cos(a) * b - Math.sin(a) * k, p.y - Math.sin(a) * b + Math.cos(a) * k]); }
+    const put = (type, need) => {
+      const front = f => type === 'barracks' && this.has('fork') ? [[f.x - .98, f.y - 1.45], [f.x + .98, f.y - 1.45]] : [[f.x, f.y - 1.45]];
+      for (const strict of [1, 0]) for (let i = 0; i < free.length; i++) { // roomy spots first, anything that fits second
+        const f = free[i]; if (!clear(f.x, f.y, 2.4) || (strict && (kept.some(k => Math.hypot(k[0] - f.x, k[1] - f.y) < 1.55) || front(f).some(q => !clear(q[0], q[1], 1.55) || kept.some(k => Math.hypot(k[0] - q[0], k[1] - q[1]) < 1.55))))) continue;
+        free.splice(i, 1); this.addPlot(type, f.x, f.y, need); kept.push(...front(f)); return;
+      }
+    };
     // No two forts sell the same things. The first one keeps to the plain list.
     let list = [['pack', 1], ['barracks', 2], ['porter', 2], ['bow', 2], ['mill', 2], ['boots', 3], ['mortar', 3], ['frost', 3]];
     if (d >= 1) {
@@ -67,6 +76,7 @@ export class FortSim {
       if (L.length > 2) list.push(['barracks', 3]);
     }
     for (const [t, n] of list) put(t, n);
+    this.settle();
     if (ruins) for (const p of this.plots) if (p.type !== 'hearth') { p.ruin = 1; p.need = 1; }
     if (ruins) r.shuffle(this.plots.filter(p => p.ruin && (p.type === 'tower' || p.type === 'wall'))).slice(0, 2).forEach(p => p.good = 1); // these two only need a door: repaired straight to level 2
   }
@@ -90,11 +100,14 @@ export class FortSim {
     const k = 1 + (lv - 1) * .6, p = this.power ** .5, hp = 26 * k * p * (this.o.crewHp || 1) * (fork === 'shields' ? 2.4 : 1);
     return { x, y, home, lv, fork, hp, max: hp, dmg: 6 * k * p * (fork === 'wild' ? 1.7 : 1), at: 0, fl: 0, ph: this.rng.r(0, 9), face: 0, mv: 0 };
   }
+  bite() { return this.endless ? Math.min(this.hpk(), 5 + this.wave * .3) : this.hpk(); } // spikes, fire and frost keep pace with them, except in endless, where something has to give
   hpk() { // how tough they are: early waves barely change with the tier, late ones a great deal
-    const K = this.o.K || {}, d = this.d, w = this.phase === 'push' ? this.wave * (K.p ?? .5) : this.wave;
+    const K = this.o.K || {}, d = this.d, at = this.wave + (this.o.waves ? 1.5 : 0); // the finale's fort is short, so it starts further in
+    const w = this.phase === 'push' ? at * (K.p ?? .5) : at, deep = this.endless ? 1 + (w / 7) ** 2 : 1; // endless does have to end
     const late = (K.q ?? .09) * Math.min(1, .4 + d * .2) * (this.endless ? .4 : 1); // the first fort forgives almost anything
-    const tier = (K.d ?? .25) * Math.sqrt(d); // climbs quickly through the first seas, then levels off
-    return (1 + w * .08 + w * w * late) * (1 + tier * (.4 + .12 * Math.min(w, 8)));
+    const tier = (K.d ?? .25) * Math.sqrt(d) + Math.max(0, d - 7) * .1; // climbs quickly through the first seas, then levels off, then the last one bites
+    const sale = this.twist === 'flash' ? 1.2 : 1; // half price for you, so a fifth more for them
+    return (1 + w * .08 + w * w * late) * (1 + tier * (.4 + .12 * Math.min(w, 8))) * sale * deep;
   }
 
   // ---------- plots ----------
@@ -113,9 +126,32 @@ export class FortSim {
   pads(p) {
     if (p.px != null) return [{ x: p.px, y: p.py, side: 0 }];
     if (!p.lv || p.type === 'hearth') return [{ x: p.x, y: p.y, side: 0 }];
-    let x = p.x, y = p.y - 1.45, ux = 1, uy = 0; if (p.type === 'wall') { const a = this.lanes[p.lane].a; x = p.x - Math.cos(a) * 1.55; y = p.y - Math.sin(a) * 1.55; ux = -Math.sin(a); uy = Math.cos(a); if (ux < 0) { ux = -ux; uy = -uy; } }
-    if (!this.forked(p)) return [{ x, y, side: 0 }];
-    return [{ x: x - ux * .98, y: y - uy * .98, side: 0 }, { x: x + ux * .98, y: y + uy * .98, side: 1 }];
+    const q = p.pad; if (!this.forked(p)) return [{ x: q.x, y: q.y, side: 0 }];
+    return [{ x: q.x - q.ux * .98, y: q.y - q.uy * .98, side: 0 }, { x: q.x + q.ux * .98, y: q.y + q.uy * .98, side: 1 }];
+  }
+  // Finds every building a place in front of it to be paid for, clear of everything else you could be standing on.
+  settle() {
+    const taken = this.plots.map(p => ({ x: p.x, y: p.y, p })); taken.push({ ...this.cartAt, p: null });
+    const order = { wall: 0, tower: 1 }, list = this.plots.filter(p => p.type !== 'hearth').sort((a, b) => (order[a.type] ?? 2) - (order[b.type] ?? 2));
+    for (const p of list) {
+      const two = PLOTS[p.type].fork && this.has('fork'), ends = q => two ? [[q.x - q.ux * .98, q.y - q.uy * .98], [q.x + q.ux * .98, q.y + q.uy * .98]] : [[q.x, q.y]];
+      let best = null, bs = -1;
+      for (const q of this.fronts(p)) {
+        let room = 1.55; for (const [x, y] of ends(q)) { for (const o of taken) if (o.p !== p || p.type !== 'wall') room = Math.min(room, Math.hypot(o.x - x, o.y - y) + (o.p === p ? .3 : 0)); room = Math.min(room, Math.hypot(x, y) - .9); }
+        if (room > bs + .02) { bs = room; best = q; } if (room >= 1.55) break;
+      }
+      p.pad = best; for (const [x, y] of ends(best)) taken.push({ x, y, p });
+    }
+  }
+  fronts(p) { // where the pad could go, best first
+    const out = [], add = (x, y, ux, uy) => { if (ux < 0) { ux = -ux; uy = -uy; } for (const k of [0, .8, -.8, 1.5, -1.5]) out.push({ x: x + ux * k, y: y + uy * k, ux, uy }); };
+    if (p.type === 'wall' || p.type === 'tower') { // these face the road, so they are paid for from the yard side
+      const a = this.lanes[p.lane].a, c = Math.cos(a), n = Math.sin(a), b = p.type === 'wall' ? 1.55 : 1.95 + Math.max(0, -n) * .8;
+      if (p.type === 'wall') out.push({ x: p.x - c * b, y: p.y - n * b, ux: n > 0 ? n : -n, uy: n > 0 ? -c : c });
+      else for (const k of [b, b + .8, b + 1.5]) add(p.x - c * k, p.y - n * k, -n, c);
+    }
+    if (p.type !== 'wall') for (const k of [1.45, 1.9, 2.4]) add(p.x, p.y - k, 1, 0);
+    return out;
   }
   pay(dt) {
     const h = this.h; let on = null, bd = h.mv > .5 ? 1.2 : 2.6;
@@ -182,8 +218,8 @@ export class FortSim {
   hurtHearth(d) { const H = this.hearth; H.hp -= d; H.fl = 1; this.low = Math.min(this.low, H.hp / H.max); this.ev.push({ e: 'hearth' }); if (H.hp <= 0 && !this.over) { this.over = -1; this.why = 'hearth'; this.ev.push({ e: 'end', win: 0 }); } }
   hurtWall(w, d) { w.hp -= d; w.fl = Math.max(w.fl, .4); w.hit = this.t; if (w.hp <= 0) { this.lower(w); if (!w.lv) w.hp = 0; if (!w.lv && this.pairs.hedge) w.regrow = 7; } }
   hurtCrew(c, d) { if (this.pairs.band && c.rage > 0) return; c.hp -= d * (this.good('ironcrew') ? .5 : 1); c.fl = Math.max(c.fl, .3); }
-  hurtDecoy(d) { const D = this.decoy; if (!D) return; D.hp -= d; D.fl = 1; if (D.hp <= 0) { this.decoy = null; this.ev.push({ e: 'straw', x: D.x, y: D.y }); if (this.good('scarecrow') > 1) this.boom(D.x, D.y, 2.8, 26 * this.hpk()); } }
-  plant() { const L = this.lanes[this.cur && this.phase === 'wave' ? this.cur.main : this.next.main], p = this.at(L, L.gs - 3.6), hp = 60 * this.hpk() * (this.good('scarecrow') > 1 ? 1.8 : 1); this.decoy = { x: p.x, y: p.y, lane: L.i, hp, max: hp, fl: 0 }; }
+  hurtDecoy(d) { const D = this.decoy; if (!D) return; D.hp -= d; D.fl = 1; if (D.hp <= 0) { this.decoy = null; this.ev.push({ e: 'straw', x: D.x, y: D.y }); if (this.good('scarecrow') > 1) this.boom(D.x, D.y, 2.8, 26 * this.bite()); } }
+  plant() { const L = this.lanes[this.cur && this.phase === 'wave' ? this.cur.main : this.next.main], p = this.at(L, L.gs - 3.6), hp = 60 * this.bite() * (this.good('scarecrow') > 1 ? 1.8 : 1); this.decoy = { x: p.x, y: p.y, lane: L.i, hp, max: hp, fl: 0 }; }
   hit(f, d, o) { hit(this, f, d, o); }
   boom(x, y, r, d, fire) { this.ev.push({ e: 'boom', x, y, r }); for (const f of this.foes) if (!f.dead && (f.x - x) ** 2 + (f.y - y) ** 2 < (r + f.r * .5) ** 2) hit(this, f, d, { splash: 1, fire }); }
   lob(x0, y0, x, y, r, T) { this.lobs.push({ x0, y0, x, y, t: 0, T, r }); this.ev.push({ e: 'lob' }); }
@@ -319,8 +355,8 @@ export class FortSim {
   near(p, R, min = 0) { let b = null, bs = -1e9; for (const f of this.foes) { if (f.dead || !this.seen(f)) continue; const q = (f.x - p.x) ** 2 + (f.y - p.y) ** 2, v = f.s + (f.guard ? -30 : 0); if (q < R * R && q > min * min && v > bs) { bs = v; b = f; } } return b; }
   towerShot(p) {
     const B = this.boulder; if (B && !B.back && B.x != null && p.fork !== 'firepot' && Math.hypot(B.x - p.x, B.y - p.y) < 9.5) { p.aim = Math.atan2(B.y - p.y, B.x - p.x); this.shoot(p, { x: B.x, y: B.y, bp: 1 }, [0, 4.4, 7.4, 15][p.lv] * this.power ** .5, { z: 2.6, sp: 21 }); this.ev.push({ e: 'shoot' }); return .6; }
-    const lv = p.lv, pw = this.power ** .5, V = this.good('volley'), fire = this.pairs.drill ? 4 * this.hpk() : 0; p.n = (p.n || 0) + 1; const twice = V && p.n % (V > 1 ? 2 : 3) === 0;
-    if (p.fork === 'firepot') { const f = this.near(p, 9.6, 1.5); if (!f) return .15; for (let i = 0; i <= (twice ? 1 : 0); i++) this.pot(p, f, 11 * pw, 1.9, 4.2 * this.hpk(), i * .22); this.ev.push({ e: 'shoot' }); return 1.25; }
+    const lv = p.lv, pw = this.power ** .5, V = this.good('volley'), fire = this.pairs.drill ? 4 * this.bite() : 0; p.n = (p.n || 0) + 1; const twice = V && p.n % (V > 1 ? 2 : 3) === 0;
+    if (p.fork === 'firepot') { const f = this.near(p, 9.6, 1.5); if (!f) return .15; for (let i = 0; i <= (twice ? 1 : 0); i++) this.pot(p, f, 11 * pw, 1.9, 4.2 * this.bite(), i * .22); this.ev.push({ e: 'shoot' }); return 1.25; }
     const long = p.fork === 'longbow', f = this.near(p, long ? 15 : 8.4 + lv * .6); if (!f) return .15;
     p.aim = Math.atan2(f.y - p.y, f.x - p.x); for (let i = 0; i <= (twice ? 1 : 0); i++) this.shoot(p, f, (long ? 19 : [0, 4.4, 7.4, 11][lv]) * pw, { z: 2.6 + i * .3, sp: (long ? 27 : 21) - i * 4, thru: long ? 3 : 0, fire }); this.ev.push({ e: 'shoot' });
     return long ? .62 : [0, .75, .55, .42][lv];
@@ -334,7 +370,7 @@ export class FortSim {
       if (p.type === 'tower' && p.at <= 0) p.at = this.towerShot(p) * (1.12 - .12 * this.hearth.lv); // a bigger camp has quicker hands
       if (p.type === 'watch' && p.at <= 0) { const t = this.near(p, 11) || targets(this).find(t => Math.hypot(t.x - p.x, t.y - p.y) < 13); p.at = t ? .55 : .2; if (t) { p.aim = Math.atan2(t.y - p.y, t.x - p.x); this.shoot(p, t, 9 * this.power ** .5 * (1 + this.d * .03), { z: 2.6, sp: 21 }); this.ev.push({ e: 'shoot' }); } }
       if (p.type === 'mortar' && p.at <= 0) { const f = this.near(p, 15, 4); if (f) { p.at = lv > 1 ? 1.7 : 2.5; this.pot(p, f, lv > 1 ? 34 : 19, 2.5, 0, .05); this.ev.push({ e: 'mortar' }); } else p.at = .3; }
-      if (p.type === 'frost') { const R = 6.5 + lv * 1.6; for (const f of this.foes) if (!f.dead && (f.x - p.x) ** 2 + (f.y - p.y) ** 2 < R * R) { f.slow = .3; if (lv > 1) hit(this, f, dt * 1.5 * this.hpk(), { quiet: 1, splash: 1 }); } }
+      if (p.type === 'frost') { const R = 6.5 + lv * 1.6; for (const f of this.foes) if (!f.dead && (f.x - p.x) ** 2 + (f.y - p.y) ** 2 < R * R) { f.slow = .3; if (lv > 1) hit(this, f, dt * 1.5 * this.bite(), { quiet: 1, splash: 1 }); } }
       if (p.type === 'mill' && p.at <= 0 && (this.phase === 'wave' || this.phase === 'push')) { p.at = [0, 2.6, 1.6, 1][lv]; const a = Math.atan2(-p.y, -p.x) + this.rng.r(-.7, .7); this.coins.push({ x: p.x, y: p.y, z: 1, vx: Math.cos(a) * 2.2, vy: Math.sin(a) * 2.2, vz: 4, t: 0, got: 0, v: 1 }); }
       if (p.type === 'barracks') { const want = lv > 2 ? p.fork === 'wild' ? 7 : 5 : 1 + lv * 2, mine = this.crew.filter(c => c.home === p.id).length; if (mine < want && p.at <= 0) { const q = this.phase === 'push' ? this.rally() : p; p.at = this.phase === 'push' ? 3 : 5.5 - lv; this.crew.push(this.soldier(q.x, q.y, p.id, lv, p.fork)); this.ev.push({ e: 'recruit', p }); } }
     }
@@ -370,7 +406,12 @@ export class FortSim {
   par() { return 100 + this.waves * 34 + this.d * 6; }
   result() {
     const win = this.over > 0, par = this.par(), ok = this.low >= .75, quick = this.t <= par;
-    return { win, stars: win ? 1 + (ok ? 1 : 0) + (quick ? 1 : 0) : 0, crit: [['Hold the hearth and take their camp', win], ['Hearth never below 75%', ok], ['Done within ' + time(par) + ' (' + time(this.t) + ')', quick]], pops: this.pops, coins: this.earned, wave: this.wave, why: this.why, low: this.low };
+    const S = this.st, best = Math.round(S.best), facts = [{ k: 'earned', t: 'Coins earned', v: this.earned }];
+    if (this.has('streak')) facts.unshift({ k: 'streak', t: 'Best streak', v: best });
+    if (win && !this.endless) facts.push({ k: 'time', t: 'Time', v: Math.round(this.t), s: time(this.t), low: 1 });
+    const bonus = win ? Math.min(25, Math.round(5 + best * .25 + S.chests * 4 + S.taken * 2)) : 0; // streaks, chests and towers are what a good run looks like
+    const crew = win ? (S.taken > 1 ? 1 : 0) + (S.taken > 1 && this.low > .97 ? 1 : 0) : 0; // the archers in their towers, once you own both
+    return { win, facts, bonus, crew, stars: win ? 1 + (ok ? 1 : 0) + (quick ? 1 : 0) : 0, crit: [['Hold the hearth and take their camp', win], ['Hearth never below 75%', ok], ['Done within ' + time(par) + ' (' + time(this.t) + ')', quick]], pops: this.pops, coins: Math.round(this.earned * (this.twist === 'ruins' ? .75 : 1)), wave: this.wave, why: this.why, low: this.low };
   }
 }
 const time = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');

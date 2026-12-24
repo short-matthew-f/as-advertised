@@ -18,7 +18,7 @@ export function startSiege(s) {
     for (let k = 0; k < 3 + (s.d > 6 ? 1 : 0); k++) { const f = spawn(s, { k: k === 1 && s.d > 1 ? 'shield' : 'grunt', lane: s.out, s: q + .6 }); f.st = 'guard'; const z = s.at(L, q + (k - 1.2) * 1.1, side * (1.3 + (k % 2) * .6)); f.x = z.x; f.y = z.y; }
   });
   else for (let k = 0; k < 4; k++) { const f = spawn(s, { k: 'grunt', lane: s.out, s: gs + 3 }); f.st = 'guard'; const z = s.at(L, gs + 2.5 + (k >> 1) * 1.2, k % 2 ? .8 : -.8); f.x = z.x; f.y = z.y; }
-  if (s.has('ram')) { const p = s.at(L, gs + 5.6, -2.2), w = s.addPlot('ram', p.x, p.y, 1, s.out); w.px = p.x; w.py = p.y; }
+  if (s.has('ram')) { const p = s.at(L, gs + 7.4, 2.3), w = s.addPlot('ram', p.x, p.y, 1, s.out); w.px = p.x; w.py = p.y; }
   s.ev.push({ e: 'push' });
 }
 // What there is to knock down right now, in order.
