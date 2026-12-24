@@ -194,7 +194,7 @@ const ON = {
   star(e, s) { sfx('star'); sfx('jackpot'); this.punch(.9); this.shake.add(.35); look.flash = .2; this.bump = 2; this.starT = 1; const p = this.at(0, 1.5, 1.2); this.bits.burst(p[0], p[1], p[2], C_GOLD, 60, { v: 7, up: 11, s: 1.4, floor: -99, life: 1.1, glow: .5 }); this.shouted = Math.max(this.shouted || 0, s.goal); this.shout(full(s.goal) + '!', 'Out of one cup. That is a star.', 'huge', 4); },
   lost(e) {
     this.lostT = this.time; sfx('pour_chute', { vol: .34, gap: .2, vary: .16 }); this.chew = e.x > 0 ? 1 : -1; this.chewT = .25;
-    const k = e.x > 0 ? 'r' : 'l'; (this.eaten ||= { l: 0, r: 0 })[k] += e.v; if (this.time - (this['lp' + k] || 0) > .6) { this['lp' + k] = this.time; const p = this.at(e.x > 0 ? 3.75 : -3.75, 1, 1); this.labels.pop(this.meals++ < 5 ? fmt(this.eaten[k]) + ' eaten' : '-' + fmt(this.eaten[k]), p[0], p[1], p[2], COL.bad, this.meals < 6 ? .5 : .62, { up: 1, life: this.meals < 6 ? 1 : .6, jit: 0 }); this.eaten[k] = 0; }
+    const k = e.x > 0 ? 'r' : 'l'; (this.eaten ||= { l: 0, r: 0 })[k] += e.v; if (this.time - (this['lp' + k] || 0) > (this.meals < 6 ? 1.1 : .6)) { this['lp' + k] = this.time; const X = this.meals < 5 ? 3.1 : 3.75, p = this.at(e.x > 0 ? X : -X, 1, 1); this.labels.pop(this.meals++ < 5 ? fmt(this.eaten[k]) + ' eaten' : '-' + fmt(this.eaten[k]), p[0], p[1], p[2], COL.bad, this.meals < 6 ? .5 : .62, { up: 1, life: this.meals < 6 ? 1 : .6, jit: 0 }); this.eaten[k] = 0; }
   },
   // a cup is down: this is what it came to
   poured(e, s) {

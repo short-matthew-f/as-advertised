@@ -190,7 +190,7 @@ export class PourSim {
   get full() { const u = USUAL[Math.min(this.wave, 6)] * (this.wave > 6 ? 1.12 ** (this.wave - 6) : 1); return this.value ** BUILT * u ** (1 - BUILT) * this.supply * (this.board.part || 1); }
   get yard() { return REF(this.d) * this.full; }
   get pace() { return Math.max(this.yard, OWN * this.made); }
-  get climb() { const w = Math.max(0, this.wave - 3); return this.endless ? 1 + .03 * w + .005 * w * w : 1; } // endless has to end some time
+  get climb() { const w = Math.max(0, this.wave - 3); return this.endless ? 1 + .04 * w + .008 * w * w : 1; } // endless has to end some time
   start() { const w = this.wave++; this.state = 'wave'; this.plan = { n: Math.min(5, 3 + (w > 0) + (w > 2)), i: 0, at: this.t, since: this.t - 3.5, crowd: 1 }; this.ev.push({ e: 'wave', n: this.wave, last: !this.endless && this.wave === this.waves }); }
   get left() { let n = 0; for (const f of this.foes) if (!f.boss) n += f.hp; for (const g of this.q) n += g.hp; return n; }
   feed() {
@@ -270,8 +270,8 @@ export class PourSim {
   result() {
     const win = this.over > 0, b = BOSSES[(this.o.boss ?? this.o.region ?? 0) % 5], half = this.fence.hp >= this.fence.max / 2, rich = this.starred, N = n => Math.round(n).toLocaleString('en-US');
     return {
-      win, stars: win ? 1 + half + rich : 0, wave: this.wave, pops: this.pops, coins: this.coins, why: this.because,
-      crit: [['Beat ' + b.name, win], ['Keep half the fence', win && half], [`Make ${N(this.goal)} out of one cup (best ${N(this.best)})`, win && rich]],
+      win, stars: win ? 1 + half + rich : 0, wave: this.wave, pops: this.pops, coins: this.coins, because: win ? '' : this.because,
+      crit: [['Beat ' + b.name, win], ['Keep half the fence', win && half], [`Make ${N(this.goal)} out of one cup`, win && rich]],
       facts: [{ k: 'pour', t: 'Best cup', v: Math.round(this.best) }, { k: 'flood', t: 'The barrel', v: Math.round(Math.max(this.flooded, ...this.pours.filter(p => p.flood).map(p => p.out))) || null }],
       bonus: Math.round((rich ? 8 : 0) + 8 * clamp(this.fence.hp / this.fence.max, 0, 1)),
     };

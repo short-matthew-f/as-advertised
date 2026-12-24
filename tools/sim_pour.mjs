@@ -4,6 +4,7 @@
 //   MODE=run   : one run, line by line       EFF=1 : wave by wave
 import { PourSim, pourBot, PIECES, FENCE } from '../js/sim/pour.js';
 const [N = 40, skills = '0,1,2', part = 0, of = 1] = process.argv.slice(2), E = process.env;
+const ALL = ['hot', 'spare', 'funnel', 'quick', 'pull', 'start', 'x5', 'barrel']; // a full mastery ladder
 export const places = [['plain', 1], ['pins', 3], ['halves', 6], ['belt', 9], ['divide', 12]].map(([twist, tier], region) => ({ twist, tier, region, seed: 1000 + region * 100 }));
 export function run(o, skill, max = 420) {
   const s = new PourSim({ un: [], ...o }), log = { live: 0, first: null, waves: [], hurt: 0, gate: 0, dry: 0, fight: 0 }; let f = 0, front = 9, w0 = s.fence.hp, at = 0;
@@ -34,6 +35,6 @@ export function table(label, opts, skill) {
 if (process.argv[1].endsWith('sim_pour.mjs')) {
   const list = E.TIER ? places.filter(p => p.tier == E.TIER) : places, seeds = p => Array.from({ length: +N }, (_, k) => ({ ...p, seed: p.seed + k * 31 }));
   if (E.MODE === 'run') { const { s, r, t, log } = run({ ...list[0], seed: +(E.SEED || 1000) }, +skills); console.log(r, t.toFixed(1), log, s.f.sockets.map(q => q.id && q.id + q.n), 'caught', s.caught, 'lost', s.lost, 'poured', s.poured); }
-  else if (E.MODE === 'picks') { let i = 0; for (const p of list) for (const id of Object.keys(PIECES)) if (i++ % of == part) for (const sk of skills.split(',')) table(`t${p.tier} likes ${id}`, seeds(p).map(o => ({ ...o, like: id, ...(E.UN === 'all' ? { un: undefined } : {}) })), +sk); }
-  else { let i = 0; for (const p of list) for (const un of E.UN === 'all' ? [[], undefined] : [[]]) for (const sk of skills.split(',')) if (i++ % of == part) table(`t${p.tier} ${p.twist}${un ? '' : ' +all'}`, seeds(p).map(o => ({ ...o, un })), +sk); }
+  else if (E.MODE === 'picks') { let i = 0; for (const p of list) for (const id of Object.keys(PIECES)) if (i++ % of == part) for (const sk of skills.split(',')) table(`t${p.tier} likes ${id}`, seeds(p).map(o => ({ ...o, like: id, ...(E.UN === 'all' ? { un: ALL } : {}) })), +sk); }
+  else { let i = 0; for (const p of list) for (const [as, un] of E.UN === 'all' ? [['', []], [' +pieces', undefined], [' +all', ALL]] : [['', []]]) for (const sk of skills.split(',')) if (i++ % of == part) table(`t${p.tier} ${p.twist}${as}`, seeds(p).map(o => ({ ...o, un })), +sk); }
 }
