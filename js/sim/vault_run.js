@@ -20,7 +20,7 @@ const near = (list, d, r, used) => { // the closest in difficulty that has not b
   used.add(b.i); return b;
 };
 // How hard a board should be, for this tier, this stage, plain or marked.
-export const wish = (tier, stage, marked) => clamp(.04 + tier * .016 + stage * (.05 + tier * .004) + (marked ? .4 + tier * .045 : 0), 0, 2.2);
+export const wish = (tier, stage, marked) => clamp(.03 + tier * .011 + stage * (.04 + tier * .003) + (marked ? .4 + tier * .035 : 0), 0, 2.2);
 // What a board is worth to a fair player with this much in the pot already: the gold in it, less what the disasters on the way cost.
 // A bell has a price too: every one that rings brings "caught" nearer, and caught is everything.
 const BELL = 15, NEAR = 5;
