@@ -4,12 +4,16 @@ import { fresh, clear, open, why, asks, step, pick, peek, near, him, has, done, 
 const depth = s => gone(s) + (s.p ? Math.clz32(0) - Math.clz32(s.p) : 0) + (s.hs === 2 ? 1 : 0) + (s.hs2 === 2 ? 1 : 0);
 // Step by step: while somebody hunts you, and while there are two of them, because two who run may still meet, and then one of them is big again.
 const tight = s => hunting(s) || s.hs === 1 && s.hs2 === 1;
+// Can this still be found somewhere on the map?
+const to = (M, s, g) => !has(s, g) && M.spots.some((q, i) => !done(s, i) && (q.gear?.includes(g) || q.prize?.who === g));
+// The one time that staying small can pay: walk past a bar for a coin, fetch the big spoon, and only then eat whoever holds the bar.
+const slim = (M, s) => M.toll && to(M, s, 'spoon');
 // In a list of taps: a choice at a camp, and catching whoever runs, wherever he is by then.
 export const PICK = i => -2 - i, CATCH = w => -20 - w;
 
 /* While nobody follows you it does not matter where you stand, only what is gone: those states are one per map picture, and the
    biggest number wins. While he is about, every step counts, so there you and he are part of the state.
-   When everybody runs, they are caught at once: it is free, and nothing is ever gained by waiting. If something is still in the way they are
+   When everybody runs, they are caught at once: it is free, and nothing is gained by waiting (but see slim). If something is still in the way they are
    simply there to be had later: he cannot get away for good, so it does not matter where he runs meanwhile.
    Everything the rules of a place look at (gear, bars paid for, coins, which side of the snow) has to be in the key.
    Of the rest, whatever could not beat the best finish so far even with everything still standing (most) is left out.
@@ -31,7 +35,7 @@ export class Search {
   }
   key(s) {
     let k = `${s.a},${s.b},${s.keys},${s.hs}${s.hs2},${s.g}`;
-    if (this.M.toll) k += `,${s.p},${s.coins}`;
+    if (this.M.toll) k += `,${s.p},${s.coins}` + (slim(this.M, s) ? `,${s.n}` : '');
     if (tight(s)) return `${k},${s.at + 64 * (s.h + 1) + 4096 * s.hk + 16384 * s.hold + 65536 * s.c},${s.m},${s.n}` + (s.hs2 ? `,${s.h2},${s.m2},${s.hk2}` : '');
     if (running(s)) k += `,${s.m},${s.m2}` + (this.M.snow ? `,${s.h}` : '');
     return this.M.snow ? k + ',' + this.side(s) : k;
@@ -57,7 +61,7 @@ export class Search {
         const q = him(s, w), p = q.runs && peek(M, s, q.h);
         if (p && p.after && !p.caught) { got = true; this.add(p.after, node, CATCH(w)); }
       }
-      if (got) return;
+      if (got && !slim(M, s)) return;
     }
     if (this.most(s) <= Math.max(this.best, M.boss)) return;
     const k = this.key(s), old = this.seen.get(k);
@@ -117,13 +121,13 @@ export class Search {
     if (o && !o.caught) this.add(o, x, j);
   }
   /* With nobody after you and no clock running, what only ever helps is taken at once, whatever the order: that leaves the swords, the doors and
-     the bars to think about. People wait as long as the big spoon or the Bookkeeper may still turn up, food waits for the Baker. */
+     the bars to think about. People wait as long as the big spoon or the Bookkeeper may still turn up, food waits for the Baker, and coins wait while
+     there is a shield about: whoever can pay a bar is asked to pay, not to push, and somebody paid still walks up to the bell. */
   sure(s) {
     const M = this.M;
     if (s.hs === 0 || M.snow || M.posters) return null;
-    const to = g => M.spots.some((q, i) => !done(s, i) && (q.gear?.includes(g) || q.prize?.who === g)) && !has(s, g);
-    const foe = !to('spoon') && !(M.toll && to('book')), food = !to('baker');
-    return k => k === 'key' || k === 'chest' || k === 'camp' || k === 'foe' && foe || k === 'food' && food;
+    const spoon = to(M, s, 'spoon'), foe = !spoon && !(M.toll && to(M, s, 'book')), food = !to(M, s, 'baker') && !(M.toll && spoon), chest = !M.toll || !has(s, 'shield') && !to(M, s, 'shield');
+    return k => k === 'key' || k === 'chest' && chest || k === 'camp' || k === 'foe' && foe || k === 'food' && food;
   }
   expand(x) {
     const M = this.M, s = x.s;
