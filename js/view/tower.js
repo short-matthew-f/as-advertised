@@ -736,7 +736,7 @@ export class TowerView extends View {
   }
   // It stays until you move on: no clock, somebody may be reading.
   lesson(k, text) {
-    if (window.__bot || S.seen['t_' + k] || this.rest || this.lessonAt && k !== 'duel') return false;
+    if (window.__bot || S.seen['t_' + k] || this.rest || this.lessonAt && (k !== 'duel' || !this.lessonK)) return false;
     if (this.loud) { this.calm(() => this.lesson(k, text)); return false; }
     S.seen['t_' + k] = 1;
     this.tell(text, k);

@@ -130,10 +130,13 @@ function withChest(r, T, n0, o) {
   const n = seen[Math.floor(seen.length * r.r(.3, .8))], b = T.rooms.findIndex(q => q.k === 'bomb');
   let at = r.i(0, T.rooms.length);
   if (b >= 0 && (at === b || at === b + 1)) at = b > 1 ? 0 : T.rooms.length; // never next to a bomb, which would take it instead of somebody
-  T.rooms.splice(at, 0, { k: 'chest', n: Math.max(1, Math.round(n * r.r(.1, .25))), c: r.i(3, 5) });
-  for (const q of T.rooms) if (q.tw >= at) q.tw++;
-  T.path = null;
-  return seal(T);
+  const up = i => i >= at ? i + 1 : i, rooms = T.rooms.map(q => q.tw >= 0 ? { ...q, tw: up(q.tw) } : q);
+  rooms.splice(at, 0, { k: 'chest', n: Math.max(1, Math.round(n * r.r(.1, .25))), c: r.i(3, 5) });
+  const C = seal({ ...T, rooms, path: T.path.map(up) });
+  // The way through has to work as before. It may not: the chest can end up next to a bomb after all, once somebody is gone.
+  let q = fresh(C, n0);
+  for (const i of C.path) q = q && step(C, q, i);
+  return q && cleared(C, q) ? C : T;
 }
 // ---------- a tower with him in it ----------
 /* A race that is settled early fizzles out. So the last wrong turn should still be there when no more than two or three rooms are
