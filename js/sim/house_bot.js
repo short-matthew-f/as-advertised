@@ -39,7 +39,7 @@ export function houseBot(s, skill = 1) {
   // ---------- trouble ----------
   for (const k of s.husks) if (k.k === 'mimic' && k.st === 'still' && k.fool == null && far(k, h) < 5 && s.see(k.x, k.y, h.x, h.y)) k.fool = (k.x * 13 + k.y * 7 + (s.o.seed || 0)) % 10 < (skill > 1 ? 2 : skill ? 5 : 9); // looks like a drawer to me
   const F = s.followers(), more = skill > 1 && s.chain < s.nLodgers && F.length < s.nLodgers && h.hp > 1 && s.lodgers.some(l => l.st === 'hid'); // one more, while we are at it
-  const hot = up.filter(k => far(k, h) < 5 && (k.st === 'chase' || k.st === 'hunt' || (k.st === 'still' && k.creep && !k.fool && far(k, h) < (skill > 1 ? 4.5 : 2.6)))), big = L && L.stun <= 0 && ((far(L, h) < 5.5 && s.see(L.x, L.y, h.x, h.y)) || (L.st === 'chase' && far(L, h) < 9)) ? L : null;
+  const hot = up.filter(k => far(k, h) < 5 && (k.st === 'chase' || k.st === 'hunt' || (k.k === 'listener' && far(k, h) < 2.6) || (k.st === 'still' && k.creep && !k.fool && far(k, h) < (skill > 1 ? 4.5 : 2.6)))), big = L && L.stun <= 0 && ((far(L, h) < 5.5 && s.see(L.x, L.y, h.x, h.y)) || (L.st === 'chase' && far(L, h) < 9)) ? L : null;
   const nearest = ok => { const D = s.flow(h.x, h.y); let b = null, bv = 1e9; for (const q of s.rooms) if (ok(q)) for (let y = q.y; y < q.y + q.h; y++) for (let x = q.x; x < q.x + q.w; x++) { const v = D[y * s.W + x]; if (v >= 0 && v < bv) { bv = v; b = [x + .5, y + .5]; } } return b; };
   // Getting nowhere for a while: go and stand by the nearest lamp until they lose interest, then make a run for it.
   const mark = s.lit * 100 + s.stuff.filter(f => f.open).length + s.bulbs; if (mark !== B.mark) { B.mark = mark; B.since = B.n; }

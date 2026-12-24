@@ -42,7 +42,7 @@ export class HouseSim extends HouseMap {
     this.nLodgers = d < 1 ? 0 : o.twist === 'lodgers' ? 4 : 2;
     for (let k = 0; k < 400; k++) { this.layout(r, this.names(r)); this.furnish(r); this.stock(r); if (this.sound()) break; }
 
-    const hall = this.rooms[0], hearts = o.hearts || 3;
+    const hall = this.rooms[0], hearts = (o.hearts || 3) + (has('bulbs') ? 1 : 0); // a bulb in hand means fewer drawers, so fewer bandages: the heart makes up for it
     this.h = { x: hall.x + hall.w / 2, y: this.H - 1.2, a: -Math.PI / 2, hp: hearts, max: hearts, inv: 0, bat: 1, torch: true, walk: 0, mv: 0, sp: 3.7 * (o.walk || 1), mx: 0, my: 0 };
     this.bulbs = has('bulbs') ? 1 : 0; this.cap = 2; // what is in your hands
     this.quiet = (o.quiet || 1) * (has('slippers') ? .75 : 1);

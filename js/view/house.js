@@ -224,7 +224,7 @@ export class HouseView extends View {
   camera3(dt) {
     const s = this.s, h = s.h, cam = this.camera, out = s.phase === 'dawn' || this.won, c = this.shot(), P = this.cam;
     let low = 0, x = h.x + Math.cos(h.a) * 1.1, z = h.y + Math.sin(h.a) * 1.1, zoom = s.phase === 'glow' ? ZOOM * 1.35 : s.phase === 'run' ? ZOOM * 1.06 : ZOOM, k = 3.6;
-    if (!c) { x = clamp(x, 2.6, s.W - 2.6); z = clamp(z, 5.6, s.H - 4.6); } // no point in looking at the garden
+    if (!c) { x = clamp(x, 2.6, s.W - 2.6); z = clamp(z, s.phase === 'run' ? 2.4 : 5, s.H - 4.6); } // no point in looking at the garden
     if (c) { [x, z, zoom, low = 0] = c; k = 5.5; }
     if (out) { const w = Math.tan(21 * PI / 180); x = s.W / 2; z = s.H / 2 + .4; zoom = Math.max((s.W + 1.6) / (2 * w * cam.aspect), (s.H + 5) * .88 / (2 * w)) / DIST; k = 1.7; }
     if (s.doing?.k === 'switch') zoom *= .86;

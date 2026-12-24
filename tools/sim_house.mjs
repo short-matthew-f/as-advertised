@@ -1,5 +1,5 @@
 // The Dark House, balance. Every real place with its real tier, seed and twist, plus the finale and the house of the day.
-// node sim_house.mjs [N=16] [filter: t0 | t2 | t5 | t7 | t10 | finale | day2 ...] [un: all | none | both] [tool | nothing]
+// node sim_house.mjs [N=16] [filter: t0 | t2 | t5 | t7 | t10 | finale | day2 ...] [un: all | none | both | rung+rung] [tool | nothing]
 import { HouseSim, houseBot, TOOLS } from '../js/sim/house.js';
 const [, , N = 16, only = '', un = 'both', tool] = process.argv;
 const PLACES = [['t0', 0, 104, 'none', 'Abandoned Starter Home'], ['t2', 2, 113, 'lodgers', 'Sublet, Dark'], ['t5', 5, 122, 'flicker', 'Fixer-Upper'], ['t7', 7, 131, 'landlord', 'Tenancy Agreement'], ['t10', 10, 142, 'mimic', 'Model Home'], ['finale', 9, 920, 'none', 'In his ear'], ['day2', 2, 40, 'none', 'House of the day'], ['day5', 5, 41, 'none', 'House of the day'], ['day8', 8, 42, 'none', 'House of the day'], ['day9', 9, 43, 'none', 'House of the day']];
@@ -22,10 +22,10 @@ export function play(o, skill, cap = 900) {
 const med = a => a.length ? [...a].sort((x, y) => x - y)[a.length >> 1] : 0, pc = (a, b) => String(Math.round(a / (b || 1) * 100)).padStart(3) + '%';
 if (process.argv[1].endsWith('sim_house.mjs')) for (const [id, tier, , twist, name] of PLACES) {
   if (only && !only.split(',').includes(id)) continue;
-  for (const U of un === 'both' ? ['none', 'all'] : [un]) for (const sk of [0, 1, 2]) {
+  for (const U of un === 'both' ? ['none', 'all'] : [un]) for (const sk of (process.env.SK || '0,1,2').split(',').map(Number)) {
     let w = 0, st = 0, three = 0, g2 = 0, ph = 0, hits = 0, stuck = 0, saved = 0, scares = 0, few = 0, used = 0, inFin = 0, helped = 0; const T = [], FT = [], M = [], why = {}, len = [], seed0 = SEED[id];
     for (let i = 0; i < +N; i++) {
-      const o = { tier, twist: twist === 'none' ? undefined : twist, seed: seed0 ? seed0 + i * (id === 'finale' ? 13 : 31) : (20400 + i * 7) * 17, un: U === 'none' ? [] : undefined, tool, ...gear(id, tier) }, { s, r, tripAt, fin } = play(o, sk);
+      const o = { tier, twist: twist === 'none' ? undefined : twist, seed: seed0 ? seed0 + i * (id === 'finale' ? 13 : 31) : (20400 + i * 7) * 17, un: U === 'none' ? [] : U === 'all' ? undefined : U.split('+'), tool, ...gear(id, tier) }, { s, r, tripAt, fin } = play(o, sk);
       hits += s.hits; saved += s.saved; used += s.used; scares += s.scares; few += r.win && s.hits < 3; helped += s.helped || 0; if (tripAt) { inFin++; len.push(s.runLen); }
       if (r.win) { w++; st += r.stars; three += r.stars === 3; g2 += r.crit[1][1]; ph += s.photo; T.push(s.t); FT.push(fin); M.push(s.margin); } else if (!s.over) stuck++; else { const k = (tripAt ? 'run:' : '') + s.why; why[k] = (why[k] || 0) + 1; }
     }
