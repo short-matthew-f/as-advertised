@@ -1,6 +1,6 @@
 // One rule for each rival island. setup / step / flip / think / popped / bot are all optional.
 //   answer: how many come running when you take a square (1 = as usual), nowaves: nobody sets out for your side
-//   flipT: squares take this many times longer, par: how much longer the time goal is, lv: how big a newcomer is
+//   flipT: squares take this many times longer, wave: size of their waves, lv: how big a newcomer is, keeper: beat him to open the flag
 import { CELL } from './rival_field.js';
 import { HARD } from './rival_data.js';
 const hyp = Math.hypot;

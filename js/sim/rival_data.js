@@ -3,7 +3,7 @@ export const E = [0, 1, 2.4, 5.5, 12, 26]; // what a building of each level is w
 // Every kind of foe. hp and dmg multiply a plain one, sp is speed, r is reach for those who shoot.
 export const FOE = {
   grunt: { hp: 1, dmg: 1, sp: 2.7 },
-  idle: { hp: .5, dmg: .55, sp: 2.7 },
+  idle: { hp: .55, dmg: .85, sp: 2.7 },
   brute: { hp: 1, dmg: 1, sp: 2.4 }, // size does the rest
   shield: { hp: 1.25, dmg: .9, sp: 2.4, shield: 1 },
   archer: { hp: .75, dmg: .8, sp: 2.6, r: 7 },
