@@ -53,7 +53,7 @@ export function lights(scene, o = {}) {
   const h = new T.HemisphereLight(o.sky ?? 0xcfeaf0, o.ground ?? 0x9b7458, o.hemi ?? 1.35); scene.add(h);
   const d = new T.DirectionalLight(o.sun ?? 0xffe2b0, o.power ?? 2.5); const dir = new T.Vector3(...(o.dir || [-6, 13, 7])); const S = o.size || 16; d.castShadow = o.shadow ?? true;
   Object.assign(d.shadow.camera, { left: -S, right: S, top: S, bottom: -S, near: 1, far: 70 }); d.shadow.mapSize.set(o.map || 1024, o.map || 1024); d.shadow.bias = -.0012; d.shadow.normalBias = .035; d.shadow.radius = 2.2; scene.add(d, d.target);
-  return { hemi: h, sun: d, follow(x, y, z) { const step = S * 2 / (o.map || 1024) * 4; x = Math.round(x / step) * step; z = Math.round(z / step) * step; d.target.position.set(x, y, z); d.position.set(x, y, z).addScaledVector(dir, 2); } };
+  let sz = S, far = 2; return { hemi: h, sun: d, resize(n) { sz = n; far = 2 * Math.max(1, n / S); Object.assign(d.shadow.camera, { left: -n, right: n, top: n, bottom: -n, far: 70 * far / 2 + n }); d.shadow.camera.updateProjectionMatrix(); }, follow(x, y, z) { const step = sz * 2 / (o.map || 1024) * 4; x = Math.round(x / step) * step; z = Math.round(z / step) * step; d.target.position.set(x, y, z); d.position.set(x, y, z).addScaledVector(dir, far); } };
 }
 // ---------- characters ----------
 export const rank = { n: 0, hat: null }; // how grand Nobody looks: 0 bare, 1 paper hat, 2 brass pot, 3 crown and cape, 4 the works

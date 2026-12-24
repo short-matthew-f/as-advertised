@@ -122,3 +122,5 @@ input[type=range]{width:46%;accent-color:var(--teal);height:28px;touch-action:pa
 @media (orientation:landscape) and (max-height:500px){#turn{display:grid}}
 @media (prefers-reduced-motion:reduce){.sheet,.veil{animation:none}}
 @media (min-width:620px){#app{max-width:520px;margin:0 auto;box-shadow:0 0 0 100vw #0a424e}}
+
+.stargoal{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:99px;padding:6px 14px 6px 10px;background:#1b3a42d9;color:#fff1d6;font:700 14px/1.2 inherit;font-family:inherit}.stargoal.lost{opacity:.6}.stargoal.lost span{text-decoration:line-through}

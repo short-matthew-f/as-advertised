@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { Bits, Rings, Labels, Shake, sea, sky } from '../core/fx.js'; import { Kit, C, lights, toy } from '../core/kit.js'; import { Crowd } from '../core/crowd.js'; import { input } from '../core/input.js'; import { S } from '../core/save.js'; import { Hud, sheet, closeSheets, big, toast, clear } from '../ui/ui.js'; import { sfx } from '../core/audio.js'; import { look } from '../core/engine.js'; import { damp } from '../core/rng.js';
+import { Bits, Rings, Labels, Shake, sea, sky } from '../core/fx.js'; import { Kit, C, lights, toy } from '../core/kit.js'; import { Crowd } from '../core/crowd.js'; import { input } from '../core/input.js'; import { S } from '../core/save.js'; import { Hud, sheet, closeSheets, big, toast, clear, g } from '../ui/ui.js'; import { sfx } from '../core/audio.js'; import { look } from '../core/engine.js'; import { damp } from '../core/rng.js';
 // Five seas, five moods.
 export const REGIONS = [
   { name: 'Skippable Shallows', top: 0x5fb9cf, bot: 0xfbe3b4, sea: 0x137c8b, sea2: 0x3dbdb6, fog: 0xbfe3d6, sun: 0xffe2ae, hemi: 0xcfeaf0, ground: 0x9b7458, land: C.grass, landD: C.grassD, side: C.wood, power: 2.5, hp: 1.35, dir: [-6, 13, 7] },
@@ -16,7 +16,7 @@ export class View {
   addSea(o = {}) { const R = this.R; this.sea = sea({ a: R.sea, b: R.sea2, fog: R.fog, sun: R.sun, ...o }); this.scene.add(this.sea); this.sky = sky(R.top, R.bot, { glow: R.sun, sun: [R.dir[0] * -.08, .16, -1] }); this.scene.add(this.sky); this.scene.background = null; }
   hud() { clear(); return this.h = new Hud(); }
   pauseBtn() { this.h.btn('pause', 'Pause', () => this.pause()); }
-  pause() { if (this.paused || this.ended) return; this.paused = true; const v = sheet(`<h2>Paused</h2><p>${this.help || ''}</p>`, [['Keep playing', '', () => this.paused = false], ['Start over', 'alt', () => this.o.onRetry?.()], ['Leave', 'alt', () => this.o.onLeave?.()]], { mid: 1, stack: 1, dismiss: () => this.paused = false }); this.pv = v; }
+  pause() { if (this.paused || this.ended) return; this.paused = true; const cr = !this.o.endless && (this.s || this.g)?.result?.().crit; const v = sheet(`<h2>Paused</h2><p>${this.help || ''}</p>${cr?.length ? `<ul class="crit">${cr.map(c => `<li>${g('star', 20)}<span>${c[0]}</span></li>`).join('')}</ul>` : ''}`, [['Keep playing', '', () => this.paused = false], ['Start over', 'alt', () => this.o.onRetry?.()], ['Leave', 'alt', () => this.o.onLeave?.()]], { mid: 1, stack: 1, dismiss: () => this.paused = false }); this.pv = v; }
   stop(sec) { this.freeze = Math.max(this.freeze, sec); }
   tick(dt) { // shared per-frame bookkeeping; returns the time step for the rules
     this.time += dt; if (this.sea) { this.sea.material.uniforms.t.value = this.time; } let k = dt; if (this.paused) return 0; if (this.freeze > 0) { this.freeze -= dt; k = 0; } else if (this.slow > 0) { this.slow -= dt; k = dt * .35; } this.hurtFx = Math.max(0, this.hurtFx - dt * 1.3); look.hurt = Math.min(1, this.hurtFx * 1.2); look.flash = Math.max(0, look.flash - dt * 3); return k; }
