@@ -10,7 +10,7 @@ const BELTS = [ // the five has thin company, the four sits in a kinder street
   [1, 5, 0, 2, 4, 1, 0, 0],
   [0, 5, 1, 0, 1, 4, 2, 0],
   [1, 5, 1, 0, 0, 2, 4, 0]];
-const STILL = [0, 2, 1, 5, 0, 3, 1]; // the first drop anybody sees stands still
+const STILL = [1, 3, 0, 2, 1, 5, 0]; // the first drop anybody sees stands still. The pot starts in the middle, the five does not: there is something to aim at
 
 export class DropSim {
   // o: gold (what is in the pot), tier, seed, has(id) for the mastery extras
