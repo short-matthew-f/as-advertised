@@ -484,7 +484,7 @@ export class RivalView extends View {
     for (const [id, m] of this.propM) if (!s.props.some(p => p.id === id)) { this.scene.remove(m); this.propM.delete(id); }
     for (const p of s.props) {
       let m = this.propM.get(p.id);
-      if (!m) { m = new T.Mesh(this.x.geo(p.k, propGeo), toy()); m.castShadow = true; this.scene.add(m); this.propM.set(p.id, m); }
+      if (!m) { m = new T.Mesh(this.x.geo(p.k, propGeo), toy()); m.castShadow = p.k !== 'ticket'; this.scene.add(m); this.propM.set(p.id, m); }
       this.x.place(p, m, t);
       if (p.max && p.hp < p.max) bar(this.labels, p.x, p.k === 'paper' ? 3.4 : 2.6, -p.y, p.hp / p.max, .8);
     }

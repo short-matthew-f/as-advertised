@@ -47,7 +47,7 @@ export class Land {
   hop(q) { const f = q && this.turn.get(q.i); return f ? Math.sin(Math.min(1, f.t / FLIP) * Math.PI) * 1.5 : 0; }
   // cam: where we look, so that squares a long way off are never sent; off: how far their island still is from ours
   draw(s, dt, time, cam, off, wave) {
-    const F = this.F, I = this.isle, { tiles, edge, fill, rafts, flag, deco } = this;
+    const lk = Math.min(1.25, cam.k), F = this.F, I = this.isle, { tiles, edge, fill, rafts, flag, deco } = this;
     I.begin(); for (const c of [tiles, edge, fill, rafts, flag]) c.begin();
     for (const [i, f] of this.turn) { f.t += dt; if (f.t > FLIP) this.turn.delete(i); }
     for (const q of F.sq) {
@@ -73,7 +73,7 @@ export class Land {
       }
       if (q.done) fill.put(x, y + .112, z + 1.45, 0, .4, 0xfff1d6);
       const fresh = q.b || q.p;
-      const lit = !back && Math.abs(x - cam.x) < 3.6 * cam.k + 2 && Math.abs(z - cam.z) < 7.5 * cam.k + 2; // a shadow nobody can see still costs a draw call
+      const lit = !back && Math.abs(x - cam.x) < 3.4 * lk + 1.5 && Math.abs(z - cam.z) < 6.8 * lk + 1.5; // a shadow nobody can see still costs a draw call
       if (q.b) {
         const m = I.build(q.i, q.b.t, Math.min(5, q.b.l), x, y, z, back ? .95 : 1, 0, { ry: q.b.t === 'cannon' ? q.aim : 0 });
         m.rotation.z = roll;
