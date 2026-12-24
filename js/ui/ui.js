@@ -9,6 +9,7 @@ const G = { // drawn icons for the things on screen all the time
   number: '<path d="M3 8l4.5 4L12 4l4.5 8L21 8l-2 11H5z" fill="#ffc23d" stroke="#d98e14" stroke-width="1.4" stroke-linejoin="round"/>',
   jar: '<path d="M6 7h12v11a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4z" fill="#9fe6ee" opacity=".9"/><rect x="5" y="3" width="14" height="5" rx="2" fill="#d8a23f"/><path d="M9 18l6-7" stroke="#ffc23d" stroke-width="2.400" stroke-linecap="round"/>',
   lamp: '<path d="M7 3h10l3 9H4z" fill="#ffd98a" stroke="#c98413" stroke-width="1.300" stroke-linejoin="round"/><path d="M12 12v7M8 21h8" stroke="#d8a23f" stroke-width="2.400" stroke-linecap="round"/>',
+  quest: '<path d="M7 22c6-1 9-4 4-7S7 9 14 7" fill="none" stroke="#8f5c33" stroke-width="4.600" stroke-linecap="round"/><path d="M7 22c6-1 9-4 4-7S7 9 14 7" fill="none" stroke="#f3d9a4" stroke-width="2.600" stroke-linecap="round"/><path d="M15 9V2l6 2.400L15 7" fill="#e0457a" stroke="#8f2f55" stroke-width="1.100" stroke-linejoin="round"/>',
   tower: '<path d="M6 22V6h2V3h2v3h4V3h2v3h2v16z" fill="#e9c98f" stroke="#8f5c33" stroke-width="1.300" stroke-linejoin="round"/><path d="M6 11h12M6 16.500h12" stroke="#8f5c33" stroke-width="1.300"/>',
   star: '<path d="M12 2.2l3 6.3 6.8.9-5 4.8 1.3 6.9L12 17.7 5.900 21.100l1.300-6.900-5-4.800 6.800-.9z" fill="#ffc23d" stroke="#c98413" stroke-width="1.3" stroke-linejoin="round"/>',
   nostar: '<path d="M12 2.2l3 6.3 6.8.9-5 4.8 1.3 6.9L12 17.7 5.900 21.100l1.300-6.900-5-4.800 6.800-.9z" fill="#0000001f" stroke="#00000030" stroke-width="1.3" stroke-linejoin="round"/>',

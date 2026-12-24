@@ -15,7 +15,7 @@
    Run it after every change here, and prove every board again (devtools/vault_again.mjs). */
 const R = .34, G = 22, DT = 1 / 60;
 const SLIP = .02;             // friction of a grain on a wall or a pin
-const REACH = 10, REST = 6;   // how far his room goes, and how many looks a coin has to lie still before he picks it up
+const ROOM = 5.6, REST = 6;   // how high his room is, and how many looks a coin has to lie still before he picks it up
 export const COOK = .9; const OVER = 3.4;  // lava lying this close over somebody's head, even on a crust, cooks him after this long
 const SLIDE = 1 / .3; // a sliding pin needs this long to get across
 const ALIVE = ['empty', 'still', 'nostop', 'burnt', 'fell', 'key', 'dropped']; // ways to lose that leave him standing there
@@ -124,7 +124,7 @@ export class VaultSim {
     if (gs.some(p => p.gone)) this.g = gs.filter(p => !p.gone);
     if (this.over && this.hero.dead) return; // a blast can end it halfway through a step
     this.body(this.hero, S, true);
-    for (const k of this.husks) if (!k.dead) this.body(k, S, false);
+    for (const k of this.husks) if (!k.dead) { this.body(k, S, false); if (k.dir) mv += 99; } // nothing is at rest while somebody is on the march
     this.idle = mv < Math.max(2, gs.length * .02) ? this.idle + DT : 0;
     const H = this.hero;
     if (!H.dead) {
@@ -136,9 +136,9 @@ export class VaultSim {
           if (p.t === 'L') return this.lose('lava');
           if (p.t === 'G' && !p.got) { this.take(p); got++; }
         } else if (look && p.t === 'G' && !p.got) {
-          if (Math.abs(p.x - p.px) + Math.abs(p.y - p.py) > .012 || dx > REACH || dy < -.6 || dy > 3.2) { p.calm = 0; continue; }
+          if (Math.abs(p.x - p.px) + Math.abs(p.y - p.py) > .012 || dy < -.6 || dy > ROOM) { p.calm = 0; continue; }
           p.calm = (p.calm || 0) + 1;
-          if (p.calm <= REST + dx * 1.5 || wave > 1) continue;
+          if (p.calm <= REST + dx || wave > 2) continue;
           if (S.some(w => cross(H.x, H.y + .8, p.x, p.y, w))) { p.calm = -20; continue; } // not in his room. Look again in a while
           this.take(p); got++; wave++; // near ones first, a few at a time: you see it go along the floor
         }
@@ -183,14 +183,18 @@ export class VaultSim {
     if (!this.L.kill || this.husks.every(k => k.dead)) return false;
     // Lava, gas and bombs stop one, so does something heavy falling on him, and so does the floor going from under him.
     if (this.things.length || this.g.some(p => p.t === 'L' || p.t === 'P' || p.t === 'F' || (p.t === 'S' && !p.burnt && p.y > 5))) return false;
-    return !this.pins.some(p => p.on && this.husks.some(k => !k.dead && Math.min(p.a[0], p.b[0]) < k.x + .3 && Math.max(p.a[0], p.b[0]) > k.x - .3 && Math.abs((p.a[1] + p.b[1]) / 2 - k.y) < .8));
+    const under = (w, x, y) => Math.min(w[0], w[2]) < x + .3 && Math.max(w[0], w[2]) > x - .3 && Math.abs((w[1] + w[3]) / 2 - y) < .8;
+    // A pit on his way: anywhere between the two where the floor is a pin, or not there at all.
+    const pit = k => { for (let x = Math.min(k.x, this.hero.x) + 1; x < Math.max(k.x, this.hero.x) - 1; x += .5) if (!this.walls.some(w => under(w, x, k.y))) return true; return false; };
+    return !this.husks.some(k => !k.dead && (pit(k) || this.pins.some(p => p.on && under([...p.a, ...p.b], k.x, k.y))));
   }
   lose(why) {
     if (this.over) return;
     if (this.open && this.pulls === this.sure) { this.close = 1; return this.leave(); } // the door was open and you touched nothing more: you were out in time
     this.over = -1; this.why = why; this.hero.dead = ALIVE.includes(why) ? 0 : 1; this.ev.push({ e: 'end', win: 0, why });
   }
-  pop(k) { k.dead = 1; this.ev.push({ e: 'pop', x: k.x, y: k.y + .8 }); }
+  // close: he was already on his way, and this is how far he still had to go
+  pop(k) { k.dead = 1; this.ev.push({ e: 'pop', x: k.x, y: k.y + .8, close: k.walk > .25 ? Math.abs(k.x - this.hero.x) : 0 }); }
   // Gold that could still come home: what he has plus what is not burnt.
   left() { let n = this.hero.gold; for (const p of this.g) if (p.t === 'G' && !p.got) n++; return n; }
   take(p) { p.got = 1; this.ev.push({ e: 'got', x: p.x, y: p.y }); }
@@ -213,8 +217,8 @@ export class VaultSim {
         const lo = Math.min(H.x, b.x), hi = Math.max(H.x, b.x), y = b.y + .7;
         const y0 = Math.min(w.a[1], w.b[1]), y1 = Math.max(w.a[1], w.b[1]), mx = (w.a[0] + w.b[0]) / 2;
         return mx > lo && mx < hi && y0 - .2 < y && y1 + .2 > y;
-      }) && !this.g.some(p => p.t !== 'W' && p.t !== 'P' && p.y > b.y + .2 && p.y < b.y + 1.4 && p.x > Math.min(H.x, b.x) + 1 && p.x < Math.max(H.x, b.x) - 1);
-      if (clearLine) { b.x += Math.sign(H.x - b.x) * 2.6 * DT; b.dir = Math.sign(H.x - b.x); b.ph = (b.ph || 0) + DT * 5; } else b.dir = 0;
+      }); // only a wall or a pin stops him. He wades through coins, water and stone, and straight into lava
+      if (clearLine) { b.x += Math.sign(H.x - b.x) * 2.6 * DT; b.dir = Math.sign(H.x - b.x); b.ph = (b.ph || 0) + DT * 5; b.walk = (b.walk || 0) + DT; } else b.dir = 0;
     }
     b.vy -= G * .6 * DT; let ny = b.y + b.vy * DT, sup = -99;
     for (const w of S) {
@@ -225,7 +229,7 @@ export class VaultSim {
     }
     if (ny < sup) { ny = sup; b.vy = 0; }
     b.y = ny;
-    if (b.y < -3 && !b.dead) { if (hero) { if (!this.over) this.lose('fall'); } else b.dead = 1; }
+    if (b.y < -3 && !b.dead) { if (hero) { if (!this.over) this.lose('fall'); } else this.pop(b); }
   }
 
   // ---------- sliding pins ----------

@@ -1,0 +1,528 @@
+// The Quest on screen: a tall tilted island, a hero who walks where you tap, and somebody who follows. All rules live in sim/quest*.js.
+// This file: setting up, counters, taps, camera. quest_film.js: what happens, step by step. quest_bell.js: the end. quest_draw.js: every frame.
+import { View, T, Kit, C, toy, Crowd, input, S, sfx, toast, damp, look, pick, theme, REGIONS } from './base.js';
+import { QuestGame, QuestBot, clear, done, him, hunting, running, left, bossNow, value, paid, price, wanted, shut, toShut, toPaste, near, REWARD, LAYOUTS } from '../sim/quest.js';
+import { doll, husk, bossGeo } from './models.js';
+import { shoot } from './thumb.js';
+import { Land, pz } from './quest_land.js';
+import { PRIZE, GEARS, build, hunterGeo, signGeo, boothGeo, swordGeo, keyGeo, chestGeo, stallGeo, campGeo, barGeo, shopGeo, barsGeo, gateGeo, bellGeo, padGeo, ringGeo, printGeo, flagGeo, mateGeo, gearGeo, heapGeo, warnGeo, posterGeo, boatGeo } from './quest_models.js';
+import { Pointers } from './quest_points.js';
+import { COL } from '../core/fx.js';
+import { clamp, lerp, full } from '../core/rng.js';
+import { root, g } from '../ui/ui.js';
+import { music } from '../core/audio.js';
+import { Words } from './quest_words.js';
+import { FILM } from './quest_film.js';
+import { BELL } from './quest_bell.js';
+import { DRAW } from './quest_draw.js';
+import { OK, PINK, TILT, FOV, NEAR, num, say } from './quest_base.js';
+
+const PI = Math.PI, FOOD = Object.keys(PRIZE), LOOKS = ['grunt', 'runner'];
+const v3 = new T.Vector3();
+
+export class QuestView extends View {
+  constructor(o) {
+    super(o, { fov: FOV, near: 62, far: 130, bits: 360, labels: 460 });
+    this.g = new QuestGame(o);
+    this.help = 'Tap somebody smaller than you and take their number. Every step you take, he takes one. Drag to look around, hold the button for the whole map. Undo is free.';
+    this.light({ size: 15 });
+    this.addSea({ y: -1.28, far: 125, size: 300 });
+    this.look = { focus: .5, band: .4, soft: .3, blur: .75 };
+    this.points = new Pointers(this.camera);
+    this.words = new Words(this.labels, this.camera);
+    this.load();
+  }
+  // One map: the ground, everybody on it, the counters. Once for a place, again and again on the endless road.
+  load() {
+    this.world?.removeFromParent();
+    this.world?.traverse(m => m.geometry?.dispose());
+    this.world = new T.Group();
+    this.scene.add(this.world);
+    const M = this.M = this.g.M, end = this.o.endless, region = end ? LAYOUTS.indexOf(M.layout) : this.o.region ?? 0; // on the endless road every map has the ground and the boss of its own sea
+    this.land = new Land(M, end ? REGIONS[region] : this.R, region, L => this.fixed(L));
+    this.world.add(this.land.meshes(toy()));
+    this.at = M.spots.map((q, i) => ({ x: this.land.pts[i].x, z: this.land.pts[i].z, y: this.land.y(this.land.pts[i].z) }));
+    this.cast();
+    const s = this.now = this.g.st, a = this.at[s.at], G = this.at[M.gate];
+    this.H = { x: a.x, y: a.y, z: a.z, r: PI, sq: 1, lean: 0, roll: 0, puff: 0 };
+    this.men = M.him.map((q, w) => { const b = this.at[q.from]; return { w, home: b, x: b.x, y: b.y + .16, z: b.z, r: w ? -.3 : .3, sq: 1, lean: 0, roll: 0, puff: 0, sign: true, gone: false, up: 0, num: q.n, shown: q.n }; });
+    this.B = { x: G.x, z: G.z - 2.7, r: 0, sq: 1, lean: 0, roll: 0, puff: 0, y: 0, swing: 0 };
+    this.num = this.shownN = s.n;
+    this.numB = this.shownB = M.boss;
+    this.fly = [];
+    this.boards = [];
+    this.pan = { x: 0, z: 0 };
+    this.scare = 0; //  0 calm .. 1 he is right behind you
+    this.joy = 0; //    the other way round
+    this.gone = this.opened = this.keep = this.target = -1;
+    this.gone2 = this.late = this.cam = this.shotAt = this.tip = this.dare1 = this.press = null;
+    this.ending = this.won = this.met = this.turned = this.fallen = this.stuckShown = this.starLost = this.ended = false;
+    this.dares = this.taps = 0;
+    this.cleanWas = undefined;
+    this.planFor = null;
+    this.head();
+    this.ready();
+    this.script = this.intro();
+  }
+  get no() { return this.o.endless ? LAYOUTS.indexOf(this.g.M.layout) : (this.o.boss ?? this.o.region ?? 0) % 5; }
+  // The one that matters most just now: whoever hunts you, or else whoever is still about.
+  get E() { const s = this.now, on = this.men.filter(e => !e.gone); return on.find(e => { const q = him(s, e.w); return q.on && !q.runs; }) || on[0] || this.men[0]; }
+
+  // ---------- everybody and everything ----------
+  // Buildings that stay where they are: baked into the ground.
+  fixed(land) {
+    const M = this.M, L = [], put = (geo, i, dz = 0, s = 1, dx = 0) => L.push({ geo, i, x: land.pts[i].x + dx, z: land.pts[i].z + dz, s });
+    put(gateGeo(), M.gate, -.5);
+    if (M.hat >= 0) put(stallGeo(), M.hat, -1.25, .95);
+    for (const q of M.him) put(boothGeo(), q.from, -.35, 1.1);
+    M.spots.forEach((q, i) => {
+      if (q.k === 'door') put(shopGeo(q.prize.k === 'sword' ? 0x4f8fb8 : q.prize.k === 'mate' ? 0x6f9a4a : C.red), i, -1.45, 1.05, this.side(land.pts[i]));
+      if (q.k === 'camp') put(campGeo(), i, -1.7, .95, -.3);
+    });
+    return L;
+  }
+  cast() {
+    const sc = this.world, M = this.M, one = (geo, n = 1, o) => new Crowd(sc, geo, n, o), W = C.white, flat = { cast: false }, kinds = k => M.spots.filter(q => q.k === k).length;
+    this.hero = one(doll('hero', false));
+    this.foes = Object.fromEntries([...LOOKS, 'brute'].map(k => [k, one(husk(k, false), 20)]));
+    this.hunter = one(hunterGeo(true), 2);
+    this.bare = one(hunterGeo(false), 2);
+    this.board = one(signGeo(), 2);
+    this.boss = one(bossGeo(this.no));
+    this.things = Object.fromEntries(FOOD.map(k => [k, one(build(PRIZE[k]), 8)]));
+    this.things.sword = one(swordGeo(), 6);
+    this.things.key = one(keyGeo(), 5);
+    if (kinds('chest')) this.things.chest = one(chestGeo(), 6);
+    this.bar = one(barGeo(), 8);
+    this.bars = one(barsGeo(), 6);
+    this.bell = one(bellGeo());
+    this.pad = one(padGeo(), 60, { cast: false, recv: true });
+    this.shade = one(ringGeo(), 4, flat); // the dark disc he alone stands on
+    this.prints = one(printGeo(), 60, { cast: false, mat: { glow: 1.05, alpha: .9 } });
+    this.flags = one(flagGeo(), 40, flat);
+    this.hoop = one(new Kit().add(new T.RingGeometry(.84, 1, 40).rotateX(-PI / 2), W, { tint: 1 }).geo(), 40, { cast: false, mat: { glow: 1.15, alpha: .96 } });
+    this.hoop.m.renderOrder = 4;
+    const mate = M.spots.find(q => q.prize?.k === 'mate')?.prize.who;
+    this.mate = mate ? { who: mate, c: one(mateGeo(mate)), x: 0, z: 0, r: 0 } : null;
+    this.gear = Object.fromEntries(Object.keys(GEARS).map(k => [k, one(gearGeo(k))]));
+    this.heap = M.snow ? one(heapGeo(), 40) : null;
+    this.warn = M.snow ? one(warnGeo(), 1) : null;
+    this.poster = M.posters ? one(posterGeo(), 2) : null;
+    this.boat = M.ferry?.length ? one(boatGeo()) : null;
+    this.heaps = (M.snow || []).map(([a, b]) => ({ a: this.at[a], b: this.at[b], up: 0 }));
+    this.crowds = [this.hero, this.hunter, this.bare, this.board, this.boss, this.bar, this.bars, this.bell, this.pad, this.shade, this.prints, this.flags, this.hoop, this.heap, this.warn, this.poster, this.boat, this.mate?.c, ...Object.values(this.gear), ...Object.values(this.foes), ...Object.values(this.things)].filter(Boolean);
+    // Who stands with his back to which road: the pole goes across the way on.
+    this.poles = M.spots.filter(q => q.across).map(q => { const on = M.next[q.id].find(j => M.spots[j].r > q.r), a = this.at[q.id], b = this.at[on]; return { i: q.id, x: lerp(a.x, b.x, .36), z: lerp(a.z, b.z, .36), r: Math.atan2(b.x - a.x, b.z - a.z), up: 1 }; });
+    this.face = M.spots.map((q, i) => ({ look: q.across || i === M.foes.reduce((a, b) => (M.spots[b].n > M.spots[a].n ? b : a), M.foes[0]) ? 'brute' : LOOKS[(q.n * 7 + i) % 2], food: FOOD[(q.n + i) % FOOD.length], yaw: (i % 3 - 1) * .25 }));
+  }
+  side(p) { return Math.sign(p.x) * .55; } // shops stand a little to the outside, so that the road to the gate stays free
+  // How big somebody looks, by number, the same for everyone: that is what makes a big one look big.
+  size(n) { return 1.32 + 1.15 * clamp(Math.log(Math.max(1, n)) / Math.log(this.M.best), 0, 1.2); }
+  tall(i) { return this.size(value(this.M, this.now, i)) + (this.M.spots[i].across ? .28 : 0); }
+
+  // ---------- counters, buttons, stars ----------
+  head() {
+    const h = this.hud(), end = this.o.endless;
+    h.box.classList.add('qs');
+    h.pill('n', 'number', full(this.now.n));
+    h.pill('l', 'heart', String(this.g.lives));
+    h.gap();
+    h.btn('undo', 'Undo', () => this.undo());
+    h.btn('hint', 'Hint', () => this.hint());
+    this.pauseBtn();
+    const box = h.goal('<div class="tgoals"><button class="stargoal on"></button><button class="stargoal on"></button></div><div class="qrule"></div>');
+    [this.sg, this.cl] = box.querySelectorAll('.stargoal');
+    this.rule = box.querySelector('.qrule');
+    this.sg.innerHTML = end ? `${g('map', 18)}<span>Map <b>${this.g.wave + 1}</b></span>` : `${g('star', 18)}<span>Get to <b>${full(this.M.goal)}</b></span>`;
+    this.cl.innerHTML = end ? `${g('heart', 18)}<span>Three falls and out</span>` : `${g('star', 18)}<span>No falls, no hints</span>`;
+    this.sg.onclick = () => { sfx('tap'); this.tell(end ? 'Beat him, take one thing along, and on to the next map.' : `A star for ${full(this.M.goal)} or more before you ring his bell. Nobody can get to more than ${full(this.M.best)} here without a fall.`, 4600); };
+    this.cl.onclick = () => { sfx('tap'); this.tell(end ? 'He may catch you three times on the whole road. Undo is free.' : 'A star for no falls and no hints. Undo is free and costs nothing.', 4600); };
+    h.action('Hold:<br>map', input).addEventListener('pointerdown', e => { const r = root.getBoundingClientRect(); this.actAt = [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; });
+    this.measure();
+  }
+  // Where the counters end and the button begins, on this very screen.
+  measure() {
+    const r = root.getBoundingClientRect(), box = this.h.gl.getBoundingClientRect(), act = this.h.ab.getBoundingClientRect();
+    this.top = box.bottom - r.top;
+    this.low = act.top - r.top;
+    this.points.up = this.top + 30;
+    this.points.down = this.low - 26;
+    this.words.top = this.top;
+    this.mapFit = null;
+  }
+  // The rule of the place, in numbers, always in sight.
+  ruler() {
+    const M = this.M, s = this.now, B = x => `<b>${x}</b>`;
+    let t = '';
+    if (M.toll) t = `You have ${B(s.coins === 1 ? '1 coin' : s.coins + ' coins')} · next bar costs ${B(price(s))}`;
+    else if (M.snow) t = shut(M, s) < M.snow.length ? `Next road shuts in ${B(toShut(s))}` : 'No more snow';
+    else if (M.posters) {
+      const i = wanted(M, s), j = wanted(M, s, 1);
+      t = `${i >= 0 ? `Wanted for ×${REWARD}: ${B(value(M, s, i))}` : 'Nobody wanted'}${j >= 0 ? ` · next, in ${toPaste(s)}: ${B(value(M, s, j))}` : ''}`;
+    } else if (M.him.length > 1) t = s.hs === 1 && s.hs2 === 1 ? (running(s) && hunting(s) ? `He runs to the big one. Together: ${B(num(s.m + s.m2))}` : `If they meet, one eats the other: ${B(num(s.m + s.m2))}`) : '';
+    if (this.ruleWas === t && this.ruleBox === this.rule) return;
+    this.ruleWas = t;
+    this.ruleBox = this.rule;
+    this.rule.innerHTML = t;
+    this.rule.style.display = t ? '' : 'none';
+    this.measure();
+  }
+  // One voice at a time: a lesson stays until you move on, a remark goes by itself, and either one pushes out the other.
+  tell(text, ms = 4200) { this.lesson(''); toast(text, ms); }
+  hush() { root.querySelectorAll('.toast').forEach(e => e.remove()); }
+  lesson(text) {
+    if (window.__bot) return;
+    if (text) this.hush();
+    this.h.hint(text);
+    if (text) this.h.he.className = 'hint live lesson';
+    this.taughtAt = this.time;
+  }
+  once(key, text) { // said the first time it matters
+    if (window.__bot || S.seen['q_' + key]) return false;
+    S.seen['q_' + key] = 1;
+    this.lesson(text);
+    this.taught = key;
+    return true;
+  }
+
+  // ---------- taps ----------
+  screen(x, y, z) { v3.set(x, y, z).project(this.camera); return [(v3.x + 1) / 2 * root.clientWidth, (1 - v3.y) / 2 * root.clientHeight]; }
+  // The nearest thing a finger could have meant. What you can do now wins over what you cannot.
+  spotAt(tx, ty) {
+    const w = tx * root.clientWidth, h = ty * root.clientHeight, M = this.M, s = this.g.st;
+    let best = -1, d0 = 74;
+    const test = (i, x, y, z, extra) => { const [a, b] = this.screen(x, y, z), d = Math.hypot((a - w), (b - h) * .92) + extra; if (d < d0) { d0 = d; best = i; } };
+    for (let i = 0; i < M.spots.length; i++) {
+      if (i === s.at) continue;
+      const p = this.at[i], q = this.see[i], open = q.kind === 'go' || q.kind === 'ask' || q.kind === 'risk', man = this.manOn(s, i);
+      if (clear(M, s, i) && man < 0) { test(i, p.x, p.y, p.z, s.hs === 1 || s.hs2 === 1 ? 24 : 34); continue; }
+      test(i, p.x, p.y + .7, p.z, open ? 0 : 16);
+      if (M.spots[i].k === 'door') test(i, p.x + this.side(p), p.y + 1.2, p.z - 1.4, open ? 0 : 16);
+      if (i === M.gate) test(i, this.B.x, p.y + 2.4, this.B.z, 0);
+    }
+    return best;
+  }
+  manOn(s, i) { return [0, 1].findIndex(w => { const q = him(s, w); return q.on && q.h === i; }); }
+  /* What each spot is to you right now: worked out once per state, used for rings, colours and taps.
+     tag: what a tap there does to him, which is the whole question while he is about. Nothing here can turn out false: it comes from the tap itself, played ahead. */
+  ready() {
+    const M = this.M, G = this.g, s = G.st, by = near(M, s, s.at), hunt = hunting(s);
+    this.see = M.spots.map((q, i) => {
+      if (i === s.at) return { kind: 'here' };
+      const free = clear(M, s, i) && this.manOn(s, i) < 0;
+      if (free && !(hunt && by.includes(i))) return { kind: 'road' };
+      const p = G.look(i);
+      if (free) return { kind: p.caught ? 'risk' : 'road', p };
+      if (p.why) return { kind: p.why === 'far' ? 'far' : 'no', p };
+      if (p.caught) return { kind: 'risk', p, quiet: p.path.length > 3 };
+      return { kind: p.ask ? 'ask' : 'go', p, tag: this.tagOf(s, p) };
+    });
+    // Where they step next, if that is the same whatever you do.
+    const ways = this.see.filter(q => q.p?.path).map(q => q.p.path[1]);
+    this.next = [0, 1].map(w => { const h = him(s, w), all = ways.map(x => him(x, w)); return h.on && all.length && all.every(x => x.on && x.h === all[0].h) && all[0].h !== h.h ? all[0].h : -1; });
+  }
+  tagOf(s, p) {
+    const o = p.after, a = [him(s, 0), him(s, 1)], b = [him(o, 0), him(o, 1)];
+    if (p.path.some(x => x.swal)) return { t: 'they meet', c: PINK };
+    if (p.ask) return { t: p.ask === 'pay' ? `pay ${price(s)}` : 'push', c: COL.coin };
+    if (o.nab || !hunting(s)) return null;
+    if (!hunting(o)) return { t: this.men.length > 1 && a[0].on && a[1].on ? 'they run' : 'he runs', c: OK };
+    const w = [0, 1].filter(w => b[w].on && b[w].m > a[w].m).sort((x, y) => b[y].m - b[x].m)[0];
+    return w === undefined ? null : { t: `he ${num(b[w].m)}`, c: PINK };
+  }
+  tap(i) {
+    const G = this.g, M = this.M, s = G.st, p = this.at[i], asked = this.dare1?.i === i && this.dare1.s === s ? this.dare1.t : this.time, sure = this.time - asked > .4; // a double tap is one tap
+    // The bell is asked for twice: it ends the map.
+    if (i === M.gate && this.see[i].kind === 'go' && !sure && !window.__bot) {
+      this.dare1 = { i, s, t: asked };
+      const more = left(M, s), star = s.n >= M.goal || this.o.endless, rest = M.spots.filter((q, j) => j !== i && ['go', 'ask'].includes(this.see[j].kind)), best = rest.find(q => (q.prize || q).k === 'sword');
+      this.lesson(`You <b>${full(s.n)}</b>, him <b>${full(bossNow(M, s))}</b>${more ? ` with the ${full(more)} you left alive` : ''}. ${best ? 'There is still a sword to be had.' : star ? '' : `The star is at ${full(M.goal)}.`} Tap again to ring.`);
+      sfx('knock');
+      say('ann_38', .6);
+      return { r: 'ask' };
+    }
+    const res = G.tap(i, sure);
+    this.dare1 = null;
+    if (res.r === 'no' || res.r === 'here') { this.H.puff = .3; return res; }
+    const pop = (t, c = PINK) => this.words.pop(t, p.x, p.y + 2.5, p.z + .3, c, .72, { life: 1.35, jit: 0, up: .7 });
+    if (res.r !== 'ok') {
+      this.H.nope = .5;
+      sfx('nope');
+      this.turnDown(res, i, s, asked, pop);
+      return res;
+    }
+    if (!S.seen.quest) S.seen.quest = 1;
+    if (this.taught && this.time - this.taughtAt < 1.2) delete S.seen['q_' + this.taught]; // nobody can have read that: say it again some time
+    this.taught = '';
+    this.lesson('');
+    this.hush();
+    this.pan.go = true;
+    this.taps++;
+    const last = res.path.at(-1), d = last.got, q = M.spots[i];
+    this.target = i;
+    this.sum = d > 0 && (q.k === 'foe' || q.k === 'food' || last.nab) ? { a: s.n, d } : null;
+    if (last.nab) sfx('rush');
+    this.script = this.walk(res);
+    return res;
+  }
+  // No, and why not. What costs something is said before it is paid.
+  turnDown(res, i, s, asked, pop) {
+    const M = this.M, v = value(M, s, i);
+    if (res.r === 'danger') {
+      this.dare1 = { i, s, t: asked };
+      pop('He gets you');
+      const n = res.path.at(-1).n;
+      this.lesson(`He would catch you on the way. You lose a quarter (<b>${num(Math.ceil(n / 4))}</b> of ${num(n)}) and start again at the ${s.camp === M.start ? 'boat' : 'camp'}${this.g.clean && !this.o.endless ? ', and the no-falls star is gone' : ''}. Tap again to go anyway.`);
+    } else if (res.r === 'pay') {
+      this.dare1 = { i, s, t: asked };
+      this.lesson(`Too big to beat, but he lets you by for <b>${price(s)} of your ${s.coins} ${s.coins === 1 ? 'coin' : 'coins'}</b>. The next bar costs one more, and he stays alive. Tap again to pay.`);
+    } else if (res.r === 'push') {
+      this.dare1 = { i, s, t: asked };
+      this.lesson('Too big to beat. The shield pushes him out of the way, once, and you get nothing for him. Tap again to push.');
+    } else if (res.r === 'big' || res.r === 'him') {
+      pop(`${num(res.by)} short`);
+      if (res.by === 1) this.once('tie', 'A tie is not enough. You have to be bigger, if only by one.');
+      else if (M.toll && M.spots[i].across) this.tell(`He has ${num(v)}. You need that and one more, or ${price(s)} ${price(s) === 1 ? 'coin' : 'coins'}.`, 3000);
+    } else if (res.r === 'locked') pop('Needs a key', COL.coin);
+    else if (res.r === 'short') {
+      pop(`${num(res.by)} short`);
+      const m = left(M, s);
+      if (m) this.lesson(`He has ${full(M.boss)}, and everyone you leave alive joins him when it rings: ${full(m)} more.`);
+    } else pop(res.r === 'blocked' ? 'He is in the way' : 'No way there yet', COL.white);
+  }
+  undo() {
+    if (this.script || this.ended || this.g.offer) return;
+    if (!this.g.undo()) { this.tell('Nothing to undo.', 2000); return; }
+    sfx('rewind', { vol: .6 });
+    this.hush();
+    this.lesson('');
+    this.dare1 = null;
+    this.stuckShown = false;
+    this.settle();
+    this.planFor = { st: this.g.st };
+  }
+  // Put everyone where the state says they are, at once.
+  settle() {
+    const s = this.now = this.g.st, a = this.at[s.at];
+    Object.assign(this.H, { x: a.x, y: a.y, z: a.z, sq: 1, lean: 0, roll: 0, puff: .4 });
+    this.men.forEach((E, w) => {
+      const q = him(s, w), p = q.on ? this.at[q.h] : E.home, met = s.hs > 0;
+      Object.assign(E, { x: p.x, y: p.y + (met ? 0 : .16), z: p.z, sq: 1, lean: 0, roll: 0, gone: met && !q.on, sign: !q.runs, up: 0, num: q.on ? q.m : this.M.him[w].n });
+      if (E.sign) this.boards = this.boards.filter(b => b.w !== w);
+    });
+    this.met = s.hs > 0;
+    this.num = s.n;
+    this.gone = this.opened = this.keep = -1;
+    this.poleState();
+    const tune = hunting(s) ? 'hunted' : running(s) ? 'chase' : 'quest';
+    if (tune !== this.tune) { this.tune = tune; if (tune === 'quest') music('quest'); else theme(tune); }
+    this.ready();
+    this.ruler();
+  }
+  poleState() { const s = this.g.st; for (const o of this.poles) o.open = done(s, o.i) || paid(this.M, s, o.i); }
+  hint() {
+    if (this.script || this.ended || this.g.offer) return;
+    const G = this.g, end = this.o.endless;
+    if (G.stuck()) { this.tell('No way through from here. Undo a step or two: it is free.'); return; }
+    if (!end && G.clean && !(G.un.includes('tip') && !G.hints) && !(this.time - this.warned > .6)) { this.warned ??= this.time; this.tell('A hint costs the star for no hints. Tap again if you want it.'); return; }
+    this.tip = { i: G.hint(), t: 4 };
+    this.pan.go = true;
+    this.clean();
+    sfx('gate_good');
+  }
+  clean() {
+    const ok = this.g.clean || !!this.o.endless;
+    if (ok === this.cleanWas) return;
+    this.cleanWas = ok;
+    this.cl.classList.toggle('lost', !ok);
+  }
+  after() {
+    if (this.ended || this.won || this.g.offer?.go) return;
+    const G = this.g, s = this.now = G.st;
+    this.gone = this.opened = this.keep = -1;
+    this.sum = null;
+    this.target = -1;
+    this.tune = hunting(s) ? 'hunted' : running(s) ? 'chase' : 'quest';
+    this.poleState();
+    this.ready();
+    this.clean();
+    this.ruler();
+    if (G.over) { this.finish(G.result(), 1.2); return; }
+    if (this.h.ht && this.time - this.taughtAt > 2.5) this.lesson('');
+    this.planFor = { st: G.st, aloud: true };
+  }
+  // At a camp: one of three.
+  cards() {
+    const G = this.g, o = G.offer;
+    if (!o || this.asked === o || this.script || window.__bot || this.ended) return;
+    this.asked = o;
+    this.choosing = true;
+    this.lesson('');
+    this.hush();
+    input.act = input.actHit = false;
+    pick({ ...o, options: o.options.map(q => ({ ...q, pic: GEARS[q.id] ? `<img src="${shoot('quest_' + q.id, () => gearGeo(q.id))}" alt="" draggable="false">` : '' })) }, i => {
+      this.choosing = false;
+      input.act = input.actHit = false;
+      if (!this.dead) this.chose(i);
+    });
+  }
+  chose(i) {
+    const G = this.g, M = G.M;
+    G.take(i);
+    sfx('join');
+    if (G.M !== M) { this.load(); return; }
+    this.H.puff = 1;
+    this.settle();
+    this.planFor = { st: G.st, aloud: true };
+  }
+  // The truth about where this is going, once per wrong turn. Worked out a few milliseconds at a time while you look.
+  mark(aloud) {
+    const G = this.g, M = this.M, p = G.plan(), end = this.o.endless, lost = !end && p.n < M.goal, star = this.g.falls === 1 && !this.g.hints && !end ? ' and the no-falls star' : '';
+    this.sg.classList.toggle('lost', lost);
+    if (aloud && !p.n && !this.stuckShown) {
+      this.stuckShown = true;
+      sfx('gate_bad', { vol: .5 });
+      const why = { him: hunting(G.st) && 'He has eaten too much: nothing left here makes you bigger than him.', snow: 'The snow has shut the road you needed.', coins: 'Not enough coins left for the bars in your way.', key: 'You spent the key you needed.', small: 'There is not enough left on the map to get past him.' }[G.why()] || 'No way past him from here.';
+      this.tell(this.fallen ? `That cost a quarter${star}, and now he is too big for you. Undo is free and gives the quarter back.` : why + ' Undo is free.', 5600);
+    } else if (aloud && p.n && lost && !this.starLost) this.tell(`That costs a star: ${full(p.n)} is the most you can get to now. Undo is free.`, 5200);
+    else if (aloud && this.fallen) this.tell(`That cost a quarter${star}. He stands still for three steps, writing it down. Undo is free and gives the quarter back.`, 6000);
+    this.fallen = false;
+    if (p.n) this.stuckShown = false;
+    root.querySelector('.qs [aria-label=Undo]')?.classList.toggle('now', !p.n);
+    this.starLost = lost;
+  }
+  // Said once, the first time it matters, and never two at a time.
+  teach() {
+    const s = this.now, M = this.M, see = this.see, ask = see.findIndex(q => q.kind === 'ask' && q.p.ask === 'pay');
+    if (root.querySelector('.toast') || this.h.ht) return;
+    const E = this.E, q = him(s, E.w);
+    if (running(s) && !hunting(s) && q.on && this.once('chase', `He has <b>${num(q.m)}</b> and you have <b>${num(s.n)}</b>. Tap him.`)) return;
+    if (see.some(q => q.kind === 'risk' && !q.quiet) && this.once('risk', 'A <b class="bad">pink ring</b> means he gets you if you go there now.')) return;
+    if (see.some(q => q.tag?.c === PINK) && this.once('tag', 'Below a ring: what he will have if you go there.')) return;
+    if (ask >= 0 && this.once('pay', `Too big to beat, but the bar goes up for <b>${price(s)} ${price(s) === 1 ? 'coin' : 'coins'}</b>. Tap him.`)) return;
+    if (s.keys && M.spots.some((q, i) => q.k === 'door' && see[i].kind !== 'far') && this.once('key', 'A key opens one house. You can see what is in each of them.')) return;
+    if (see[M.gate].kind !== 'far' && this.once('bell', 'His bell. When you ring it, everyone you left alive walks up and joins him.')) return;
+    const i = M.foes.find(i => M.spots[i].across && see[i].kind === 'no');
+    if (i !== undefined && !M.toll && this.once('block', `He stands across the only road. He has <b>${num(M.spots[i].n)}</b>.`)) return;
+    if (this.taps > 5 && s.hs !== 1) this.once('drag', 'Drag to look around. Hold the button for the whole map.');
+  }
+
+  // ---------- every frame ----------
+  update(dt) {
+    const k = this.tick(dt), G = this.g;
+    this.dt = dt;
+    input.mode = 'tap';
+    if (!this.paused && !this.ended && !this.choosing) this.touch(dt);
+    if (k > 0 && !this.ended) {
+      this.cards();
+      if (this.want && !this.script && !G.offer) { const q = this.want; this.want = null; if (this.time - q.t < .8) this.tap(q.i); }
+      if (window.__bot && !this.script) this.botTurn(k);
+      if (this.planFor && !this.script && !G.offer) {
+        if (this.planFor.st !== G.st) this.planFor = null;
+        else if (G.think(5)) { const q = this.planFor; this.planFor = null; this.mark(q.aloud); this.teach(); }
+      }
+    }
+    this.play(k);
+    this.draw(this.paused ? 0 : dt, k);
+    this.fx(dt);
+  }
+  touch(dt) {
+    const P = this.pan, on = input.act && !this.ending && !(this.actBusy && this.time < this.actBusy);
+    this.actFor = on ? (this.actFor || 0) + dt : this.actFor;
+    const held = on && this.actFor > .14;
+    if (!on && this.actFor) { // a quick tap on the button is meant for whatever stands under it
+      if (this.actFor <= .25 && this.actAt && !this.ending) { const i = this.spotAt(...this.actAt); if (i >= 0 && ['go', 'ask', 'risk'].includes(this.see[i].kind)) this.want = { i, t: this.time }; }
+      this.actFor = 0;
+    }
+    if (held !== this.held) this.h.box.classList.toggle('qmap', held);
+    this.held = held;
+    if (input.taps.length) {
+      const t = input.taps[0];
+      this.skip = true;
+      if (this.ending) this.hit = this.time;
+      else { const i = this.spotAt(t.x, t.y); if (i >= 0) this.want = { i, t: this.time }; }
+    }
+    if (input.actHit && this.ending) this.hit = this.time;
+    // A thumb that stays down shows what that tap would do, before it is one.
+    if (input.down && !this.ending && !this.script) {
+      if (!this.thumb) this.thumb = { t: this.time, x: input.px, y: input.py };
+      const T1 = this.thumb, still = Math.hypot(input.px - T1.x, input.py - T1.y) < .035;
+      if (!still) T1.off = true;
+      this.press = null;
+      if (!T1.off && this.time - T1.t > .1) { const i = this.spotAt(input.px, input.py), q = this.see[i]; if (i >= 0 && q.p?.path) this.press = { i, p: q.p }; }
+    } else this.thumb = this.press = null;
+    if (input.down && !this.ending) {
+      const w = (this.cam?.d || NEAR) * 2 * Math.tan(FOV * PI / 360) / root.clientHeight; // world units in one pixel
+      if (Math.abs(input.dragX) + Math.abs(input.dragY) > 0) { P.x -= input.dragX * w; P.z -= input.dragY * w / Math.sin(TILT); P.go = false; }
+      if (this.thumb?.off) S.seen.q_drag = 1;
+    }
+    if (P.go || this.script) { P.x = damp(P.x, 0, 6, dt); P.z = damp(P.z, 0, 6, dt); }
+  }
+  botTurn(k) {
+    if ((this.bt = (this.bt || 0) + k) < .3) return;
+    this.bt = 0;
+    const G = this.g;
+    this.bot ||= new QuestBot(Math.floor(+window.__bot), this.o.seed || 1);
+    let a = this.helped ? { do: 'quit' } : this.bot.act(G);
+    if (a.do === 'quit') { // in the real game it carries on, with help
+      this.helped = true;
+      const p = G.plan(), i = G.hint();
+      a = G.offer ? { do: 'take', i: p.n && i <= -2 ? -2 - i : 0 } : p.n ? { do: 'tap', i, sure: true } : { do: 'undo' };
+    }
+    if (a.do === 'take') { this.chose(a.i); return; }
+    if (a.do === 'undo') { this.undo(); this.bot.regret(); return; }
+    if (a.sure) this.dare1 = { i: a.i, s: G.st, t: -9 };
+    const at = this.bot.where(G.st);
+    this.bot.note(at, a.i, this.tap(a.i));
+  }
+  // How far back and where to, so that the whole map fits between the counters and the bottom edge.
+  wholeMap() {
+    if (this.mapFit) return this.mapFit;
+    const cam = this.camera.clone(), H = root.clientHeight, top = this.top + 34, low = H - 20, G = this.at[this.M.gate], S1 = this.at[this.M.start], xs = this.at.map(p => p.x);
+    const key = [[G.x, G.y + 5.6, G.z - 2.7], [S1.x, 0, S1.z + 2.2], [Math.min(...xs) - 1.6, 1, G.z + 6], [Math.max(...xs) + 1.6, 1, G.z + 6]];
+    const at = (x, z, d) => { cam.position.set(x, 1 + d * Math.sin(TILT), z + d * Math.cos(TILT)); cam.lookAt(x, 1, z); cam.updateMatrixWorld(); return key.map(k => { v3.set(...k).project(cam); return [v3.x, (1 - v3.y) / 2 * H]; }); };
+    const x = (Math.min(...xs) + Math.max(...xs)) / 2;
+    let d = 56, z = 0;
+    for (; d < 125; d += 2) {
+      let a = G.z - 20, b = S1.z + 20; // the bottom edge exactly under the boat
+      for (let k = 0; k < 18; k++) { z = (a + b) / 2; if (at(x, z, d)[1][1] > low) a = z; else b = z; }
+      const p = at(x, z, d);
+      if (p[0][1] >= top && p.every(q => Math.abs(q[0]) < .985)) break;
+    }
+    return this.mapFit = { x, z, d };
+  }
+  get wide() { return .536 * this.camera.aspect; } // world units across the screen for each unit of camera distance
+  // Look at a place for a moment, whatever else the camera would like to do.
+  aim(x, y, z, d, q) { this.shotAt = { x, y, z, d, q }; }
+  camera1(dt) {
+    const H = this.H, cam = this.camera, P = this.pan, s = this.now, E = this.E;
+    let x = H.x * .8, y = H.y + .7, z = H.z - 2.7, d = NEAR;
+    if (this.met && !E.gone && him(s, E.w).on && !this.held && !this.shotAt) { // both of you inside the frame, clear of the counters, the words and the button
+      const lo = Math.min(H.z, E.z), hi = Math.max(H.z, E.z), a = Math.min(H.x, E.x), b = Math.max(H.x, E.x);
+      const need = Math.max(NEAR, (hi - lo) / .3, (b - a + 3) / this.wide);
+      if (need < NEAR * 1.42) {
+        d = Math.min(need, NEAR * 1.32);
+        const side = this.wide * d / 2 - 1.5;
+        x = b - side > a + side ? (a + b) / 2 : clamp(x, b - side, a + side);
+        z = hi - .145 * d > lo + .155 * d ? (lo + hi) / 2 : clamp(z, hi - .145 * d, lo + .155 * d);
+      }
+    }
+    if (this.shotAt) ({ x, y, z, d } = this.shotAt);
+    else { x += P.x; z += P.z; }
+    z = clamp(z, pz(this.land.top) - 1, 1);
+    if (this.held) { ({ x, z, d } = this.wholeMap()); y = 1; }
+    const c = this.cam ||= { x, y, z, d }, q = this.shotAt?.q || (this.held || this.shotAt ? 5 : 3.6);
+    c.x = damp(c.x, x, q, dt); c.y = damp(c.y, y, q, dt); c.z = damp(c.z, z, q, dt); c.d = damp(c.d, d, q, dt);
+    this.scene.fog.near = 62 + Math.max(0, c.d - 50) * 1.7; // the whole map is not in the mist
+    this.scene.fog.far = 130 + Math.max(0, c.d - 50) * 2.4;
+    cam.position.set(c.x, c.y + c.d * Math.sin(TILT), c.z + c.d * Math.cos(TILT));
+    cam.lookAt(c.x, c.y, c.z);
+    this.rig.follow(c.x, 0, c.z - 1);
+  }
+  dispose() {
+    this.points.clear();
+    look.tint.setRGB(1, 1, 1);
+    super.dispose();
+  }
+}
+Object.assign(QuestView.prototype, FILM, BELL, DRAW);
