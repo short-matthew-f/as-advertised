@@ -91,7 +91,10 @@ export class FortSim {
     return { x, y, home, lv, fork, hp, max: hp, dmg: 6 * k * p * (fork === 'wild' ? 1.7 : 1), at: 0, fl: 0, ph: this.rng.r(0, 9), face: 0, mv: 0 };
   }
   hpk() { // how tough they are: early waves barely change with the tier, late ones a great deal
-    const K = this.o.K || {}, w = this.phase === 'push' ? this.wave * .72 : this.wave; return (1 + w * (K.w ?? .08) + w * w * (K.q ?? .04) * (this.endless ? .7 : 1)) * (1 + this.d * (K.d ?? .08) * (.4 + .12 * Math.min(w, 8)));
+    const K = this.o.K || {}, d = this.d, w = this.phase === 'push' ? this.wave * (K.p ?? .5) : this.wave;
+    const late = (K.q ?? .09) * Math.min(1, .4 + d * .2) * (this.endless ? .4 : 1); // the first fort forgives almost anything
+    const tier = (K.d ?? .25) * Math.sqrt(d); // climbs quickly through the first seas, then levels off
+    return (1 + w * .08 + w * w * late) * (1 + tier * (.4 + .12 * Math.min(w, 8)));
   }
 
   // ---------- plots ----------
@@ -280,7 +283,7 @@ export class FortSim {
     this.ev.push({ e: 'clear', w: this.wave }); this.rest(); this.phase = more ? 'calm' : 'muster'; this.tm = 9;
   }
   rest() { // between waves: pay, mend, and the cart comes round
-    const h = this.h, w = this.wave, H = this.hearth; this.drop(0, -1.9, 5 + w * 3); H.hp = Math.min(H.max, H.hp + 6); for (const p of this.plots) if (p.type === 'wall' && p.lv) p.hp = Math.min(p.max, p.hp + p.max * .35);
+    const h = this.h, w = this.wave, H = this.hearth; this.drop(0, -1.9, 11 + w * 3 + (this.twist === 'clock' ? 7 : 0)); H.hp = Math.min(H.max, H.hp + 6); for (const p of this.plots) if (p.type === 'wall' && p.lv) p.hp = Math.min(p.max, p.hp + p.max * .35);
     const I = this.good('interest'); if (I && h.dead <= 0) { const n = Math.min(60, Math.max(8, Math.round(h.stack * .2)) * I * (this.pairs.compound ? 2 : 1)); this.drop(h.x, h.y, n); this.ev.push({ e: 'interest', n }); }
     if (this.luck) { this.luck = 0; luck(this); }
     const V = this.good('ironcrew') * 2; for (let n = this.crew.filter(c => c.home === -2).length; n < V; n++) this.crew.push(this.soldier(this.rng.r(-1, 1), 2.4, -2, 2));
@@ -366,8 +369,8 @@ export class FortSim {
   // ---------- how it went ----------
   par() { return 100 + this.waves * 34 + this.d * 6; }
   result() {
-    const win = this.over > 0, par = this.par(), ok = this.low >= .6, quick = this.t <= par;
-    return { win, stars: win ? 1 + (ok ? 1 : 0) + (quick ? 1 : 0) : 0, crit: [['Hold the hearth and take their camp', win], ['Hearth never below 60%', ok], ['Done within ' + time(par) + ' (' + time(this.t) + ')', quick]], pops: this.pops, coins: this.earned, wave: this.wave, why: this.why, low: this.low };
+    const win = this.over > 0, par = this.par(), ok = this.low >= .75, quick = this.t <= par;
+    return { win, stars: win ? 1 + (ok ? 1 : 0) + (quick ? 1 : 0) : 0, crit: [['Hold the hearth and take their camp', win], ['Hearth never below 75%', ok], ['Done within ' + time(par) + ' (' + time(this.t) + ')', quick]], pops: this.pops, coins: this.earned, wave: this.wave, why: this.why, low: this.low };
   }
 }
 const time = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');

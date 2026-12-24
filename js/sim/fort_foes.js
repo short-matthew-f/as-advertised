@@ -20,7 +20,7 @@ export function planWave(s, w) {
   s.lastTheme = id;
   const T = THEMES[id], main = last ? s.out : w === 1 ? 0 : r.i(0, open - 1), lanes = [main];
   for (let i = 0; i < open; i++) if (i !== main) lanes.push(i);
-  const K = s.o.K || {}, base = ((K.n0 ?? 7) + w * (K.n ?? 5)) * (1 + d * (K.nd ?? .03)) * (s.endless ? 1 + w * .06 : 1) * (s.twist === 'clock' ? .86 : 1);
+  const K = s.o.K || {}, base = ((K.n0 ?? 7) + w * (K.n ?? 5)) * (1 + d * (K.nd ?? .03)) * (s.endless ? 1 + w * .06 : 1) * (s.twist === 'clock' ? .82 : s.twist === 'flash' ? 1.14 : 1);
   const n = Math.max(4, Math.min(100, Math.round(base * T.n))), list = [];
   const mix = [['grunt', 6]]; if (w > 1) mix.push(['runner', 2]); if (d >= 1 && w > 2) mix.push(['shield', 1.4]); if (d >= 3 && w > 2) mix.push(['bomber', .8]);
   const tot = mix.reduce((a, m) => a + m[1], 0), pushes = w < 3 ? 3 : 4;
@@ -31,7 +31,7 @@ export function planWave(s, w) {
     const push = Math.floor(i * pushes / n), lane = lanes.length > 1 && r.chance(.42) ? lanes[1 + r.i(0, lanes.length - 2)] : main;
     list.push({ at: 1 + push * 5.6 + r.r(0, 3), k, lane });
   }
-  const big = (T.big || 0) + Math.floor((w - 1) / 2) + (w > 2 ? Math.floor(d / 6) : 0) - (d < 2 ? 1 : 0) + (id === 'brutes' ? Math.floor(w / 3) : 0);
+  const big = (T.big || 0) + Math.floor((w - 1) / 2) + (w > 3 ? Math.floor(d / 6) : 0) - (d < 2 ? 1 : 0) + (id === 'brutes' ? Math.floor(w / 3) : 0);
   for (let i = 0; i < big; i++) list.push({ at: 5 + i * 2.6, k: 'brute', lane: lanes[i % lanes.length] });
   if (last) list.push({ at: 8, k: 'boss', lane: main });
   if (s.twist === 'towers' && w > 2) list.push({ at: 3, k: 'roller', lane: lanes[lanes.length > 1 ? 1 : 0] });
@@ -53,7 +53,7 @@ export function startWave(s) {
 export function spawn(s, q) {
   const L = s.lanes[q.lane];
   if (q.k === 'boulder') {
-    const hp = 34 * s.hpk(); s.boulder = { lane: q.lane, s: L.s0, v: 0, push: [0, 1, 2].map(i => ({ hp, max: hp, i, fl: 0 })), roll: 0, back: 0 };
+    const hp = 32 * s.hpk() ** .72; s.boulder = { lane: q.lane, s: L.s0, v: 0, push: [0, 1, 2].map(i => ({ hp, max: hp, i, fl: 0 })), roll: 0, back: 0 };
     s.ev.push({ e: 'boulder' }); return null;
   }
   const f = FK[q.k], hp = f.hp * s.hpk() * (q.k === 'boss' ? .8 + s.d * .055 : 1), solo = q.k === 'boss' || q.k === 'roller', p = s.at(L, L.s0);

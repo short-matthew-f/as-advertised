@@ -32,7 +32,8 @@ export function siegeAI(s, dt) {
   }
   c.sp -= dt; // people keep coming until nobody is left to send them
   if (c.sp <= 0 && s.foes.length < 24) {
-    c.sp = Math.max(.9, 2.3 - s.d * .08) * (c.stage > 1 ? .85 : 1); c.n++; const up = s.tents.filter(t => t.hp > 0), t = up.length ? up[c.n % up.length] : null;
+    const tired = 1 + Math.max(0, s.t - s.pushAt - 50) / 30; // they do run out of people, so a slow siege still ends
+    c.sp = Math.max(.9, 2.3 - s.d * .08) * (c.stage > 1 ? .85 : 1) * tired; c.n++; const up = s.tents.filter(t => t.hp > 0), t = up.length ? up[c.n % up.length] : null;
     const f = spawn(s, { k: c.n % 9 === 0 ? 'brute' : c.n % 4 === 0 ? 'runner' : c.n % 6 === 0 && s.d > 1 ? 'shield' : 'grunt', lane: s.out, s: G.hp > 0 ? G.s + .4 : 2.6 });
     if (G.hp <= 0 && t) { f.x = t.x; f.y = t.y; f.st = 'free'; }
     // someone always tries the yard while you are out, but never enough to undo the whole defence

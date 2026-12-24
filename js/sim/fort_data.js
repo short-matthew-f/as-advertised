@@ -10,9 +10,9 @@ export const FK = { // the people who want your hearth
   boss: { hp: 300, sp: .95, dps: 18, r: 1.4, coin: 30, horn: 9 },
 };
 export const PLOTS = {
-  tower: { name: 'Archer tower', costs: [8, 24, 48], blurb: 'Shoots by itself', fork: [['longbow', 'Longbow', 'Far. Goes right through'], ['firepot', 'Firepot', 'Burning splash']] },
-  wall: { name: 'Gate', costs: [6, 20, 40], blurb: 'Holds the road', fork: [['spikes', 'Spikes', 'Hurts whoever hits it'], ['stone', 'Stone', 'Very hard to break']] },
-  barracks: { name: 'Barracks', costs: [20, 44, 64], blurb: 'Crew who fight', fork: [['shields', 'Shields', 'Hard to move. Stand at the gate'], ['wild', 'Wild ones', 'Fast, fierce, run out to meet them']] },
+  tower: { name: 'Archer tower', costs: [8, 22, 36], blurb: 'Shoots by itself', fork: [['longbow', 'Longbow', 'Far. Goes right through'], ['firepot', 'Firepot', 'Burning splash']] },
+  wall: { name: 'Gate', costs: [6, 18, 30], blurb: 'Holds the road', fork: [['spikes', 'Spikes', 'Hurts whoever hits it'], ['stone', 'Stone', 'Very hard to break']] },
+  barracks: { name: 'Barracks', costs: [20, 38, 48], blurb: 'Crew who fight', fork: [['shields', 'Shields', 'Hard to move. Stand at the gate'], ['wild', 'Wild ones', 'Fast, fierce, run out to meet them']] },
   porter: { name: 'Porter', costs: [16, 40], blurb: 'Picks up coins for you' },
   mill: { name: 'Coin mill', costs: [18, 44, 90], blurb: 'Coins while you fight' },
   pack: { name: 'Bigger pack', costs: [12, 28, 60], blurb: 'Carry more' },
