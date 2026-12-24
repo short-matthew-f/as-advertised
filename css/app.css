@@ -290,3 +290,25 @@ input[type=range]{width:46%;accent-color:var(--teal);height:28px;touch-action:pa
 .rvbar.flag span{color:#ffe27a}.rvbar small{display:block;white-space:nowrap;min-height:18px;margin-top:5px;font-size:14px}
 .pill.alarm{background:#a8324fee;animation:rvalarm .4s infinite alternate}@keyframes rvalarm{to{background:#d8496bee}}
 .act.rvready{animation:rvready .36s infinite alternate;background:#ffe27a}@keyframes rvready{to{transform:scale(1.08)}}
+/*@mill*/
+.hud.ml .pill{font-size:16px;gap:4px;padding:0 10px 0 7px}
+.duel i{width:2px;height:18px;margin:0 4px;background:#fff1d640;border-radius:2px}.duel svg{flex:none}.duel .you{color:#ffd257}.duel .they{color:#ff9dbb}
+.hud.ml .pill.s{position:relative}
+.hud.ml em{font-style:normal;color:#ffc23d;font-size:14px;margin-left:1px}.hud.ml em::before{content:"★"}.hud.ml .lost em{opacity:.35;text-decoration:line-through}
+.duel.short .they{animation:ache .5s infinite alternate}@keyframes ache{to{transform:scale(1.18);color:#fff}}.duel .hop{animation:bump .25s;display:inline-block}
+/* one place for each kind of message: shouts over the field, help at the foot */
+#ui:has(.hud.ml) .big{top:calc(var(--st) + 74px);font-size:38px}#ui:has(.hud.ml) .callout{top:calc(var(--st) + 84px)}#ui:has(.hud.ml) .big small{font-size:16px;line-height:1.35}
+#ui:has(.hud.ml) .say,#ui:has(.hud.ml) .say.huge{left:50%;transform:translateX(-50%);bottom:auto;top:calc(var(--st) + 50px);max-width:92vw}#ui:has(.hud.ml) .aid{bottom:auto;top:calc(var(--st) + 52px);max-width:90vw}
+.hint.ml{bottom:calc(var(--foot,28px) - 23px);width:calc(100vw - 20px);font-size:15px;line-height:20px;white-space:nowrap;font-weight:700}.hint.ml b{color:#ffd257}
+.bossin.ml>div{top:calc(var(--st) + 110px)}.bossin.ml>i{display:none}.bossin.ml img{width:104px;height:104px;margin:-24px 0 -10px}.bossin.ml b{font-size:26px}
+/* the cards stand over the field, so the floor they are for stays in sight */
+.veil.pick.ml{background:linear-gradient(#0b2a33f0 0 38%,#0b2a3300 46%);justify-content:flex-start;padding:calc(var(--st) + 14px) 10px 0}
+.veil.pick.ml .picks{width:100%;max-width:400px;grid-template-columns:repeat(3,1fr);gap:8px}.veil.pick.ml h2,.veil.pick.ml .psub{grid-column:1/-1}.veil.pick.ml h2{font-size:23px}.veil.pick.ml .psub{font-size:14px;margin:-8px 0 2px}
+.veil.pick.ml .pcard{position:relative;flex-direction:column;align-items:center;text-align:center;gap:2px;padding:8px 6px 10px;min-height:196px;border-radius:18px}.veil.pick.ml .pcard img{width:76px;height:76px;margin:-2px 0 -4px}.veil.pick.ml .pcard b{font-size:17px}.veil.pick.ml .pcard small{font-size:13px;line-height:1.18}.veil.pick.ml .pcard .shp{height:32px;width:auto;margin:2px 0}.veil.pick.ml .pcard em{top:-10px;right:auto;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:11.5px}
+/* Rush: the ring is the heat. Gold at the end of it means let go */
+.act.mrush{width:88px;height:88px;bottom:calc(var(--foot,28px) + 8px);right:14px;overflow:visible;font-size:20px;background:radial-gradient(circle at 50% 30%,#ffe88f,#ffb92e 70%)}
+.act.mrush.left{right:auto;left:14px}
+.act.mrush .cd{display:none}.act.mrush::before{content:"";position:absolute;inset:-9px;border-radius:50%;background:conic-gradient(var(--c,#ff8a3c) calc(var(--m,0)*360deg),#0000 0),conic-gradient(#2b1626b0 0 72%,#ffd257 72% 100%);-webkit-mask:radial-gradient(closest-side,#0000 calc(100% - 9px),#000 calc(100% - 8px));mask:radial-gradient(closest-side,#0000 calc(100% - 9px),#000 calc(100% - 8px))}
+.act.mrush.going{background:#ff7a2e;color:#fff;box-shadow:0 5px 0 #a8420f,0 0 30px #ff9a4a}.act.mrush.hot{--c:#fff;background:#fff3c4;color:#b3430c;font-size:18px;animation:rushready .14s infinite alternate}
+.act.mrush.rest{--c:#8fd8cf;background:#4a3a42;color:#fff1d680;box-shadow:0 5px 0 #1c1019}
+.act.mrush.arrive{animation:rusharrive .55s cubic-bezier(.2,1.5,.4,1)}.act.mrush.hot.arrive{animation:rushready .14s infinite alternate}

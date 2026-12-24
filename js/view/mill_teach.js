@@ -1,0 +1,74 @@
+// What the Mill tells you, and when. One line at the foot of the screen, one drawn hand, one outline: never two at a time,
+// and never about something that is already done. Whatever you touch says its name and what it does.
+import { S, sfx, callout } from './base.js';
+import { MACHINES, helps, makes } from '../sim/mill_data.js';
+import { cellsOf, turns, solve, places } from '../sim/mill_floor.js';
+import { Rng } from '../core/rng.js';
+import { root, el } from '../ui/ui.js';
+
+const HAND = '<svg viewBox="0 0 74 74" width="74" height="74"><path d="M27 8c4 0 6 3 6 7v18l18 4c6 1 9 5 8 11l-3 17H31L15 46c-3-4 1-9 6-7l1 1V15c0-4 1-7 5-7z" fill="#fff" stroke="#2b1626" stroke-width="3" stroke-linejoin="round"/></svg>';
+
+export class Teach {
+  constructor(v) {
+    this.v = v;
+    this.s = v.s;
+    this.t = 0;
+    this.idle = 0;
+    this.line = this.what = this.goal = null;
+    this.first = this.s.first;
+    this.bot = window.__bot != null && window.__bot !== 0; // bots are told nothing; film.cjs switches this off to see what a person would
+  }
+  // ---------- what needs saying ----------
+  arrived(p) { this.new = p; this.idle = 0; this.goal = null; }
+  touched(p) { this.what = p; this.idle = 0; }
+  let() { this.what = null; this.idle = 0; this.goal = null; }
+  placed(e) {
+    const p = e.p, v = this.v, M = MACHINES[p.k]; this.goal = null; if (this.new === p) this.new = null;
+    if (e.links > 0) { const a = v.centre(p, 1.2); if (!S.seen.mill_touch || this.first) { if (!this.told) { this.told = 1; callout(p.k === 'stamp' ? 'Two at a time!' : 'Twice as fast!', 'because they touch', 'prize'); } } S.seen.mill_touch = 1; v.labels.pop('×2', a.x, a.y, a.z, 0xffcf4d, .8, { life: 1.1 }); }
+  }
+  full() { this.last = null; }
+  empty() { }
+  stomped(e) { this.once(e.first ? '' : 'refill', e.first ? '' : 'Hold Rush. It fills the belt twice as fast', 5); }
+  rushed(e) { S.seen.mill_rush = 1; if (!e.gold && !this.soon) { this.soon = 1; this.once('soon', 'Hold it longer: let go when the ring turns gold', 5); } }
+  once(key, text, sec = 5) { if (!text || this.bot) return; this.line = { key, text, t: sec }; }
+
+  // ---------- which line is true right now ----------
+  now() {
+    const s = this.s, f = s.floor, loose = f.inTray(), H = this.v.hand; if (this.bot || s.over || s.offer) return '';
+    const p = this.what; if (p) { const M = MACHINES[p.k]; return `<b>${p.name || M.n}</b> ${p.junk ? M.t : M.t + '.'}`; }
+    if (this.line) return this.line.text;
+    if (s.phase === 'wait') return this.t > 1.7 ? 'Drag the <b>Press</b> onto the floor. It makes bullets' : '';
+    const jam = f.p.find(q => q.jam > 0); if (jam) return 'Tap the machine that stopped';
+    if (s.last && s.last.at === 'tray') return f.fits(s.last.c) && !this.v.fitsNow(s.last) ? '<b>Make it fit.</b> Tap it to turn it' : '<b>Make it fit.</b> You may move the others';
+    if (loose.length) { const q = loose[loose.length - 1], M = MACHINES[q.k]; return `<b>${M.n}.</b> ${M.t}`; }
+    const alone = this.first && f.on().find(q => helps(q.k) && !s.st.per.get(q.id)?.by); if (alone && f.on().some(q => makes(q.k))) return `The <b>${MACHINES[alone.k].n}</b> has to touch a Press. Drag it there`;
+    if (s.rushOn() && !S.seen.mill_rush && s.foes.some(q => q.y < 9)) return 'Hold <b>Rush</b> for double speed. Let go in the gold';
+    return '';
+  }
+  // Where the drawn hand points: the first machine, the first neighbour, and the last piece if it takes long.
+  find() {
+    const s = this.s, f = s.floor; if (this.bot || !this.first || s.over || this.v.hand.id !== null) return null;
+    if (s.phase === 'wait') { const p = f.inTray()[0]; return p && this.t > 1.7 && { p, c: cellsOf(p), x: 1, y: 1, r: p.r }; }
+    if (f.inTray().length && this.idle > (s.last ? 6 : 8)) { // stuck: show the first move of the shortest way to get it in
+      const sig = f.p.map(p => [p.id, p.at, p.x, p.y].join()).join(';');
+      if (sig !== this.sig) { this.sig = sig; this.way = solve(f, new Rng(7)); }
+      const q = this.way?.[0], p = q && f.get(q.id);
+      if (p) return { p, c: turns(p.c)[q.r], x: q.x, y: q.y, r: q.r, turn: q.r !== p.r };
+    }
+    if (this.told || s.wave > 1) return null;
+    const p = f.p.find(q => q.k === 'bellows' && (q.at === 'tray' || !s.st.per.get(q.id)?.by)), m = f.on().find(q => makes(q.k)); if (!p || !m || this.idle < 1.2) return null;
+    let b = null; const g = f.clone(), c = g.get(p.id); for (const q of places(g, c)) { if (q.r !== p.r) continue; Object.assign(c, { at: 'floor', ...q }); const v = g.stats().links.length + g.gaps().length * -.1; if (v > .3 && (!b || v > b.v)) b = { v, ...q }; }
+    return b && { p, c: turns(p.c)[b.r], x: b.x, y: b.y, r: b.r };
+  }
+  spot() { return this.goal && !this.goal.turn ? this.goal : null; }
+
+  update(dt) {
+    const v = this.v, s = this.s; if (v.paused || v.choosing) dt = 0; this.t += dt; this.idle += dt; if (this.line && (this.line.t -= dt) <= 0) this.line = null;
+    const text = this.now(); if (text !== this.text) { this.text = text; v.h.hint(text); v.h.he?.classList.add('ml'); }
+    if ((this.ft = (this.ft || 0) - dt) <= 0) { this.ft = .3; this.goal = this.find(); }
+    const g = this.goal, show = g && v.hand.id === null && !v.choosing && !v.paused && !s.over; if (!show) { if (this.he) { this.he.remove(); this.he = null; } return; }
+    if (!this.he) { this.he = el('div', 'hand live', HAND); root.append(this.he); this.ht = 0; } this.ht += dt;
+    const a = v.onScreen(g.p), k = this.ht % 2.1, u = g.turn ? 0 : Math.min(1, Math.max(0, (k - .45) / .85)), e = u * u * (3 - 2 * u), b = v.toPx(g.x + g.c.w / 2, g.y + g.c.h / 2, .2), press = g.turn ? (k % .7 < .2 ? .84 : 1) : k > .3 && k < 1.6 ? .88 : 1;
+    this.he.style.transform = `translate(${a.x + (b.x - a.x) * e}px,${a.y + (b.y - a.y) * e}px) scale(${press})`; this.he.style.opacity = k > 1.9 ? 0 : 1;
+  }
+}

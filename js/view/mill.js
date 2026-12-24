@@ -1,0 +1,497 @@
+// The Mill on screen: a field at the top, your people on a low wall, and behind them the factory, a tilted tray you can nearly look
+// straight down on. Goods go up, trouble comes down. The rules are in sim/mill.js; the thumb is in mill_hand.js.
+import { View, T, Kit, C, toy, Crowd, input, S, sfx, big, damp, look, callout, bossCard, theme, drive } from './base.js';
+import { MillSim, millBot, MACHINES, CREW, FOES, BOSSES, FIELD, DT, RUSH } from '../sim/mill.js';
+import { cellsOf, turns, solve } from '../sim/mill_floor.js';
+import { EDGE } from '../sim/mill_belt.js';
+import { machineGeo, moverGeo, goodsGeo, gunnerGeo, gunGeo, cannonGeo, COLOUR, boxOf } from './mill_models.js';
+import { Hand } from './mill_hand.js';
+import { husk, bossGeo } from './models.js';
+import { scenery, scatter, Rng } from './props.js';
+import { bake } from './fort_props.js';
+import { COL } from '../core/fx.js';
+import { clamp, back, hash } from '../core/rng.js';
+import { view } from '../core/engine.js';
+import { root, el } from '../ui/ui.js';
+import { Band } from './mill_sound.js';
+import { Teach } from './mill_teach.js';
+
+const FOV = 34, PITCH = 36 * Math.PI / 180, TILT = 36 * Math.PI / 180, TAN = Math.tan(FOV * Math.PI / 360);
+const HUSK = { grunt: 0x8a3463, runner: 0xb0486f, shield: 0x5b3f7a, brute: 0x6b2447 }, RED = 0xff7a9c, GOLD = 0xffcf4d;
+const BUL = '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M7 11c0-5 3-8 5-9 2 1 5 4 5 9z" fill="#e07a3e"/><path d="M7 11h10v9H7z" fill="#ffc23d"/><path d="M6 19h12v3H6z" fill="#c98413"/></svg>', HSK = '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 22c0-7 3-20 8-20s8 13 8 20z" fill="#a8477a"/><circle cx="9.200" cy="10" r="2" fill="#2b1626"/><circle cx="14.800" cy="10" r="2" fill="#2b1626"/></svg>';
+const V3 = new T.Vector3(), V4 = new T.Vector3(), RAY = new T.Ray(), INV = new T.Matrix4();
+
+export class MillView extends View {
+  constructor(o) {
+    super(o, { fov: FOV, near: 27, far: 52, bits: 420, labels: 420 }); const s = this.s = new MillSim(o);
+    this.look = { focus: .5, band: .5, soft: .3, blur: .25, vig: .22 }; this.light({ size: 11 }); this.eye = new T.PerspectiveCamera(FOV, 1, .5, 220);
+    this.P = new Map(); this.sets = new Map(); this.band = new Band(s);
+    this.build(); this.layout(); this.hand = new Hand(this); this.teach = new Teach(this); this.gui();
+    this.help = 'Drag machines onto the floor and tap to turn them. They work better when the right ones touch. Hold Rush for double speed, and let go before it bursts.';
+  }
+  blocked() { return this.paused || this.choosing || this.ended || this.dead || !!this.s.over || !!this.s.offer || (window.__bot != null && window.__bot !== 0); }
+
+  // ---------- where everything is on the screen, worked out from the screen itself ----------
+  resize() { this.eye && this.layout(); }
+  layout() {
+    const W = view.w, H = view.h, f = this.s.floor, foot = Math.max(view.safe.b, 28), px = this.px = { foot, tray: H - foot - 104 }; // the line of help sits in the foot, under the tray
+    const cols = f.w + 2 * EDGE + .46, rows = f.h + 2 * EDGE + .46, sy = Math.sin(PITCH + TILT + .1), top = view.safe.t + 52, room = (px.tray - 4 - top) - Math.max(H * .235, 170);
+    px.cell = Math.min(68, (W - 10) / cols, room / rows / sy); const high = rows * px.cell * sy, y0 = px.tray - 4 - high; px.belt = y0 + .23 * px.cell * sy + 2; px.wall = y0 - 15; px.top = top;
+    const e = this.eye; e.aspect = W / H; e.updateProjectionMatrix(); const ndc = y => (1 - 2 * y / H) * TAN, unit = W / 6.5, aw = Math.atan(ndc(px.wall)), dep = PITCH - aw, zc = H / (2 * TAN * unit), D = zc / Math.cos(aw);
+    e.position.set(0, D * Math.sin(dep), D * Math.cos(dep)); e.rotation.set(-PITCH, 0, 0); e.updateMatrixWorld();
+    // the factory hangs a little in front of the wall, turned towards you
+    const zb = zc * .97, scale = px.cell * zb * 2 * TAN / H, G = this.G; G.scale.setScalar(scale); G.rotation.x = TILT; V3.set(0, ndc(px.belt) * zb, -zb).applyMatrix4(e.matrixWorld); G.position.copy(V3).add(V4.set(0, 0, EDGE * scale).applyAxisAngle(new T.Vector3(1, 0, 0), TILT)); G.updateMatrixWorld(true);
+    this.scaleG = scale; px.cellY = Math.abs(this.toPx(0, f.h).y - this.toPx(0, 0).y) / f.h; const q = this.toGrid(W / 2, px.tray + 52); px.trayZ = q[1]; px.slots = [0, 1, 2].map(i => this.toGrid(52 + i * 88, px.tray + 50)); px.bottom = this.toPx(0, f.h).y;
+    this.camera.position.copy(e.position); this.camera.rotation.copy(e.rotation); this.rig.follow(0, 0, -1); this.dressFloor(); root.style.setProperty('--foot', foot + 'px');
+  }
+  toPx(gx, gy, y = 0) { V3.set(gx - this.s.floor.w / 2, y, gy).applyMatrix4(this.G.matrixWorld).project(this.eye); return { x: (V3.x + 1) / 2 * view.w, y: (1 - V3.y) / 2 * view.h }; }
+  toGrid(px, py, y = 0) { // from a point on the screen to the floor, never through the shaking camera
+    V3.set(px / view.w * 2 - 1, 1 - py / view.h * 2, .5).unproject(this.eye).sub(this.eye.position).normalize(); INV.copy(this.G.matrixWorld).invert(); RAY.origin.copy(this.eye.position); RAY.direction.copy(V3); RAY.applyMatrix4(INV);
+    const k = (y - RAY.origin.y) / RAY.direction.y; return [RAY.origin.x + RAY.direction.x * k + this.s.floor.w / 2, RAY.origin.z + RAY.direction.z * k];
+  }
+  world(gx, y, gy) { return V4.set(gx - this.s.floor.w / 2, y, gy).applyMatrix4(this.G.matrixWorld); }
+
+  // ---------- what there is ----------
+  build() {
+    const sc = this.scene, R = this.R, G = this.G = new T.Group(), K = () => new Kit(), tint = { tint: 1, flat: 1 }, glow = { cast: false, mat: { glow: 1.1 } }; sc.add(G); this.field();
+    this.tiles = new Crowd(G, K().box(.93, .1, .93, C.white, { tint: 1, r: .07 }).geo(), 36, { cast: false, recv: true });
+    this.slats = new Crowd(G, K().box(.4, .035, .07, C.white, tint).geo(), 90, { cast: false, recv: true });
+    this.edge = new Crowd(G, K().box(1.07, .05, .085, C.white, tint).geo(), 90, glow); this.fillC = new Crowd(G, K().box(1, .03, 1, C.white, tint).geo(), 30, { cast: false, mat: { glow: 1, alpha: .4 } });
+    this.chev = new Crowd(G, K().box(.2, .05, .075, C.white, { x: .05, z: .055, ry: .75, ...tint }).box(.2, .05, .075, C.white, { x: .05, z: -.055, ry: -.75, ...tint }).geo(), 60, glow);
+    this.goods = {}; this.bags = new Crowd(sc, goodsGeo.shot(), 130, { cast: false });
+    this.crewC = new Crowd(sc, gunnerGeo(), 16); this.guns = new Crowd(sc, gunGeo(), 16, { cast: false }); this.plank = new Crowd(sc, K().box(.4, .62, .16, C.white, { y: .31, r: .05, tint: 1, shade: .2 }).geo(), 26, { recv: true });
+    this.lampC = new Crowd(G, K().ball(.085, C.white, { tint: 1, seg: 8, rows: 6 }).geo(), 40, glow);
+    this.foes = {}; this.shotsC = new Crowd(sc, K().box(.1, .1, .62, C.white, tint).geo(), 90, { cast: false, mat: { glow: 1.5 } }); this.balls = new Crowd(sc, K().ball(.5, C.white, { tint: 1, seg: 14, rows: 10 }).geo(), 4);
+    this.gun = new T.Mesh(cannonGeo(), toy()); this.gun.position.set(0, .02, .05); this.gun.castShadow = true; this.gun.visible = false; sc.add(this.gun);
+  }
+  field() {
+    const sc = this.scene, R = this.R, k = new Kit(), r = new Rng(hash(this.o.seed + 'm')); k.box(40, .1, 60, R.land, { y: -.05, z: -29.4, flat: 1 }); k.box(6.3, .02, 60, R.landD, { y: .005, z: -29.6, flat: 1 });
+    for (let i = 0; i < 26; i++) { const x = r.r(-2.7, 2.7), z = -r.r(1, 17); k.cyl(r.r(.2, .5), r.r(.2, .5), .02, r.n() < .5 ? R.land : R.landD, { x, z, y: .02, seg: 9 }); }
+    k.box(9, .5, 1.15, C.woodD, { y: -.26, z: .12, r: .04 }); for (let i = -9; i <= 9; i++) k.box(.44, .06, 1.08, i % 2 ? C.wood : 0xb98250, { x: i * .47, y: .0, z: .12, r: .02 });
+    const parts = [{ geo: k.geo() }]; for (let i = 0; i < 3; i++) { const g = scenery(this.o.region ?? 0, i); for (const q of scatter(r, [16, 10, 20][i], (x, z) => Math.abs(x) > 3.6 && z < -1.2, 17)) parts.push({ geo: g, x: q.x, z: q.z, ry: q.r, s: q.s * [1.2, 1, 1][i] }); }
+    const m = this.land = new T.Mesh(bake(parts), toy()); m.castShadow = m.receiveShadow = true; sc.add(m);
+  }
+  dressFloor() { // the board, the belt and the shelf: made again when the floor grows
+    const f = this.s.floor, key = f.w + 'x' + f.h + view.w + view.h; if (key === this.floorKey) return; this.floorKey = key; const old = this.board; if (old) { this.G.remove(old); old.geometry.dispose(); }
+    const k = new Kit(), w = f.w, h = f.h, z = h / 2, e = EDGE; const D = h + 9; k.box(16, .3, D, 0x4a3330, { y: -.42, z: D / 2 - e - .42, flat: 1 }); k.box(w + 2 * e + .62, .2, h + 2 * e + .62, 0x7b5238, { y: -.22, z, r: .16 }); k.box(w + .16, .06, h + .16, 0x3b2723, { y: -.12, z, r: .05 });
+    const belt = (W, D, x, zz) => k.box(W, .1, D, 0x2f2529, { x, y: -.1, z: zz, r: .02 }); const L = w / 2 + e, b = .44; belt(b, h + 2 * e, -L, z); belt(b, h + 2 * e, L, z); belt(w + 2 * e, b, 0, -e); belt(w + 2 * e, b, 0, h + e); for (const x of [-L, L]) for (const zz of [-e, h + e]) k.cyl(.22, .22, .1, 0x2f2529, { x, y: -.1, z: zz, seg: 14 });
+    for (const q of [-1, 1]) { k.box(.05, .1, h + 2 * e + .3, C.brass, { x: q * (L + .26), y: -.06, z, r: .02 }); k.box(w + 2 * e + .3, .1, .05, C.brass, { y: -.06, z: q > 0 ? h + e + .26 : -e - .26, r: .02 }); }
+    const [a] = this.px.slots; for (const q of this.px.slots) { const s = 84 / this.px.cell; k.box(s, .12, s * .98, 0x6b4632, { x: q[0] - w / 2, y: -.24, z: q[1], r: .12 }); k.box(s * .88, .04, s * .86, 0x3b2723, { x: q[0] - w / 2, y: -.17, z: q[1], r: .1 }); }
+    const m = this.board = new T.Mesh(k.geo(), toy()); m.receiveShadow = true; this.G.add(m);
+  }
+  gui() {
+    const h = this.hud(), s = this.s;
+    h.box.classList.add('ml');
+    h.pill('w', 'wave', '1/' + s.waves.length);
+    h.pill('s', 'shield', '100');
+    h.p.s.e.insertAdjacentHTML('beforeend', '<em></em>');
+    const d = this.duel = el('div', 'pill duel', `${BUL}<b class="you">0</b><i></i>${HSK}<b class="they">0</b>`);
+    h.box.append(d);
+    this.youE = d.querySelector('.you');
+    this.theyE = d.querySelector('.they');
+    h.gap();
+    this.pauseBtn();
+    const goals = s.result().crit.slice(1).map(c => '★ ' + c[0]).join('<br>');
+    this.brief(this.o.name || 'The Mill', goals);
+  }
+  hudNow() {
+    const s = this.s, n = v => v < 9.95 ? v.toFixed(1).replace('.0', '') : Math.round(v) + '';
+    this.h.set('w', Math.max(1, s.wave) + '/' + s.waves.length);
+    this.h.set('s', String(Math.ceil(s.wall)), s.wall < this.wallWas);
+    this.wallWas = s.wall;
+    this.h.p.s.e.classList.toggle('lost', s.low < 50);
+    const you = n(s.st.total), they = n(s.need(s.wave ? s.queue : s.next || []));
+    if (you !== this.youT) { this.youE.textContent = this.youT = you; this.bump(this.youE); }
+    if (they !== this.theyT) this.theyE.textContent = this.theyT = they;
+    this.duel.classList.toggle('short', s.st.total < s.need(s.wave ? s.queue : s.next || []) * .98);
+  }
+  bump(e) { e.classList.remove('hop'); void e.offsetWidth; e.classList.add('hop'); }
+
+  // ---------- machines on the floor ----------
+  set(p) { // one instanced crowd for each kind, size and shape
+    const k = p.k + p.lv + (p.cut ? p.c.join('_') : ''); let q = this.sets.get(k); if (!q) { q = { body: new Crowd(this.G, machineGeo(p.k, p.c, p.lv), 6), mover: new Crowd(this.G, moverGeo(p.k, p.c, p.lv), 6, { cast: false }) }; this.sets.set(k, q); } return q;
+  }
+  where(p) { // where a machine belongs right now, in floor coordinates
+    const c = cellsOf(p), H = this.hand; if (H?.held === p) { const g = this.toGrid(H.cx, H.cy, .95); return { x: g[0], z: g[1], y: .95, s: .93 }; }
+    if (p.at === 'tray') { const q = this.px.slots[Math.max(0, p.slot)], b = Math.max(c.w, c.h); return { x: q[0], z: q[1], y: 0, s: Math.min(.6, 70 / this.px.cell / b) }; } return { x: p.x + c.w / 2, z: p.y + c.h / 2, y: 0, s: 1 };
+  }
+  disp(p) { let d = this.P.get(p.id); if (!d) { const w = this.where(p); d = { x: w.x, y: 5, z: w.z, s: w.s, r: -p.r * Math.PI / 2, sq: 0, vy: 0, wob: 0, glow: 0, hit: 0 }; this.P.set(p.id, d); } return d; }
+  onScreen(p) { const w = this.where(p); return this.toPx(w.x, w.z, .2); }
+  under(x, y) { // the machine under the thumb, or the nearest one within reach of it
+    const g = this.toGrid(x, y, .25), f = this.s.floor; let b = null, bs = .72; for (const p of f.p) { if (p.at === 'tray') { const q = this.px.slots[p.slot], k = this.px.cell; if (q && Math.abs(g[0] - q[0]) * k < 44 && Math.abs(g[1] - q[1]) * k < 48) return p; continue; } if (p.at === 'floor') for (const [a, c] of cellsOf(p)) { const d = Math.max(Math.abs(g[0] - p.x - a - .5), Math.abs(g[1] - p.y - c - .5)); if (d < .5) return p; if (d < bs) { bs = d; b = p; } } } return b;
+  }
+  pressed(p) { const d = this.disp(p); this.beforeLift = this.s.st.total; this.teach.touched(p); d.sq = .6; d.hit = .5; sfx('tap', { vol: .25, rate: 1.2 }); }
+  released() { this.teach.let(); }
+  lifted(p) { const d = this.disp(p); d.sq = -.5; this.liftWas = this.s.floor.w ? this.beforeLift ?? this.s.st.total : 0; sfx('snap', { vol: .35, rate: 1.5 }); }
+  aimed(n, was) { if (n) sfx('tap', { vol: .2, rate: n.type === 'free' ? 1.7 : 1.3, gap: .05 }); }
+  tapped(p) { this.s.turn(p.id); }
+  fitsNow(p) { const T1 = turns(p.c), m = this.s.floor.map(), c = T1[p.r % T1.length]; for (let y = 0; y < 6; y++) for (let x = 0; x < 6; x++) if (this.s.floor.clear(m, c, x, y)) return true; return false; } // as it is turned now
+  turnHeld() { const p = this.hand.held; if (!p) return; p.r = (p.r + 1) % turns(p.c).length; this.hand.plan = null; this.hand.aim(0); sfx('flip', { vol: .4, rate: 1.3 }); }
+
+  // ---------- every frame ----------
+  update(dt) {
+    const s = this.s, k = this.tick(dt), bot = window.__bot != null && window.__bot !== 0;
+    input.mode = 'tap';
+    this.hand.update(k);
+    if (k > 0 && !this.ended) {
+      if (bot) millBot(s, window.__bot, k); else this.button();
+      s.update(k);
+    }
+    if (s.ev.length) { const ev = s.ev.slice(); s.ev.length = 0; for (const e of ev) this.event(e); }
+    this.offerCards();
+    this.teach.update(dt);
+    this.band.update();
+    if ((this.hudT = (this.hudT || 0) - dt) <= 0) { this.hudT = .12; this.hudNow(); }
+    this.camera.position.copy(this.eye.position);
+    this.camera.rotation.copy(this.eye.rotation);
+    this.draw(dt, k);
+    this.fx(dt);
+  }
+  // The one button. It is not there until it means something.
+  button() {
+    const s = this.s, on = s.rushOn() && s.phase !== 'wait' && !s.over;
+    if (on && !this.h.ab) {
+      const b = this.h.action('Rush', input);
+      b.classList.add('mrush', 'arrive');
+      input.act = false;
+      sfx('charge', { vol: .4 });
+    }
+    if (!on && this.h.ab) { this.h.ab.remove(); this.h.ab = null; }
+    if (!on) return;
+    s.rush(!!input.act);
+    const b = this.h.ab, hot = s.heat >= RUSH.gold;
+    b.style.setProperty('--m', s.rushing ? Math.min(1, s.heat) : s.cool > 0 ? 1 - s.cool / RUSH.cool : 0);
+    b.classList.toggle('going', s.rushing);
+    b.classList.toggle('hot', s.rushing && hot);
+    b.classList.toggle('rest', !s.rushing && s.cool > 0);
+    this.h.act(s.rushing ? (hot ? 'Let go!' : 'Hold') : 'Rush');
+    if (s.rushing) this.band.kettle(s.heat);
+  }
+  // The cards stand at the top, so that the floor they are meant for stays in sight. Each shows its shape in squares.
+  offerCards() {
+    const s = this.s, o = s.offer;
+    this.ask(s);
+    const v = o && root.querySelector('.veil.pick:not(.ml)');
+    if (!v) return;
+    v.classList.add('ml');
+    v.querySelectorAll('.pcard').forEach((b, i) => {
+      const k = o.options[i].do?.machine;
+      if (k) b.querySelector('span').insertAdjacentHTML('beforebegin', shapePic(MACHINES[k].lv[0].c, COLOUR[k]));
+    });
+  }
+
+  // ---------- what just happened ----------
+  event(e) { const f = this['on_' + e.e]; if (f) f.call(this, e); }
+  on_deliver(e) { this.disp(e.p); this.teach.arrived(e.p); sfx('door_shut', { vol: .5, rate: 1.4 }); }
+  on_place(e) {
+    const p = e.p, d = this.disp(p), at = this.centre(p, .3);
+    d.sq = 1;
+    this.band.put(e.links > 0 ? 1 + e.links : 0);
+    this.bits.burst(at.x, at.y, at.z, 0xd8b48a, 10, { v: 2.6, up: 2.2, s: .6, life: .45, floor: -99 });
+    for (const m of e.moves || []) this.disp(m.p).sq = -.4;
+    if (!e.same) this.teach.placed(e);
+  }
+  on_merge(e) {
+    const at = this.centre(e.p, .5);
+    this.disp(e.p).sq = 1.4;
+    sfx('merge');
+    this.punch(.3);
+    this.bits.burst(at.x, at.y, at.z, C.gold, 26, { glow: .8, floor: -99 });
+    callout(MACHINES[e.p.k].n + ' ' + e.p.lv, 'a new shape', 'prize');
+  }
+  on_back() { sfx('back', { vol: .5 }); }
+  on_stow() { sfx('snap', { vol: .5, rate: .8 }); }
+  on_turn(e) { this.disp(e.p).sq = .5; sfx('flip', { vol: .5 }); }
+  on_stuck(e) { this.disp(e.p).wob = 1; sfx('snap', { vol: .4, rate: .7 }); this.teach.once('stuck', 'No room to turn it there. Lift it first', 3); }
+  on_round(e) { this.disp(e.p).wob = .6; }
+  on_make(e) {
+    const s = this.s, p = e.p, d = this.disp(p), same = s.floor.on().filter(q => q.k === p.k);
+    d.kick = 1;
+    this.band.make(p, e.i, same.indexOf(p), s.surge > 0);
+    for (const l of s.st.links) if (l.to === p) { this.disp(l.from).kick = 1; this.band.help(l.from.k, e.i); }
+  }
+  on_pick(e) { e.c.nod = 1; this.band.pick(e.c.bag.length); }
+  on_empty(e) { e.c.shrug = 1; this.teach.empty(); }
+  on_armed(e) { e.c.jump = 1; if (this.s.volley > 0) this.band.loadUp(this.loaded = (this.loaded || 0) + 1); }
+  on_shot(e) {
+    const c = e.c, n = this.s.crew.length;
+    c.kick = 1;
+    this.band.shot(e.i, e.big, n);
+    this.bits.burst(c.x - .1, .62, this.crewZ(c) - .75, 0xffe08a, 2, { v: 1.2, up: .6, s: .7, life: .13, glow: 1, g: 0 });
+  }
+  on_tick(e) { this.bits.burst(e.x, .6, -e.y, 0xffc65a, 1, { v: 2, up: 2, s: .5, life: .25, glow: .7 }); }
+  on_hit(e) { const f = e.f; this.labels.pop('-' + Math.max(1, Math.round(e.d)), f.x, f.s * 1.05 + .4, -f.y, COL.good, f.k === 'boss' ? .5 : .38, { up: .8, life: .5, jit: 1 }); }
+  on_pop(e) {
+    const big = e.k === 'boss' ? 60 : e.k === 'brute' ? 18 : 7;
+    this.bits.burst(e.x, .5, -e.y, HUSK[e.k] || C.plum, big, { v: e.k === 'boss' ? 8 : 3.2, up: 4.4, s: e.k === 'boss' ? 1.6 : .85 });
+    sfx('husk_pop', { vol: e.last ? .25 : .5, gap: .035, vary: .2, rate: 1 + Math.min(.6, (this.run = (this.run || 0) + 1) * .012) });
+    if (e.k === 'brute') this.shake.add(.18);
+    if (e.k === 'boss') {
+      this.shake.add(1); this.punch(1.4); this.slow = 1.1; look.flash = .55;
+      this.rings.add(e.x, -e.y, 7, C.gold, .9);
+      sfx('boss_roar', { rate: .7 });
+    }
+  }
+  on_knock(e) {
+    this.shake.add(e.d > 4 ? .3 : .1);
+    sfx('door_bang', { vol: e.d > 4 ? .8 : .35, gap: .12 });
+    this.labels.pop('-' + Math.round(e.d), e.f.x, 1.1, -.7, COL.bad, .5, { life: .6 });
+    this.bits.burst(e.f.x, .5, -.8, C.wood, 3, { v: 2, up: 2.5, s: .6 });
+    this.jolt = 1; this.joltX = e.f.x;
+    this.hurtFx = Math.min(.45, this.hurtFx + .06);
+  }
+  on_wave(e) {
+    this.run = 0;
+    if (e.w > 1 && !e.last) { big('Wave ' + e.w, 'of ' + e.of); sfx('horn', { vol: .6 }); }
+    drive(Math.min(.5, e.w * .1));
+  }
+  on_clear() { callout('Clear!', '', 'prize'); sfx('confirm'); drive(0); }
+
+  // ---------- the button ----------
+  on_rush() { sfx('charge', { rate: 1.3, vol: .6 }); }
+  on_puff() { sfx('back', { vol: .3, rate: .7 }); }
+  on_big(e) {
+    this.band.boom(e.gold);
+    this.shake.add(e.gold ? .5 : .25);
+    this.punch(e.gold ? .5 : .2);
+    this.gunKick = 1;
+    this.bits.burst(0, .8, -1.1, e.gold ? C.gold : 0xd9cfc0, e.gold ? 26 : 12, { v: 3, up: 2, glow: e.gold ? 1 : 0, s: 1.1, vz: -4 });
+    if (e.gold) callout('Perfect!', '', '');
+    this.teach.rushed(e);
+  }
+  on_burst(e) {
+    sfx('door_burst'); this.shake.add(.5); this.hurtFx = .3;
+    if (e.p) { const a = this.centre(e.p, .6); this.bits.burst(a.x, a.y, a.z, 0x574a50, 22, { v: 3, up: 4, s: 1.2, floor: -99 }); }
+    callout('Too long!', 'one machine stopped. Tap it', 'bad');
+  }
+  on_fixed(e) { this.disp(e.p).sq = 1; sfx('breaker_on', { vol: .5 }); }
+
+  // ---------- the big one, and the last machine ----------
+  on_boss(e) { theme('boss'); bossCard({ img: 'por_boss_' + ((this.o.boss ?? this.o.region ?? 0) + 1), name: e.f.B.n, line: e.f.B.line, ms: 2100, cls: 'ml' }); sfx('boss_roar', { vol: .8 }); }
+  on_windup(e) { e.f.wind = 1; sfx('stagger', { rate: .7 }); }
+  on_spill(e) {
+    const [x, y] = this.s.belt.at(this.s.belt.u(e.i)), a = this.world(x, .2, y);
+    this.bits.burst(a.x, a.y, a.z, C.gold, 2, { v: 3, up: 6, s: .9, life: .9, floor: -99 });
+  }
+  on_stomp(e) {
+    this.shake.add(1); this.punch(.7); this.stop(.07);
+    this.rings.add(e.f.x, -e.f.y, 6, RED, .7); this.rings.add(e.f.x, -e.f.y, 10, RED, 1);
+    sfx('drum_big', { rate: .8 }); sfx('spill'); sfx('door_burst', { vol: .6 });
+    for (const c of this.s.crew) c.jump = 1.4;
+    callout(e.first ? 'He emptied the belt!' : 'Empty again!', e.first ? '' : 'hold Rush to fill it', 'bad');
+    this.teach.stomped(e);
+  }
+  on_volunteers() { sfx('gate_good', { vol: .7 }); }
+  on_full(e) {
+    this.fullAt = this.time; this.loaded = 0;
+    this.band.full();
+    if (!e.surge) return;
+    look.flash = .4; this.punch(.8); this.shake.add(.35);
+    callout('Full floor!', 'everything runs faster', 'huge');
+    for (const p of this.s.floor.on()) {
+      const a = this.centre(p, .6);
+      this.disp(p).sq = 1.2;
+      this.bits.burst(a.x, a.y, a.z, C.gold, 12, { v: 3, up: 5, glow: 1, s: .8, floor: -99 });
+    }
+    this.teach.full();
+  }
+  on_unfull() { this.fullAt = 0; }
+  on_volley() {
+    this.band.volley(); this.shake.add(.9); this.punch(1.3); look.flash = .45; this.slow = .35;
+    for (const c of this.s.crew) { c.kick = 1.6; this.bits.burst(c.x, .65, this.crewZ(c) - .8, 0xffe9a8, 6, { v: 2.6, up: 1.2, glow: 1, s: 1, life: .25, g: 2 }); }
+    this.rings.add(0, -1.4, 5, C.gold, .6);
+  }
+  on_grow() { this.layout(); sfx('build'); callout('Bigger floor', '', 'prize'); }
+  on_win() {
+    drive(0); sfx('jackpot');
+    for (let i = 0; i < 5; i++) setTimeout(() => !this.dead && this.bits.burst((i - 2) * 1.2, 1.2, -1.5 - i % 2, [C.gold, C.teal, C.grass][i % 3], 26, { v: 3.4, up: 8, life: 1.5, g: 9 }), i * 130);
+    this.party = 1; this.h.hint('');
+    big('The wall holds', '');
+    this.finish(this.s.result(), 2.6);
+  }
+  on_breach() {
+    const r = this.s.result();
+    drive(0); sfx('door_burst'); sfx('die'); this.shake.add(1); this.hurtFx = 1; this.wallGone = 1; this.h.hint('');
+    for (let i = -4; i <= 4; i++) this.bits.burst(i * .7, .5, -.8, C.wood, 7, { v: 4, up: 6, s: 1.3, vz: 3 });
+    big('They are in', WHY[r.why] || '');
+    this.finish(r, 3);
+  }
+
+  // ---------- drawing ----------
+  centre(p, y) { const c = cellsOf(p), d = this.disp(p); return this.world(d.x, y, d.z); }
+  crewZ(c) { return -c.row * .46 + .05; }
+  // The forecast for the drop that would happen now. Worked out again only when the outline moves.
+  forecast() {
+    const H = this.hand, q = H.held && H.plan;
+    if (!q) return this.fcKey = this.fc = null;
+    const key = [q.type, q.x, q.y, q.r, H.p.id].join();
+    if (key !== this.fcKey) { this.fcKey = key; this.fc = this.s.guess(q); }
+    return this.fc;
+  }
+  draw(dt, k) {
+    this.labels.begin();
+    this.lamps(dt); this.beltNow(); this.machines(dt); this.outlines(); this.helpers(); this.people(dt); this.trouble(dt); this.wallNow(dt);
+  }
+  // One lamp on the frame for every square in use. All of them lit is the thing to aim for.
+  lamps(dt) {
+    const s = this.s, f = s.floor, L = this.lampC, H = this.hand, T1 = this.tiles, m = f.map(H.held), n = f.w * f.h, used = n - f.free(m), full = s.st.full, t = this.time;
+    T1.begin();
+    for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) T1.put(x + .5 - f.w / 2, -.05, y + .5, 0, 1, m[y * f.w + x] ? (full ? 0xffc23d : 0x5b443c) : (x + y) % 2 ? 0x8c7263 : 0x987d6c, full ? .25 + .2 * Math.sin(t * 8) : 0);
+    T1.end();
+    L.begin();
+    const w = f.w + .5, h = f.h + .5, len = 2 * (w + h);
+    for (let i = 0; i < n; i++) {
+      let u = (i + .5) / n * len, x, y;
+      if (u < w) { x = u - .25; y = f.h + .25; } else if ((u -= w) < h) { x = f.w + .25; y = f.h + .25 - u; } else if ((u -= h) < w) { x = f.w + .25 - u; y = -.25; } else { u -= w; x = -.25; y = u - .25; }
+      const on = i < used, chase = full && (i + Math.floor(s.clock / 6)) % 3 === 0;
+      L.put(x - f.w / 2, .0, y, 0, on ? (chase ? 1.5 : 1.1) : .8, on ? (chase ? 0xffffff : 0xffd45e) : 0x3a2c2c);
+    }
+    L.end();
+    if (used !== this.usedWas) { this.usedT = .5; this.usedWas = used; }
+    this.usedT = Math.max(0, (this.usedT || 0) - dt);
+  }
+  beltNow() {
+    const s = this.s, f = s.floor, B = s.belt, S1 = this.slats, half = f.w / 2;
+    // cut the corners a little: goods swing round, they do not snap
+    const U = u => { const a = B.at(u - .22), b = B.at(u + .22); return [(a[0] + b[0]) / 2 - half, (a[1] + b[1]) / 2, Math.atan2(b[0] - a[0], b[1] - a[1])]; };
+    S1.begin();
+    for (const g of Object.values(this.goods)) g.begin();
+    for (let i = 0; i < B.n; i++) {
+      const [x, z, r] = U(B.u(i)), q = B.slots[i];
+      S1.put(x, -.035, z, r, 1, s.st.full ? 0xa07a3a : 0x57474c);
+      if (!q) continue;
+      const g = this.goods[q.k] ||= fresh(new Crowd(this.G, goodsGeo[q.k](), 220, { cast: false })), a = Math.max(0, q.air) / .3, hop = Math.sin(a * Math.PI) * .9;
+      let px = x, pz = z;
+      if (a > 0) { const w = f.get(q.sx); if (w) { const o = this.disp(w); px = x + (o.x - half - x) * a; pz = z + (o.z - z) * a; } }
+      const n = Math.min(4, q.n);
+      for (let j = 0; j < n; j++) { const o = (j - (n - 1) / 2) * .19; g.put(px + Math.cos(r) * o, .08 + hop, pz - Math.sin(r) * o, r + Math.PI, q.d > 2 ? 1.4 : 1.12, 0xffffff, a > 0 ? .3 : 0); }
+    }
+    S1.end();
+    for (const g of Object.values(this.goods)) g.end();
+  }
+  machines(dt) {
+    const s = this.s, f = s.floor, H = this.hand, t = this.time, half = f.w / 2, rush = s.rushing ? s.heat : 0;
+    for (const q of this.sets.values()) { q.body.begin(); q.mover.begin(); }
+    for (const p of f.p) {
+      const w = this.where(p), d = this.disp(p), held = H.held === p, q = this.set(p), sp = held ? 40 : 22, on = p.at === 'floor';
+      d.x = damp(d.x, w.x, sp, dt); d.z = damp(d.z, w.z, sp, dt); d.s = damp(d.s, w.s, 16, dt);
+      if (d.y > w.y + .02 && !held) { // falls, and lands with a squash
+        d.vy += dt * 60; d.y = Math.max(w.y, d.y - d.vy * dt);
+        if (d.y === w.y) { d.vy = 0; d.sq = 1; }
+      } else { d.vy = 0; d.y = damp(d.y, w.y, 22, dt); }
+      const all = turns(p.c).length * Math.PI / 2, off = ((-p.r * Math.PI / 2 - d.r) % all + all * 1.5) % all - all / 2;
+      d.r += off * (1 - Math.exp(-20 * dt));
+      d.sq = damp(d.sq, 0, 9, dt); d.kick = damp(d.kick || 0, 0, 11, dt); d.wob = Math.max(0, d.wob - dt * 3); d.hit = Math.max(0, d.hit - dt * 4);
+      const jam = p.jam > 0, sq = 1 - .22 * d.sq * Math.cos(d.sq * 5) - (on ? .07 * d.kick : 0), shiver = d.wob * .06 + (rush > .5 && on && !jam ? (rush - .5) * .05 : 0);
+      const x = d.x - half + Math.sin(t * 50 + p.id) * shiver, tint = jam ? 0x8a7a80 : 0xffffff, hot = Math.max(0, rush - .4) * .16;
+      q.body.put(x, d.y, d.z, d.r, d.s, tint, d.hit * .1 + hot + (held ? .012 : 0) + (on && s.st.full ? .03 + d.kick * .06 : 0), sq);
+      let lift = 0, st = 1; // how its moving part stands just now
+      const beat = on && p.rate && !jam && !p.held ? (s.clock * p.rate + p.phase) % 1 : -1, b = beat < 0 ? .5 : beat;
+      if (p.k === 'press' || p.k === 'fletcher') lift = beat < 0 ? .06 : b < .55 ? b / .55 * .26 : b > .86 ? .26 * (1 - ((b - .86) / .14) ** 2) : .26;
+      else if (p.k === 'stamp') lift = .24 * (1 - d.kick);
+      else if (p.k === 'bellows') st = on && this.s.st.per.get(p.id)?.by ? .62 + .5 * d.kick : .55 + .1 * Math.sin(t * 2);
+      else if (p.k === 'furnace') st = .8 + .3 * Math.abs(Math.sin(t * 9 + p.id));
+      else st = 1 + d.kick * .15;
+      q.mover.put(x, d.y + (.44 + lift) * d.s * sq, d.z, d.r, d.s, tint, hot, st);
+      if (jam && Math.random() < dt * 14) { const a = this.centre(p, .8); this.bits.burst(a.x, a.y, a.z, 0x6b5f66, 1, { v: .6, up: 3, g: -2, s: 1.1, life: .9, floor: -99 }); }
+      if (jam) { const a = this.centre(p, 1.1); this.labels.text('TAP', a.x, a.y + Math.sin(t * 8) * .06, a.z, .42, RED); }
+      if (p.held && on) { const a = this.centre(p, 1); this.labels.text('FULL', a.x, a.y, a.z, .26, COL.me, .8); }
+    }
+    for (const q of this.sets.values()) { q.body.end(); q.mover.end(); }
+  }
+  outlines() {
+    const H = this.hand, plan = H.plan, E = this.edge, F = this.fillC, tip = !H.held && this.teach.spot();
+    E.begin(); F.begin();
+    if (H.held && plan) {
+      this.outline(turns(H.p.c)[plan.r % turns(H.p.c).length], plan.x, plan.y, plan.type === 'merge' ? 0x7df3e6 : 0xfff2b0, 1);
+      for (const v of plan.moves) if (v.at === 'floor') { const T1 = turns(v.p.c); this.outline(T1[v.r % T1.length], v.x, v.y, 0x5fe0c8, 0); }
+    } else if (H.held && H.p.from.at === 'floor') { const T1 = turns(H.p.c); this.outline(T1[H.p.from.r % T1.length], H.p.from.x, H.p.from.y, 0xa88a70, 0); }
+    if (tip) this.outline(tip.c, tip.x, tip.y, 0xffd45e, this.time % 1 < .6);
+    E.end(); F.end();
+  }
+  outline(c, x, y, color, fill) {
+    const f = this.s.floor, E = this.edge, F = this.fillC, on = (a, b) => c.some(q => q[0] === a && q[1] === b), up = .08 + .015 * Math.sin(this.time * 9);
+    for (const [a, b] of c) {
+      const X = x + a + .5 - f.w / 2, Z = y + b + .5;
+      if (fill) F.put(X, .03, Z, 0, 1, color);
+      if (!on(a, b - 1)) E.put(X, up, Z - .5, 0, 1, color);
+      if (!on(a, b + 1)) E.put(X, up, Z + .5, 0, 1, color);
+      if (!on(a - 1, b)) E.put(X - .5, up, Z, Math.PI / 2, 1, color);
+      if (!on(a + 1, b)) E.put(X + .5, up, Z, Math.PI / 2, 1, color);
+    }
+  }
+  // Who helps whom: little arrows across the shared edge, and how much more it comes to. Shown for the drop you are about to make, too.
+  helpers() {
+    const s = this.s, fc = this.forecast(), st = fc || s.st, f = s.floor, Ch = this.chev, half = f.w / 2, t = this.time;
+    Ch.begin();
+    for (const l of st.links) {
+      const [x, y] = l.at, side = Number.isInteger(x), c = cellsOf(l.to), cx = l.to.x + c.w / 2, cy = l.to.y + c.h / 2, near = c.map(([a, b]) => [l.to.x + a + .5, l.to.y + b + .5]).sort((a, b) => Math.hypot(a[0] - x, a[1] - y) - Math.hypot(b[0] - x, b[1] - y))[0] || [cx, cy];
+      const dx = side ? Math.sign(near[0] - x) : 0, dz = side ? 0 : Math.sign(near[1] - y), col = l.from.k === 'bellows' || l.from.k === 'grease' ? 0xaffff4 : l.from.k === 'stamp' ? 0xe4ff9a : 0xffa24a;
+      for (let j = 0; j < 3; j++) { const u = ((t * 1.6 + j / 3) % 1), q = u - .5; Ch.put(x - half + dx * q * .8, .66, y + dz * q * .8, side ? (dx > 0 ? 0 : Math.PI) : (dz > 0 ? -Math.PI / 2 : Math.PI / 2), 1.5 * Math.min(1, 4 * u, 4 * (1 - u)), col); }
+    }
+    Ch.end();
+    if (fc) { // the only number that matters while you hold something
+      const d = fc.total - (this.liftWas ?? 0), H = this.hand, g = this.toGrid(H.cx, H.cy - cellsOf(H.p).h / 2 * this.px.cellY - 20, 1), a = this.world(g[0], 1, g[1]);
+      if (Math.abs(d) >= .05) this.labels.text((d > 0 ? '+' : '-') + fmt1(Math.abs(d)), a.x, a.y, a.z, .52, d > 0 ? GOLD : RED);
+    }
+    for (const p of f.p) if (p.at === 'floor' && MACHINES[p.k].make && !(p.jam > 0)) { const q = st.per.get(p.id); if (!q) continue; const k = q.speed * q.n * (1 + q.fire); if (k > 1.01) { const a = this.centre(p, .8); this.labels.text('×' + fmt1(k), a.x, a.y, a.z, .4, k > 3.9 ? GOLD : COL.me); } }
+    const m = this.world(f.w + .1, .1, f.h + EDGE + .02), used = this.usedWas ?? 0;
+    this.labels.text(used + '/' + f.w * f.h, m.x - .35, m.y, m.z, .3 + this.usedT * .25, s.st.full ? GOLD : COL.me, .95);
+  }
+  people(dt) {
+    const s = this.s, Cw = this.crewC, G = this.guns, Bg = this.bags, t = this.time;
+    Cw.begin(); G.begin(); Bg.begin();
+    for (const c of s.crew) {
+      const empty = c.empty > .4 && !this.party, z = this.crewZ(c), born = c.climb = Math.min(1, (c.climb ?? (s.t < 1 ? 1 : 0)) + dt * 2.2);
+      for (const k of ['kick', 'nod', 'jump']) c[k] = damp(c[k] || 0, 0, k === 'jump' ? 5 : 12, dt);
+      c.rot = damp(c.rot ?? 0, empty || this.party ? 0 : Math.PI, 11, dt);
+      const f = s.foes.length && !empty ? s.aim(c) : null, turn = f ? clamp(Math.atan2(f.x - c.x, f.y), -.5, .5) : 0;
+      c.aimT = damp(c.aimT || 0, turn, 8, dt);
+      const y = -1.2 * (1 - back(born)) + Math.max(0, Math.sin((c.jump || 0) * 3)) * .4 + (this.party ? Math.abs(Math.sin(t * 7 + c.id)) * .35 : empty ? Math.abs(Math.sin(t * 3 + c.id)) * .04 : 0), r = c.rot - c.aimT, back1 = (c.kick || 0) * .12;
+      Cw.put(c.x, y, z + back1, r, .95, C.gold, (c.nod || 0) * .15, 1 - (c.nod || 0) * .1, empty ? .06 : 0, empty ? Math.sin(t * 3 + c.id) * .07 : 0);
+      const gx = Math.cos(r), gz = -Math.sin(r), fx = Math.sin(r), fz = Math.cos(r); // right hand and forwards
+      G.put(c.x + gx * -.26 + fx * .12, y + (empty ? .3 : .5), z + gz * -.26 + fz * .12 + back1 * 1.6, r, 1.05, 0xffffff, 0, 1, empty ? .9 : -.05);
+      if (!empty) for (let j = 0; j < Math.min(6, c.bag.length); j++) Bg.put(c.x - fx * .36 + (j % 2 ? .08 : -.08) * gx, y + .3 + (j >> 1) * .14, z - fz * .36 + back1, r + Math.PI / 2, .85, 0xffffff);
+      if (empty && c.empty > .6 && born > .9) this.labels.text('?', c.x, y + 1.42 + Math.sin(t * 5 + c.id) * .05, z, .55, COL.bad);
+    }
+    Cw.end(); G.end(); Bg.end();
+  }
+  wallNow(dt) { // planks go missing as it wears down; the one that was hit jumps
+    const s = this.s, P = this.plank, gone = this.wallGone ? 1 : 1 - s.wall / 100, n = 21;
+    this.jolt = Math.max(0, (this.jolt || 0) - dt * 5);
+    P.begin();
+    for (let i = 0; i < n; i++) {
+      const x = (i - 10) * .4, order = ((i * 13) % n) / n, down = clamp((gone - order * .9 - .05) * 9, 0, 1), j = this.jolt * Math.max(0, 1 - Math.abs(x - this.joltX) * 1.2);
+      P.put(x, .02 - down * .1, -.8 + j * .12, order * .1, 1, down > .5 ? 0x8a6a4a : i % 2 ? 0xc9935c : 0xb98250, j * .1, (1 + ((i * 7) % 3) * .06) * (1 - down * .72), -down * .5, down * (order - .5));
+    }
+    P.end();
+    const S2 = this.shotsC, Bl = this.balls;
+    S2.begin(); Bl.begin();
+    for (const q of s.shots) { const u = q.t / q.T, a = Math.atan2(q.f.x - q.x0, q.f.y - q.y0); S2.put(q.x, .62 + (q.k === 'pie' ? Math.sin(u * Math.PI) * 2 : 0), -(q.y ?? 0) - .5 * (1 - u), Math.PI - a, q.d > 2 ? 1.6 : 1, q.fire ? 0xff9a4a : 0xffe58a); }
+    for (const b of s.balls) { Bl.put(b.x, b.r * .8, -b.y, 0, b.r * 1.7, b.junk ? 0xb0608c : b.gold ? 0xffc23d : 0x8b9296, b.gold ? .15 : 0, 1, -b.y * 1.4); if (b.gold) this.bits.burst(b.x, .2, -b.y + .4, C.gold, 1, { v: 1, up: 2, glow: 1, life: .4 }); }
+    S2.end(); Bl.end();
+  }
+  trouble(dt) {
+    const s = this.s, live = this.paused || this.choosing ? 0 : dt;
+    for (const q of Object.values(this.foes)) q.begin();
+    for (const f of s.foes) {
+      const q = this.foes[f.k] ||= fresh(new Crowd(this.scene, f.k === 'boss' ? bossGeo(this.o.boss ?? this.o.region ?? 0) : husk(f.k), { boss: 1, grunt: 90 }[f.k] || 40)), bang = f.at0 && f.at > .85 ? .25 : 0;
+      f.walk = (f.walk ?? f.w * 9) + live * (f.mv || f.idle ? f.sp * 2.4 : 1);
+      if (f.k === 'boss') {
+        const w = f.act > 0 ? 1.5 - f.act : 0, up = w > 0 && w < .95 ? Math.sin(w / .95 * Math.PI) * 1.5 : 0, sq = f.act > 0 && w > .95 ? 1 - .35 * Math.max(0, 1 - (w - .95) * 4) : 1;
+        q.put(f.x, up + Math.abs(Math.sin(f.walk * 1.2)) * .12, -f.y, 0, f.s, 0xffffff, f.fl * .3, sq, 0, Math.sin(f.walk * 1.2) * .06);
+        this.labels.text(Math.ceil(f.hp), f.x, f.s * 1.25 + up + .45, -f.y, .95, COL.bad);
+        continue;
+      }
+      q.hop(f.x, -f.y + bang, 0, f.s, HUSK[f.k], f.walk, f.mv || f.idle, f.fl * .6, 0, bang * 1.6);
+      if (f.max > 10) this.labels.text(Math.ceil(f.hp), f.x, f.s * 1.3 + .2, -f.y, .55, COL.bad);
+    }
+    for (const q of Object.values(this.foes)) q.end();
+  }
+  dispose() { this.hand.dispose(); super.dispose(); }
+}
+const fresh = c => { c.begin(); return c; };
+const fmt1 = v => (Math.round(v * 10) / 10).toString();
+// Why it went wrong, in words, from what the rules counted. Never a guess.
+export const WHY = { jam: 'A machine stood still. Tap it to start it again', loose: 'A machine was left off the floor', alone: 'A helper was touching nothing', packed: 'The belt was packed. You needed more people', rush: 'You never let the Rush go in the gold', slow: 'The floor did not make enough' };
+const shapePic = (c, color) => { const { w, h } = boxOf(c), n = Math.max(w, h, 2), k = 60 / Math.max(3, n); return `<svg class="shp" viewBox="0 0 ${w * k + 2} ${h * k + 2}" width="${w * k + 2}" height="${h * k + 2}">${c.map(([x, y]) => `<rect x="${x * k + 1.5}" y="${y * k + 1.5}" width="${k - 1}" height="${k - 1}" rx="4" fill="#${color.toString(16).padStart(6, '0')}" stroke="#2b1626" stroke-width="2"/>`).join('')}</svg>`; };
