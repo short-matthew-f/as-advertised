@@ -161,7 +161,7 @@ function tray(v, dt, t) {
   if (now && now.id !== v.pid && now.out > 0) { v.pid = now.id; v.show = 0; v.mark = 0; v.fl = now.flood; } v.count = now?.id === v.pid ? now.out : v.pid ? Math.max(v.count, 0) : 0;
   v.show = v.count < v.show ? v.count : v.show + (v.count - v.show) * Math.min(1, dt * 18); if (v.count - v.show < .6) v.show = v.count;
   let step = 0; while (v.mark < 8 && v.count >= [100, 250, 500, 1000, 2500, 5000, 10000, 25000][v.mark]) step = [100, 250, 500, 1000, 2500, 5000, 10000, 25000][v.mark++]; if (step) v.stepUp(step, v.fl);
-  const full = clamp(1 - Math.exp(-s.stock / 210), 0, 1), n = Math.round((s.f.live > 260 ? 60 : 96) * full);
+  const full = clamp(1 - Math.exp(-s.stock / 210), 0, 1), n = Math.round((s.f.live > 260 ? 48 : 96) * full);
   for (let i = 0; i < n; i++) { const [x, y, d, id] = v.heap[i], p = v.at(x, y + v.jolt * .03 * ((id * 5) % 3), d); v.balls.put(p[0], p[1], p[2], 0, 1.12, id % 11 === 0 && s.stock > 300 ? BIG : 0xfff6e2); }
   let j = 0; for (const b of v.spill) { b.vy -= 21 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.d += b.vd * dt; if (b.y < -4) continue; const p = v.at(b.x, b.y, b.d); v.balls.put(p[0], p[1], p[2], 0, b.big ? 1.75 : 1.05, b.big ? BIG : 0xfffaf0); v.spill[j++] = b; } v.spill.length = j;
   // how many this cup has made, and how many it needs: the groove in the lip fills up towards the star
