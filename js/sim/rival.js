@@ -4,7 +4,7 @@
 // Their flag stays locked until about half their land is gone.
 import { Rng, clamp } from '../core/rng.js';
 import { Field, CELL, growIsland, dock } from './rival_field.js';
-import { FOE, FROM, SHARE, TACTICS, CAPTAIN, HARD, E, foeCount } from './rival_data.js';
+import { FOE, FROM, SHARE, TACTICS, CAPTAIN, HARD, E, K, EASE, GOAL, foeCount } from './rival_data.js';
 import { TWIST } from './rival_twists.js';
 import { CAPT } from './rival_caps.js';
 export { rivalBot } from './rival_bot.js';
@@ -23,12 +23,12 @@ export class RivalSim {
   constructor(o) {
     this.o = o; this.d = o.tier; this.r = this.rng = new Rng(o.seed);
     this.power = o.power ?? 1; this.foe = o.foe || 1; this.twist = o.twist;
-    this.capI = CAPTAIN[o.twist] ?? (o.cap ? o.region ?? 0 : -1); this.isCap = this.capI >= 0;
+    this.capI = CAPTAIN[o.twist] ?? (o.cap ? o.region ?? 0 : -1); this.isCap = this.capI >= 0; if (this.isCap) this.foe *= EASE[this.capI];
     this.un = o.un ? new Set(o.un) : null;
     this.t = 0; this.acc = 0; this.over = 0; this.ev = []; this.offer = null; this.nid = 1; this.chId = 0;
     this.units = []; this.by = new Map(); this.balls = []; this.arrows = []; this.slams = []; this.props = [];
     this.tac = {}; this.picks = 0; this.asleep = 0;
-    this.st = { pops: 0, merges: 0, flips: 0, best: 0, sea: 0, earned: 0, broke: 0, down: 0 };
+    this.st = { pops: 0, merges: 0, flips: 0, best: 0, sea: 0, earned: 0, broke: 0, down: 0, lost: 0 };
     this.f = new Field(o.mine, o.theirs);
     this.setLand(); this.setFlags(); this.setHero(); this.setCrew();
     this.rule = TWIST[o.twist] || {}; this.cap = this.isCap ? CAPT[this.capI] : null;
@@ -55,11 +55,11 @@ export class RivalSim {
     back.sort((a, b) => hyp(a.x - F.sx, a.y - F.sy) - hyp(b.x - F.sx, b.y - F.sy));
     this.shore = back.slice(0, 3); for (const q of this.shore) q.at = this.r.r(3, 6);
     // enough to matter, not all of it
-    const n = this.goal; this.need = n < 4 ? 1 : Math.ceil(n / 2);
+    const n = this.goal; this.need = n < 4 ? 1 : Math.round(n * .6);
     this.flipT = d < 1 ? 2.4 : 4.8;
   }
   setFlags() {
-    const d = this.d, F = this.f, hp1 = HARD.push(d) * (this.isCap ? 6 : d < 1 ? 4 : 11), hp0 = 220 + d * 60;
+    const d = this.d, F = this.f, hp1 = HARD.push(d) * (this.isCap ? 6 : d < 1 ? 4 : 14 * K.flag), hp0 = 220 + d * 60;
     this.flags = [{ x: F.f0.x * CELL, y: F.f0.y * CELL, hp: hp0, max: hp0, fl: 0 }, { x: F.f1.x * CELL, y: F.f1.y * CELL, hp: hp1, max: hp1, fl: 0 }];
     this.locked = true; this.opened = false;
   }
@@ -94,7 +94,7 @@ export class RivalSim {
   boss(x, y) {
     const d = this.d;
     const u = this.enemy('boss', 3, x, y); u.boss = 1; u.r = this.isCap ? .95 : .75;
-    u.hp = u.max = HARD.push(d) * (this.isCap ? 11 : d < 1 ? 2 : 4.5) * this.foe; u.dmg = HARD.dmg(d) * 2.6 * this.foe; u.post = this.f.f1.i;
+    u.hp = u.max = HARD.push(d) * (this.isCap ? 8.8 * K.cap : d < 1 ? 2 : 8.5 * K.boss) * this.foe; u.dmg = HARD.dmg(d) * 2.1 * this.foe; u.post = this.f.f1.i;
     this.bossId = u.id; this.slT = 5; return u;
   }
   lv(kind) { return this.rule.lv ? this.rule.lv(this, kind) : kind === 'brute' ? (this.d > 7 && this.r.chance(.3) ? 3 : 2) : 1; }
@@ -210,11 +210,18 @@ export class RivalSim {
     if (on) {
       if (!this.was) this.ev.push({ e: 'gather' });
       const b = this.rally; this.rally = Math.min(1, this.rally + dt / this.gatherT);
-      if (b < 1 && this.rally >= 1) { this.ev.push({ e: 'full' }); this.mt = .12; }
+      if (b < 1 && this.rally >= 1) { this.ev.push({ e: 'full' }); this.mt = .12; this.stragglers(); }
       if (this.rally >= 1) { this.full += dt; this.mt -= dt; if (this.mt <= 0) this.mt = this.merge() ? .2 : .1; }
     } else if (this.was && h.dead <= 0 && this.rally > .25) this.charge();
     if (!on) { this.rally = 0; this.full = 0; }
     this.was = on;
+  }
+  // a full gather is heard a long way off: when most of your crew is gone, a few more turn up
+  stragglers() {
+    if (this.d < 1 || this.t < (this.strT || 0) || this.left() >= this.n0 * .5) return;
+    this.strT = this.t + 6; const f = this.f.f0, n = 2 + Math.floor(this.d / 4);
+    for (let i = 0; i < n; i++) this.crew(f.x * CELL + this.r.r(-1.2, 1.2), f.y * CELL + this.r.r(-1.2, 1.2), this.d > 7 ? 2 : 1);
+    this.ev.push({ e: 'help', side: 0, x: f.x * CELL, y: f.y * CELL, n });
   }
   near(R) { const h = this.h; return this.units.filter(u => !u.side && !u.dead && hyp(u.x - h.x, u.y - h.y) < R); }
   merge() {
@@ -248,10 +255,11 @@ export class RivalSim {
     const g = u.cg, mass = e.boss || e.lv > 3, L = this.last;
     if (mass) { if (u.hb === e.id) return; u.hb = e.id; } else { if (e.hitc === u.cid) return; e.hitc = u.cid; }
     if (e.slp && !this.dozing(e)) this.wake(e, 5);
-    const sh = e.sh; let d = u.dmg * (.7 + 1.1 * g) * (this.tac.shields ? 1.4 : 1) * (e.boss ? .45 : 1);
+    const sh = e.sh; let d = K.ch * 1.7 * u.dmg * (.7 + 1.1 * g) * (this.tac.shields ? 1.4 : 1) * (e.boss ? .45 : 1);
     if (sh) { e.sh = 0; d *= .35; L.broke++; this.st.broke++; this.ev.push({ e: 'shield', x: e.x, y: e.y }); }
     const v = (5 + 6.5 * g) * (this.tac.soap ? 1.7 : 1) / (e.boss ? 7 : e.lv ** .55), side = (e.x - u.x) * -u.cy + (e.y - u.y) * u.cx, a = Math.atan2(u.cy, u.cx) + clamp(side, -1, 1) * .5;
     e.kx += Math.cos(a) * v; e.ky += Math.sin(a) * v; e.stun = Math.max(e.stun, e.boss ? (e.hard ? 0 : .25) : .7 + .8 * g); if (!e.boss) { L.n++; e.fuse = e.fuse ? Math.max(e.fuse, .5) : 0; }
+    if (e.lone) this.rule.tip(this, e, u, L);
     this.ev.push({ e: 'bowl', x: e.x, y: e.y, n: L.n, big: !!mass }); this.cap?.struck?.(this, e, d, 1); this.hit(e, d);
   }
 
@@ -341,7 +349,7 @@ export class RivalSim {
     for (const p of this.props) if (p.k === 'decoy' && hyp(p.x - u.x, p.y - u.y) < 7.5) { u.tk = 5; u.tid = p.id; return; }
     if (u.kind === 'raider') { const f = this.flags[0], e = this.closest(u, 1.6); if (e) { u.tk = 1; u.tid = e.id; } else { u.tk = 3; u.tid = 0; } if (hyp(f.x - u.x, f.y - u.y) < 3) { u.tk = 3; u.tid = 0; } return; }
     // the big one stays by his flag until enough of his land is gone
-    const out = u.boss && this.taken >= this.need, guard = u.boss ? !out && !u.fury : !u.push, room = u.boss ? 6 : 9, see = u.boss ? (out ? 15 : 7.5) : u.push ? 9 : 7.5; let b = null, bs = 1e9;
+    const out = u.boss && !u.tired && this.taken >= this.need, guard = u.boss ? !out && !u.loose : !u.push, room = u.boss ? 6 : 9, see = u.boss ? (out ? 15 : 7.5) : u.push ? 9 : 7.5; let b = null, bs = 1e9;
     for (const e of this.units) if (!e.side && !e.dead) {
       const q = hyp(e.x - u.x, e.y - u.y); if (q > see || (guard && hyp(e.x - px, e.y - py) > room)) continue;
       const s = u.kind === 'bomber' ? q - people(e) * 1.5 : q; if (s < bs) { bs = s; b = e; }
@@ -402,7 +410,7 @@ export class RivalSim {
   }
   pop(u, sea) {
     if (u.dead) return;
-    u.hp = 0; this.drop(u); if (u.side) this.st.pops++; if (!sea) this.ev.push({ e: 'pop', x: u.x, y: u.y, side: u.side, lv: u.lv, kind: u.kind, boss: u.boss });
+    u.hp = 0; this.drop(u); if (u.side) this.st.pops++; else this.st.lost += people(u); if (!sea) this.ev.push({ e: 'pop', x: u.x, y: u.y, side: u.side, lv: u.lv, kind: u.kind, boss: u.boss });
     if (u.kind === 'bomber' && !sea) this.blast(u.x, u.y, 1.9, 26 * (1 + this.d * .08), -1);
     this.rule.popped?.(this, u); this.cap?.popped?.(this, u);
     if (u.side && u.boss && u.id === this.bossId) { this.bossDown = 1; this.ev.push({ e: 'bossdown', x: u.x, y: u.y, cap: this.isCap }); this.unlock(); }
@@ -499,7 +507,8 @@ export class RivalSim {
     }
     if (awake) for (const q of this.shore) this.gun(q, dt, 34, 7.5);
     // tents further back: people walk in
-    if (this.help.tents && awake) { this.helpT -= dt; if (this.helpT <= 0) { this.helpT = 15; if (mine < this.n0 * 1.05 + 1) { const f = this.f.f0; for (let i = 0; i < this.help.tents; i++) this.crew(f.x * CELL + this.r.r(-1.2, 1.2), f.y * CELL + this.r.r(-1.2, 1.2), this.d > 7 ? 2 : 1); this.ev.push({ e: 'help', side: 0, x: f.x * CELL, y: f.y * CELL, n: this.help.tents }); } } }
+    const send = this.help.tents;
+    if (send && awake) { this.helpT -= dt; if (this.helpT <= 0) { this.helpT = 15; if (mine < this.n0 * 1.05 + 1) { const f = this.f.f0; for (let i = 0; i < send; i++) this.crew(f.x * CELL + this.r.r(-1.2, 1.2), f.y * CELL + this.r.r(-1.2, 1.2), this.d > 7 ? 2 : 1); this.ev.push({ e: 'help', side: 0, x: f.x * CELL, y: f.y * CELL, n: send }); } } }
     const heal = this.help.heal + (this.has('medic') ? .02 : 0); if (heal) for (const u of this.units) if (!u.side && u.hp < u.max && !u.dead) { const q = this.f.at(u.x, u.y); if (q && q.side === 0) u.hp = Math.min(u.max, u.hp + u.max * heal * dt); }
   }
   gun(q, dt, reach, wait) {
@@ -553,12 +562,12 @@ export class RivalSim {
   }
 
   // ---------- the end ----------
-  par() { return Math.round((this.rule.par || 1) * (this.isCap ? 1.35 : 1) * (40 + this.d * 4.5) / 5) * 5; }
+  par() { return GOAL[this.twist]?.[1] || 40 + this.d * 5; }
   left() { return this.units.reduce((s, u) => s + (u.side || u.dead ? 0 : people(u)), 0); }
-  keepGoal() { return Math.max(2, Math.ceil(this.n0 * .7)); }
+  lossGoal() { return Math.max(2, Math.round(this.n0 * (GOAL[this.twist]?.[0] || .5))); }
   result() {
-    const win = this.over > 0, left = this.left(), keep = this.keepGoal(), par = this.par(), a = left >= keep, b = this.t <= par, L = this.st, sec = Math.round(this.t);
+    const win = this.over > 0, left = this.left(), most = this.lossGoal(), par = this.par(), a = this.st.lost <= most, b = this.t <= par, L = this.st, sec = Math.round(this.t);
     const facts = [{ k: 'land', t: 'Land taken', v: L.flips }, { k: 'charge', t: 'Best Charge', v: L.best }]; if (win) facts.unshift({ k: 'time', t: 'Time', v: sec, s: sec + ' s', low: true });
-    return { win, left, crew0: this.n0, stars: win ? 1 + (a ? 1 : 0) + (b ? 1 : 0) : 0, crit: [['Take their flag', win], [`Finish with ${keep} people (${left})`, a], [`Under ${par} seconds (${sec})`, b]], pops: L.pops, coins: 10 + this.o.theirs.length * 3, bonus: Math.min(25, Math.round(L.earned + L.sea * .5 + Math.max(0, L.best - 4))), facts };
+    return { win, left, crew0: this.n0, stars: win ? 1 + (a ? 1 : 0) + (b ? 1 : 0) : 0, crit: [['Take their flag', win], [`Lose ${most} people or fewer (${this.st.lost})`, a], [`Under ${par} seconds (${sec})`, b]], pops: L.pops, coins: 10 + this.o.theirs.length * 3, bonus: Math.min(25, Math.round(L.earned + L.sea * .5 + Math.max(0, L.best - 4))), facts };
   }
 }

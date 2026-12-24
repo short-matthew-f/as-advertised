@@ -9,7 +9,7 @@ const middle = q => [q.x * CELL, q.y * CELL];
 export const TWIST = {
   // Kevin and friends: all asleep until one of them is hit
   asleep: {
-    par: .9, nowaves: 1,
+    nowaves: 1,
     setup(s) { for (const u of s.units) if (u.side) u.slp = 1; s.asleep = s.units.filter(u => u.slp).length; },
     step(s) { if (s.asleep && s.t > 45) s.wake(null, 0); }, // somebody has to be first
   },
@@ -28,19 +28,25 @@ export const TWIST = {
   },
   // Nobody is in charge for the first while. Then somebody is
   afk: {
-    par: 1.1,
+   
     setup(s) { const B = s.bossU; if (B) { s.drop(B); s.units = s.units.filter(u => u !== B); } s.gone = 48 - s.d; const f = s.flags[1]; const p = { id: s.nid++, k: 'chair', x: f.x + 1, y: f.y - .6, r: .5 }; s.f.keep(p); s.props.push(p); s.chair = p.id; },
     step(s, dt) {
       if (!(s.gone > 0)) return; s.gone -= dt; if (s.gone > 0) return;
-      const f = s.flags[1], B = s.boss(f.x, f.y - 1); B.fury = 1.35; B.push = 1; B.hp *= 1.15; B.max *= 1.15; s.slT = 2; for (let i = 0; i < 4; i++) { const u = s.enemy('brute', 2, f.x + s.r.r(-1.2, 1.2), f.y + s.r.r(-1.2, 1.2)); u.push = 1; } const p = s.props.find(p => p.id === s.chair); if (p) p.dead = 1; s.ev.push({ e: 'isback', x: f.x, y: f.y });
+      const f = s.flags[1], B = s.boss(f.x, f.y - 1); B.fury = 1.35; B.loose = 1; B.hp *= 1.15; B.max *= 1.15; s.slT = 2; for (let i = 0; i < 4; i++) { const u = s.enemy('brute', 2, f.x + s.r.r(-1.2, 1.2), f.y + s.r.r(-1.2, 1.2)); u.push = 1; } const p = s.props.find(p => p.id === s.chair); if (p) p.dead = 1; s.ev.push({ e: 'isback', x: f.x, y: f.y });
     },
   },
   // One enormous member. The land is what makes him enormous: every square you take makes him smaller
   one: {
-    answer: 0, nowaves: 1, par: 1.15,
+    answer: 0, nowaves: 1,
     setup(s) { const B = s.bossU; B.hp = B.max = HARD.push(s.d) * 12 * s.foe; B.push = 1; B.lone = 1; for (const q of s.f.theirs) if (q.b?.t === 'tent') q.b.t = 'forge'; s.f.theirs.forEach(q => { q.at = 3; }); this.size(s); },
-    size(s) { const B = s.bossU; if (!B) return; const k = 1 - s.taken / s.goal; B.r = .8 + 1.15 * k; B.dmg = HARD.dmg(s.d) * (2 + 1.5 * k) * s.foe; B.sp = 3.4 - 1.1 * k; B.soft = 1 / (1 + 2.6 * k); },
+    size(s) { const B = s.bossU; if (!B) return; const k = 1 - s.taken / s.goal; B.r = .8 + 1.15 * k; B.dmg = HARD.dmg(s.d) * (1.5 + 1.2 * k) * s.foe; B.sp = 3.4 - 1.1 * k; B.soft = 1 / (1 + 2.6 * k); },
     flip(s, q, side) { this.size(s); const B = s.bossU; if (B) s.ev.push({ e: 'resize', x: B.x, y: B.y, up: side }); },
+    // enough people hitting him in one Charge and over he goes. The smaller he is, the fewer it takes
+    tip(s, B, u, L) {
+      L.tip = (L.tip || 0) + (u.id < 0 ? 1.5 : 2 ** (Math.min(u.lv, 5) - 1)) * L.g; if (B.stun > 0 || s.t < (B.up || 0)) return;
+      if (L.tip < s.n0 * (.14 + .16 * (B.r - .8))) return; B.stun = 2.6; B.open = 2.2; B.up = s.t + 9; B.down = 1; s.slT = Math.max(s.slT, 4); s.ev.push({ e: 'timber', x: B.x, y: B.y });
+    },
+    step(s) { const B = s.bossU; if (B?.down && B.stun <= 0) { B.down = 0; B.open = 0; } },
     think(s, u) { // he goes after whoever is standing on his land, or walks to what he has lost
       if (!u.boss) return false; const F = s.f; let b = null, bs = 1e9; for (const e of s.units) if (!e.side && !e.dead) { const q = F.at(e.x, e.y), d = hyp(e.x - u.x, e.y - u.y) + (q?.home === 1 ? 0 : 3); if (d < bs && d < 9) { bs = d; b = e; } }
       if (s.h.dead <= 0 && hyp(s.h.x - u.x, s.h.y - u.y) * 1.2 < bs) { u.tk = 2; return true; } let c = null, cs = 1e9; for (const q of F.theirs) if (!q.side) { const d = hyp(q.x * CELL - u.x, q.y * CELL - u.y); if (d < cs) { cs = d; c = q; } }
@@ -48,7 +54,7 @@ export const TWIST = {
     },
   },
   // Squares take longer, and then the matter is closed
-  review: { flipT: 1.5, par: 1.15, flip(s, q) { q.done = 1; s.ev.push({ e: 'stamp', x: q.x * CELL, y: q.y * CELL }); } },
+  review: { flipT: 1.5, flip(s, q) { q.done = 1; s.ev.push({ e: 'stamp', x: q.x * CELL, y: q.y * CELL }); } },
   // Every half minute whoever holds more land gets help
   terms: {
     setup(s) { s.termT = 30; }, nowaves: 1,

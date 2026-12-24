@@ -34,18 +34,26 @@ export const TACTICS = {
   banner: { name: 'The banner', text: 'Land flips twice as fast near you.', need: 1 },
 };
 export const CAPTAIN = { snooze: 0, coupon: 1, clock: 2, lawyer: 3, reviewer: 4 }; // twist id -> which captain
+// Star goals for each place: people lost (as a share of the crew you came with) and seconds. Fitted to what a sharp player
+// manages about three times in four with devtools/bench_rival.sh fit=1, so both at once is about half.
+export const GOAL = {
+  asleep: [.4, 30], snooze: [.36, 50], idle: [.24, 40], sale: [.34, 45], coupon: [.4, 65], afk: [.14, 55], one: [2.6, 130],
+  clock: [.8, 90], review: [.42, 70], terms: [.5, 55], lawyer: [1.4, 95], loot: [.46, 65], elite: [.6, 70], reviewer: [1, 115],
+};
+export const EASE = [1, .82, .88, .97, .85]; // each captain's island, against a plain one of its tier: their powers do the rest
 // How hard each tier is. A real campaign brings about 7 + 3.2 per tier people, each hitting for more every sea.
 export const HARD = {
-  hp: d => 20 * (1 + .24 * d), dmg: d => 4 * (1 + .17 * d),        // one plain foe
+  hp: d => K.hp * (d < 1 ? 20 : 29) * (1 + .24 * d), dmg: d => K.dmg * (d < 1 ? 4 : 4.7) * (1 + .18 * d),        // one plain foe
   push: d => 64 + 25 * d,                                           // what a good crowd deals each second, used to size flags and captains
   answer: d => d < 1 ? 1 : 2 + .6 * d,                           // people who come running when you take a square of theirs
-  wave: d => 1.5 + .5 * d,                                          // and those who set out for your side every twenty seconds or so
+  wave: d => K.wave * (2 + .65 * d),                                          // and those who set out for your side every twenty seconds or so
 };
 // How many people start on the other side.
 export function foeCount(tier, twist, cap) {
   if (twist === 'one') return 1;
-  const n = 6 + tier * 1.9;
-  if (twist === 'elite') return Math.round(n * .34);
+  const n = (tier < 1 ? 6 : 7.5 + tier * 2.3) * K.n;
+  if (twist === 'elite') return Math.round(n * .25);
   if (twist === 'idle') return 44;
-  return Math.min(32, Math.round(n * (cap ? 1.05 : 1)));
+  return Math.min(34, Math.round(n * (cap ? .85 : 1)));
 }
+export const K = { hp: 1, dmg: 1, ch: 1, boss: 1, cap: 1, n: 1, flag: 1, wave: 1 }; // tuning, benches only

@@ -36,7 +36,7 @@ export function rivalBot(s, skill = 1) {
       if (!s.f.at(h.x + c * 2, h.y + d * 2)) v *= .4;
       if (v > bv) { bv = v; best = [c, d]; }
     }
-    const pairs = skill > 1 && s.full < .5 && s.merges !== 0;
+    const pairs = s.full < (skill > 1 ? .5 : .28); // stay a moment longer: that is when people pair up
     if (s.rally >= 1 && !pairs && (bv >= (skill > 1 ? 2.5 : 1.5) || B.hold > 3.2)) { if (best) { h.mx = best[0]; h.my = best[1]; } h.held = false; B.hold = 0; B.wait = skill > 1 ? 1.6 : 3.4; if (!best) B.wait = .6; return; }
     if (best && bv >= 1.5) { h.mx = best[0] * .25; h.my = best[1] * .25; return; }
     if (B.hold > 3.4) { h.held = false; B.hold = 0; B.wait = 1; return; }

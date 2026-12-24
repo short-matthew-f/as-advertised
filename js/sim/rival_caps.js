@@ -16,10 +16,11 @@ export const CAPT = [
     popped(s, u) { if (u.side) this.noise(s, .035); },
     step(s, dt) {
       const c = s.cs, B = s.bossU; if (!B) return;
-      if (B.slp) { c.noise = Math.max(0, c.noise - dt * .015); c.nap -= dt; B.open = 1.5; if (c.noise >= 1 || c.nap <= 0) { B.slp = 0; B.open = 0; B.fury = 1.7; c.mad = 9; s.slT = 1.2; s.ev.push({ e: 'snooze', on: 0, x: B.x, y: B.y }); } } else if (c.mad > 0) { c.mad -= dt; if (c.mad <= 0) B.fury = 1.1; }
+      if (B.slp) { c.noise = Math.max(0, c.noise - dt * .015); c.nap -= dt; B.open = 1.5; if (c.noise >= 1 || c.nap <= 0) { B.slp = 0; B.open = 0; B.fury = 1.6; B.loose = 1; c.mad = 8; s.slT = 1.2; s.ev.push({ e: 'snooze', on: 0, x: B.x, y: B.y }); } } else if (c.mad > 0) { c.mad -= dt; if (c.mad <= 0) { B.fury = 1; B.loose = 0; B.tired = 1; s.ev.push({ e: 'yawn', x: B.x, y: B.y }); } }
+      else if (B.tired && !B.stun && hyp(B.x - s.flags[1].x, B.y - s.flags[1].y) < 2.4) { c.tuck = (c.tuck || 0) + dt; if (c.tuck > 1.5) { c.tuck = 0; this.bed(s, B, .25); } }
     },
-    stage(s, B) { s.cs.noise = 0; s.cs.nap = 8; B.slp = 1; B.stun = 0; s.ev.push({ e: 'snooze', on: 1, x: B.x, y: B.y }); },
-    bot(s, skill, go) { return false; },
+    bed(s, B, noise) { s.cs.noise = noise; s.cs.nap = noise ? 1e9 : 8; s.cs.mad = 0; B.slp = 1; B.stun = 0; B.tired = 0; B.loose = 0; B.fury = 1; s.ev.push({ e: 'snooze', on: 1, x: B.x, y: B.y }); },
+    stage(s, B) { this.bed(s, B, 0); },
   },
   { // The Coupon Queen: her people leave coupons; she cashes them in, two for one, unless she is hit first.
     setup(s) { s.cs = { next: 11, cast: 0 }; },
@@ -29,7 +30,7 @@ export const CAPT = [
       const c = s.cs, B = s.bossU, h = s.h, T = s.props.filter(p => p.k === 'ticket' && !p.dead); if (!B) { for (const p of T) p.dead = 1; return; }
       if (h.dead <= 0) for (const p of T) if (hyp(p.x - h.x, p.y - h.y) < 1.25) { p.dead = 1; s.st.torn = (s.st.torn || 0) + 1; s.ev.push({ e: 'tear', x: p.x, y: p.y }); }
       if (B.stun > 0) { if (c.cast) this.fail(s, B); return; }
-      if (c.cast > 0) { c.cast -= dt; B.cast = c.cast / this.T(s); if (c.cast <= 0) { B.cast = 0; let n = 0; for (const p of T) { p.dead = 1; for (let i = 0; i < 2 && n < 18; i++) { const k = s.stage > 1 && i === 0 ? 'shield' : 'grunt', u = s.enemy(k, 1, p.x + (i ? .4 : -.4), p.y); u.used = 1; u.push = 1; n++; } } c.next = 12; s.ev.push({ e: 'cashed', n, x: B.x, y: B.y }); } return; }
+      if (c.cast > 0) { c.cast -= dt; B.cast = c.cast / this.T(s); if (c.cast <= 0) { B.cast = 0; let n = 0; for (const p of T) { p.dead = 1; for (let i = 0; i < 2 && n < 10 + s.d; i++) { const k = s.stage > 1 && i === 0 ? 'shield' : 'grunt', u = s.enemy(k, 1, p.x + (i ? .4 : -.4), p.y); u.used = 1; u.push = 1; n++; } } c.next = 12; s.ev.push({ e: 'cashed', n, x: B.x, y: B.y }); } return; }
       c.next -= dt; if (c.next <= 0) { if (T.length < 3) { c.next = 2; return; } c.cast = this.T(s); c.hurt = 0; s.ev.push({ e: 'casting', x: B.x, y: B.y, n: T.length }); }
     },
     fail(s, B) { const c = s.cs; c.cast = 0; B.cast = 0; c.next = 13; let n = 0; for (const p of s.props) if (p.k === 'ticket') { p.dead = 1; n++; } B.stun = Math.max(B.stun, 1.8); s.ev.push({ e: 'spoiled', n, x: B.x, y: B.y }); },
@@ -81,15 +82,15 @@ export const CAPT = [
     bot(s, skill, go) { const h = s.h, z = s.cs.zones.find(z => z.on && hyp(h.x - z.x, h.y - z.y) < z.r + .5); if (!z || h.held) return false; const p = s.props.find(p => p.id === z.pid); if (!p) return false; const d = hyp(p.x - h.x, p.y - h.y); if (d > 3) go(p.x, p.y, .8); return d > 3; },
   },
   { // The Reviewer: one star is a bomb, five stars is his guard, and while they stand nothing touches him.
-    setup(s) { s.cs = { next: 6, guard: 13, left: 0 }; },
+    setup(s) { s.cs = { next: 6, guard: 15, left: 0 }; },
     step(s, dt) {
       const c = s.cs, B = s.bossU; if (!B) return; const st = s.stage || 1, G = s.units.filter(u => u.guardOf && !u.dead).length; if (B.guard && !G) { B.guard = 0; B.stun = Math.max(B.stun, 1.6); s.ev.push({ e: 'bare', x: B.x, y: B.y }); } if (B.stun > 0) return;
       c.next -= dt; c.guard -= dt;
-      if (c.guard <= 0 && !G) { c.guard = 24 - st * 2; this.five(s, B); }
+      if (c.guard <= 0 && !G) { c.guard = 27 - st * 2; this.five(s, B); }
       if (c.next <= 0) { c.next = 7.5 - st; c.left = st > 1 ? 3 : 1; c.gap = 0; if (st > 2) this.pan(s); }
-      if (c.left > 0) { c.gap -= dt; if (c.gap <= 0) { c.gap = .65; c.left--; const a = c.left % 2 && s.h.dead <= 0 ? s.h : thick(s, B, 14); if (a) s.slam(a.x + (a.mx || 0) * 1.6, a.y + (a.my || 0) * 1.6, 2.7, 1.5, .4, 'star'); } }
+      if (c.left > 0) { c.gap -= dt; if (c.gap <= 0) { c.gap = .65; c.left--; const a = c.left % 2 && s.h.dead <= 0 ? s.h : thick(s, B, 14); if (a) s.slam(a.x + (a.mx || 0) * 1.6, a.y + (a.my || 0) * 1.6, 2.6, 1.6, .27, 'star'); } }
     },
-    five(s, B) { const n = 5; for (let i = 0; i < n; i++) { const a = i / n * 6.283, u = s.enemy('brute', 2, B.x + Math.cos(a) * 1.8, B.y + Math.sin(a) * 1.8); u.guardOf = 1; u.post = B.post; u.hp = u.max *= 1.1; } B.guard = 1; s.ev.push({ e: 'five', x: B.x, y: B.y }); },
+    five(s, B) { const n = 4; for (let i = 0; i < n; i++) { const a = i / n * 6.283, u = s.enemy('brute', 2, B.x + Math.cos(a) * 1.8, B.y + Math.sin(a) * 1.8); u.guardOf = 1; u.post = B.post; } B.guard = 1; s.ev.push({ e: 'five', x: B.x, y: B.y }); },
     // stage three: one star for a square of yours, and it is his again
     pan(s) { const A = s.f.theirs.filter(q => !q.side && !q.done && s.units.filter(u => !u.side && s.f.at(u.x, u.y) === q).length < 3); if (!A.length || s.taken <= s.need - 1) return; const q = s.r.pick(A); s.flip(q, 1); s.ev.push({ e: 'panned', x: q.x * CELL, y: q.y * CELL }); },
     stage(s, B) { s.cs.guard = 2.5; s.cs.next = 5; B.guard = 0; for (const u of s.units) u.guardOf = 0; },
