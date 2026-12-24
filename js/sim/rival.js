@@ -139,11 +139,12 @@ export class RivalSim {
   get bossU() { return this.by.get(this.bossId); }
 
   // ---------- tactics: one of three ----------
-  // on the later islands a second one, when half the land that opens their flag is yours. Only in a quiet second: never with
+  // on the later islands a second one, once a third of the land that opens their flag is yours. Only after a quiet second: never with
   // the button down, in a Charge or a fight, and never when the flag is about to open. No such second, no second tactic
   halfway() {
     const h = this.h; if (this.half || this.d < 5 || this.isCap || this.opened || this.doomed) return false;
-    if (this.taken * 2 + 1 < this.need || this.need - this.taken < 2) return false;
+    // a square that is half gold counts as taken: it will be in a second or two
+    const togo = this.f.theirs.reduce((n, q) => n - (q.side && q.cap > .5 ? 1 : 0), this.need - this.taken); if (this.taken * 3 < this.need || togo < 2) return false;
     if (h.held || this.was || h.ch > 0 || h.dead > 0 || this.last && !this.last.done) return false;
     return !this.units.some(u => u.side && !u.dead && !u.slp && hyp(u.x - h.x, u.y - h.y) < 4);
   }
@@ -191,7 +192,8 @@ export class RivalSim {
       this.deal('Choose a tactic', 'It lasts the whole battle.');
       if (this.offer) return;
     }
-    if (this.halfway()) { this.half = 1; this.deal('Halfway', 'Pick one more tactic for the finish.'); if (this.offer) return; }
+    this.calmT = this.halfway() ? (this.calmT || 0) + dt : 0;
+    if (this.calmT > .7) { this.half = 1; this.deal('A second tactic', 'You keep the first one too.'); if (this.offer) return; }
     this.hero(dt); this.hold(dt);
     if (this.t >= RAM) { for (const u of this.units) if (!u.dead) this.act(u, dt); if (this.over) return; }
     this.shove(); this.impacts();
@@ -319,9 +321,9 @@ export class RivalSim {
     if (!this.locked && near(this.flags[1], 9) && this.t - this.goodT > 8) return 'flag';
     const n = this.units.reduce((n, u) => n + (u.side && !u.dead && !u.ball && !this.stone(u) && near(u, 9) ? (u.boss ? 2 : 1) : 0), 0);
     if (n < 2) return '';
-    if (this.d < 3 && this.learnt + this.good < 2) return 'foe';
+    if (this.d < 5 && this.learnt + this.good < 2) return 'foe';
     // he knows, or did it once by accident: not once today and people are going down, or not for a good while and it shows
-    const gone = 1 - this.left() / this.n0; if (this.d > 2 && gone < .3) return ''; return this.good ? (this.t - this.goodT > 16 && gone > .35 ? 'foe' : '') : this.t > 14 || gone > .15 ? 'foe' : '';
+    const gone = 1 - this.left() / this.n0; return this.good ? (this.t - this.goodT > 16 && gone > .35 ? 'foe' : '') : this.t > 14 || gone > .15 ? 'foe' : '';
   }
   // once in a battle, when next to nobody of your crew is left: everybody on your island turns out, and they are thrown back
   lastStand() {
@@ -604,8 +606,7 @@ export class RivalSim {
         b.x -= dx * k * wb;
         b.y -= dy * k * wb;
         } }
-    // big people stand further in: nobody's belly hangs over the sea
-    for (const u of U) if (!u.dead && !(hyp(u.kx, u.ky) > 3.4)) this.f.keep(u, CELL / 2 - (u.boss ? .42 : Math.max(.42, radius(u) * 1.3)));
+    for (const u of U) if (!u.dead && !(hyp(u.kx, u.ky) > 3.4)) this.f.keep(u);
   }
   impacts() {
     let any = 0; const h = this.h;

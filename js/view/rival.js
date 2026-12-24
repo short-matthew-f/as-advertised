@@ -53,7 +53,7 @@ export class RivalView extends View {
     this.guide = new Crowd(sc, new Kit().cone(.5, 1.3, C.white, { rx: Math.PI / 2, tint: 1, seg: 4 }).geo(), 16, { cast: false, mat: { glow: 1.15 } });
     const o = this.o, s = this.s; this.capG = s.isCap ? captainGeo(s.capI) : bossGeo((o.boss ?? o.region ?? 0) % 5); this.capM = this.bossMesh();
     this.spots = new Spots(sc);
-    this.propM = new Map(); this.slips = null;
+    this.propM = new Map(); this.slips = null; this.in = { x: 0, y: 0 };
     this.mark = this.arrow(); sc.add(this.mark);
   }
   // a small gold arrow over your own head. It is drawn over everything, so you never lose yourself behind a captain
@@ -147,8 +147,8 @@ export class RivalView extends View {
       if (u.kind === 'raider' ? u.tk === 3 : calm && Math.hypot(u.x - h.x, u.y - h.y) < 7) return this.note('rv_' + u.kind, ...FIRST[u.kind]);
     }
     if (!calm) return;
-    if (s.d < 3 && s.units.some(u => !u.side && !u.dead && u.lv > 1)) return this.note('rvmerge', 'They pair up', 'A big one counts for two. When it is more, he wears the number');
-    if (slip) this.note('rvslip', 'It slips back', 'Stay until the whole square is gold');
+    if (this.paired && s.d < 3) return this.note('rvmerge', 'They pair up', 'A big one counts for two. When it is more, he wears the number');
+    if (slip && s.locked) this.note('rvslip', 'It slips back', 'Stay until the whole square is gold');
   }
 
   update(dt) {
@@ -207,9 +207,8 @@ export class RivalView extends View {
       case 'tink': sfx('hit_wood', { vol: .35, gap: .1, rate: 1.5 }); if (Math.random() < .3) b.burst(x, .8, z, 0xfff1d6, 2, { v: 3, s: .6 }); break;
       case 'strike':
         if (e.any) S.seen.rvch = Math.min(9, (S.seen.rvch || 0) + 1);
-        if (e.n >= 5) break; // that was said when the Charge stopped
-        if (e.sea >= 3) { this.say.shout('Overboard!', e.sea + ' in the water', 'prize'); sfx('streak', { rate: 1.2 }); }
-        else if (e.broke >= 2) this.say.shout('Shields down', e.broke + ' broken');
+        if (e.sea >= 3 && e.n < 12) { this.say.shout('Overboard!', e.sea + ' in the water', 'prize'); sfx('streak', { rate: 1.2 }); }
+        else if (e.n < 5 && e.broke >= 2) this.say.shout('Shields down', e.broke + ' broken');
         break;
       case 'splash':
         sfx('splash', { vol: .7, gap: .06, rate: 1.2 });
@@ -224,7 +223,7 @@ export class RivalView extends View {
       case 'merge':
         b.burst(x, .6, z, 0xffe9a8, 12, { v: 4, glow: .7 });
         this.rings.add(x, z, 1.6 + e.lv * .4, C.gold, .35);
-        sfx('merge', { rate: .8 + e.lv * .14, vary: 0, gap: .05 });
+        this.paired = 1; sfx('merge', { rate: .8 + e.lv * .14, vary: 0, gap: .05 });
         break;
       case 'clang': sfx('sword', { vol: .22, gap: .08, vary: .25 }); break;
       case 'shoot': case 'twang': sfx('shot_pea', { vol: .25, gap: .1 }); break;
@@ -459,9 +458,11 @@ export class RivalView extends View {
     for (const u of s.units) {
       const z = -u.y - (u.side ? off : 0), y0 = this.land.hop(s.f.at(u.x, u.y)), sc = 1.12 * (1 + (u.lv - 1) * .3), y = yaw(u.face), v = Math.hypot(u.kx, u.ky), fly = Math.min(1.5, Math.max(0, v - 2.5) * .2), party = s.over > 0 && !u.side ? Math.abs(Math.sin(t * 8 + u.id)) * .6 : 0, lean = u.ch > 0 ? .5 : u.stun > 0 ? -.35 + Math.sin(t * 9 + u.id) * .12 : u.lun * .5 + (u.mv ? .08 : 0), fl = Math.max(u.fl * .7, u.born * .8);
       if (!u.side) {
-        const big = u.lv > 1;
-        (big ? B : M).hop(u.x, z, y, sc, u.lv > 3 ? 0xffe27a : 0xffb92e, u.ph * .5, u.mv, fl, y0 + fly + party, party ? 0 : lean);
-        if (u.lv > 2) shirts.push([u.lv, u.x, .52 * sc + y0 + fly + party, z, .3 * sc]);
+        // big people are drawn further in, so that nobody's belly hangs over the sea. For the rules they stand where they stand
+        const big = u.lv > 1, at = this.in; at.x = u.x; at.y = u.y;
+        if (big && v < 3.4) s.f.keep(at, CELL / 2 - .42 - .14 * u.lv * (1 - v / 3.4));
+        (big ? B : M).hop(at.x, -at.y, y, sc, u.lv > 3 ? 0xffe27a : 0xffb92e, u.ph * .5, u.mv, fl, y0 + fly + party, party ? 0 : lean);
+        if (u.lv > 2) shirts.push([u.lv, at.x, .52 * sc + y0 + fly + party, -at.y, .3 * sc]);
         continue;
       }
       if (u.boss) { this.boss(u, z, y, y0, t, dt, L); continue; }
@@ -576,9 +577,9 @@ export class RivalView extends View {
     if (!s.over) { this.soon(s, h, G, t); this.path(s, G, t); }
     G.end();
   }
-  // whichever way you hit Kevin, he ends up at their flag: arrows on the ground show how he gets there
+  // whichever way you hit Kevin, also when he is on his way to yours, he ends up at their flag: arrows on the ground show how he gets there
   path(s, G, t) {
-    const B = s.bossU, f = s.flags[1]; if (!B?.ball || s.locked || B.bound != null || B.stir) return;
+    const B = s.bossU, f = s.flags[1]; if (!B?.ball || s.locked || B.bound === 1) return;
     let x = B.x, y = B.y; const step = 1.5, go = (t * 1.6 % 1) * step;
     for (let i = 0; i < 9; i++) {
       const [a, b] = s.rule.way(s, x, y, f), k = i ? step : B.r + .6 + go; x += a * k; y += b * k;
