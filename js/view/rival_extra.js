@@ -41,8 +41,14 @@ export class Extras {
   }
   // over the big one's head: how loud it is, or how long until he finishes what he is doing
   over(u, top, z, L, t) {
-    const s = this.s, c = s.cs, m = (k, col) => { const n = 9, f = Math.round(Math.max(0, Math.min(1, k)) * n); for (let i = 0; i < n; i++) L.text('-', u.x + (i - (n - 1) / 2) * .3, top + 1.25, z, .62, i < f ? col : 0x4a3a44); };
-    if (s.capI === 0 && u.slp) { m(c.noise, c.noise > .66 ? COL.bad : COL.prize); if (Math.floor(t) % 2) L.text('Zz', u.x + .9, top + .8 + (t % 1) * .6, z, .9, COL.white, 1 - (t % 1)); }
+    const s = this.s, c = s.cs, m = (k, col) => {
+      const n = 9, f = Math.round(Math.max(0, Math.min(1, k)) * n);
+      for (let i = 0; i < n; i++) L.text('-', u.x + (i - (n - 1) / 2) * .3, top + 1.25, z, .62, i < f ? col : 0x4a3a44);
+    };
+    if (s.capI === 0 && u.slp) {
+      m(c.noise, c.noise > .66 ? COL.bad : COL.prize);
+      if (Math.floor(t) % 2) L.text('Zz', u.x + .9, top + .8 + (t % 1) * .6, z, .9, COL.white, 1 - (t % 1));
+    }
     if (u.cast > 0) m(1 - u.cast, COL.bad);
     if (u.guard) L.text('★★★★★', u.x, top + 1.25, z, .8, COL.good);
     if (u.fake) L.text('-50%', u.x, top + 1.25, z, .8, COL.good);
@@ -54,11 +60,13 @@ export class Extras {
       case 'idle': return s.asleep ? `${s.asleep} still idle` : '';
       case 'sale': return s.st.earned ? `Earned here: ${s.st.earned} coins` : '';
       case 'afk': return s.gone > 0 ? `Owner back in ${clock(s.gone)}` : '';
-      case 'terms': { let a = 0, b = 0; for (const q of s.squares) if (q.side) b++; else a++; return `Help for the leader in ${clock(s.termT)}: ${a} to ${b}`; }
+      case 'terms':
+        { let a = 0, b = 0; for (const q of s.squares) if (q.side) b++; else a++; return `Help for the leader in ${clock(s.termT)}: ${a} to ${b}`; }
       case 'one': return B && s.taken < s.need ? 'He shrinks with every square' : '';
       case 'snooze': return B?.slp ? (c.noise > .66 ? 'He is stirring' : 'Shh') : B && c.mad > 0 ? 'He is awake. Keep away from him' : '';
       case 'coupon': return c.cast > 0 ? 'She is cashing in. Charge her!' : '';
-      case 'clock': return c.phase === 1 && B ? `Marked. He winds back in ${clock(c.t)}` : c.phase === 2 && B ? 'He is winding back. Charge him!' : '';
+      case 'clock':
+        return c.phase === 1 && B ? `Marked. He winds back in ${clock(c.t)}` : c.phase === 2 && B ? 'He is winding back. Charge him!' : '';
       case 'lawyer': return c.zones.some(q => q.on) ? 'Tear down the paper to get out' : '';
       case 'reviewer': return B?.guard ? 'Break his five stars first' : '';
     }
@@ -69,30 +77,84 @@ export class Extras {
     const v = this.v, L = v.labels, b = v.bits, s = this.s, x = e.x, z = -e.y;
     switch (e.e) {
       case 'rouse': sfx('husk_groan', { vol: .6, gap: .3, rate: 1.2 }); L.pop('?', x, 2.4, z, COL.white, 1.3); break;
-      case 'paid': L.pop('+' + e.n, x, 2.6, z, COL.coin, 1.2, { life: 1.2, jit: 0 }); sfx('coin', { rate: 1 + s.taken * .06, vary: 0 }); b.burst(x, .6, z, C.gold, 12, { v: 5, up: 8 }); break;
-      case 'isback': callout('He is back', 'And he brought friends', 'bad'); sfx('boss_roar'); v.shake.add(.6); b.burst(x, 1, z, C.plum, 30, { v: 7 }); break;
+      case 'paid':
+        L.pop('+' + e.n, x, 2.6, z, COL.coin, 1.2, { life: 1.2, jit: 0 });
+        sfx('coin', { rate: 1 + s.taken * .06, vary: 0 });
+        b.burst(x, .6, z, C.gold, 12, { v: 5, up: 8 });
+        break;
+      case 'isback':
+        callout('He is back', 'And he brought friends', 'bad'); sfx('boss_roar'); v.shake.add(.6); b.burst(x, 1, z, C.plum, 30, { v: 7 }); break;
       case 'resize': if (!e.up) { L.pop('Smaller', x, 3.4, z, COL.good, .9, { life: 1.1 }); sfx('stagger', { vol: .6, gap: .1, rate: 1.4 }); } break;
-      case 'timber': callout('Timber!', 'He is down. Hit him now', 'huge'); sfx('boss_step'); sfx('clash'); v.shake.add(.9); v.punch(.8); v.stop(.09); b.burst(x, .3, z, 0xe8d2b0, 34, { v: 9, up: 7 }); v.rings.add(x, z, 4.5, C.gold, .6); this.say('timber', 'Big things fall', 'Enough people in one Charge will knock him over'); break;
-      case 'stamp': L.pop('Closed', x, 2.2, z, COL.good, .8, { life: 1.2, jit: 0 }); sfx('confirm', { vol: .6 }); this.say('stamp', 'Closed for good', 'Nobody can take that square back'); return true;
-      case 'terms': if (e.side === 2) { callout('A draw', 'Nobody gets help'); break; } callout(e.side ? 'They hold more land' : 'You hold more land', `${e.n} more for ${e.side ? 'them' : 'you'}`, e.side ? 'bad' : 'prize'); sfx(e.side ? 'gate_bad' : 'gate_good'); v.rings.add(x, z, 4, e.side ? 0xb0508a : C.gold, .7); break;
-      case 'chest': sfx('popup'); v.rings.add(x, z, 2.4, C.gold, .6); this.say('chest', 'A chest', 'Stand on it before a raider carries it home'); break;
+      case 'timber':
+        callout('Timber!', 'He is down. Hit him now', 'huge');
+        sfx('boss_step');
+        sfx('clash');
+        v.shake.add(.9);
+        v.punch(.8);
+        v.stop(.09);
+        b.burst(x, .3, z, 0xe8d2b0, 34, { v: 9, up: 7 });
+        v.rings.add(x, z, 4.5, C.gold, .6);
+        this.say('timber', 'Big things fall', 'Enough people in one Charge will knock him over');
+        break;
+      case 'stamp':
+        L.pop('Closed', x, 2.2, z, COL.good, .8, { life: 1.2, jit: 0 });
+        sfx('confirm', { vol: .6 });
+        this.say('stamp', 'Closed for good', 'Nobody can take that square back');
+        return true;
+      case 'terms':
+        if (e.side === 2) { callout('A draw', 'Nobody gets help'); break; }
+        callout(e.side ? 'They hold more land' : 'You hold more land', `${e.n} more for ${e.side ? 'them' : 'you'}`, e.side ? 'bad' : 'prize');
+        sfx(e.side ? 'gate_bad' : 'gate_good');
+        v.rings.add(x, z, 4, e.side ? 0xb0508a : C.gold, .7);
+        break;
+      case 'chest':
+        sfx('popup'); v.rings.add(x, z, 2.4, C.gold, .6); this.say('chest', 'A chest', 'Stand on it before a raider carries it home'); break;
       case 'grab': sfx('husk_groan', { vol: .7, rate: 1.5 }); L.pop('Hey!', x, 2, z, COL.bad, .9, { life: 1 }); break;
       case 'looted': callout('They got a chest', 'It was full of people', 'bad'); break;
-      case 'opened': { const t = { crew: ['+3', COL.good], coins: ['+5', COL.coin], heal: ['Patched up', COL.good] }[e.what]; L.pop(t[0], x, 2, z, t[1], 1.1, { life: 1.3 }); sfx('jar_burst', { vol: .6 }); b.burst(x, .6, z, C.gold, 22, { v: 6, up: 8 }); break; }
+      case 'opened':
+        {
+          const t = { crew: ['+3', COL.good], coins: ['+5', COL.coin], heal: ['Patched up', COL.good] }[e.what];
+          L.pop(t[0], x, 2, z, t[1], 1.1, { life: 1.3 });
+          sfx('jar_burst', { vol: .6 });
+          b.burst(x, .6, z, C.gold, 22, { v: 6, up: 8 });
+          break;
+        }
       case 'snooze':
         if (e.on) { sfx('husk_groan', { vol: .5, rate: .7 }); L.pop('Yawn', x, 4.2, z, COL.prize, 1.2, { life: 1.4 }); }
         else { callout('He is awake', 'And he is furious', 'bad'); voice('ann_16'); sfx('boss_roar'); v.shake.add(.7); theme('boss'); this.say('snooze', 'Quiet pays', 'Land taken quietly is land taken while he sleeps'); } break;
       case 'yawn': L.pop('...', x, 4, z, COL.white, 1.2, { life: 1.4 }); break;
-      case 'tear': sfx('snap', { vol: .35, gap: .05, rate: 1.6 }); b.burst(x, .4, z, 0xffd0dc, 8, { v: 4 }); L.pop('Void', x, 1.6, z, COL.good, .6); break;
-      case 'casting': callout('Two for one!', `She is cashing in ${e.n} coupons`, 'bad'); sfx('charge', { rate: .8 }); this.say('coupon', 'Coupons', 'Walk over them to tear them up, or Charge her while she counts'); break;
+      case 'tear':
+        sfx('snap', { vol: .35, gap: .05, rate: 1.6 }); b.burst(x, .4, z, 0xffd0dc, 8, { v: 4 }); L.pop('Void', x, 1.6, z, COL.good, .6); break;
+      case 'casting':
+        callout('Two for one!', `She is cashing in ${e.n} coupons`, 'bad');
+        sfx('charge', { rate: .8 });
+        this.say('coupon', 'Coupons', 'Walk over them to tear them up, or Charge her while she counts');
+        break;
       case 'cashed': callout(`${e.n} came back`, '', 'bad'); sfx('husk_groan'); v.shake.add(.3); break;
       case 'spoiled': callout('Offer void', e.n ? `${e.n} coupons torn up` : '', 'prize'); sfx('shield_break'); v.stop(.08); v.shake.add(.4); break;
       case 'double': callout('Cut-price copy', 'Same queen, half the quality', 'bad'); sfx('popup'); b.burst(x, 1, z, 0xffd0dc, 26, { v: 6 }); break;
-      case 'mark': sfx('confirm', { rate: .6 }); v.rings.add(x, z, 5, 0x9ff5ec, .9); this.say('mark', 'He marked the time', 'Soon he will wind everything back to this moment'); break;
+      case 'mark':
+        sfx('confirm', { rate: .6 });
+        v.rings.add(x, z, 5, 0x9ff5ec, .9);
+        this.say('mark', 'He marked the time', 'Soon he will wind everything back to this moment');
+        break;
       case 'winding': callout('He is winding back', 'Charge him!', 'bad'); sfx('charge', { rate: .6 }); drive(1); break;
-      case 'jammed': callout('Jammed!', 'Time goes on', 'prize'); sfx('shield_break'); v.stop(.08); v.shake.add(.5); b.burst(x, 1.6, z, C.brass, 26, { v: 7, up: 7 }); break;
-      case 'rewind': callout('Rewind', `${e.sec} seconds, gone`, 'huge'); sfx('rewind'); look.flash = .25; this.rew = 1.2; for (const i of e.sq) v.land.flip(i, s.f.sq[i].side); break;
-      case 'contract': sfx('toll', { vol: .6 }); this.say('contract', 'Read before you stand', 'Nobody leaves his circle until the paper is torn down'); break;
+      case 'jammed':
+        callout('Jammed!', 'Time goes on', 'prize');
+        sfx('shield_break');
+        v.stop(.08);
+        v.shake.add(.5);
+        b.burst(x, 1.6, z, C.brass, 26, { v: 7, up: 7 });
+        break;
+      case 'rewind':
+        callout('Rewind', `${e.sec} seconds, gone`, 'huge');
+        sfx('rewind');
+        look.flash = .25;
+        this.rew = 1.2;
+        for (const i of e.sq) v.land.flip(i, s.f.sq[i].side);
+        break;
+      case 'contract':
+        sfx('toll', { vol: .6 }); this.say('contract', 'Read before you stand', 'Nobody leaves his circle until the paper is torn down'); break;
       case 'bound': sfx('gate_bad', { vol: .6 }); v.rings.add(x, z, e.r, 0xfff1d6, .5); break;
       case 'five': callout('Five stars', 'Break his guard first', 'bad'); sfx('star', { vol: .7 }); v.rings.add(x, z, 3.4, 0xffe27a, .7); break;
       case 'bare': callout('No stars left', 'Now he can be hurt', 'prize'); sfx('shield_break'); break;
@@ -104,14 +166,22 @@ export class Extras {
   draw(dt) {
     const v = this.v, s = this.s, L = v.labels, t = v.time, B = s.bossU, c = s.cs;
     if (this.twin && !s.units.some(u => u.fake)) this.twin.visible = false;
-    if (this.rew > 0) { this.rew -= dt; look.sat = .25; } else if (look.sat !== this.sat) look.sat = Math.abs(look.sat - this.sat) < .02 ? this.sat : damp(look.sat, this.sat, 6, dt || .016);
+    if (this.rew > 0) {
+      this.rew -= dt; look.sat = .25;
+    } else if (look.sat !== this.sat) look.sat = Math.abs(look.sat - this.sat) < .02 ? this.sat : damp(look.sat, this.sat, 6, dt || .016);
     // price tags, and squares that are closed for good
-    if (this.id === 'sale') { for (const q of s.f.theirs) if (q.side && !q.paid) L.text(q.pay, q.x * CELL + 1.1, 1.1 + Math.sin(t * 2 + q.i) * .1, -q.y * CELL + 1.1, .8, COL.coin); }
+    if (this.id === 'sale') {
+      for (const q of s.f.theirs) if (q.side && !q.paid) L.text(q.pay, q.x * CELL + 1.1, 1.1 + Math.sin(t * 2 + q.i) * .1, -q.y * CELL + 1.1, .8, COL.coin);
+    }
     if (this.zone) this.zone.forEach((m, i) => { const q = c.zones[i]; m.visible = !!q; if (!q) return; const k = Math.min(1, q.t / .9), h = q.on ? 1.15 : .25; m.position.set(q.x, .1 + h / 2, -q.y); m.scale.set(q.r * (.3 + .7 * k), h, q.r * (.3 + .7 * k)); m.material.opacity = q.on ? .6 + .12 * Math.sin(t * 6) : .7; });
     if (this.face) {
       const on = B && c.phase > 0; this.face.visible = this.hand.visible = !!on; if (!on) return;
       const r = c.phase === 2 ? 2.7 : 2.1, a = c.phase === 1 ? -c.t / 8 * 6.283 : c.t / 3.2 * 12.57;
-      this.face.position.set(B.x, .2, -B.y); this.face.scale.setScalar(r); this.hand.position.set(B.x, .24, -B.y); this.hand.scale.setScalar(r); this.hand.rotation.y = a;
+      this.face.position.set(B.x, .2, -B.y);
+      this.face.scale.setScalar(r);
+      this.hand.position.set(B.x, .24, -B.y);
+      this.hand.scale.setScalar(r);
+      this.hand.rotation.y = a;
     }
   }
 }

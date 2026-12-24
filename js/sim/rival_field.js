@@ -37,7 +37,8 @@ export class Field {
     for (const c of theirs) add(c, 1);
     const M = this.sq.filter(q => !q.home), E = this.theirs = this.sq.filter(q => q.home === 1);
     const front = M.filter(q => N4.some(([a, b]) => this.get(q.x + a, q.y + b)?.home === 1));
-    if (!front.length) front.push(M.reduce((b, q) => Math.hypot(q.x - E[0].x, q.y - E[0].y) < Math.hypot(b.x - E[0].x, b.y - E[0].y) ? q : b)); // not touching: should not happen, must not crash
+    // not touching: should not happen, must not crash
+    if (!front.length) front.push(M.reduce((b, q) => Math.hypot(q.x - E[0].x, q.y - E[0].y) < Math.hypot(b.x - E[0].x, b.y - E[0].y) ? q : b));
     const touch = E.filter(q => N4.some(([a, b]) => this.get(q.x + a, q.y + b)?.home === 0));
     const mean = (a, k) => a.reduce((s, q) => s + q[k], 0) / (a.length || 1);
     this.sx = (mean(front, 'x') + mean(touch.length ? touch : E, 'x')) / 2; this.sy = (mean(front, 'y') + mean(touch.length ? touch : E, 'y')) / 2;

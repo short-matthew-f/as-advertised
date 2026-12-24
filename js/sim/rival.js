@@ -23,8 +23,11 @@ export class RivalSim {
   constructor(o) {
     this.o = o; this.d = o.tier; this.r = this.rng = new Rng(o.seed);
     this.power = o.power ?? 1; this.foe = o.foe || 1; this.twist = o.twist;
-    if (this.d < 1) { this.foe = Math.min(this.foe, 1.25); this.power = Math.max(this.power, .9); } // the first one is fun for everybody, however early they sail at it
-    this.capI = CAPTAIN[o.twist] ?? (o.cap ? o.region ?? 0 : -1); this.isCap = this.capI >= 0; this.foe *= this.isCap ? EASE[this.capI] : this.d > 7 ? 1.14 : 1;
+    // the first one is fun for everybody, however early they sail at it
+    if (this.d < 1) { this.foe = Math.min(this.foe, 1.25); this.power = Math.max(this.power, .9); }
+    this.capI = CAPTAIN[o.twist] ?? (o.cap ? o.region ?? 0 : -1);
+    this.isCap = this.capI >= 0;
+    this.foe *= this.isCap ? EASE[this.capI] : this.d > 7 ? 1.14 : 1;
     this.un = o.un ? new Set(o.un) : null;
     this.t = 0; this.acc = 0; this.over = 0; this.ev = []; this.offer = null; this.nid = 1; this.chId = 0;
     this.units = []; this.by = new Map(); this.balls = []; this.arrows = []; this.slams = []; this.props = [];
@@ -96,7 +99,9 @@ export class RivalSim {
   boss(x, y) {
     const d = this.d;
     const u = this.enemy('boss', 3, x, y); u.boss = 1; u.r = this.isCap ? .95 : .75;
-    u.hp = u.max = HARD.push(d) * (this.isCap ? 8.8 * K.cap : d < 1 ? 2 : 8.5 * K.boss) * this.foe; u.dmg = HARD.dmg(d) * 2.1 * this.foe; u.post = this.f.f1.i;
+    u.hp = u.max = HARD.push(d) * (this.isCap ? 8.8 * K.cap : d < 1 ? 2 : 8.5 * K.boss) * this.foe;
+    u.dmg = HARD.dmg(d) * 2.1 * this.foe;
+    u.post = this.f.f1.i;
     this.bossId = u.id; this.slT = 5; return u;
   }
   lv(kind) { return this.rule.lv ? this.rule.lv(this, kind) : kind === 'brute' ? (this.d > 7 && this.r.chance(.3) ? 3 : 2) : 1; }
@@ -140,7 +145,9 @@ export class RivalSim {
     if (id === 'bombard') this.shellT = 3;
     if (id === 'ambush') {
       const q = F.theirs.filter(q => q !== F.f1).sort((a, b) => b.y - a.y)[0] || F.f1;
-      for (let i = 0; i < 6; i++) { const u = this.crew(q.x * CELL + this.r.r(-1.3, 1.3), q.y * CELL + this.r.r(-1.3, 1.3), this.d > 6 ? 2 : 1); u.stun = 0; }
+      for (let i = 0; i < 6; i++) {
+        const u = this.crew(q.x * CELL + this.r.r(-1.3, 1.3), q.y * CELL + this.r.r(-1.3, 1.3), this.d > 6 ? 2 : 1); u.stun = 0;
+      }
       this.ev.push({ e: 'land', x: q.x * CELL, y: q.y * CELL });
     }
     this.ev.push({ e: 'tactic', id, x: s.x * CELL, y: s.y * CELL });
@@ -157,7 +164,11 @@ export class RivalSim {
     const before = this.t; this.t += dt; this.n = (this.n || 0) + 1;
     const h = this.h; h.fl = Math.max(0, h.fl - dt * 6); h.inv = Math.max(0, h.inv - dt);
     if (before < RAM && this.t >= RAM) this.crash();
-    if (this.first && this.t > RAM + .8) { this.first = false; this.deal('Choose a tactic', this.isCap ? 'You know who is on this island.' : 'It lasts the whole battle.'); if (this.offer) return; }
+    if (this.first && this.t > RAM + .8) {
+      this.first = false;
+      this.deal('Choose a tactic', this.isCap ? 'You know who is on this island.' : 'It lasts the whole battle.');
+      if (this.offer) return;
+    }
     if (this.halfT && this.t > this.halfT) { this.halfT = 0; this.deal('Halfway', 'Pick one more tactic for the finish.'); if (this.offer) return; }
     this.hero(dt); this.hold(dt);
     if (this.t >= RAM) { for (const u of this.units) if (!u.dead) this.act(u, dt); if (this.over) return; }
@@ -188,23 +199,41 @@ export class RivalSim {
     const h = this.h;
     if (h.dead > 0) {
       h.dead -= dt; h.held = false;
-      if (h.dead <= 0) { const q = this.f.f0; h.x = q.x * CELL; h.y = q.y * CELL; h.hp = h.max; h.inv = 2.5; h.dead = 0; this.ev.push({ e: 'back', x: h.x, y: h.y }); }
+      if (h.dead <= 0) {
+        const q = this.f.f0; h.x = q.x * CELL; h.y = q.y * CELL; h.hp = h.max; h.inv = 2.5; h.dead = 0; this.ev.push({ e: 'back', x: h.x, y: h.y });
+      }
       return;
     }
     const m = Math.min(1, hyp(h.mx || 0, h.my || 0));
     if (h.ch > 0) { // you lead the Charge
       h.ch -= dt; const s = 11.5 * dt; h.x += h.cx * s; h.y += h.cy * s; h.walk += s; h.mv = 1; this.f.keep(h); h.inv = Math.max(h.inv, .15);
     } else {
-      h.mv = m; if (m > .05) { const sp = h.sp * (h.held ? .72 : 1); h.x += h.mx * sp * dt; h.y += h.my * sp * dt; h.walk += dt * sp * m; h.face = Math.atan2(h.my, h.mx); this.f.keep(h); }
+      h.mv = m;
+      if (m > .05) {
+        const sp = h.sp * (h.held ? .72 : 1);
+        h.x += h.mx * sp * dt;
+        h.y += h.my * sp * dt;
+        h.walk += dt * sp * m;
+        h.face = Math.atan2(h.my, h.mx);
+        this.f.keep(h);
+      }
     }
     h.hp = Math.min(h.max, h.hp + dt * h.max * .025);
     h.at -= dt; h.aimT = Math.max(0, h.aimT - dt);
     if (h.at <= 0 && !this.quiet() && this.t > RAM) {
       let b = null, bd = 6.2 ** 2;
-      for (const u of this.units) if (u.side && !u.dead && !u.slp) { const q = (u.x - h.x) ** 2 + (u.y - h.y) ** 2; if (q < bd) { bd = q; b = { tk: 1, tid: u.id, x: u.x, y: u.y }; } }
+      for (const u of this.units) if (u.side && !u.dead && !u.slp) {
+        const q = (u.x - h.x) ** 2 + (u.y - h.y) ** 2; if (q < bd) { bd = q; b = { tk: 1, tid: u.id, x: u.x, y: u.y }; }
+      }
       if (!b) for (const p of this.props) if (p.foe && hyp(p.x - h.x, p.y - h.y) < 5.5) b = { tk: 5, tid: p.id, x: p.x, y: p.y };
       const f = this.flags[1]; if (!b && !this.locked && hyp(f.x - h.x, f.y - h.y) < 5.5) b = { tk: 3, tid: 1, x: f.x, y: f.y };
-      if (b) { h.at = .42; this.arrows.push({ x: h.x, y: h.y, side: 0, tk: b.tk, tid: b.tid, d: h.dmg, tx: b.x, ty: b.y }); h.aim = Math.atan2(b.y - h.y, b.x - h.x); h.aimT = .3; this.ev.push({ e: 'shoot' }); }
+      if (b) {
+        h.at = .42;
+        this.arrows.push({ x: h.x, y: h.y, side: 0, tk: b.tk, tid: b.tid, d: h.dmg, tx: b.x, ty: b.y });
+        h.aim = Math.atan2(b.y - h.y, b.x - h.x);
+        h.aimT = .3;
+        this.ev.push({ e: 'shoot' });
+      }
     }
   }
   get gatherT() { return (this.has('fast') ? .85 : 1.15) * (this.tac.drum ? .67 : 1); }
@@ -250,7 +279,11 @@ export class RivalSim {
   charge() {
     const h = this.h, g = this.rally, a = this.aimDir(), cx = Math.cos(a), cy = Math.sin(a), id = ++this.chId, T = this.chargeLen / 11.5, us = this.near(REACH);
     for (const u of us) { u.ch = T + .04; u.cx = cx; u.cy = cy; u.cg = g; u.cid = id; u.hb = 0; u.stun = 0; u.tk = 0; }
-    h.ch = T; h.cx = cx; h.cy = cy; h.face = a; this.last = { id, g, n: 0, sea: 0, broke: 0, t: 0, T: T + .75, done: 0, size: us.reduce((s, u) => s + people(u), 0) };
+    h.ch = T;
+    h.cx = cx;
+    h.cy = cy;
+    h.face = a;
+    this.last = { id, g, n: 0, sea: 0, broke: 0, t: 0, T: T + .75, done: 0, size: us.reduce((s, u) => s + people(u), 0) };
     this.ev.push({ e: 'charge', g, n: us.length, x: h.x, y: h.y, a }); this.cap?.noise?.(this, .3);
   }
   // one of yours, at a run, meets one of theirs
@@ -261,7 +294,10 @@ export class RivalSim {
     const sh = e.sh; let d = K.ch * 1.7 * u.dmg * (.7 + 1.1 * g) * (this.tac.shields ? 1.4 : 1) * (e.boss ? .45 : 1);
     if (sh) { e.sh = 0; d *= .35; L.broke++; this.st.broke++; this.ev.push({ e: 'shield', x: e.x, y: e.y }); }
     const v = (5 + 6.5 * g) * (this.tac.soap ? 1.7 : 1) / (e.boss ? 7 : e.lv ** .55), side = (e.x - u.x) * -u.cy + (e.y - u.y) * u.cx, a = Math.atan2(u.cy, u.cx) + clamp(side, -1, 1) * .5;
-    e.kx += Math.cos(a) * v; e.ky += Math.sin(a) * v; e.stun = Math.max(e.stun, e.boss ? (e.hard ? 0 : .25) : (.7 + .8 * g) * (this.tac.soap ? 1.6 : 1)); if (!e.boss) { L.n++; e.fuse = e.fuse ? Math.max(e.fuse, .5) : 0; }
+    e.kx += Math.cos(a) * v;
+    e.ky += Math.sin(a) * v;
+    e.stun = Math.max(e.stun, e.boss ? (e.hard ? 0 : .25) : (.7 + .8 * g) * (this.tac.soap ? 1.6 : 1));
+    if (!e.boss) { L.n++; e.fuse = e.fuse ? Math.max(e.fuse, .5) : 0; }
     if (e.lone) this.rule.tip(this, e, u, L);
     this.ev.push({ e: 'bowl', x: e.x, y: e.y, n: L.n, big: !!mass }); this.cap?.struck?.(this, e, d, 1); this.hit(e, d);
   }
@@ -272,7 +308,9 @@ export class RivalSim {
   wake(u, R) { // R 0: all of them
     if (u && this.rule.rouse && u.post >= 0) return this.rule.rouse(this, u.post);
     let n = 0;
-    for (const e of this.units) if (e.slp && !e.dead && (!R || hyp(e.x - u.x, e.y - u.y) < R)) { e.slp = 0; if (!e.boss) e.stun = Math.max(e.stun, this.r.r(.3, 1.1)); n++; }
+    for (const e of this.units) if (e.slp && !e.dead && (!R || hyp(e.x - u.x, e.y - u.y) < R)) {
+      e.slp = 0; if (!e.boss) e.stun = Math.max(e.stun, this.r.r(.3, 1.1)); n++;
+    }
     if (n) { this.asleep = this.units.filter(e => e.slp && !e.dead).length; this.ev.push({ e: 'awake', n, left: this.asleep }); }
   }
   dozing(u) { return u.boss && this.isCap; } // a sleeping captain is woken by noise, not by a tap on the shoulder
@@ -280,7 +318,18 @@ export class RivalSim {
     u.fl = Math.max(0, u.fl - dt * 6); u.born = Math.max(0, u.born - dt * 2.5); u.lun = Math.max(0, u.lun - dt * 5); u.at -= dt; u.mv = 0;
     if (Math.abs(u.kx) + Math.abs(u.ky) > .15) this.slide(u, dt);
     if (u.dead) return;
-    if (u.ch > 0) { u.ch -= dt; const s = 11.5 * dt; u.x += u.cx * s; u.y += u.cy * s; u.face = Math.atan2(u.cy, u.cx); u.mv = 1; u.ph += s; this.f.keep(u); if (u.ch <= 0) { u.ti = 0; u.at = 0; } return; }
+    if (u.ch > 0) {
+      u.ch -= dt;
+      const s = 11.5 * dt;
+      u.x += u.cx * s;
+      u.y += u.cy * s;
+      u.face = Math.atan2(u.cy, u.cx);
+      u.mv = 1;
+      u.ph += s;
+      this.f.keep(u);
+      if (u.ch <= 0) { u.ti = 0; u.at = 0; }
+      return;
+    }
     if (u.stun > 0) { u.stun -= dt; return; }
     if (u.slp) return;
     if (u.fuse > 0) { u.fuse -= dt; if (u.fuse <= 0) return this.burst(u); }
@@ -296,7 +345,13 @@ export class RivalSim {
     if (u.kind === 'archer') { // shoots from a distance, backs away from trouble
       if (q > 6.6) return this.walk(u, T.x, T.y, u.sp, dt);
       u.face = Math.atan2(dy, dx); if (q < 2.4 && this.r.n() < .9) this.walk(u, u.x - dx, u.y - dy, u.sp * .55, dt);
-      if (u.at <= 0) { u.at = 1.7; u.lun = 1; this.arrows.push({ x: u.x, y: u.y, side: 1, tk: u.tk, tid: u.tid, d: u.dmg * 1.5, tx: T.x, ty: T.y }); this.ev.push({ e: 'twang' }); } return;
+      if (u.at <= 0) {
+        u.at = 1.7;
+        u.lun = 1;
+        this.arrows.push({ x: u.x, y: u.y, side: 1, tk: u.tk, tid: u.tid, d: u.dmg * 1.5, tx: T.x, ty: T.y });
+        this.ev.push({ e: 'twang' });
+      }
+      return;
     }
     if (u.kind === 'bomber' && q < 1.5 && !u.fuse) { u.fuse = 1.15; this.ev.push({ e: 'fuse', x: u.x, y: u.y }); }
     if (u.fuse) { if (q > .8) this.walk(u, T.x, T.y, u.sp * .6, dt); return; }
@@ -313,15 +368,30 @@ export class RivalSim {
     else if (u.tk === 5) this.hitProp(T.p, d);
   }
   fury(u) { return u.boss ? u.fury || 1 : 1; }
-  closest(u, R) { let b = null, bd = R * R; for (const e of this.units) if (e.side !== u.side && !e.dead && !e.slp) { const q = (e.x - u.x) ** 2 + (e.y - u.y) ** 2; if (q < bd) { bd = q; b = e; } } return b; }
+  closest(u, R) {
+    let b = null, bd = R * R;
+    for (const e of this.units) if (e.side !== u.side && !e.dead && !e.slp) {
+      const q = (e.x - u.x) ** 2 + (e.y - u.y) ** 2; if (q < bd) { bd = q; b = e; }
+    }
+    return b;
+  }
   // where the thing you are after is now
   spot(u) {
     const P = this.sp ||= { x: 0, y: 0, r: 0, p: null }; P.p = null;
-    if (u.tk === 1) { const e = this.by.get(u.tid); if (!e || e.dead || (e.slp && !u.side && !this.dozing(e))) return null; P.x = e.x; P.y = e.y; P.r = radius(e); return P; }
+    if (u.tk === 1) {
+      const e = this.by.get(u.tid);
+      if (!e || e.dead || (e.slp && !u.side && !this.dozing(e))) return null;
+      P.x = e.x;
+      P.y = e.y;
+      P.r = radius(e);
+      return P;
+    }
     if (u.tk === 2) { if (this.h.dead > 0) return null; P.x = this.h.x; P.y = this.h.y; P.r = .35; return P; }
     if (u.tk === 3) { const f = this.flags[u.tid]; if (u.tid && this.locked) return null; P.x = f.x; P.y = f.y; P.r = .7; return P; }
     if (u.tk === 4) { const q = this.f.sq[u.tid]; P.x = q.x * CELL + u.ox; P.y = q.y * CELL + u.oy; P.r = 0; return P; }
-    if (u.tk === 5) { const p = this.props.find(p => p.id === u.tid && !p.dead); if (!p) return null; P.x = p.x; P.y = p.y; P.r = p.r || .5; P.p = p; return P; }
+    if (u.tk === 5) {
+      const p = this.props.find(p => p.id === u.tid && !p.dead); if (!p) return null; P.x = p.x; P.y = p.y; P.r = p.r || .5; P.p = p; return P;
+    }
     return null;
   }
   thinkCrew(u) {
@@ -329,11 +399,14 @@ export class RivalSim {
     if (this.quiet()) { if (up && hyp(h.x - u.x, h.y - u.y) > 3.5) { const q = this.f.at(h.x, h.y); if (q) { u.tk = 4; u.tid = q.i; } } return; }
     const doze = this.isCap && (this.taken >= this.need || this.stage > 1);
     for (const e of this.units) if (e.side && !e.dead && (!e.slp || (e.boss && doze))) {
-      const q = hyp(e.x - u.x, e.y - u.y); if (q > 7.5 || (e.boss && q > 2.4 && this.tough())) continue; // nobody goes looking for a captain while he is still strong
+      // nobody goes looking for a captain while he is still strong
+      const q = hyp(e.x - u.x, e.y - u.y); if (q > 7.5 || (e.boss && q > 2.4 && this.tough())) continue;
       const s = q + (up ? .22 * hyp(e.x - h.x, e.y - h.y) : 0) + (e.sh ? 1.2 : 0) + (e.boss ? 1 : 0); if (s < bs) { bs = s; b = e; }
     }
     const f = this.flags[1], fq = hyp(f.x - u.x, f.y - u.y);
-    for (const p of this.props) if (p.foe) { const q = hyp(p.x - u.x, p.y - u.y); if (q < 6 && q < bs) { bs = q - 1; u.tk = 5; u.tid = p.id; b = null; } }
+    for (const p of this.props) if (p.foe) {
+      const q = hyp(p.x - u.x, p.y - u.y); if (q < 6 && q < bs) { bs = q - 1; u.tk = 5; u.tid = p.id; b = null; }
+    }
     if (u.tk === 5 && bs < 1e9) return;
     if (!this.locked && fq < 11 && (!b || (fq < 3 && bs > 2.2))) { u.tk = 3; u.tid = 1; return; }
     if (b) { u.tk = 1; u.tid = b.id; return; }
@@ -348,22 +421,33 @@ export class RivalSim {
   }
   thinkFoe(u) {
     if (this.cap?.think?.(this, u) || this.rule.think?.(this, u)) return;
-    const h = this.h, F = this.f, post = u.post >= 0 ? F.sq[u.post] : null, px = post ? post.x * CELL : u.x, py = post ? post.y * CELL : u.y; u.tk = 0;
+    const h = this.h, F = this.f, post = u.post >= 0 ? F.sq[u.post] : null, px = post ? post.x * CELL : u.x, py = post ? post.y * CELL : u.y;
+    u.tk = 0;
     for (const p of this.props) if (p.k === 'decoy' && hyp(p.x - u.x, p.y - u.y) < 7.5) { u.tk = 5; u.tid = p.id; return; }
-    if (u.kind === 'raider') { const f = this.flags[0], e = this.closest(u, 1.6); if (e) { u.tk = 1; u.tid = e.id; } else { u.tk = 3; u.tid = 0; } if (hyp(f.x - u.x, f.y - u.y) < 3) { u.tk = 3; u.tid = 0; } return; }
+    if (u.kind === 'raider') {
+      const f = this.flags[0], e = this.closest(u, 1.6);
+      if (e) { u.tk = 1; u.tid = e.id; } else { u.tk = 3; u.tid = 0; }
+      if (hyp(f.x - u.x, f.y - u.y) < 3) { u.tk = 3; u.tid = 0; }
+      return;
+    }
     // the big one stays by his flag until enough of his land is gone
-    const out = u.boss && !u.tired && this.taken >= this.need, guard = u.boss ? !out && !u.loose : !u.push, room = u.boss ? 6 : 9, see = u.boss ? (out ? 15 : 7.5) : u.push ? 9 : 7.5; let b = null, bs = 1e9;
+    const out = u.boss && !u.tired && this.taken >= this.need, guard = u.boss ? !out && !u.loose : !u.push, room = u.boss ? 6 : 9, see = u.boss ? (out ? 15 : 7.5) : u.push ? 9 : 7.5;
+    let b = null, bs = 1e9;
     for (const e of this.units) if (!e.side && !e.dead) {
       const q = hyp(e.x - u.x, e.y - u.y); if (q > see || (guard && hyp(e.x - px, e.y - py) > room)) continue;
       const s = u.kind === 'bomber' ? q - people(e) * 1.5 : q; if (s < bs) { bs = s; b = e; }
     }
-    if (h.dead <= 0 && !(guard && hyp(h.x - px, h.y - py) > room)) { const q = hyp(h.x - u.x, h.y - u.y); if (q < see && q * 1.35 < bs) { u.tk = 2; return; } }
+    if (h.dead <= 0 && !(guard && hyp(h.x - px, h.y - py) > room)) {
+      const q = hyp(h.x - u.x, h.y - u.y); if (q < see && q * 1.35 < bs) { u.tk = 2; return; }
+    }
     if (b) { u.tk = 1; u.tid = b.id; return; }
     if (u.boss) { u.tk = 4; u.tid = u.post; return; }
     if (this.over) return;
     // take back what was theirs, then what never was
     let c = null, cs = 1e9;
-    for (const q of this.squares) if (!q.side && !q.done && (q.home || u.push)) { const s = hyp(q.x * CELL - u.x, q.y * CELL - u.y) + (q.home ? 0 : 3) + (q.want1 || 0) * 2.2; if (s < cs) { cs = s; c = q; } }
+    for (const q of this.squares) if (!q.side && !q.done && (q.home || u.push)) {
+      const s = hyp(q.x * CELL - u.x, q.y * CELL - u.y) + (q.home ? 0 : 3) + (q.want1 || 0) * 2.2; if (s < cs) { cs = s; c = q; }
+    }
     if (c && (u.push || cs < 9)) { c.want1 = (c.want1 || 0) + 1; u.tk = 4; u.tid = c.i; return; }
     if (post) { u.tk = 4; u.tid = post.i; }
   }
@@ -372,16 +456,34 @@ export class RivalSim {
     const F = this.f; let gx = tx, gy = ty;
     if (!F.clear(e.x, e.y, tx, ty)) {
       const a = F.at(e.x, e.y), b = F.at(tx, ty);
-      if (a && b && a !== b) { const p = F.next(a, b); if (p) { gx = p.x * CELL + clamp(e.x - p.x * CELL, -1.1, 1.1); gy = p.y * CELL + clamp(e.y - p.y * CELL, -1.1, 1.1); if (hyp(gx - e.x, gy - e.y) < .3) { gx = p.x * CELL; gy = p.y * CELL; } } }
+      if (a && b && a !== b) {
+        const p = F.next(a, b);
+        if (p) {
+          gx = p.x * CELL + clamp(e.x - p.x * CELL, -1.1, 1.1);
+          gy = p.y * CELL + clamp(e.y - p.y * CELL, -1.1, 1.1);
+          if (hyp(gx - e.x, gy - e.y) < .3) { gx = p.x * CELL; gy = p.y * CELL; }
+        }
+      }
     }
     const ax = gx - e.x, ay = gy - e.y, m = hyp(ax, ay) || 1, s = Math.min(m, sp * dt);
     e.x += ax / m * s; e.y += ay / m * s; e.face = Math.atan2(ay, ax); e.mv = 1; e.ph += s * 1.6; F.keep(e);
   }
   // knocked flying. Off the edge is off the edge
   slide(u, dt) {
-    const v = hyp(u.kx, u.ky), k = Math.exp(-(this.tac.soap && u.side ? 2.8 : 4.2) * dt); u.x += u.kx * dt; u.y += u.ky * dt; u.kx *= k; u.ky *= k; if (v < .6) u.kx = u.ky = 0;
+    const v = hyp(u.kx, u.ky), k = Math.exp(-(this.tac.soap && u.side ? 2.8 : 4.2) * dt);
+    u.x += u.kx * dt;
+    u.y += u.ky * dt;
+    u.kx *= k;
+    u.ky *= k;
+    if (v < .6) u.kx = u.ky = 0;
     if (this.f.at(u.x, u.y)) { if (v < 3.4 || u.boss) this.f.keep(u); return; }
-    if (u.side && !u.boss && u.lv < 4 && v > 3.6) { this.st.sea++; if (this.last && u.hitc === this.last.id) this.last.sea++; this.ev.push({ e: 'splash', x: u.x, y: u.y, lv: u.lv, n: this.last?.sea || 0 }); this.pop(u, 1); return; }
+    if (u.side && !u.boss && u.lv < 4 && v > 3.6) {
+      this.st.sea++;
+      if (this.last && u.hitc === this.last.id) this.last.sea++;
+      this.ev.push({ e: 'splash', x: u.x, y: u.y, lv: u.lv, n: this.last?.sea || 0 });
+      this.pop(u, 1);
+      return;
+    }
     u.kx = u.ky = 0; this.f.keep(u);
   }
   shove() {
@@ -389,14 +491,45 @@ export class RivalSim {
     for (let i = 0; i < U.length; i++) { const a = U[i]; if (a.dead) continue; const ra = radius(a);
       for (let j = i + 1; j < U.length; j++) { const b = U[j]; if (b.dead) continue; const dx = a.x - b.x, dy = a.y - b.y; if (dx > 3 || dx < -3 || dy > 3 || dy < -3) continue;
         const m = (ra + radius(b)) * .94, q = dx * dx + dy * dy; if (q >= m * m || q < 1e-6) continue;
-        const l = Math.sqrt(q), k = (m - l) / l * .35, wa = b.boss ? 1.7 : a.boss ? .3 : a.slp ? .2 : 1, wb = a.boss ? 1.7 : b.boss ? .3 : b.slp ? .2 : 1; a.x += dx * k * wa; a.y += dy * k * wa; b.x -= dx * k * wb; b.y -= dy * k * wb; } }
+        const l = Math.sqrt(q), k = (m - l) / l * .35, wa = b.boss ? 1.7 : a.boss ? .3 : a.slp ? .2 : 1, wb = a.boss ? 1.7 : b.boss ? .3 : b.slp ? .2 : 1;
+        a.x += dx * k * wa;
+        a.y += dy * k * wa;
+        b.x -= dx * k * wb;
+        b.y -= dy * k * wb;
+        } }
     for (const u of U) if (!u.dead && !(hyp(u.kx, u.ky) > 3.4)) this.f.keep(u);
   }
   impacts() {
     let any = 0; const h = this.h;
-    for (const u of this.units) if (!u.side && u.ch > 0 && !u.dead) { any = 1; const R = radius(u) + .5; for (const e of this.units) if (e.side && !e.dead && hyp(e.x - u.x, e.y - u.y) < R + radius(e)) this.bowl(u, e); for (const p of this.props) if (p.foe && u.hb !== 'p' + p.id && hyp(p.x - u.x, p.y - u.y) < R + .7) { u.hb = 'p' + p.id; this.hitProp(p, u.dmg * (1 + 1.9 * u.cg)); } }
-    if (h.ch > 0) { const fake = this.hu ||= { id: -1, dmg: 0, cg: 0, x: 0, y: 0 }; fake.x = h.x; fake.y = h.y; fake.cx = h.cx; fake.cy = h.cy; fake.cg = this.last.g; fake.cid = this.last.id; fake.dmg = h.dmg * 1.2; if (this.hbc !== this.last.id) { this.hbc = this.last.id; fake.hb = 0; } for (const e of this.units) if (e.side && !e.dead && hyp(e.x - h.x, e.y - h.y) < .85 + radius(e)) this.bowl(fake, e); }
-    const L = this.last; if (L && !L.done) { L.t += STEP; if (L.t > L.T) { L.done = 1; this.st.best = Math.max(this.st.best, L.n); this.ev.push({ e: 'strike', n: L.n, sea: L.sea, broke: L.broke, g: L.g, x: h.x, y: h.y }); } }
+    for (const u of this.units) if (!u.side && u.ch > 0 && !u.dead) {
+      any = 1;
+      const R = radius(u) + .5;
+      for (const e of this.units) if (e.side && !e.dead && hyp(e.x - u.x, e.y - u.y) < R + radius(e)) this.bowl(u, e);
+      for (const p of this.props) if (p.foe && u.hb !== 'p' + p.id && hyp(p.x - u.x, p.y - u.y) < R + .7) {
+        u.hb = 'p' + p.id; this.hitProp(p, u.dmg * (1 + 1.9 * u.cg));
+      }
+    }
+    if (h.ch > 0) {
+      const fake = this.hu ||= { id: -1, dmg: 0, cg: 0, x: 0, y: 0 };
+      fake.x = h.x;
+      fake.y = h.y;
+      fake.cx = h.cx;
+      fake.cy = h.cy;
+      fake.cg = this.last.g;
+      fake.cid = this.last.id;
+      fake.dmg = h.dmg * 1.2;
+      if (this.hbc !== this.last.id) { this.hbc = this.last.id; fake.hb = 0; }
+      for (const e of this.units) if (e.side && !e.dead && hyp(e.x - h.x, e.y - h.y) < .85 + radius(e)) this.bowl(fake, e);
+    }
+    const L = this.last;
+    if (L && !L.done) {
+      L.t += STEP;
+      if (L.t > L.T) {
+        L.done = 1;
+        this.st.best = Math.max(this.st.best, L.n);
+        this.ev.push({ e: 'strike', n: L.n, sea: L.sea, broke: L.broke, g: L.g, x: h.x, y: h.y });
+      }
+    }
     return any;
   }
 
@@ -413,16 +546,31 @@ export class RivalSim {
   }
   pop(u, sea) {
     if (u.dead) return;
-    u.hp = 0; this.drop(u); if (u.side) this.st.pops++; else this.st.lost += people(u); if (!sea) this.ev.push({ e: 'pop', x: u.x, y: u.y, side: u.side, lv: u.lv, kind: u.kind, boss: u.boss });
+    u.hp = 0;
+    this.drop(u);
+    if (u.side) this.st.pops++;
+    else this.st.lost += people(u);
+    if (!sea) this.ev.push({ e: 'pop', x: u.x, y: u.y, side: u.side, lv: u.lv, kind: u.kind, boss: u.boss });
     if (u.kind === 'bomber' && !sea) this.blast(u.x, u.y, 1.9, 26 * (1 + this.d * .08), -1);
     this.rule.popped?.(this, u); this.cap?.popped?.(this, u);
-    if (u.side && u.boss && u.id === this.bossId) { this.bossDown = 1; this.ev.push({ e: 'bossdown', x: u.x, y: u.y, cap: this.isCap }); this.unlock(); }
+    if (u.side && u.boss && u.id === this.bossId) {
+      this.bossDown = 1; this.ev.push({ e: 'bossdown', x: u.x, y: u.y, cap: this.isCap }); this.unlock();
+    }
   }
   burst(u) { u.fuse = 0; this.drop(u); this.st.pops++; this.blast(u.x, u.y, 2.3, 26 * (1 + this.d * .08) * this.foe, -1); }
   // a blast hurts one side, or both
   blast(x, y, r, d, side = 0) {
     this.ev.push({ e: 'boom', x, y, r });
-    for (const u of this.units) if (!u.dead && (side < 0 || u.side === side) && hyp(u.x - x, u.y - y) < r + radius(u) * .5) { if (u.side) { const a = Math.atan2(u.y - y, u.x - x), v = u.boss ? 1 : 5; u.kx += Math.cos(a) * v; u.ky += Math.sin(a) * v; if (!u.boss) u.stun = Math.max(u.stun, .5); u.sh = 0; } this.hit(u, d); }
+    for (const u of this.units) if (!u.dead && (side < 0 || u.side === side) && hyp(u.x - x, u.y - y) < r + radius(u) * .5) {
+      if (u.side) {
+        const a = Math.atan2(u.y - y, u.x - x), v = u.boss ? 1 : 5;
+        u.kx += Math.cos(a) * v;
+        u.ky += Math.sin(a) * v;
+        if (!u.boss) u.stun = Math.max(u.stun, .5);
+        u.sh = 0;
+      }
+      this.hit(u, d);
+    }
     if (side < 1 && hyp(this.h.x - x, this.h.y - y) < r) this.ouch(d * .8);
   }
   ouch(d) {
@@ -437,24 +585,43 @@ export class RivalSim {
     if (s && this.tac.crowbar) d *= 1.3;
     f.hp -= d; f.fl = 1; this.ev.push({ e: 'flag', s }); if (f.hp <= 0) { f.hp = 0; this.end(s); }
   }
-  hitProp(p, d) { if (!p || p.dead) return; p.hp -= d; p.fl = 1; this.ev.push({ e: 'prop', k: p.k, x: p.x, y: p.y }); if (p.hp <= 0) { p.dead = 1; this.ev.push({ e: 'propdown', k: p.k, x: p.x, y: p.y }); this.cap?.propDown?.(this, p); } }
+  hitProp(p, d) {
+    if (!p || p.dead) return;
+    p.hp -= d;
+    p.fl = 1;
+    this.ev.push({ e: 'prop', k: p.k, x: p.x, y: p.y });
+    if (p.hp <= 0) { p.dead = 1; this.ev.push({ e: 'propdown', k: p.k, x: p.x, y: p.y }); this.cap?.propDown?.(this, p); }
+  }
   end(win) {
     if (this.over) return; this.over = win ? 1 : -1; this.offer = null; this.rew = null;
-    if (win) for (const u of this.units) if (u.side && !u.dead) { u.dead = 1; this.ev.push({ e: 'pop', x: u.x, y: u.y, side: 1, lv: u.lv, kind: u.kind }); }
+    if (win) for (const u of this.units) if (u.side && !u.dead) {
+      u.dead = 1; this.ev.push({ e: 'pop', x: u.x, y: u.y, side: 1, lv: u.lv, kind: u.kind });
+    }
     this.ev.push({ e: 'end', win });
   }
 
   // ---------- land ----------
   presence(dt) {
     for (const q of this.squares) { q.p0 = q.p1 = 0; q.want = q.want1 = 0; }
-    for (const u of this.units) { if (u.dead || u.slp || u.ch > 0 || u.born > .9) continue; const q = this.f.at(u.x, u.y); if (!q || q.home === 2 || q.zone === 'back') continue; if (u.stun > 0 && u.side) continue; const w = u.boss ? 4 : Math.min(4, people(u)); if (u.side) q.p1 += w; else q.p0 += w; if (u.tk === 4) { const c = this.f.sq[u.tid]; if (u.side) c.want1 = (c.want1 || 0) + 1; else c.want = (c.want || 0) + people(u); } }
+    for (const u of this.units) {
+      if (u.dead || u.slp || u.ch > 0 || u.born > .9) continue;
+      const q = this.f.at(u.x, u.y);
+      if (!q || q.home === 2 || q.zone === 'back') continue;
+      if (u.stun > 0 && u.side) continue;
+      const w = u.boss ? 4 : Math.min(4, people(u));
+      if (u.side) q.p1 += w;
+      else q.p0 += w;
+      if (u.tk === 4) { const c = this.f.sq[u.tid]; if (u.side) c.want1 = (c.want1 || 0) + 1; else c.want = (c.want || 0) + people(u); }
+    }
     const h = this.h; if (h.dead <= 0) { const q = this.f.at(h.x, h.y); if (q && q.home !== 2) q.p0 += 1.5; }
     const slow = this.rule.flipT || 1;
     for (const q of this.squares) {
       if (q.done) { q.cap = 0; continue; }
       const a = q.side ? q.p0 : q.p1, d = q.side ? q.p1 : q.p0;
       if (a > d) {
-        let k = .6 + .4 * Math.min(1, (a - d) / 4); if (!q.side) k *= .62 * (1 - this.help.wall); else if (this.tac.banner && h.dead <= 0 && hyp(q.x * CELL - h.x, q.y * CELL - h.y) < 5.5) k *= 1.7;
+        let k = .6 + .4 * Math.min(1, (a - d) / 4);
+        if (!q.side) k *= .62 * (1 - this.help.wall);
+        else if (this.tac.banner && h.dead <= 0 && hyp(q.x * CELL - h.x, q.y * CELL - h.y) < 5.5) k *= 1.7;
         q.cap += k * dt / (this.flipT * slow); q.hot = 1; if (q.cap >= 1) this.flip(q, 1 - q.side);
       } else if (q.cap > 0) { if (!a || d > a) q.cap = Math.max(0, q.cap - dt * (d ? .5 : .18)); q.hot = a ? 1 : 0; }
     }
@@ -463,7 +630,9 @@ export class RivalSim {
   count() {
     let n = 0; for (const q of this.f.theirs) if (!q.side) n++; this.taken = n;
     let m = 0; for (const q of this.f.mine) if (q.side) m++; this.lostLand = m;
-    const hot = side => 1 + .18 * Math.min(2, this.f.theirs.filter(q => q.side === side && q.b?.t === 'forge').length); this.hot0 = hot(0); this.hot1 = hot(1);
+    const hot = side => 1 + .18 * Math.min(2, this.f.theirs.filter(q => q.side === side && q.b?.t === 'forge').length);
+    this.hot0 = hot(0);
+    this.hot1 = hot(1);
   }
   flip(q, side) {
     q.side = side; q.cap = 0; q.at = 2.2; q.tt = side ? 7 : 3; const first = !side && q.home && !q.paid;
@@ -484,7 +653,11 @@ export class RivalSim {
   }
   arrive() {
     const D = this.due; if (!D?.length || this.t < D[0].t) return; const w = D.shift(), q = this.f.sq[w.i];
-    for (let i = 0; i < w.n && this.units.length < 96; i++) { const k = this.kind(0), u = this.enemy(k, this.lv(k), q.x * CELL + this.r.r(-1.2, 1.2), q.y * CELL + this.r.r(-1.2, 1.2)); u.push = this.r.chance(.7) ? 1 : 0; u.post = q.i; }
+    for (let i = 0; i < w.n && this.units.length < 96; i++) {
+      const k = this.kind(0), u = this.enemy(k, this.lv(k), q.x * CELL + this.r.r(-1.2, 1.2), q.y * CELL + this.r.r(-1.2, 1.2));
+      u.push = this.r.chance(.7) ? 1 : 0;
+      u.post = q.i;
+    }
     this.ev.push({ e: 'answer', n: w.n, horn: w.horn, x: q.x * CELL, y: q.y * CELL });
   }
   // their flag opens when enough land has changed hands (and, for captains, when he is beaten)
@@ -492,44 +665,81 @@ export class RivalSim {
     const ok = this.taken >= this.need - (this.opened ? 1 : 0) && (!this.keeper || this.bossDown), was = this.locked; this.locked = !ok;
     if (quiet || was === this.locked) return;
     this.ev.push({ e: ok ? 'open' : 'lock', x: this.flags[1].x, y: this.flags[1].y });
-    if (ok && !this.opened) { this.opened = true; if (this.d > 0) this.send((3 + this.d * .8) * (this.rule.answer ?? 1), .6); if (this.d > 4 && !this.isCap) this.halfT = this.t + 1.4; }
+    if (ok && !this.opened) {
+      this.opened = true;
+      if (this.d > 0) this.send((3 + this.d * .8) * (this.rule.answer ?? 1), .6);
+      if (this.d > 4 && !this.isCap) this.halfT = this.t + 1.4;
+    }
   }
   // tents send people, guns fire, kitchens mend, for whoever holds the square
   buildings(dt) {
     if (this.t < RAM) return; this.arrive();
-    if (this.d > 0 && !this.asleep && !this.rule.nowaves) { this.waveT -= dt; if (this.waveT <= 0) { this.waveT = 21 - this.d * .3; this.send(HARD.wave(this.d) * (this.rule.wave || 1), 0, 1); } }
+    if (this.d > 0 && !this.asleep && !this.rule.nowaves) {
+      this.waveT -= dt; if (this.waveT <= 0) { this.waveT = 21 - this.d * .3; this.send(HARD.wave(this.d) * (this.rule.wave || 1), 0, 1); }
+    }
     const mine = this.units.reduce((s, u) => s + (u.side ? 0 : people(u)), 0), foes = this.units.reduce((s, u) => s + (u.side ? 1 : 0), 0), awake = !this.asleep;
     for (const q of this.squares) {
       if (!q.b) continue;
       if (q.b.t === 'tent' && awake) {
         q.tt -= dt; if (q.tt > 0) continue; const x = q.x * CELL, y = q.y * CELL - .9;
-        if (q.side) { q.tt = Math.max(6.5, 11 - this.d * .3); if (foes < this.foeCap) { const k = this.kind(0), u = this.enemy(k, this.lv(k), x, y); u.push = this.r.chance(.55) ? 1 : 0; u.post = q.i; this.ev.push({ e: 'help', side: 1, x, y }); } }
-        else { q.tt = q.home ? 9 : 14; if (mine < this.n0 * 1.05 + 1) { this.crew(x, y, this.d > 7 ? 2 : 1); this.ev.push({ e: 'help', side: 0, x, y }); } }
+        if (q.side) {
+          q.tt = Math.max(6.5, 11 - this.d * .3);
+          if (foes < this.foeCap) {
+            const k = this.kind(0), u = this.enemy(k, this.lv(k), x, y);
+            u.push = this.r.chance(.55) ? 1 : 0;
+            u.post = q.i;
+            this.ev.push({ e: 'help', side: 1, x, y });
+          }
+        }
+        else {
+          q.tt = q.home ? 9 : 14; if (mine < this.n0 * 1.05 + 1) { this.crew(x, y, this.d > 7 ? 2 : 1); this.ev.push({ e: 'help', side: 0, x, y }); }
+        }
       }
       if (q.b.t === 'cannon' && awake) this.gun(q, dt, 11, 3.4 - .4 * Math.min(3, q.b.l));
     }
     if (awake) for (const q of this.shore) this.gun(q, dt, 34, 7.5);
     // tents further back: people walk in
     const send = this.help.tents;
-    if (send && awake) { this.helpT -= dt; if (this.helpT <= 0) { this.helpT = 15; if (mine < this.n0 * 1.05 + 1) { const f = this.f.f0; for (let i = 0; i < send; i++) this.crew(f.x * CELL + this.r.r(-1.2, 1.2), f.y * CELL + this.r.r(-1.2, 1.2), this.d > 7 ? 2 : 1); this.ev.push({ e: 'help', side: 0, x: f.x * CELL, y: f.y * CELL, n: send }); } } }
-    const heal = this.help.heal + (this.has('medic') ? .02 : 0); if (heal) for (const u of this.units) if (!u.side && u.hp < u.max && !u.dead) { const q = this.f.at(u.x, u.y); if (q && q.side === 0) u.hp = Math.min(u.max, u.hp + u.max * heal * dt); }
+    if (send && awake) {
+      this.helpT -= dt;
+      if (this.helpT <= 0) {
+        this.helpT = 15;
+        if (mine < this.n0 * 1.05 + 1) {
+          const f = this.f.f0;
+          for (let i = 0; i < send; i++) this.crew(f.x * CELL + this.r.r(-1.2, 1.2), f.y * CELL + this.r.r(-1.2, 1.2), this.d > 7 ? 2 : 1);
+          this.ev.push({ e: 'help', side: 0, x: f.x * CELL, y: f.y * CELL, n: send });
+        }
+      }
+    }
+    const heal = this.help.heal + (this.has('medic') ? .02 : 0);
+    if (heal) for (const u of this.units) if (!u.side && u.hp < u.max && !u.dead) {
+      const q = this.f.at(u.x, u.y); if (q && q.side === 0) u.hp = Math.min(u.max, u.hp + u.max * heal * dt);
+    }
   }
   gun(q, dt, reach, wait) {
     q.at -= dt; if (q.at > 0) return; const x = q.x * CELL, y = q.y * CELL; let b = null, bd = reach * reach; const h = this.h;
-    for (const u of this.units) if (u.side !== q.side && !u.dead && !u.slp) { const d = (u.x - x) ** 2 + (u.y - y) ** 2; if (d < bd) { bd = d; b = u; } }
+    for (const u of this.units) if (u.side !== q.side && !u.dead && !u.slp) {
+      const d = (u.x - x) ** 2 + (u.y - y) ** 2; if (d < bd) { bd = d; b = u; }
+    }
     if (!b) { q.at = .4; return; }
     q.at = wait; q.aim = Math.atan2(b.y - y, b.x - x); const l = Math.min(3, q.b.l);
-    this.balls.push({ x0: x, y0: y, x: b.x, y: b.y, t: 0, T: reach > 20 ? 1.2 : .85, d: 10 * l ** .8 * (q.side ? (1 + this.d * .07) * this.foe : this.power ** .7), r: 1.8, side: q.side }); this.ev.push({ e: 'cannon', x, y, side: q.side }); this.cap?.noise?.(this, .06);
+    this.balls.push({ x0: x, y0: y, x: b.x, y: b.y, t: 0, T: reach > 20 ? 1.2 : .85, d: 10 * l ** .8 * (q.side ? (1 + this.d * .07) * this.foe : this.power ** .7), r: 1.8, side: q.side });
+    this.ev.push({ e: 'cannon', x, y, side: q.side });
+    this.cap?.noise?.(this, .06);
   }
   shots(dt) {
     for (const b of this.balls) { b.t += dt; if (b.t >= b.T) { b.dead = 1; this.blast(b.x, b.y, b.r, b.d, 1 - b.side); } }
     if (this.balls.length) this.balls = this.balls.filter(b => !b.dead);
     for (const a of this.arrows) {
-      const T = a.tk === 1 ? this.by.get(a.tid) : a.tk === 2 ? (this.h.dead > 0 ? null : this.h) : a.tk === 3 ? this.flags[a.tid] : this.props.find(p => p.id === a.tid); if (T && !T.dead) { a.tx = T.x; a.ty = T.y; }
+      const T = a.tk === 1 ? this.by.get(a.tid) : a.tk === 2 ? (this.h.dead > 0 ? null : this.h) : a.tk === 3 ? this.flags[a.tid] : this.props.find(p => p.id === a.tid);
+      if (T && !T.dead) { a.tx = T.x; a.ty = T.y; }
       const dx = a.tx - a.x, dy = a.ty - a.y, l = hyp(dx, dy), s = (a.side ? 13 : 20) * dt; a.dir = Math.atan2(dy, dx);
       if (l > s + .3) { a.x += dx / l * s; a.y += dy / l * s; continue; }
       a.dead = 1; if (!T) continue;
-      if (a.tk === 1) { this.cap?.struck?.(this, T, a.d, 0); this.hit(T, a.d); } else if (a.tk === 2) this.ouch(a.d); else if (a.tk === 3) this.hitFlag(a.tid, a.d * .7); else this.hitProp(T, a.d); if (this.over) return;
+      if (a.tk === 1) { this.cap?.struck?.(this, T, a.d, 0); this.hit(T, a.d); } else if (a.tk === 2) this.ouch(a.d);
+      else if (a.tk === 3) this.hitFlag(a.tid, a.d * .7);
+      else this.hitProp(T, a.d);
+      if (this.over) return;
     }
     if (this.arrows.length) this.arrows = this.arrows.filter(a => !a.dead);
   }
@@ -540,8 +750,12 @@ export class RivalSim {
     if (B && !B.slp && !B.stun && !this.asleep && B.slam !== 0) {
       this.slT -= dt * this.fury(B);
       if (this.slT <= 0) {
-        this.slT = Math.max(3, (this.isCap ? 5 : 6.4) - this.d * .13); const near = this.units.filter(e => !e.side && !e.dead && hyp(e.x - B.x, e.y - B.y) < 7.5), h = this.h;
-        if (near.length || (h.dead <= 0 && hyp(h.x - B.x, h.y - B.y) < 7.5)) { const n = q => near.reduce((s, e) => s + (hyp(e.x - q.x, e.y - q.y) < 2.4 ? people(e) : 0), 0), t = near.length ? near.reduce((a, b) => n(b) > n(a) ? b : a) : h; this.slam(t.x, t.y, 2.5, Math.max(.9, 1.35 - this.d * .025), .42); }
+        this.slT = Math.max(3, (this.isCap ? 5 : 6.4) - this.d * .13);
+        const near = this.units.filter(e => !e.side && !e.dead && hyp(e.x - B.x, e.y - B.y) < 7.5), h = this.h;
+        if (near.length || (h.dead <= 0 && hyp(h.x - B.x, h.y - B.y) < 7.5)) {
+          const n = q => near.reduce((s, e) => s + (hyp(e.x - q.x, e.y - q.y) < 2.4 ? people(e) : 0), 0), t = near.length ? near.reduce((a, b) => n(b) > n(a) ? b : a) : h;
+          this.slam(t.x, t.y, 2.5, Math.max(.9, 1.35 - this.d * .025), .42);
+        }
       }
     }
     for (const s of this.slams) {
@@ -550,15 +764,39 @@ export class RivalSim {
       if (hyp(this.h.x - s.x, this.h.y - s.y) < s.r) this.ouch(this.h.max * .45);
     }
     if (this.slams.length) this.slams = this.slams.filter(s => s.t < s.T + .3);
-    if (this.tac.decoy) { this.decoyT -= dt; if (this.decoyT <= 0 && !this.props.some(p => p.k === 'decoy')) { this.decoyT = 22; const h = this.h, a = h.face, x = h.x + Math.cos(a) * 2, y = h.y + Math.sin(a) * 2, p = { id: this.nid++, k: 'decoy', x, y, r: .5, hp: 95 * (1 + this.d * .16), fl: 0 }; p.max = p.hp; this.f.keep(p); this.props.push(p); this.ev.push({ e: 'decoy', x: p.x, y: p.y }); } }
+    if (this.tac.decoy) {
+      this.decoyT -= dt;
+      if (this.decoyT <= 0 && !this.props.some(p => p.k === 'decoy')) {
+        this.decoyT = 22;
+        const h = this.h, a = h.face, x = h.x + Math.cos(a) * 2, y = h.y + Math.sin(a) * 2, p = { id: this.nid++, k: 'decoy', x, y, r: .5, hp: 95 * (1 + this.d * .16), fl: 0 };
+        p.max = p.hp;
+        this.f.keep(p);
+        this.props.push(p);
+        this.ev.push({ e: 'decoy', x: p.x, y: p.y });
+      }
+    }
     for (const p of this.props) p.fl = Math.max(0, (p.fl || 0) - dt * 6);
-    if (this.tac.bombard && !this.asleep) { this.shellT -= dt; if (this.shellT <= 0) { this.shellT = 5; const e = this.units.filter(u => u.side && !u.dead).sort((a, b) => b.hp - a.hp)[0]; if (e) this.balls.push({ x0: this.f.f0.x * CELL, y0: this.f.f0.y * CELL - 14, x: e.x, y: e.y, t: 0, T: 1.1, d: 20 * (1 + this.d * .13) * this.power ** .4, r: 2.3, side: 0 }); } }
+    if (this.tac.bombard && !this.asleep) {
+      this.shellT -= dt;
+      if (this.shellT <= 0) {
+        this.shellT = 5;
+        const e = this.units.filter(u => u.side && !u.dead).sort((a, b) => b.hp - a.hp)[0];
+        if (e) this.balls.push({ x0: this.f.f0.x * CELL, y0: this.f.f0.y * CELL - 14, x: e.x, y: e.y, t: 0, T: 1.1, d: 20 * (1 + this.d * .13) * this.power ** .4, r: 2.3, side: 0 });
+      }
+    }
   }
   // captains fight in three stages: at two thirds and one third he staggers, and the next trick starts
   stages() {
     const B = this.bossU; if (!this.isCap || !B) return; this.stage ||= 1;
     const want = B.hp < B.max / 3 ? 3 : B.hp < B.max * 2 / 3 ? 2 : 1; if (want <= this.stage) return;
-    this.stage++; B.hp = Math.min(B.hp, B.max * (4 - this.stage) / 3); B.stun = 2.4; B.fury = 1; this.slT = 4; this.slams.length = 0; B.ky += 3; const n = 2 + Math.floor(this.d / 4), h = this.h, near = this.f.start;
+    this.stage++;
+    B.hp = Math.min(B.hp, B.max * (4 - this.stage) / 3);
+    B.stun = 2.4;
+    B.fury = 1;
+    this.slT = 4;
+    this.slams.length = 0;
+    B.ky += 3;
+    const n = 2 + Math.floor(this.d / 4), h = this.h, near = this.f.start;
     for (const u of this.units) if (u.side && !u.boss && hyp(u.x - B.x, u.y - B.y) < 5) { u.stun = Math.max(u.stun, 1.2); }
     for (let i = 0; i < n; i++) this.crew((h.dead > 0 ? near.x * CELL : h.x) + this.r.r(-1.4, 1.4), (h.dead > 0 ? near.y * CELL : h.y) + this.r.r(-1.4, 1.4), this.d > 7 ? 2 : 1);
     this.ev.push({ e: 'stage', n: this.stage, x: B.x, y: B.y, crew: n }); this.cap.stage?.(this, B, this.stage);
@@ -570,7 +808,8 @@ export class RivalSim {
   lossGoal() { return Math.max(2, Math.round(this.n0 * (GOAL[this.twist]?.[0] || .5))); }
   result() {
     const win = this.over > 0, left = this.left(), most = this.lossGoal(), par = this.par(), a = this.st.lost <= most, b = this.t <= par, L = this.st, sec = Math.round(this.t);
-    const facts = [{ k: 'land', t: 'Land taken', v: L.flips }, { k: 'charge', t: 'Best Charge', v: L.best }]; if (win) facts.unshift({ k: 'time', t: 'Time', v: sec, s: sec + ' s', low: true });
+    const facts = [{ k: 'land', t: 'Land taken', v: L.flips }, { k: 'charge', t: 'Best Charge', v: L.best }];
+    if (win) facts.unshift({ k: 'time', t: 'Time', v: sec, s: sec + ' s', low: true });
     return { win, left, crew0: this.n0, stars: win ? 1 + (a ? 1 : 0) + (b ? 1 : 0) : 0, crit: [['Take their flag', win], [`Lose ${most} people or fewer (${this.st.lost})`, a], [`Under ${par} seconds (${sec})`, b]], pops: L.pops, coins: 10 + this.o.theirs.length * 3, bonus: Math.min(25, Math.round(L.earned + L.sea * .5 + Math.max(0, L.best - 4))), facts };
   }
 }
