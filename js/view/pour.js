@@ -21,15 +21,16 @@ const said = new Set(); const sayOnce = (id, p = 1) => { if (said.has(id) || Mat
 
 // ---------- one line at a time. The first that fits is shown ----------
 const HINTS = [
-  [(s, v) => v.first && s.poured < 14, 'Hold to pour. Slide to aim.'],
+  [(s, v) => v.first && s.poured < 14, 'Hold to pour. Slide to aim.', 99],
   [(s, v) => s.flood > 0, 'Slide! All of it, all at once.'],
   [(s, v) => s.f.signs.length, 'His sign blocks your gate. Pour on it!'],
-  [(s, v) => s.stock < 1 && s.foes.some(f => f.x < 2.4), 'He is out of balls. Pour!', 1],
+  [(s, v) => s.stock < 1 && s.foes.some(f => f.x < 2.4), 'He is out of balls. Pour!', 20],
   [(s, v) => s.t - s.fence.hit < 1.2 && s.fence.hp < 85, 'They bite the fence. If it falls, you lose.'],
   [(s, v) => v.first && s.wave < 5 && s.poured > 30 && v.need > s.stock * 1.2 && s.stock > 0, (s, v) => `He has ${fmt(s.stock)}. They need ${fmt(Math.ceil(v.need))}.`],
   [(s, v) => v.first && s.poured < 60 && v.gated > 0, 'Every ball through the ×3 becomes three.'],
-  [(s, v) => v.first && s.wave < 3 && v.time - v.lostT < 2.5, 'Plum chutes eat balls. Aim for the tray.'],
-  [(s, v) => v.first && s.wave < 3 && s.cup.n < 3 && v.flow, 'The cup fills itself. Let go for a moment.'],
+  [(s, v) => v.first && s.wave < 3 && v.time - v.lostT < 2.5, 'Plum chutes eat balls. Aim for the tray.', 5],
+  [(s, v) => v.first && s.wave > 2 && !s.boss && s.best < s.goal && s.cup.n > s.cup.max * .8, 'Pour a whole cup in one go for the star.', 5],
+  [(s, v) => v.first && s.wave < 3 && s.cup.n < 3 && v.flow, 'The cup fills itself. Let go for a moment.', 4],
 ];
 
 export class PourView extends View {
@@ -100,7 +101,7 @@ export class PourView extends View {
   // ---------- camera: still while you aim, a lean towards whatever is worth looking at ----------
   lens(dt) {
     const s = this.s, c = this.C2, hot = clamp((s.stock - 250) / 900, 0, 1), fl = s.flood > 0 ? 1 : 0;
-    const d = s.place ? 1.4 : fl ? .5 : hot * .8 + this.cheer * 5, y = s.place ? -.5 : this.cheer * 1.7;
+    const d = s.place ? 1.4 : fl ? .5 : hot * .8 + this.cheer * 2.6, y = s.place ? -.5 : this.cheer * .5;
     c.d = damp(c.d, d, 2.2, dt); c.y = damp(c.y, y, 2.2, dt); c.x = damp(c.x, this.cheer * -.7, 2.2, dt);
   }
 
@@ -117,7 +118,8 @@ export class PourView extends View {
     const dr = s.flood > 0 ? 1 : s.boss ? .7 : s.stock > 400 ? .6 : s.foes.length > 40 ? .4 : 0; if (dr !== this.dr) { this.dr = dr; drive(dr); }
     if (this.first && !window.__bot) { const on = s.poured < 14 && !input.down && s.t > .6 && !s.over; if (on !== !!this.teach) { this.teach?.remove(); this.teach = on ? root.appendChild(el('div', 'prthumb', '<i></i><i></i>')) : null; } }
     if (this.panel || s.over) return h.hint(''); let t = '';
-    for (const [on, text] of HINTS) if (on(s, this)) { t = text; break; }
+    this.hinted ||= HINTS.map(() => 0); // nobody needs to be told the same thing for longer than it takes to read it three times
+    for (const [i, [on, text, max = 8]] of HINTS.entries()) if (this.hinted[i] < max && on(s, this)) { this.hinted[i] += dt; t = text; break; }
     if (typeof t === 'function') t = t(s, this);
     // a line stays long enough to be read, and does not flicker
     if (t !== this.line && (this.time - (this.lineT || -9) > (t ? .9 : 1.6))) { this.line = t; this.lineT = this.time; h.hint(t); h.he?.classList.add('low'); }

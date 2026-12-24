@@ -27,7 +27,7 @@ export class PourSim {
     this.pours = []; this.pour = null; this.pourId = 0; this.best = 0; this.clean = 0; this.cleanest = 0;
     this.stock = 0; this.queue = []; this.gun = 0; this.shots = []; this.hatT = 0;
     this.foes = []; this.q = []; this.wave = 0; this.waves = o.waves ?? 5; this.state = 'rest'; this.rest = 1.1; this.ids = 0;
-    this.fence = { hp: 100, max: 100, hit: 0 }; this.boss = null; this.flood = 0; this.flooded = 0;
+    this.fence = { hp: 100, max: 100, hit: -9 }; this.boss = null; this.flood = 0; this.flooded = 0;
     this.offer = null; this.place = null; this.picks = 0;
     this.pops = 0; this.coins = 0; this.caught = 0; this.lost = 0; this.poured = 0; this.idle = 0;
     this.value = this.f.worth();
@@ -246,7 +246,7 @@ export class PourSim {
     const win = this.over > 0, b = BOSSES[(this.o.boss ?? this.o.region ?? 0) % 5], half = this.fence.hp >= this.fence.max / 2, rich = this.best >= this.goal;
     return {
       win, stars: win ? 1 + half + rich : 0, wave: this.wave, pops: this.pops, coins: this.coins, why: this.why,
-      crit: [['Beat ' + b.name, win], ['Keep half the fence', win && half], [`One cup worth ${this.goal.toLocaleString('en-US')} (best ${Math.round(this.best).toLocaleString('en-US')})`, win && rich]],
+      crit: [['Beat ' + b.name, win], ['Keep half the fence', win && half], [`One cup worth ${this.goal.toLocaleString('en-US')}, barrel not included (best ${Math.round(this.best).toLocaleString('en-US')})`, win && rich]],
       facts: [{ k: 'pour', t: 'Best cup', v: Math.round(this.best) }, { k: 'flood', t: 'The flood', v: Math.round(Math.max(this.flooded, ...this.pours.filter(p => p.flood).map(p => p.out))) || null }, { k: 'clean', t: 'Clean cups in a row', v: this.cleanest || null }],
       bonus: Math.min(18, 3 * this.cleanest + (rich ? 5 : 0)),
     };

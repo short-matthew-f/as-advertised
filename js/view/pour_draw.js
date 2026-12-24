@@ -71,7 +71,7 @@ function board(v, f, dt, t) {
   v.newT = Math.max(0, (v.newT || 0) - dt * 2); const hits = v.road?.hits || [];
   for (const g of f.gates) {
     g.hot = Math.max(0, (g.hot || 0) - dt * 6); const x = f.gx(g), w = g.w, aim = hits.includes(g.key) && !v.ghost, pop = 1 + g.hot * .07 + (g.socket === v.newest ? v.newT * .35 : 0), y = g.y;
-    const here = s.place && g.socket === s.place.at, glow = g.hot * (g.kind === 'hot' ? .03 : .05) + (aim ? .03 : 0) + (here ? .1 + .08 * Math.sin(t * 6) : 0);
+    const here = s.place && g.socket === s.place.at, glow = g.hot * (g.kind === 'hot' ? .03 : .05) + (aim ? .03 : 0) + (here ? .05 + .05 * Math.sin(t * 6) : 0);
     if (g.kind === 'gate') {
       const id = w + '_' + Math.min(g.n, 5) + (g.rail ? 'r' : ''); B(v.part('g' + id, () => M.gateGeo(w, g.n, g.rail)), x, y, 0, pop, glow);
       B(v.part('p' + id, () => M.paneGeo(w, g.n), 6, { cast: false, mat: { alpha: .82, glow: 1.15 } }), x, y, .02, pop, glow * 1.3);
@@ -85,7 +85,7 @@ function board(v, f, dt, t) {
     }
   }
   for (const q of f.springs) {
-    q.hot = Math.max(0, (q.hot || 0) - dt * 7); const dip = q.hot * -.14, dome = !q.side, here = s.place && q.socket === s.place.at, gl = q.hot * .1 + (here ? .12 + .12 * Math.sin(t * 6) : 0);
+    q.hot = Math.max(0, (q.hot || 0) - dt * 7); const dip = q.hot * -.14, dome = !q.side, here = s.place && q.socket === s.place.at, gl = q.hot * .1 + (here ? .06 + .06 * Math.sin(t * 6) : 0);
     B(v.part(dome ? 'dome' : 'tramp', () => dome ? M.domeGeo(q.w) : M.trampGeo(q.w)), q.x, q.y + dip, .1, 1 + (q.socket === v.newest ? v.newT * .3 : 0), gl, dome ? 0 : -q.side * .217);
     for (const e of [-1, 1]) B(v.part('coil', () => M.coilGeo(), 12), q.x + e * q.w * .36, q.y - (dome ? .12 : e * q.side * .22 * q.w * .36) + dip * .5, 0, 1, 0, 0, 0xffffff, 1 + dip * 1.2);
   }
