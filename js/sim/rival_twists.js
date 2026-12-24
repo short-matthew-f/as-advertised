@@ -15,21 +15,47 @@ export const TWIST = {
       const B = s.bossU; if (B) B.ball = 1;
       s.asleep = s.units.filter(u => u.slp && !u.ball).length;
     },
-    step(s) { if (s.asleep && s.t > 45) s.wake(null, 0); }, // somebody has to be first
-    // a Charge sends him off like a ball, and once the flag is open he only ever rolls one way
+    step(s, dt) {
+      const B = s.bossU; if (s.asleep && s.t > 45) s.wake(null, 0); // somebody has to be first
+      if (!B || s.locked) return;
+      B.open0 ??= s.t;
+      if (B.stir && (B.stir -= dt) <= 0) { B.stir = 0; B.bound = 0; B.far = 0; s.ev.push({ e: 'over', x: B.x, y: B.y }); }
+      if (B.bound == null && !B.stir && s.t > B.open0 + (s.byKevin ? 25 : 45)) { B.bound = 1; s.ev.push({ e: 'over', x: B.x, y: B.y, self: 1 }); } // nobody Charges him: then he does it himself
+    },
+    // red ground along the way he is going to come, so that there is time to walk off it
+    stir(s, B) {
+      B.stir = 2.2; let x = B.x, y = B.y;
+      for (let i = 0; i < 4; i++) {
+        const [a, b] = this.way(s, x, y, s.flags[0]); x += a * 2.7; y += b * 2.7;
+        s.slams.push({ x, y, r: 1.7, t: -.1 * i, T: 2.2 + .1 * i, d: 0, kind: 'kevin', soft: 1 });
+      }
+      s.ev.push({ e: 'stir', x: B.x, y: B.y });
+    },
+    way(s, x, y, f) { // which way to roll: straight there if there is land, else square by square
+      let gx = f.x, gy = f.y;
+      if (!s.f.clear(x, y, gx, gy)) { const a = s.f.at(x, y), b = s.f.at(gx, gy), n = a && b && a !== b ? s.f.next(a, b) : null; if (n) [gx, gy] = middle(n); }
+      const l = hyp(gx - x, gy - y) || 1; return [(gx - x) / l, (gy - y) / l];
+    },
+    // a Charge sends him off like a ball, and once the flag is open there is only one place he can go
     kick(s, B, u, g) {
-      if (B.kid === u.cid) return; B.kid = u.cid;
-      const f = s.flags[1], home = !s.locked, a = home ? Math.atan2(f.y - B.y, f.x - B.x) : Math.atan2(u.cy, u.cx), v = home ? Math.max(11, hyp(f.x - B.x, f.y - B.y) * 2.6) : 8 + 5 * g;
-      B.kx = Math.cos(a) * v; B.ky = Math.sin(a) * v; B.n = B.hitf = 0; s.ev.push({ e: 'roll', x: B.x, y: B.y });
+      if (B.kid === u.cid) return; B.kid = u.cid; B.n = B.hitf = 0;
+      if (s.locked) { const a = Math.atan2(u.cy, u.cx), v = 8 + 5 * g; B.kx = Math.cos(a) * v; B.ky = Math.sin(a) * v; }
+      else { if (B.bound === 0 || B.stir) s.ev.push({ e: 'sent', x: B.x, y: B.y }); B.bound = 1; B.stir = 0; s.slams = s.slams.filter(q => q.kind !== 'kevin'); }
+      s.ev.push({ e: 'roll', x: B.x, y: B.y });
     },
     roll(s, B, dt) {
+      const to = B.bound == null ? null : s.flags[B.bound], F = s.f;
+      if (to) {
+        const [a, b] = this.way(s, B.x, B.y, to), v = B.bound ? 13 : 8.5; B.kx += (a * v - B.kx) * Math.min(1, dt * 14); B.ky += (b * v - B.ky) * Math.min(1, dt * 14);
+      }
       const v = hyp(B.kx, B.ky), f = s.flags[1]; if (v < .4) { B.kx = B.ky = 0; return; }
-      const x = B.x + B.kx * dt, y = B.y + B.ky * dt, k = Math.exp(-1.3 * dt); B.ph += v * dt;
+      const x = B.x + B.kx * dt, y = B.y + B.ky * dt, k = to ? 1 : Math.exp(-1.3 * dt); B.ph += v * dt;
       // the edge of the island turns him back
-      if (s.f.at(x, B.y)) B.x = x; else B.kx *= -.7;
-      if (s.f.at(B.x, y)) B.y = y; else B.ky *= -.7;
+      if (F.at(x, B.y)) B.x = x; else B.kx *= -.7;
+      if (F.at(B.x, y)) B.y = y; else B.ky *= -.7;
       B.kx *= k; B.ky *= k;
       if (v < 2.5) return;
+      if (B.bound === 0) return this.flatten(s, B, v * dt);
       for (const e of s.units) if (e.side && !e.dead && !e.ball && hyp(e.x - B.x, e.y - B.y) < B.r + .5) {
         const a = Math.atan2(e.y - B.y, e.x - B.x); e.slp = 0; e.kx = Math.cos(a) * v; e.ky = Math.sin(a) * v;
         s.ev.push({ e: 'skittle', n: ++B.n, x: e.x, y: e.y }); s.hit(e, e.max * .7);
@@ -37,10 +63,25 @@ export const TWIST = {
       s.asleep = s.units.filter(u => u.slp && !u.dead && !u.ball).length;
       if (hyp(f.x - B.x, f.y - B.y) > B.r + .5) return;
       if (s.locked) { if (!B.hitf) s.ev.push({ e: 'clank', x: f.x, y: f.y }); B.hitf = 1; return; }
-      B.kx *= -.25; B.ky *= -.25; s.ev.push({ e: 'timber2', x: f.x, y: f.y }); s.byKevin = 1; s.hitFlag(1, f.max);
+      if (B.bound !== 1) return; // only when somebody sent him, not while he is coming off it
+      B.bound = null; B.kx *= -.2; B.ky *= -.2; s.byKevin = 1;
+      if (f.hp < f.max * .7) { s.ev.push({ e: 'timber2', x: f.x, y: f.y }); s.hitFlag(1, f.max); return; }
+      // the first time it only bends, and he comes back off it like a ball: at you
+      f.hp = f.max * .5; f.fl = 1; B.open0 = s.t; s.ev.push({ e: 'bounce', x: f.x, y: f.y }); this.stir(s, B);
+    },
+    // over your people, who get up again, and against your flag, which only wobbles. A fright, no more: this is the first island
+    flatten(s, B, d) {
+      const own = s.flags[0], h = s.h; B.far += d;
+      for (const u of s.units) if (!u.side && !u.dead && !(u.flat > s.t) && hyp(u.x - B.x, u.y - B.y) < B.r + .45) {
+        u.flat = s.t + 2; u.stun = 1.5; u.hp = Math.max(u.max * .3, u.hp - u.max * .25); u.fl = 1; s.ev.push({ e: 'flat', x: u.x, y: u.y });
+      }
+      if (h.dead <= 0 && h.inv <= 0 && hyp(h.x - B.x, h.y - B.y) < B.r + .4) { h.hp = Math.max(h.max * .3, h.hp - h.max * .3); h.fl = .7; h.inv = 1; s.ev.push({ e: 'ouch' }); }
+      const there = hyp(own.x - B.x, own.y - B.y) < B.r + .7;
+      if (there) { own.hp = Math.max(own.max * .3, own.hp - own.max * .35); own.fl = 1; s.ev.push({ e: 'thump', x: own.x, y: own.y }); }
+      if (there || B.far > 13) { B.bound = null; B.kx *= -.3; B.ky *= -.3; s.ev.push({ e: 'settled', x: B.x, y: B.y }); }
     },
     bot(s, skill, go) { // the flag is open: line him up and let go
-      const B = s.bossU, h = s.h; if (s.locked || !B) return false;
+      const B = s.bossU, h = s.h; if (s.locked || !B || B.bound === 1) return false;
       const d = hyp(B.x - h.x, B.y - h.y) || 1;
       if (d < 5 && !h.held) { h.held = true; s.bs.hold = 0; }
       if (h.held && s.rally >= 1 && d < s.chargeLen) { h.mx = (B.x - h.x) / d; h.my = (B.y - h.y) / d; h.held = false; s.bs.wait = 2; return true; }
@@ -209,7 +250,7 @@ export const TWIST = {
       }
       else if (w < 0) {
         const [x, y] = middle(s.f.f1);
-        const m = Math.round((n + 1) * s.few);
+        const m = Math.max(2, Math.min(Math.round((n + 1) * s.few), s.room() + 4)); // more than the job needs would be a flood
         for (let i = 0; i < m; i++) {
           const u = s.enemy(i % 3 ? 'grunt' : 'brute', i % 3 ? 1 : 2, x + s.r.r(-1.3, 1.3), y + s.r.r(-1.3, 1.3)); u.push = 1;
         }
@@ -235,7 +276,11 @@ export const TWIST = {
         if (by) {
           p.x = by.x;
           p.y = by.y;
-          if (hyp(p.x - s.flags[1].x, p.y - s.flags[1].y) < 1.8) { p.dead = 1; for (let i = 0; i < 4; i++) s.enemy(i ? 'grunt' : 'brute', i ? 1 : 2, p.x + s.r.r(-1, 1), p.y + s.r.r(-1, 1)).push = 1; s.ev.push({ e: 'looted', x: p.x, y: p.y }); } continue;
+          if (hyp(p.x - s.flags[1].x, p.y - s.flags[1].y) < 1.8) {
+            p.dead = 1; const n = Math.max(1, Math.min(4, s.room() + 1));
+            for (let i = 0; i < n; i++) s.enemy(i ? 'grunt' : 'brute', i ? 1 : 2, p.x + s.r.r(-1, 1), p.y + s.r.r(-1, 1)).push = 1; s.ev.push({ e: 'looted', x: p.x, y: p.y });
+          }
+          continue;
         }
         p.by = 0;
         const h = s.h, near = (h.dead <= 0 && hyp(h.x - p.x, h.y - p.y) < 1.4) || s.units.some(u => !u.side && !u.dead && u.ch <= 0 && hyp(u.x - p.x, u.y - p.y) < 1);

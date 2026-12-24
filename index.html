@@ -9,6 +9,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="As Advertised">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="format-detection" content="telephone=no">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="media/icon-180.png">
@@ -37,7 +38,8 @@
     var h=window.innerHeight, alone=navigator.standalone===true||matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches;
     if(h!==last){ last=h; root.style.setProperty('--vh',h+'px'); }
     var missing=Math.max(screen.width,screen.height)-h; // portrait only: a strip is about one status bar tall
-    if((parseFloat(getComputedStyle(cap).paddingTop)||0)<20) missing=0; // we start below the clock, so nothing is missing at the bottom
+    var under=(parseFloat(getComputedStyle(cap).paddingTop)||0)>=20; if(!under) missing=0; // we start below the clock, so nothing is missing at the bottom
+    root.classList.toggle('below',alone&&!under);
     window.__short=alone&&innerWidth<h&&missing>20&&missing<120?missing:0; root.classList.toggle('short',!!window.__short);
   };
   __fit(); addEventListener('resize',__fit); addEventListener('orientationchange',function(){setTimeout(__fit,300)});

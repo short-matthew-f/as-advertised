@@ -14,7 +14,11 @@ export const STEP = 1 / 60;   // the rules always move in these steps, whatever 
 export const RAM = .5;        // seconds until the islands meet
 export const REACH = 4.4;     // how far round you a Charge picks people up
 const ROUT = 9;               // seconds they keep away after a last stand
-const FALL = [34, 15];        // seconds your own flag stands at the very least, however many are at it: while you have people, and after
+const REST = 14;              // and this long before anybody new comes to help them
+const FALL = [34, 15, 6];     // seconds your own flag stands at the very least, however many are at it: while you have people, after, and once it is lost
+const LAST = 120;             // seconds until nobody else turns up, on either side
+const SHOCK = 5.5;            // seconds their people stand empty-handed when the owner goes down
+const CALLS = 3;              // how often people can be called up from home
 const size = lv => 1 + (lv - 1) * .34;
 export const radius = u => u.boss ? u.r : .32 * size(u.lv);
 const people = u => 2 ** (Math.min(u.lv, 5) - 1);
@@ -37,6 +41,8 @@ export class RivalSim {
     this.t = 0; this.acc = 0; this.over = 0; this.ev = []; this.offer = null; this.nid = 1; this.chId = 0;
     this.units = []; this.by = new Map(); this.balls = []; this.arrows = []; this.slams = []; this.props = [];
     this.tac = {}; this.picks = 0; this.asleep = 0; this.stood = 0; this.rout = 0;
+    this.learnt = o.learnt || 0; this.good = 0; this.goodT = 0; this.why = ''; // Charges that hit something: ever, and today
+    this.calls = 0; this.low = 0; this.doomed = 0; this.closed = false;
     this.st = { pops: 0, merges: 0, flips: 0, best: 0, sea: 0, earned: 0, broke: 0, down: 0, lost: 0 };
     this.f = new Field(o.mine, o.theirs);
     this.setLand(); this.setFlags(); this.setHero(); this.setCrew();
@@ -133,6 +139,15 @@ export class RivalSim {
   get bossU() { return this.by.get(this.bossId); }
 
   // ---------- tactics: one of three ----------
+  // on the later islands a second one, once a third of the land that opens their flag is yours. Only after a quiet second: never with
+  // the button down, in a Charge or a fight, and never when the flag is about to open. No such second, no second tactic
+  halfway() {
+    const h = this.h; if (this.half || this.d < 5 || this.isCap || this.opened || this.doomed) return false;
+    // a square that is half gold counts as taken: it will be in a second or two
+    const togo = this.f.theirs.reduce((n, q) => n - (q.side && q.cap > .5 ? 1 : 0), this.need - this.taken); if (this.taken * 3 < this.need || togo < 2) return false;
+    if (h.held || this.was || h.ch > 0 || h.dead > 0 || this.last && !this.last.done) return false;
+    return !this.units.some(u => u.side && !u.dead && !u.slp && hyp(u.x - h.x, u.y - h.y) < 4);
+  }
   deal(title, sub) {
     const pool = Object.keys(TACTICS).filter(k => !this.tac[k] && (!TACTICS[k].need || this.has(k)));
     if (pool.length < 3) return;
@@ -145,7 +160,10 @@ export class RivalSim {
   learn(id) {
     this.tac[id] = 1; this.picks++; const F = this.f, s = F.start;
     if (id === 'lunch') for (const u of this.units) if (!u.side) { u.max *= 1.34; u.hp *= 1.34; }
-    if (id === 'crowbar') { this.need = Math.max(1, this.need - (this.need > 4 ? 2 : 1)); this.flags[1].hp *= .7; this.flags[1].max *= .7; }
+    if (id === 'crowbar') { // works on both flags
+      this.need = Math.max(1, this.need - (this.need > 4 ? 2 : 1));
+      for (const f of this.flags) { f.hp *= .65; f.max *= .65; }
+    }
     if (id === 'decoy') this.decoyT = 0;
     if (id === 'bombard') this.shellT = 3;
     if (id === 'ambush') {
@@ -174,7 +192,8 @@ export class RivalSim {
       this.deal('Choose a tactic', 'It lasts the whole battle.');
       if (this.offer) return;
     }
-    if (this.halfT && this.t > this.halfT) { this.halfT = 0; this.deal('Halfway', 'Pick one more tactic for the finish.'); if (this.offer) return; }
+    this.calmT = this.halfway() ? (this.calmT || 0) + dt : 0;
+    if (this.calmT > .7) { this.half = 1; this.deal('A second tactic', 'You keep the first one too.'); if (this.offer) return; }
     this.hero(dt); this.hold(dt);
     if (this.t >= RAM) { for (const u of this.units) if (!u.dead) this.act(u, dt); if (this.over) return; }
     this.shove(); this.impacts();
@@ -184,11 +203,33 @@ export class RivalSim {
     this.rule.step?.(this, dt); this.cap?.step?.(this, dt); if (this.over) return;
     this.stages();
     for (const f of this.flags) f.fl = Math.max(0, f.fl - dt * 5);
-    const own = this.flags[0]; this.give = Math.min(own.max / 30, this.give + own.max / FALL[this.alone ? 1 : 0] * dt);
+    const own = this.flags[0]; this.give = Math.min(own.max / 30, this.give + own.max / (FALL[this.doomed ? 2 : this.alone ? 1 : 0] * (this.tac.crowbar ? .8 : 1)) * dt);
     if (this.units.some(u => u.dead)) this.units = this.units.filter(u => !u.dead);
     if (this.props.some(p => p.dead)) this.props = this.props.filter(p => !p.dead);
-    if (this.d > 0 && !this.stood && this.t > RAM && this.left() <= this.n0 * .3) this.lastStand();
-    this.alone = !this.units.some(u => !u.side); // then all of them come for your flag. Only when that falls is it over
+    if (this.d > 0 && !this.stood && this.t > RAM && this.left() <= Math.max(1, Math.round(this.n0 * .1))) this.lastStand();
+    this.alone = this.doomed > 0 || !this.units.some(u => !u.side); // then all of them come for your flag. Only when that falls is it over
+    this.fate(dt);
+    if (!this.closed && this.t > LAST && this.d > 0) { this.closed = true; this.due = []; this.ev.push({ e: 'closed' }); }
+    if (this.closed && this.locked && !this.units.some(u => u.side)) { this.need = this.taken; this.unlock(); } // nobody left to stop you
+  }
+  // everybody has turned out once, and again there is next to nobody left: then it is lost, and it does not drag on
+  fate(dt) {
+    if (this.doomed) { this.hitFlag(0, this.flags[0].max); return; }
+    if (!this.stood || this.t < this.stood + 5) return;
+    const us = this.left(), them = this.awake();
+    // a handful against three times as many: that is what no hope looks like. Next to nobody left counts for more
+    const lost = us < this.n0 * .2 && them >= Math.max(3, us * 3);
+    this.low = lost ? this.low + dt * (us <= Math.max(1, this.n0 * .1) ? 1.5 : 1) : Math.max(0, this.low - dt * 2);
+    if (this.low > 8.5) { this.doomed = this.t; this.ev.push({ e: 'doomed' }); }
+  }
+  awake() { return this.units.reduce((n, u) => n + (u.side && !u.slp && !u.dead && !u.ball ? 1 : 0), 0); }
+  // How many more of them there can be: as many as the land they hold will feed, and never more than the job needs.
+  // Five, and three for every two of you: whoever is few is met by few
+  room() {
+    const held = this.squares.reduce((n, q) => n + q.side, 0) / this.goal, due = (this.due || []).reduce((n, w) => n + w.n, 0);
+    // by the land they hold, but never an empty island for a big crew, and never a flood against a small one
+    const n = Math.max(this.foeCap * clamp(.25 + .75 * held, .35, 1.2), Math.min(this.foeCap, this.left() * .45));
+    return Math.round(Math.min(n, 5 + 1.6 * this.left())) - this.awake() - due;
   }
   // the islands meet: whoever stands at the edge is thrown back
   crash() {
@@ -233,7 +274,7 @@ export class RivalSim {
         const q = (u.x - h.x) ** 2 + (u.y - h.y) ** 2; if (q < bd) { bd = q; b = { tk: 1, tid: u.id, x: u.x, y: u.y }; }
       }
       if (!b) for (const p of this.props) if (p.foe && hyp(p.x - h.x, p.y - h.y) < 5.5) b = { tk: 5, tid: p.id, x: p.x, y: p.y };
-      const f = this.flags[1]; if (!b && !this.locked && hyp(f.x - h.x, f.y - h.y) < 5.5) b = { tk: 3, tid: 1, x: f.x, y: f.y };
+      const f = this.flags[1]; if (!b && !this.locked && this.d > 0 && hyp(f.x - h.x, f.y - h.y) < 5.5) b = { tk: 3, tid: 1, x: f.x, y: f.y };
       if (b) {
         h.at = .42;
         this.arrows.push({ x: h.x, y: h.y, side: 0, tk: b.tk, tid: b.tid, d: h.dmg, tx: b.x, ty: b.y });
@@ -243,7 +284,7 @@ export class RivalSim {
       }
     }
   }
-  get gatherT() { return (this.has('fast') ? .85 : 1.15) * (this.tac.drum ? .67 : 1); }
+  get gatherT() { return (this.has('fast') ? .66 : .85) * (this.tac.drum ? .67 : 1); }
   hold(dt) {
     const h = this.h, on = h.held && h.dead <= 0 && h.ch <= 0;
     if (on) {
@@ -257,12 +298,34 @@ export class RivalSim {
   }
   // a full gather is heard a long way off: when most of your crew is gone, a few more turn up
   stragglers() {
-    if (this.d < 1 || this.t < (this.strT || 0) || this.left() >= this.n0 * .5) return;
-    this.strT = this.t + 6 + 3 * (this.calls = (this.calls || 0) + 1); const f = this.f.f0, n = 2 + Math.floor(this.d / 4);
+    if (!this.callable() || this.left() >= this.n0 * .5) return;
+    this.strT = this.t + 6 + 3 * ++this.calls; const f = this.f.f0, n = 2 + Math.floor(this.d / 4);
     for (let i = 0; i < n; i++) this.crew(f.x * CELL + this.r.r(-1.2, 1.2), f.y * CELL + this.r.r(-1.2, 1.2), this.d > 7 ? 2 : 1);
     this.ev.push({ e: 'help', side: 0, x: f.x * CELL, y: f.y * CELL, n, call: 1 });
   }
-  // once in a battle, when most of your crew is gone: everybody left on your island turns out, and they are thrown back
+  callable() { return this.d > 0 && !this.closed && !this.doomed && this.calls < CALLS && this.t >= (this.strT || 0); }
+  // ---------- learning the one move that matters ----------
+  // Hold, keep holding, face them, let go: the next of these for somebody who does not Charge yet, or has stopped. '' when
+  // there is nothing to teach. One place for the words at the button and for the bot that is new to it. why: what it is for
+  lesson() {
+    const h = this.h; this.why = '';
+    if (this.over || this.offer || this.rew || this.doomed || this.t < RAM + .6 || h.dead > 0 || h.ch > 0) return '';
+    if (this.left() <= Math.max(2, this.n0 * .2) && this.callable()) this.why = 'call'; else this.why = this.unsure();
+    if (!this.why) return '';
+    return !h.held ? 'hold' : this.rally < 1 ? 'keep' : this.why === 'call' ? '' : this.ahead() ? 'go' : 'face';
+  }
+  unsure() {
+    const h = this.h, B = this.bossU, near = (o, R) => hyp(o.x - h.x, o.y - h.y) < R;
+    if (B?.ball && !this.locked) return B.bound == null && !B.stir ? 'kevin' : ''; // nothing else will bring this flag down
+    if (!this.left()) return '';
+    if (!this.locked && near(this.flags[1], 9) && this.t - this.goodT > 8) return 'flag';
+    const n = this.units.reduce((n, u) => n + (u.side && !u.dead && !u.ball && !this.stone(u) && near(u, 9) ? (u.boss ? 2 : 1) : 0), 0);
+    if (n < 2) return '';
+    if (this.d < 5 && this.learnt + this.good < 2) return 'foe';
+    // he knows, or did it once by accident: not once today and people are going down, or not for a good while and it shows
+    const gone = 1 - this.left() / this.n0; return this.good ? (this.t - this.goodT > 16 && gone > .35 ? 'foe' : '') : this.t > 14 || gone > .15 ? 'foe' : '';
+  }
+  // once in a battle, when next to nobody of your crew is left: everybody on your island turns out, and they are thrown back
   lastStand() {
     this.stood = this.t; const h = this.h, f = this.f.f0, x = f.x * CELL, y = f.y * CELL, n = Math.round(4 + 1.6 * this.d); // as many for a small crew as for a big one
     for (const u of this.units) if (u.side && !u.slp) {
@@ -271,7 +334,7 @@ export class RivalSim {
     }
     for (let left = n; left > 0;) { const two = this.d > 3 && left > 1; this.crew(x + this.r.r(-1.7, 1.7), y + this.r.r(-1.7, 1.7), two ? 2 : 1); left -= two ? 2 : 1; }
     if (h.dead > .4) h.dead = .4;
-    this.rout = this.t + ROUT; this.waveT = Math.max(this.waveT, ROUT + 3);
+    this.rout = this.t + ROUT; this.waveT = Math.max(this.waveT, REST); this.rest = this.t + REST;
     const B = this.bossU; if (B?.lone) this.rule.fall(this, B);
     this.ev.push({ e: 'stand', n, x, y });
   }
@@ -302,6 +365,12 @@ export class RivalSim {
     return !this.locked && hit(this.flags[1]) || this.units.some(u => u.side && !u.dead && hit(u)) || this.props.some(p => p.foe && !p.dead && hit(p));
   }
   get chargeLen() { return (3.6 + 5 * this.rally) * (this.tac.drum ? 1.3 : 1); }
+  // where a full Charge would leave you: the same steps the Charge takes, along the edge of the island where there is one
+  landing() {
+    const h = this.h, a = this.aimDir(), s = 11.5 * STEP, p = { x: h.x, y: h.y };
+    for (let t = 8.6 * (this.tac.drum ? 1.3 : 1) / 11.5; t > 0; t -= STEP) { p.x += Math.cos(a) * s; p.y += Math.sin(a) * s; this.f.keep(p); }
+    return p;
+  }
   charge() {
     const h = this.h, g = this.rally, a = this.aimDir(), cx = Math.cos(a), cy = Math.sin(a), id = ++this.chId, T = this.chargeLen / 11.5, us = this.near(REACH);
     for (const u of us) { u.ch = T + .04; u.cx = cx; u.cy = cy; u.cg = g; u.cid = id; u.hb = 0; u.stun = 0; u.tk = 0; }
@@ -317,7 +386,7 @@ export class RivalSim {
     const g = u.cg, mass = e.boss || e.lv > 3, L = this.last;
     if (mass) { if (u.hb === e.id) return; u.hb = e.id; } else { if (e.hitc === u.cid) return; e.hitc = u.cid; }
     if (e.slp && !this.dozing(e)) this.wake(e, 5);
-    if (e.ball) return this.rule.kick(this, e, u, g);
+    if (e.ball) { L.any = 1; return this.rule.kick(this, e, u, g); }
     const sh = e.sh; let d = K.ch * 1.7 * u.dmg * (.7 + 1.1 * g) * (this.tac.shields ? 1.4 : 1) * (e.boss ? .45 : 1);
     if (sh) { e.sh = 0; d *= .35; L.broke++; this.st.broke++; this.ev.push({ e: 'shield', x: e.x, y: e.y }); }
     const v = (5 + 6.5 * g) * (this.tac.soap ? 1.7 : 1) / (e.boss ? 7 : e.lv ** .55), side = (e.x - u.x) * -u.cy + (e.y - u.y) * u.cx, a = Math.atan2(u.cy, u.cx) + clamp(side, -1, 1) * .5;
@@ -325,7 +394,7 @@ export class RivalSim {
     e.ky += Math.sin(a) * v;
     e.stun = Math.max(e.stun, e.boss ? (e.hard ? 0 : .25) : (.7 + .8 * g) * (this.tac.soap ? 1.6 : 1));
     if (!e.boss) { L.n++; e.fuse = e.fuse ? Math.max(e.fuse, .5) : 0; }
-    if (e.lone) this.rule.tip(this, e, u, L);
+    L.any = 1; if (e.lone) this.rule.tip(this, e, u, L);
     this.ev.push({ e: 'bowl', x: e.x, y: e.y, n: L.n, big: !!mass }); this.cap?.struck?.(this, e, d, 1); this.hit(e, d);
   }
 
@@ -442,7 +511,7 @@ export class RivalSim {
       const q = hyp(p.x - u.x, p.y - u.y); if (q < 6 && q < bs) { bs = q - 1; u.tk = 5; u.tid = p.id; b = null; }
     }
     if (u.tk === 5 && bs < 1e9) return;
-    if (!this.locked && fq < 11 && (!b || (fq < 3 && bs > 2.2))) { u.tk = 3; u.tid = 1; return; }
+    if (!this.locked && this.d > 0 && fq < 11 && (!b || (fq < 3 && bs > 2.2))) { u.tk = 3; u.tid = 1; return; }
     if (b) { u.tk = 1; u.tid = b.id; return; }
     // nobody to fight: take land near the hero, spreading out
     let c = null, cs = 1e9;
@@ -567,15 +636,15 @@ export class RivalSim {
       const f = this.flags[1], us = this.units.filter(u => !u.side && u.ch > 0 && !u.dead && hyp(u.x - f.x, u.y - f.y) < 2.2);
       if (us.length) {
         L.flag = L.id; this.ev.push({ e: 'crack', x: f.x, y: f.y, n: us.length });
-        this.hitFlag(1, us.reduce((s, u) => s + u.dmg, 0) * 4 * this.hot0); if (this.over) return any;
+        L.any = 1; this.hitFlag(1, Math.min(us.reduce((s, u) => s + u.dmg, 0) * 4 * this.hot0, f.max * (this.d < 1 ? .3 : 1))); if (this.over) return any;
       }
     }
     if (L && !L.done) {
       L.t += STEP;
       if (L.t > L.T) {
-        L.done = 1;
+        L.done = 1; if (L.any) { this.good++; this.goodT = this.t; }
         this.st.best = Math.max(this.st.best, L.n);
-        this.ev.push({ e: 'strike', n: L.n, sea: L.sea, broke: L.broke, g: L.g, x: h.x, y: h.y });
+        this.ev.push({ e: 'strike', n: L.n, sea: L.sea, broke: L.broke, g: L.g, any: L.any, x: h.x, y: h.y });
       }
     }
     return any;
@@ -608,8 +677,20 @@ export class RivalSim {
     if (u.kind === 'bomber' && !sea) this.blast(u.x, u.y, 1.9, 26 * (1 + this.d * .08), -1);
     this.rule.popped?.(this, u); this.cap?.popped?.(this, u);
     if (u.side && u.boss && u.id === this.bossId) {
-      this.bossDown = 1; this.ev.push({ e: 'bossdown', x: u.x, y: u.y, cap: this.isCap }); this.unlock();
+      this.bossDown = 1; const n = this.spoils(u); this.ev.push({ e: 'bossdown', x: u.x, y: u.y, cap: this.isCap, n }); this.unlock();
     }
+  }
+  // the owner is down: everybody else drops what he is holding, a few think again and join you, and the flag hangs by less land
+  spoils(B) {
+    const all = this.units.filter(u => u.side && !u.boss && !u.dead && !u.slp).sort((a, b) => hyp(a.x - B.x, a.y - B.y) - hyp(b.x - B.x, b.y - B.y));
+    const n = Math.min(Math.ceil(all.length * .3), 2 + Math.floor(this.d / 3)), f = this.flags[1];
+    all.forEach((u, i) => {
+      if (i < n) { this.drop(u); this.crew(u.x, u.y, Math.min(u.lv, 3)).born = .5; this.ev.push({ e: 'join', x: u.x, y: u.y }); return; }
+      u.stun = Math.max(u.stun, SHOCK); u.limp = this.t + SHOCK; u.sh = 0; u.fuse = 0; u.guardOf = 0;
+    });
+    this.waveT = Math.max(this.waveT, SHOCK + 4); f.hp = Math.max(f.max * .2, f.hp - f.max * .25);
+    this.need = Math.max(1, Math.min(this.need, Math.max(this.taken, this.need - 1)));
+    return n;
   }
   burst(u) { u.fuse = 0; this.drop(u); this.st.pops++; this.blast(u.x, u.y, 2.3, 26 * (1 + this.d * .08) * this.foe, -1); }
   // a blast hurts one side, or both
@@ -636,7 +717,6 @@ export class RivalSim {
     const f = this.flags[s]; if (this.over) return;
     if (s && this.locked) { this.ev.push({ e: 'clank', x: f.x, y: f.y }); return; }
     if (s && this.asleep) this.wake(null, 0);
-    if (s && this.tac.crowbar) d *= 1.3;
     if (!s) { d = Math.min(d, f.max * .03, this.give); this.give -= d; } // your own flag always leaves you time to come back for it
     f.hp -= d; f.fl = 1; this.ev.push({ e: 'flag', s }); if (f.hp <= 0) { f.hp = 0; this.end(s); }
   }
@@ -707,7 +787,7 @@ export class RivalSim {
   // taking a square brings people running from whatever they still hold
   send(k, wait, horn, home) {
     const from = home ? this.f.f1 : this.f.theirs.filter(c => c.side).sort((a, b) => (b.b?.t === 'tent' ? 3 : 0) + (b === this.f.f1 ? 1 : 0) - (a.b?.t === 'tent' ? 3 : 0) - (a === this.f.f1 ? 1 : 0))[0] || this.f.f1;
-    const n = Math.floor(k) + (this.r.n() < k % 1 ? 1 : 0); if (!n) return;
+    const n = Math.min(this.room(), Math.floor(k) + (this.r.n() < k % 1 ? 1 : 0)); if (n < 1 || this.closed || this.doomed || !home && this.t < (this.rest || 0)) return;
     (this.due ||= []).push({ t: this.t + wait, n, i: from.i });
     this.ev.push({ e: 'coming', n, horn, x: from.x * CELL, y: from.y * CELL });
   }
@@ -732,8 +812,7 @@ export class RivalSim {
     this.ev.push({ e: ok ? 'open' : 'lock', x: this.flags[1].x, y: this.flags[1].y });
     if (ok && !this.opened) {
       this.opened = true;
-      if (this.d > 0) this.send((3 + this.d * .8) * (this.rule.answer ?? 1) * this.few * (this.tac.crowbar ? .4 : 1), 1.2, 1, 1); // the last defence
-      if (this.d > 4 && !this.isCap) this.halfT = this.t + 1.4;
+      if (this.d > 0) this.send((3 + this.d * .8) * (this.rule.answer ?? 1) * this.few, this.bossDown && this.keeper ? SHOCK - 1 : 1.2, 1, 1); // the last defence
     }
   }
   // tents send people, guns fire, kitchens mend, for whoever holds the square
@@ -742,18 +821,17 @@ export class RivalSim {
     if (this.d > 0 && !this.asleep && !this.rule.nowaves) {
       this.waveT -= dt;
       if (this.waveT <= 0) {
-        this.waveT = 21 - this.d * .3; const late = Math.max(1, this.t / 90) ** 2; // a long fight does not stay even
-        this.send(HARD.wave(this.d) * (this.rule.wave || 1) * this.few * late, 2.6, 1);
+        this.waveT = 21 - this.d * .3; this.send(HARD.wave(this.d) * (this.rule.wave || 1) * this.few, 2.6, 1);
       }
     }
-    const mine = this.units.reduce((s, u) => s + (u.side ? 0 : people(u)), 0), foes = this.units.reduce((s, u) => s + (u.side ? 1 : 0), 0), awake = !this.asleep;
+    const mine = this.left(), awake = !this.asleep, open = awake && !this.closed && !this.doomed;
     for (const q of this.squares) {
       if (!q.b) continue;
-      if (q.b.t === 'tent' && awake) {
+      if (q.b.t === 'tent' && open) {
         q.tt -= dt; if (q.tt > 0) continue; const x = q.x * CELL, y = q.y * CELL - .9;
         if (q.side) {
           q.tt = Math.max(6.5, 11 - this.d * .3) / this.few;
-          if (foes < this.foeCap) {
+          if (this.room() > 0) {
             const k = this.kind(0), u = this.enemy(k, this.lv(k), x, y);
             u.push = this.r.chance(.55) ? 1 : 0;
             u.post = q.i;
@@ -764,12 +842,12 @@ export class RivalSim {
           q.tt = q.home ? 9 : 14; if (mine < this.n0 * 1.05 + 1) { this.crew(x, y, this.d > 7 ? 2 : 1); this.ev.push({ e: 'help', side: 0, x, y }); }
         }
       }
-      if (q.b.t === 'cannon' && awake && !(q.side && this.d < 1)) this.gun(q, dt, 11, 3.4 - .4 * Math.min(3, q.b.l));
+      if (q.b.t === 'cannon' && awake && !(q.side && this.d < 1)) this.gun(q, dt, 9.5, 3.4 - .4 * Math.min(3, q.b.l));
     }
     if (awake) for (const q of this.shore) this.gun(q, dt, 34, 7.5);
     // tents further back: people walk in
     const send = this.help.tents;
-    if (send && awake) {
+    if (send && open) {
       this.helpT -= dt;
       if (this.helpT <= 0) {
         this.helpT = 15;
@@ -788,7 +866,7 @@ export class RivalSim {
   gun(q, dt, reach, wait) {
     q.at -= dt; if (q.at > 0) return; const x = q.x * CELL, y = q.y * CELL; let b = null, bd = reach * reach; const h = this.h;
     for (const u of this.units) if (u.side !== q.side && !u.dead && !u.slp) {
-      const d = (u.x - x) ** 2 + (u.y - y) ** 2; if (d < bd) { bd = d; b = u; }
+      const d = (u.x - x) ** 2 + (u.y - y) ** 2; if (d < bd && d > 5) { bd = d; b = u; } // nobody fires at his own feet
     }
     if (!b) { q.at = .4; return; }
     q.at = wait; q.aim = Math.atan2(b.y - y, b.x - x); const l = Math.min(3, q.b.l);
@@ -828,7 +906,8 @@ export class RivalSim {
       }
     }
     for (const s of this.slams) {
-      s.t += dt; if (s.hit || s.t < s.T) continue; s.hit = 1; this.ev.push({ e: 'slam', x: s.x, y: s.y, r: s.r, kind: s.kind });
+      s.t += dt; if (s.hit || s.t < s.T) continue; s.hit = 1; if (s.soft) continue; // only a warning
+      this.ev.push({ e: 'slam', x: s.x, y: s.y, r: s.r, kind: s.kind });
       for (const u of this.units) if (!u.side && !u.dead && hyp(u.x - s.x, u.y - s.y) < s.r) this.hit(u, Math.max(16 * (1 + this.d * .05), u.max * s.d));
       if (hyp(this.h.x - s.x, this.h.y - s.y) < s.r) this.ouch(this.h.max * .45);
     }
