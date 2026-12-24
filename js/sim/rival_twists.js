@@ -7,11 +7,44 @@ const hyp = Math.hypot;
 const middle = q => [q.x * CELL, q.y * CELL];
 
 export const TWIST = {
-  // Kevin and friends: all asleep until one of them is hit
+  // Kevin and friends: all asleep until one of them is hit. All but Kevin: nothing wakes him, but he does roll
   asleep: {
     nowaves: 1,
-    setup(s) { for (const u of s.units) if (u.side) u.slp = 1; s.asleep = s.units.filter(u => u.slp).length; },
+    setup(s) {
+      for (const u of s.units) if (u.side) u.slp = 1;
+      const B = s.bossU; if (B) B.ball = 1;
+      s.asleep = s.units.filter(u => u.slp && !u.ball).length;
+    },
     step(s) { if (s.asleep && s.t > 45) s.wake(null, 0); }, // somebody has to be first
+    // a Charge sends him off like a ball, and once the flag is open he only ever rolls one way
+    kick(s, B, u, g) {
+      if (B.kid === u.cid) return; B.kid = u.cid;
+      const f = s.flags[1], home = !s.locked, a = home ? Math.atan2(f.y - B.y, f.x - B.x) : Math.atan2(u.cy, u.cx), v = home ? Math.max(11, hyp(f.x - B.x, f.y - B.y) * 2.6) : 8 + 5 * g;
+      B.kx = Math.cos(a) * v; B.ky = Math.sin(a) * v; B.n = 0; s.ev.push({ e: 'roll', x: B.x, y: B.y });
+    },
+    roll(s, B, dt) {
+      const v = hyp(B.kx, B.ky), f = s.flags[1]; if (v < .4) { B.kx = B.ky = 0; return; }
+      const x = B.x + B.kx * dt, y = B.y + B.ky * dt, k = Math.exp(-1.3 * dt); B.ph += v * dt;
+      // the edge of the island turns him back
+      if (s.f.at(x, B.y)) B.x = x; else B.kx *= -.7;
+      if (s.f.at(B.x, y)) B.y = y; else B.ky *= -.7;
+      B.kx *= k; B.ky *= k;
+      if (v < 2.5) return;
+      for (const e of s.units) if (e.side && !e.dead && !e.ball && hyp(e.x - B.x, e.y - B.y) < B.r + .5) {
+        const a = Math.atan2(e.y - B.y, e.x - B.x); e.slp = 0; e.kx = Math.cos(a) * v; e.ky = Math.sin(a) * v;
+        s.ev.push({ e: 'skittle', n: ++B.n, x: e.x, y: e.y }); s.hit(e, e.max * .7);
+      }
+      if (hyp(f.x - B.x, f.y - B.y) > B.r + .5) return;
+      if (s.locked) { if (!B.hitf) s.ev.push({ e: 'clank', x: f.x, y: f.y }); B.hitf = 1; return; }
+      B.kx *= -.25; B.ky *= -.25; s.ev.push({ e: 'timber2', x: f.x, y: f.y }); s.byKevin = 1; s.hitFlag(1, f.max);
+    },
+    bot(s, skill, go) { // the flag is open: line him up and let go
+      const B = s.bossU, h = s.h; if (s.locked || !B) return false;
+      const d = hyp(B.x - h.x, B.y - h.y) || 1;
+      if (d < 5 && !h.held) { h.held = true; s.bs.hold = 0; }
+      if (h.held && s.rally >= 1 && d < s.chargeLen) { h.mx = (B.x - h.x) / d; h.my = (B.y - h.y) / d; h.held = false; s.bs.wait = 2; return true; }
+      go(B.x, B.y); return true;
+    },
   },
   // Dozens of them, standing about. Step on a square and everyone on it wakes up
   idle: {

@@ -40,9 +40,9 @@ export const GOAL = {
   asleep: [.4, 30], snooze: [.4, 40], idle: [.2, 40], sale: [.25, 48], coupon: [.42, 61], afk: [.15, 54], one: [1, 78],
   clock: [.8, 81], review: [.56, 72], terms: [.64, 62], lawyer: [1.2, 72], loot: [.74, 80], elite: [.38, 70], reviewer: [1.9, 140],
 };
-export const EASE = [.86, .82, .88, .88, .8]; // each captain's island, against a plain one of its tier: their powers do the rest
+export const EASE = [.9, .9, .98, .9, .89]; // each captain's island, against a plain one of its tier: their powers do the rest
 // the ordinary islands of the last two seas, on top of what their tier gives
-export const LATE = { review: 1.2, terms: 1.2, loot: 1.2, elite: 1.06 };
+export const LATE = { sale: 1.1, afk: 1.15, one: 1.08, review: 1.36, terms: 1.4, loot: 1.38, elite: 1.12 };
 // How hard each tier is. A real campaign brings about 7 + 3.2 per tier people, each hitting for more every sea.
 export const HARD = {
   hp: d => K.hp * (d < 1 ? 20 : 29) * (1 + .24 * d), dmg: d => K.dmg * (d < 1 ? 4 : 4.7) * (1 + .18 * d),        // one plain foe
@@ -54,10 +54,10 @@ export const HARD = {
 // what a typical campaign brings to each tier. Below that they come with fewer people and a little less in each arm.
 // Both together shrink more slowly than you do (.88 against 1), so a smaller crew never has the better odds.
 const USUAL = [8, 9.5, 21, 23, 25, 37, 39, 42, 58, 61, 66, 84, 90, 102];
-export const FEWER = { n: .55, foe: .33, big: .5 }; // how strongly numbers, strength and the health of the big ones follow
+export const FEWER = { n: .65, foe: .45, big: .7 }; // how strongly numbers, strength and the health of the big ones follow
 export function odds(tier, crew, power = 1, hp = 1) {
   const usual = USUAL[Math.max(0, Math.min(13, Math.round(tier)))];
-  return tier < 1 ? 1 : Math.max(.45, Math.min(1, Math.min(60, crew) * power ** .6 * hp ** .5 / usual));
+  return tier < 1 ? 1 : Math.max(.4, Math.min(1, Math.min(60, crew) * power ** .6 * hp ** .5 / usual));
 }
 // How many people start on the other side.
 export function foeCount(tier, twist, cap, w = 1) {

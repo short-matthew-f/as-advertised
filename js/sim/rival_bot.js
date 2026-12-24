@@ -43,7 +43,8 @@ export function rivalBot(s, skill = 1) {
     if (!s.f.at(h.x + ax * 2.6, h.y + ay * 2.6)) { ax = -ay; ay = ax; }
     h.mx = ax;
     h.my = ay;
-    if (skill > 1 && s.rally > .5) { h.held = false; return; }
+    // holding pulls the crew off the red ground too
+    if (skill > 1 && s.d < 9 && !h.held && crew.filter(u => hyp(u.x - danger.x, u.y - danger.y) < danger.r).length > crew.length * .4) { h.held = true; B.hold = 0; }
     return;
   }
   // the rules of the place may have something better to do
@@ -78,10 +79,12 @@ export function rivalBot(s, skill = 1) {
   } else B.wait -= dt;
   const near = foes.filter(u => hyp(u.x - h.x, u.y - h.y) < 8.5 && !(u.id === s.bossId && s.firm())), mates = crew.filter(u => hyp(u.x - h.x, u.y - h.y) < 8).length;
   if (!h.held && B.wait <= 0 && mates > 2 && (near.length >= (skill > 1 ? 2 : 1) || near.some(u => u.boss && !s.firm())) && s.t > .8) { h.held = true; B.hold = 0; }
+  // hardly anybody left: go home and call, a few more will come
+  if (s.left() < Math.max(2, s.n0 * .15) && s.d > 0) { const f = s.flags[0]; if (hyp(f.x - h.x, f.y - h.y) > 3) go(f.x, f.y); h.held = true; return; }
   if (extra) return;
   // 3. somebody is at your own flag
   const f0 = s.flags[0], thief = foes.find(u => hyp(u.x - f0.x, u.y - f0.y) < 4);
-  if (thief && skill > 1 && f0.hp < f0.max * .7) { go(thief.x, thief.y); return; }
+  if (thief && f0.hp < f0.max * (skill > 1 ? .75 : .5)) { go(thief.x, thief.y); return; }
   // 4. otherwise walk to the next job: their flag, or the nearest square that is still theirs
   let gx, gy; const f1 = s.flags[1], boss = s.bossU;
   if (!s.locked) { gx = f1.x; gy = f1.y; } else if (s.keeper && s.taken >= s.need && boss) { gx = boss.x; gy = boss.y; } else {

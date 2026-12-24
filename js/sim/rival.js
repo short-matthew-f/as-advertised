@@ -14,7 +14,7 @@ export const STEP = 1 / 60;   // the rules always move in these steps, whatever 
 export const RAM = .5;        // seconds until the islands meet
 export const REACH = 4.4;     // how far round you a Charge picks people up
 const ROUT = 9;               // seconds they keep away after a last stand
-const FALL = 16;              // seconds your own flag stands at the very least, however many are at it
+const FALL = [34, 15];        // seconds your own flag stands at the very least, however many are at it: while you have people, and after
 const size = lv => 1 + (lv - 1) * .34;
 export const radius = u => u.boss ? u.r : .32 * size(u.lv);
 const people = u => 2 ** (Math.min(u.lv, 5) - 1);
@@ -65,13 +65,13 @@ export class RivalSim {
     back.sort((a, b) => hyp(a.x - F.sx, a.y - F.sy) - hyp(b.x - F.sx, b.y - F.sy));
     this.shore = back.slice(0, 3); for (const q of this.shore) q.at = this.r.r(3, 6);
     // enough to matter, not all of it
-    const n = this.goal; this.need = n < 4 ? 1 : Math.round(n * .6);
+    const n = this.goal; this.need = n < 4 ? 1 : Math.round(n * (d < 1 || this.isCap ? .6 : .7));
     this.flipT = d < 1 ? 2.4 : 4.8;
   }
   setFlags() {
-    const d = this.d, F = this.f, hp1 = this.big * HARD.push(d) * (this.isCap || this.twist === 'one' ? 6 : d < 1 ? 4 : 21 * K.flag), hp0 = 220 + d * 60;
+    const d = this.d, F = this.f, hp1 = this.big * HARD.push(d) * (this.isCap || this.twist === 'one' ? 6 : d < 1 ? 4 : 8 * K.flag), hp0 = 220 + d * 60;
     this.flags = [{ x: F.f0.x * CELL, y: F.f0.y * CELL, hp: hp0, max: hp0, fl: 0 }, { x: F.f1.x * CELL, y: F.f1.y * CELL, hp: hp1, max: hp1, fl: 0 }];
-    this.locked = true; this.opened = false; this.give = 0; this.calm = 0;
+    this.locked = true; this.opened = false; this.give = 0;
   }
   setHero() {
     const p = this.power, q = this.f.start, hp = 125 * (.6 + .4 * p) * (1 + this.d * .05);
@@ -171,7 +171,7 @@ export class RivalSim {
     if (before < RAM && this.t >= RAM) this.crash();
     if (this.first && this.t > RAM + .8) {
       this.first = false;
-      this.deal('Choose a tactic', this.isCap ? 'You know who is on this island.' : 'It lasts the whole battle.');
+      this.deal('Choose a tactic', 'It lasts the whole battle.');
       if (this.offer) return;
     }
     if (this.halfT && this.t > this.halfT) { this.halfT = 0; this.deal('Halfway', 'Pick one more tactic for the finish.'); if (this.offer) return; }
@@ -184,12 +184,11 @@ export class RivalSim {
     this.rule.step?.(this, dt); this.cap?.step?.(this, dt); if (this.over) return;
     this.stages();
     for (const f of this.flags) f.fl = Math.max(0, f.fl - dt * 5);
-    const own = this.flags[0]; this.give = Math.min(own.max / 30, this.give + own.max / FALL * dt);
-    if (own.fl > 0) this.calm = 0; else if ((this.calm += dt) > 4) own.hp = Math.min(own.max, own.hp + own.max * .02 * dt);
+    const own = this.flags[0]; this.give = Math.min(own.max / 30, this.give + own.max / FALL[this.alone ? 1 : 0] * dt);
     if (this.units.some(u => u.dead)) this.units = this.units.filter(u => !u.dead);
     if (this.props.some(p => p.dead)) this.props = this.props.filter(p => !p.dead);
     if (this.d > 0 && !this.stood && this.t > RAM && this.left() <= this.n0 * .3) this.lastStand();
-    if (h.dead > 0 && !this.units.some(u => !u.side)) this.end(0);
+    this.alone = !this.units.some(u => !u.side); // then all of them come for your flag. Only when that falls is it over
   }
   // the islands meet: whoever stands at the edge is thrown back
   crash() {
@@ -230,7 +229,7 @@ export class RivalSim {
     h.at -= dt; h.aimT = Math.max(0, h.aimT - dt);
     if (h.at <= 0 && !this.quiet() && this.t > RAM) {
       let b = null, bd = 6.2 ** 2;
-      for (const u of this.units) if (u.side && !u.dead && !u.slp) {
+      for (const u of this.units) if (u.side && !u.dead && !u.slp && !this.stone(u)) {
         const q = (u.x - h.x) ** 2 + (u.y - h.y) ** 2; if (q < bd) { bd = q; b = { tk: 1, tid: u.id, x: u.x, y: u.y }; }
       }
       if (!b) for (const p of this.props) if (p.foe && hyp(p.x - h.x, p.y - h.y) < 5.5) b = { tk: 5, tid: p.id, x: p.x, y: p.y };
@@ -252,14 +251,14 @@ export class RivalSim {
       const b = this.rally; this.rally = Math.min(1, this.rally + dt / this.gatherT);
       if (b < 1 && this.rally >= 1) { this.ev.push({ e: 'full' }); this.mt = .12; this.stragglers(); }
       if (this.rally >= 1) { this.full += dt; this.mt -= dt; if (this.mt <= 0) this.mt = this.merge() ? .2 : .1; }
-    } else if (this.was && h.dead <= 0 && this.rally > .25) this.charge();
+    } else if (this.was && h.dead <= 0 && this.rally >= 1) { if (this.ahead()) this.charge(); else this.ev.push({ e: 'ease' }); }
     if (!on) { this.rally = 0; this.full = 0; }
     this.was = on;
   }
   // a full gather is heard a long way off: when most of your crew is gone, a few more turn up
   stragglers() {
     if (this.d < 1 || this.t < (this.strT || 0) || this.left() >= this.n0 * .5) return;
-    this.strT = this.t + 6; const f = this.f.f0, n = 2 + Math.floor(this.d / 4);
+    this.strT = this.t + 6 + 3 * (this.calls = (this.calls || 0) + 1); const f = this.f.f0, n = 2 + Math.floor(this.d / 4);
     for (let i = 0; i < n; i++) this.crew(f.x * CELL + this.r.r(-1.2, 1.2), f.y * CELL + this.r.r(-1.2, 1.2), this.d > 7 ? 2 : 1);
     this.ev.push({ e: 'help', side: 0, x: f.x * CELL, y: f.y * CELL, n });
   }
@@ -296,6 +295,12 @@ export class RivalSim {
     }
     return Math.atan2(sy, sx);
   }
+  // is there anything of theirs in the way of a Charge? If not, letting go is just letting go
+  ahead() {
+    const h = this.h, a = this.aimDir(), c = Math.cos(a), s = Math.sin(a), L = this.chargeLen + 1.4;
+    const hit = o => { const dx = o.x - h.x, dy = o.y - h.y, f = dx * c + dy * s; return f > -.8 && f < L && Math.abs(dy * c - dx * s) < 2.4; };
+    return !this.locked && hit(this.flags[1]) || this.units.some(u => u.side && !u.dead && hit(u)) || this.props.some(p => p.foe && !p.dead && hit(p));
+  }
   get chargeLen() { return (3.6 + 5 * this.rally) * (this.tac.drum ? 1.3 : 1); }
   charge() {
     const h = this.h, g = this.rally, a = this.aimDir(), cx = Math.cos(a), cy = Math.sin(a), id = ++this.chId, T = this.chargeLen / 11.5, us = this.near(REACH);
@@ -312,6 +317,7 @@ export class RivalSim {
     const g = u.cg, mass = e.boss || e.lv > 3, L = this.last;
     if (mass) { if (u.hb === e.id) return; u.hb = e.id; } else { if (e.hitc === u.cid) return; e.hitc = u.cid; }
     if (e.slp && !this.dozing(e)) this.wake(e, 5);
+    if (e.ball) return this.rule.kick(this, e, u, g);
     const sh = e.sh; let d = K.ch * 1.7 * u.dmg * (.7 + 1.1 * g) * (this.tac.shields ? 1.4 : 1) * (e.boss ? .45 : 1);
     if (sh) { e.sh = 0; d *= .35; L.broke++; this.st.broke++; this.ev.push({ e: 'shield', x: e.x, y: e.y }); }
     const v = (5 + 6.5 * g) * (this.tac.soap ? 1.7 : 1) / (e.boss ? 7 : e.lv ** .55), side = (e.x - u.x) * -u.cy + (e.y - u.y) * u.cx, a = Math.atan2(u.cy, u.cx) + clamp(side, -1, 1) * .5;
@@ -329,19 +335,21 @@ export class RivalSim {
   gate() { return Math.floor(this.taken / this.need * 3 + .001); }
   floor() { return !this.isCap || this.taken >= this.need ? 0 : [.675, .34, .1][Math.max(0, this.gate())]; }
   firm() { const B = this.bossU; return !!B && this.isCap && B.hp <= B.max * this.floor() + .01; }
+  stone(u) { return u.id === this.bossId && !(u.cast > 0) && this.firm(); } // hitting him now does nothing at all
   toShake() { return Math.ceil((this.gate() + 1) * this.need / 3 - .001) - this.taken; }
-  quiet() { return this.asleep > 0 && !this.units.some(u => u.side && !u.slp && !u.dead); } // nobody on your side starts it while they all sleep
+  quiet() { return this.asleep > 0 && this.locked && !this.units.some(u => u.side && !u.slp && !u.dead); } // nobody on your side starts it while they all sleep
   wake(u, R) { // R 0: all of them
     if (u && this.rule.rouse && u.post >= 0) return this.rule.rouse(this, u);
     let n = 0;
-    for (const e of this.units) if (e.slp && !e.dead && (!R || hyp(e.x - u.x, e.y - u.y) < R)) {
+    for (const e of this.units) if (e.slp && !e.dead && !e.ball && (!R || hyp(e.x - u.x, e.y - u.y) < R)) {
       e.slp = 0; if (!e.boss) e.stun = Math.max(e.stun, this.r.r(.3, 1.1)); n++;
     }
-    if (n) { this.asleep = this.units.filter(e => e.slp && !e.dead).length; this.ev.push({ e: 'awake', n, left: this.asleep }); }
+    if (n) { this.asleep = this.units.filter(e => e.slp && !e.dead && !e.ball).length; this.ev.push({ e: 'awake', n, left: this.asleep }); }
   }
   dozing(u) { return u.boss && this.isCap; } // a sleeping captain is woken by noise, not by a tap on the shoulder
   act(u, dt) {
     u.fl = Math.max(0, u.fl - dt * 6); u.born = Math.max(0, u.born - dt * 2.5); u.lun = Math.max(0, u.lun - dt * 5); u.at -= dt; u.mv = 0;
+    if (u.ball) return this.rule.roll(this, u, dt);
     if (Math.abs(u.kx) + Math.abs(u.ky) > .15) this.slide(u, dt);
     if (u.dead) return;
     if (u.ch > 0) {
@@ -423,10 +431,10 @@ export class RivalSim {
   thinkCrew(u) {
     const h = this.h, up = h.dead <= 0; let b = null, bs = 1e9; u.tk = 0;
     if (this.quiet()) { if (up && hyp(h.x - u.x, h.y - u.y) > 3.5) { const q = this.f.at(h.x, h.y); if (q) { u.tk = 4; u.tid = q.i; } } return; }
-    const doze = this.isCap && (this.taken >= this.need || this.stage > 1), firm = this.firm();
+    const doze = this.isCap && (this.taken >= this.need || this.stage > 1);
     for (const e of this.units) if (e.side && !e.dead && (!e.slp || (e.boss && doze))) {
-      // nobody goes looking for a captain while he is still strong
-      const q = hyp(e.x - u.x, e.y - u.y); if (q > 7.5 || (e.boss && this.tough() && q > (firm && e.id === this.bossId ? 1.2 : 2.4))) continue;
+      // nobody goes looking for a captain while he is still strong, and nobody hits one who does not feel it
+      const q = hyp(e.x - u.x, e.y - u.y); if (q > 7.5 || (e.boss && this.tough() && q > 2.4) || this.stone(e)) continue;
       const s = q + (up ? .22 * hyp(e.x - h.x, e.y - h.y) : 0) + (e.sh ? 1.2 : 0) + (e.boss ? 1 : 0); if (s < bs) { bs = s; b = e; }
     }
     const f = this.flags[1], fq = hyp(f.x - u.x, f.y - u.y);
@@ -459,6 +467,8 @@ export class RivalSim {
     }
     // the big one stays by his flag until enough of his land is gone
     const out = u.boss && !u.tired && this.taken >= this.need, guard = u.boss ? !out && !u.loose : !u.push, room = u.boss ? 6 : 9, see = u.boss ? (out ? 15 : 7.5) : u.push ? 9 : 7.5;
+    // nobody left to stop them: straight for your flag, unless you stand in the way
+    if (this.alone && !this.over) { if (h.dead <= 0 && hyp(h.x - u.x, h.y - u.y) < 1.8) u.tk = 2; else { u.tk = 3; u.tid = 0; } return; }
     let b = null, bs = 1e9;
     for (const e of this.units) if (!e.side && !e.dead) {
       const q = hyp(e.x - u.x, e.y - u.y); if (q > see || (guard && hyp(e.x - px, e.y - py) > room)) continue;
@@ -470,11 +480,14 @@ export class RivalSim {
     if (b) { u.tk = 1; u.tid = b.id; return; }
     if (u.boss) { u.tk = 4; u.tid = u.post; return; }
     if (this.over) return;
+    if (this.opened && !this.locked) { u.tk = 4; u.tid = F.f1.i; return; } // everybody home, theirs is about to fall
     // take back what was theirs, then what never was
     let c = null, cs = 1e9;
     for (const q of this.squares) if (!q.side && !q.done && (q.home || u.push)) {
       const s = hyp(q.x * CELL - u.x, q.y * CELL - u.y) + (q.home ? 0 : 3) + (q.want1 || 0) * 2.2; if (s < cs) { cs = s; c = q; }
     }
+    // those who set out for your side end up at your flag, unless there is land to win back on the way
+    const f = this.flags[0]; if (u.push && hyp(f.x - u.x, f.y - u.y) + 3 < cs) { u.tk = 3; u.tid = 0; return; }
     if (c && (u.push || cs < 9)) { c.want1 = (c.want1 || 0) + 1; u.tk = 4; u.tid = c.i; return; }
     if (post) { u.tk = 4; u.tid = post.i; }
   }
@@ -518,7 +531,7 @@ export class RivalSim {
     for (let i = 0; i < U.length; i++) { const a = U[i]; if (a.dead) continue; const ra = radius(a);
       for (let j = i + 1; j < U.length; j++) { const b = U[j]; if (b.dead) continue; const dx = a.x - b.x, dy = a.y - b.y; if (dx > 3 || dx < -3 || dy > 3 || dy < -3) continue;
         const m = (ra + radius(b)) * .94, q = dx * dx + dy * dy; if (q >= m * m || q < 1e-6) continue;
-        const l = Math.sqrt(q), k = (m - l) / l * .35, wa = b.boss ? 1.7 : a.boss ? .3 : a.slp ? .2 : 1, wb = a.boss ? 1.7 : b.boss ? .3 : b.slp ? .2 : 1;
+        const l = Math.sqrt(q), k = (m - l) / l * .35, wa = a.ball ? 0 : b.boss ? 1.7 : a.boss ? .3 : a.slp ? .2 : 1, wb = b.ball ? 0 : a.boss ? 1.7 : b.boss ? .3 : b.slp ? .2 : 1;
         a.x += dx * k * wa;
         a.y += dy * k * wa;
         b.x -= dx * k * wb;
@@ -549,6 +562,14 @@ export class RivalSim {
       for (const e of this.units) if (e.side && !e.dead && hyp(e.x - h.x, e.y - h.y) < .85 + radius(e)) this.bowl(fake, e);
     }
     const L = this.last;
+    // a Charge into the open flag is worth several blows, and everybody lands one
+    if (any && !this.locked && !this.over && L.flag !== L.id) {
+      const f = this.flags[1], us = this.units.filter(u => !u.side && u.ch > 0 && !u.dead && hyp(u.x - f.x, u.y - f.y) < 2.2);
+      if (us.length) {
+        L.flag = L.id; this.ev.push({ e: 'crack', x: f.x, y: f.y, n: us.length });
+        this.hitFlag(1, us.reduce((s, u) => s + u.dmg, 0) * 4 * this.hot0); if (this.over) return any;
+      }
+    }
     if (L && !L.done) {
       L.t += STEP;
       if (L.t > L.T) {
@@ -564,7 +585,7 @@ export class RivalSim {
 
   // ---------- getting hurt ----------
   hit(u, d) {
-    if (!u || u.dead || u.hp <= 0) return;
+    if (!u || u.dead || u.hp <= 0 || u.ball) return;
     if (u.slp && !this.dozing(u)) this.wake(u, 4.5);
     if (u.sh) { d *= .2; this.ev.push({ e: 'tink', x: u.x, y: u.y }); }
     if (u.ch > 0) d *= this.tac.shields ? 0 : .5;
@@ -573,7 +594,7 @@ export class RivalSim {
     if (u.boss && u.open) d *= u.open;
     if (u.soft) d *= u.soft; else if (u.boss && !u.fake && this.tough()) d *= .6;
     if (this.isCap && u.id === this.bossId && u.hp - d < u.max * this.floor()) {
-      d = Math.max(0, u.hp - u.max * this.floor()); this.ev.push({ e: 'firm', x: u.x, y: u.y });
+      d = Math.max(0, u.hp - u.max * this.floor()); if (u.stun < 1.2 && !u.cast) this.ev.push({ e: 'firm', x: u.x, y: u.y });
     }
     u.hp -= d; u.fl = 1; if (u.hp <= 0) this.pop(u);
   }
@@ -628,9 +649,10 @@ export class RivalSim {
   }
   end(win) {
     if (this.over) return; this.over = win ? 1 : -1; this.offer = null; this.rew = null;
-    if (win) for (const u of this.units) if (u.side && !u.dead) {
+    if (win) for (const u of this.units) if (u.side && !u.dead && !u.ball) {
       u.dead = 1; this.ev.push({ e: 'pop', x: u.x, y: u.y, side: 1, lv: u.lv, kind: u.kind });
     }
+    this.units = this.units.filter(u => !u.dead); // nothing steps any more, so nobody else would clear them away
     this.ev.push({ e: 'end', win });
   }
 
@@ -683,21 +705,25 @@ export class RivalSim {
     }
   }
   // taking a square brings people running from whatever they still hold
-  send(k, wait, horn) {
-    const from = this.f.theirs.filter(c => c.side).sort((a, b) => (b.b?.t === 'tent' ? 3 : 0) + (b === this.f.f1 ? 1 : 0) - (a.b?.t === 'tent' ? 3 : 0) - (a === this.f.f1 ? 1 : 0))[0] || this.f.f1;
-    const n = Math.floor(k) + (this.r.n() < k % 1 ? 1 : 0); if (n) (this.due ||= []).push({ t: this.t + wait, n, i: from.i, horn });
+  send(k, wait, horn, home) {
+    const from = home ? this.f.f1 : this.f.theirs.filter(c => c.side).sort((a, b) => (b.b?.t === 'tent' ? 3 : 0) + (b === this.f.f1 ? 1 : 0) - (a.b?.t === 'tent' ? 3 : 0) - (a === this.f.f1 ? 1 : 0))[0] || this.f.f1;
+    const n = Math.floor(k) + (this.r.n() < k % 1 ? 1 : 0); if (!n) return;
+    (this.due ||= []).push({ t: this.t + wait, n, i: from.i });
+    this.ev.push({ e: 'coming', n, horn, x: from.x * CELL, y: from.y * CELL });
   }
   answer(q) {
-    this.send(HARD.answer(this.d) * (this.rule.answer ?? 1) * this.few, 1.4);
+    this.send(HARD.answer(this.d) * (this.rule.answer ?? 1) * this.few, 1.8);
   }
   arrive() {
-    const D = this.due; if (!D?.length || this.t < D[0].t) return; const w = D.shift(), q = this.f.sq[w.i];
-    for (let i = 0; i < w.n && this.units.length < 96; i++) {
+    const w = this.due?.find(w => this.t >= w.t); if (!w) return;
+    const q = this.f.sq[w.i].side ? this.f.sq[w.i] : this.f.f1;
+    if (this.units.length < 96) {
       const k = this.kind(0), u = this.enemy(k, this.lv(k), q.x * CELL + this.r.r(-1.2, 1.2), q.y * CELL + this.r.r(-1.2, 1.2));
       u.push = this.r.chance(.7) ? 1 : 0;
       u.post = q.i;
+      this.ev.push({ e: 'arrive', x: u.x, y: u.y });
     }
-    this.ev.push({ e: 'answer', n: w.n, horn: w.horn, x: q.x * CELL, y: q.y * CELL });
+    w.t = this.t + .14; if (--w.n <= 0) this.due = this.due.filter(e => e !== w);
   }
   // their flag opens when enough land has changed hands (and, for captains, when he is beaten)
   unlock(quiet) {
@@ -706,7 +732,7 @@ export class RivalSim {
     this.ev.push({ e: ok ? 'open' : 'lock', x: this.flags[1].x, y: this.flags[1].y });
     if (ok && !this.opened) {
       this.opened = true;
-      if (this.d > 0) this.send((3 + this.d * .8) * (this.rule.answer ?? 1) * this.few, .6);
+      if (this.d > 0) this.send((3 + this.d * .8) * (this.rule.answer ?? 1) * this.few, 1.2, 1, 1); // the last defence
       if (this.d > 4 && !this.isCap) this.halfT = this.t + 1.4;
     }
   }
@@ -714,7 +740,11 @@ export class RivalSim {
   buildings(dt) {
     if (this.t < RAM) return; this.arrive();
     if (this.d > 0 && !this.asleep && !this.rule.nowaves) {
-      this.waveT -= dt; if (this.waveT <= 0) { this.waveT = 21 - this.d * .3; this.send(HARD.wave(this.d) * (this.rule.wave || 1) * this.few, 0, 1); }
+      this.waveT -= dt;
+      if (this.waveT <= 0) {
+        this.waveT = 21 - this.d * .3; const late = Math.max(1, this.t / 90) ** 2; // a long fight does not stay even
+        this.send(HARD.wave(this.d) * (this.rule.wave || 1) * this.few * late, 2.6, 1);
+      }
     }
     const mine = this.units.reduce((s, u) => s + (u.side ? 0 : people(u)), 0), foes = this.units.reduce((s, u) => s + (u.side ? 1 : 0), 0), awake = !this.asleep;
     for (const q of this.squares) {
@@ -722,7 +752,7 @@ export class RivalSim {
       if (q.b.t === 'tent' && awake) {
         q.tt -= dt; if (q.tt > 0) continue; const x = q.x * CELL, y = q.y * CELL - .9;
         if (q.side) {
-          q.tt = Math.max(6.5, 11 - this.d * .3);
+          q.tt = Math.max(6.5, 11 - this.d * .3) / this.few;
           if (foes < this.foeCap) {
             const k = this.kind(0), u = this.enemy(k, this.lv(k), x, y);
             u.push = this.r.chance(.55) ? 1 : 0;

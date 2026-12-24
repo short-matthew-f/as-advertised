@@ -113,7 +113,7 @@ export const CAPT = [
       if (s.cs.cast > 0) {
         const d = hyp(B.x - h.x, B.y - h.y);
         if (d < 7 && !h.held && s.bs.wait < 1.4) { h.held = true; s.bs.hold = 0; }
-        if (h.held && d < s.chargeLen && (s.rally > .5 || s.cs.cast < .5)) {
+        if (h.held && d < s.chargeLen && s.rally >= 1) {
           h.mx = (B.x - h.x) / d; h.my = (B.y - h.y) / d; h.held = false; s.bs.wait = 1.6; return true;
         }
         go(B.x, B.y);
@@ -185,7 +185,7 @@ export const CAPT = [
       if (!B || c.phase !== 2) return false;
       const d = hyp(B.x - h.x, B.y - h.y) || 1;
       if (d < 8 && !h.held && s.bs.wait < 1.5) { h.held = true; s.bs.hold = 0; }
-      if (h.held && d < s.chargeLen + 1 && (s.rally > .6 || c.t < .6)) {
+      if (h.held && d < s.chargeLen + 1 && s.rally >= 1) {
         h.mx = (B.x - h.x) / d; h.my = (B.y - h.y) / d; h.held = false; s.bs.wait = 1.4; return true;
       }
       go(B.x, B.y);
@@ -204,6 +204,12 @@ export const CAPT = [
         for (const u of s.units) if (!u.dead) this.tie(u, z);
         if (s.h.dead <= 0) this.tie(s.h, z);
       }
+      // a contract with nobody of yours in it is waste paper, or his own people would be stuck there for good
+      for (const z of c.zones) {
+        const near = q => hyp(q.x - z.x, q.y - z.y) < z.r + 1;
+        z.idle = s.units.some(u => !u.side && near(u)) || s.h.dead <= 0 && near(s.h) ? 0 : (z.idle || 0) + dt;
+        if (z.idle > 3) for (const p of s.props) if (p.id === z.pid) p.dead = 1;
+      }
       c.zones = c.zones.filter(z => s.props.some(p => p.id === z.pid && !p.dead));
       if (!B) { for (const p of s.props) if (p.k === 'paper') p.dead = 1; c.zones = []; return; }
       if (B.stun > 0 || c.zones.length) return; c.next -= dt; if (c.next > 0) return; c.next = 9;
@@ -215,7 +221,7 @@ export const CAPT = [
     },
     draw(s, x, y) {
       const p = { id: s.nid++, k: 'paper', foe: 1, x, y: y + .6, r: .55, fl: 0 };
-      p.hp = p.max = 95 + s.d * 85;
+      p.hp = p.max = (95 + s.d * 85) * s.big;
       s.f.keep(p);
       s.props.push(p);
       s.cs.zones.push({ x, y, r: 4.4, t: 0, pid: p.id, shrink: (s.stage || 1) > 2, on: 0 });
@@ -250,8 +256,10 @@ export const CAPT = [
       if (B.guard && !G) { B.guard = 0; B.stun = Math.max(B.stun, 1.6); s.ev.push({ e: 'bare', x: B.x, y: B.y }); }
       if (B.stun > 0) return;
       c.next -= dt; c.guard -= dt;
-      if (c.guard <= 0 && !G) { c.guard = 27 - st * 2; this.five(s, B); }
-      if (c.next <= 0) { c.next = 7.5 - st; c.left = st > 1 ? 3 : 1; c.gap = 0; if (st > 2 && (c.pans = (c.pans || 0) + 1) % 3 === 1 && c.pans < 6) this.pan(s); }
+      if (c.guard <= 0 && !G && !s.firm()) { // while he stands firm he needs no guard
+        c.guard = 27 - st * 2; this.five(s, B);
+      }
+      if (c.next <= 0) { c.next = 7.5 - st; c.left = st; c.gap = 0; if (st > 2 && (c.pans = (c.pans || 0) + 1) % 3 === 1 && c.pans < 6) this.pan(s); }
       if (c.left > 0) {
         c.gap -= dt;
         if (c.gap <= 0) {
@@ -263,7 +271,7 @@ export const CAPT = [
       }
     },
     five(s, B) {
-      const n = 4;
+      const n = Math.max(2, Math.round(4 * s.few));
       for (let i = 0; i < n; i++) {
         const a = i / n * 6.283, u = s.enemy('brute', 2, B.x + Math.cos(a) * 1.8, B.y + Math.sin(a) * 1.8); u.guardOf = 1; u.post = B.post;
       }
