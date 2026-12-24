@@ -52,12 +52,12 @@ export function preview(s) {
   for (const g of L) if (g.k === 'boss') boss = 1; else if (g.k in n) n[g.k]++; else few++;
   const who = boss ? BOSSES[L.find(g => g.k === 'boss').b ?? s.o.boss ?? s.o.region ?? 0].n : [few && few + ' of them', n.shield && n.shield + ' with shields', n.brute && n.brute + (n.brute > 1 ? ' big ones' : ' big one')].filter(Boolean).join(', ');
   const f = v => v < 9.95 ? Math.round(v * 10) / 10 : Math.round(v);
-  const him = L.find(g => g.k === 'boss')?.hp || 0;
+  const has = s.fired();
   if (s.L.halves) {
     const [a, b] = s.needs(L, []);
-return `Next: ${who}<br>A: make ${f(s.st.side[0])}, need ${f(a)} · B: make ${f(s.st.side[1])}, need ${f(b)}`;
+    return `Next: ${who}<br>A: ${f(has.side[0])}, need ${f(a)} · B: ${f(has.side[1])}, need ${f(b)}`;
   }
-  return `Next: ${who}<br>You make ${f(s.st.total)}. They need ${f(Math.max(s.need(L, []), him / s.power / s.leftFor(FIELD.len)))}`;
+  return `Next: ${who}<br>You ${has.hands ? 'can fire' : 'make'} ${f(has.total)}. They need ${f(s.need(L, []))}`;
 }
 const MANY = { press: 'Presses', fletcher: 'Bolt cutters', oven: 'Pie ovens', bellows: 'Bellows', stamp: 'Stamps', furnace: 'Furnaces', grease: 'cans of Grease' };
 const card = {
