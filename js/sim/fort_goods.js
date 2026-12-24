@@ -7,7 +7,7 @@ export const GOODS = {
   pockets: { name: 'Deep pockets', text: 'Carry 20 more. Coins fly to you. Nothing spills.', two: '20 more, from even further.' },
   ironcrew: { name: 'Iron crew', text: 'Two veterans join. Crew take half damage.', two: 'Two more veterans.' },
   repair: { name: 'Repair crew', text: 'A free gate level now. Gates mend themselves.', two: 'Another free level. They mend twice as fast.' },
-  bounty: { name: 'Bounty', text: 'Three in every wave are worth 9 coins more.', two: 'Five in every wave.' },
+  bounty: { name: 'Bounty', text: 'Three of them wear a gold tag in every wave. Each tag is 9 coins.', two: 'Five tags in every wave.' },
   sprint: { name: 'Sprint', text: 'You run faster and knock small ones over.', two: 'Faster still, and it hurts more.' },
   thorns: { name: 'Thorns', text: 'Your gates and hearth bite back.', two: 'They bite twice as hard.' },
   secondbow: { name: 'Second bow', text: 'A helper follows you and shoots.', two: 'A better bow for the helper.' },

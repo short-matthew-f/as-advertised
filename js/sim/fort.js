@@ -4,11 +4,13 @@ import { Rng, clamp } from '../core/rng.js';
 import { FK, PLOTS, PATHS, FROM, WALLHP, STONEHP, BOSSES } from './fort_data.js';
 import { planWave, startWave, spawn, foeAI, hit, ignite, rock, hitBoulder, go } from './fort_foes.js';
 import { makeOffer, restock, apply, luck } from './fort_goods.js';
-import { startSiege, siegeAI, hitThing, targets, keepIn } from './fort_siege.js';
+import { startSiege, siegeAI, hitThing, targets, keepIn, REACH } from './fort_siege.js';
 export { FK, PLOTS, BOSSES, THEMES } from './fort_data.js';
 export { GOODS, PAIRS } from './fort_goods.js';
 export { fortBot } from './fort_bot.js';
+export { REACH } from './fort_siege.js';
 
+const FIRST = { tower: 1, wall: 1, brazier: 1 };
 export const STREAK = { hold: 3.2, x2: 8, x3: 20 };
 const FENCE = 8.2, SEEN = 300;
 
@@ -28,11 +30,11 @@ export class FortSim {
     this.out = this.lanes.reduce((b, L, i) => Math.sin(L.a) > Math.sin(this.lanes[b].a) + .01 ? i : b, 0);
     this.hearth = { x: 0, y: 0, hp: 100, max: 100, lv: 1, fl: 0 };
     const hp = 60 * (.7 + .3 * this.power);
-    this.h = { x: 1.5, y: -2.4, hp, max: hp, face: Math.PI / 2, sp: 5.6 * (o.walk || 1), dmg: 4.6 * this.power, rate: 2.5, range: 6.4, cap: 20 + (d > 3 ? 10 : 0) + (d > 8 ? 10 : 0), stack: 16 + Math.round(d * 2.6) + (o.bank || 0), at: 0, dead: 0, hurt: 0, fl: 0, walk: 0, inv: 0, mv: 0 };
+    this.h = { x: 0, y: 0, hp, max: hp, face: Math.PI / 2, sp: 5.6 * (o.walk || 1), dmg: 4.6 * this.power, rate: 2.5, range: 6.4, cap: 20 + (d > 3 ? 10 : 0) + (d > 8 ? 10 : 0), stack: 16 + Math.round(d * 2.6) + (o.bank || 0), at: 0, dead: 0, hurt: 0, fl: 0, walk: 0, inv: 0, mv: 0 };
     this.streak = { n: 0, t: 0, best: 0 };
     this.hornNeed = Math.round(15 * (o.horn || 1)); this.hornC = this.hornNeed * .5;
     this.cm = 1 + d * .015;
-    this.layOut(r);
+    this.layOut(r); this.home = this.clearing(); Object.assign(this.h, this.home);
     if (o.gate) { this.build(this.plots.find(p => p.type === 'wall')); this.ev.length = 0; }
     const start = o.crew ? Math.min(6, Math.floor(o.crew / 6)) : 0;
     for (let i = 0; i < start; i++) this.crew.push(this.soldier(r.r(-2, 2), 3 + r.r(0, 1), -1, 1));
@@ -94,6 +96,17 @@ export class FortSim {
     // these two only need a door: repaired straight to level 2
     if (ruins) r.shuffle(this.plots.filter(p => p.ruin && (p.type === 'tower' || p.type === 'wall'))).slice(0, 2).forEach(p => p.good = 1);
   }
+  // A bit of open yard towards the gate. You start here, come back here, and get paid here, so nothing may drink coins within reach of it.
+  clearing() {
+    const a = this.lanes[this.out].a; let b = null, bs = -1e9;
+    for (let i = 0; i < 36; i++) for (const r of [2.7, 3.3, 3.9, 4.5, 5.1]) {
+      const q = i * .1745, x = Math.cos(q) * r, y = Math.sin(q) * r; let room = Math.hypot(x - this.cartAt.x, y - this.cartAt.y) - .4;
+      for (const p of this.plots) for (const o of [p, ...(p.type === 'hearth' ? [] : this.pads({ ...p, lv: 1 })), ...(PLOTS[p.type].fork ? this.pads({ ...p, lv: 2 }) : [])]) room = Math.min(room, Math.hypot(x - o.x, y - o.y));
+      const v = Math.min(room, 2.3) * 3 + Math.cos(q - a) - Math.abs(r - 3.6) * .2;
+      if (v > bs) { bs = v; b = { x, y }; }
+    }
+    return b;
+  }
   addPlot(type, x, y, need = 1, lane = 0) {
     const p = { id: this.plots.length, type, x, y, need, lane, lv: 0, paid: 0, hp: 0, max: 0, at: 0, fl: 0, pop: 0, fork: null, popup: null, ice: 0, ruin: 0, born: this.t };
     this.plots.push(p);
@@ -136,11 +149,14 @@ export class FortSim {
   // ---------- plots ----------
   forked(p) { return p.lv === 2 && PLOTS[p.type].fork && this.has('fork'); }
   cost(p) {
-    const c = PLOTS[p.type].costs[p.lv]; if (c == null) return 0;
+    const c = PLOTS[p.type].costs[p.lv] + (p.times || 0) * 8; if (!(c > 0)) return 0;
     return Math.max(3, Math.round(c * this.cm * (p.ruin && !p.lv ? .5 : 1) * (this.sale === p ? .5 : 1)));
   }
   open(p) {
     if (p.popup || p.ice || (p.type === 'ram' && this.tgate?.hp <= 0)) return false;
+    // the first thing anyone buys is something that fights. The hearth waits for that, and in the first fort so does the rest
+    if (!this.began && !FIRST[p.type] && (p.type === 'hearth' || this.d < 1)) return false;
+    if (p.type === 'hire') return this.crew.length < 30 && (this.tgate.hp <= 0 || !this.watch.some(w => !w.lv));
     const H = this.hearth.lv, n = PLOTS[p.type].costs.length; if (p.type === 'hearth') return p.lv < 2;
     if (p.type === 'watch' || p.type === 'ram') return !p.lv;
     return H >= p.need && p.lv < n && (p.lv === 0 || H > p.lv || p.type === 'brazier' || (this.forked(p) && H > 1)) && !(p.lv === 2 && PLOTS[p.type].fork && !this.has('fork'));
@@ -206,7 +222,8 @@ export class FortSim {
     const h = this.h, F = PLOTS[p.type].fork; if (this.forked(p)) { p.fork = F[side][0]; this.st.forks++; } else if (p.lv === 2 && F) p.fork = F[0][0];
     const fixed = p.ruin && !p.lv; p.lv += fixed && p.good ? 2 : 1;
     p.ruin = 0; p.paid = 0;
-    p.pop = 1;
+    if (p.type === 'hire') { this.hire(p); return; }
+    p.pop = 1; if (!this.began) this.begin();
     if (this.sale === p) this.sale = null;
     if (p.type !== 'hearth') this.ev.push({ e: 'build', p, fork: p.lv === 3 ? p.fork : null });
     if (p.type === 'wall') { p.max = p.fork === 'stone' ? STONEHP : WALLHP[p.lv]; p.hp = p.max; }
@@ -215,6 +232,15 @@ export class FortSim {
     if (p.type === 'porter') this.porters.push({ x: p.x, y: p.y, n: 0, p, tgt: null, ph: 0 });
     if (p.type === 'watch') { this.st.taken++; this.charge(6); this.ev.push({ e: 'taken', p }); }
     if (p.type === 'ram') { p.roll = .55; this.ev.push({ e: 'ram', p }); }
+  }
+  begin() { // the first building stands, so the rest of the plots drop in
+    this.began = 1; let i = 0;
+    for (const p of this.plots) if (p.type === 'hearth' || (this.d < 1 && !FIRST[p.type] && p.need < 2)) p.born = Math.max(.01, this.t + .5 + i++ * .3);
+  }
+  hire(p) { // three of theirs change sides. Each lot asks for more than the last
+    p.lv = 0; p.times = (p.times || 0) + 1; this.st.hired = (this.st.hired || 0) + 1;
+    for (let i = 0; i < 3; i++) this.crew.push(this.soldier(p.x + i * .7 - .7, p.y - .8, -1, this.d < 4 ? 1 : 2));
+    this.charge(3); this.ev.push({ e: 'hired', p });
   }
   // The camp goes up a size. It should feel like the best moment of the fort: everything mends, everyone near is thrown back, new ground opens.
   grow() {
@@ -273,7 +299,8 @@ export class FortSim {
   }
   need() { return this.hornNeed * (this.good('loudhorn') > 1 ? .67 : 1); }
   gain(n) {
-    const h = this.h, k = Math.min(n, h.cap - h.stack); h.stack += k; this.earned += k; this.ev.push({ e: 'coin', n: h.stack, v: k });
+    const h = this.h, k = Math.min(n, h.cap - h.stack), all = this.camp ? n : k; // on the last march a full pack is no reason to leave coins behind: they go home with you
+    h.stack += k; this.earned += all; this.ev.push({ e: 'coin', n: h.stack, v: all, over: all > k });
     const lv = this.good('coinshot');
     if (!lv) return;
     const need = lv > 1 ? 6 : 10; this.cs = Math.min(need * 2, this.cs + n);
@@ -407,7 +434,7 @@ export class FortSim {
       }
     }
     if (this.owed > 0 && !this.offer && Math.hypot(h.x - this.cartAt.x, h.y - this.cartAt.y) < 1.75) this.deal('Take one', 'He says they are all free.');
-    this.pay(dt); if (this.phase === 'muster' && Math.hypot(h.x, h.y) > 11) this.march();
+    this.pay(dt); if (this.phase === 'muster' && Math.hypot(h.x, h.y) > 17) this.march();
   }
   bringCart() { this.owed++; if (!this.stock) this.stock = restock(this); this.ev.push({ e: 'cart', first: this.owed === 1 }); }
   deal(title, sub, chest) { this.offer = makeOffer(this, title, sub, chest ? undefined : this.stock); this.offer.chest = chest; this.ev.push({ e: 'offer' }); }
@@ -500,8 +527,11 @@ export class FortSim {
         c.vz -= 17 * dt; c.z += c.vz * dt;
         c.x += c.vx * dt; c.y += c.vy * dt;
         if (c.z < 0) { c.z = 0; c.vz = c.vz < -2 ? -c.vz * .35 : 0; c.vx *= .4; c.vy *= .4; }
+        // never further out than you can walk
+        const far = Math.hypot(c.x, c.y);
+        if (!this.camp && far > REACH + 1) { c.x *= (REACH + 1) / far; c.y *= (REACH + 1) / far; }
       }
-      if (h.dead <= 0 && c.t > .35 && h.stack < h.cap) {
+      if (h.dead <= 0 && c.t > .35 && (h.stack < h.cap || this.camp)) {
         const dx = h.x - c.x, dy = h.y - c.y, q = dx * dx + dy * dy;
         if (q < R) {
           const k = Math.sqrt(q) || .01;
@@ -524,7 +554,7 @@ export class FortSim {
   }
   rest() { // between waves: pay, mend, and the cart comes round
     const h = this.h, w = this.wave, H = this.hearth;
-    this.drop(0, -1.9, 11 + w * 3 + (this.twist === 'clock' ? 7 : 0)); H.hp = Math.min(H.max, H.hp + 6);
+    this.drop(this.home.x, this.home.y, 11 + w * 3 + (this.twist === 'clock' ? 7 : 0)); H.hp = Math.min(H.max, H.hp + (this.d < 1 ? 16 : 6));
     for (const p of this.plots) if (p.type === 'wall' && p.lv) p.hp = Math.min(p.max, p.hp + p.max * .35);
     const I = this.good('interest');
     if (I && h.dead <= 0) {
@@ -541,7 +571,7 @@ export class FortSim {
     const w = this.watch.filter(w => w.lv).pop();
     if (w) return { x: w.px, y: w.py };
     if (this.camp) { const L = this.lanes[this.out], p = this.at(L, L.gs + 1.4); return { x: p.x, y: p.y }; }
-    return { x: 0, y: -1.6 };
+    return this.home;
   }
 
   // ---------- the chest runner ----------
@@ -566,7 +596,7 @@ export class FortSim {
     this.runner = null;
     this.chest = { x: q.x, y: q.y, t: 0 };
     const k = Math.hypot(q.x, q.y);
-    if (k > 14.6) { this.chest.x *= 14.6 / k; this.chest.y *= 14.6 / k; }
+    if (k > REACH) { this.chest.x *= REACH / k; this.chest.y *= REACH / k; }
     this.drop(q.x, q.y, 6); this.charge(4);
     this.ev.push({ e: 'caught', x: q.x, y: q.y });
   }
@@ -582,8 +612,8 @@ export class FortSim {
     for (const p of this.patches) G.push({ x: p.x, y: p.y, r: p.r + 1.2 }); return G;
   }
   lit(x, y) { return !this.lights || this.lights.some(g => (g.x - x) ** 2 + (g.y - y) ** 2 < g.r * g.r); }
-  // nothing can be shot while it is still in the fog, or in the dark
-  seen(f) { return (this.camp ? true : f.x * f.x + f.y * f.y < SEEN) && (!this.lights || f.burn > 0 || this.lit(f.x, f.y)); }
+  // Nothing can be shot while it is still far out in the haze, or in the dark. What stands right in front of you is never far out.
+  seen(f) { return (this.camp || f.x * f.x + f.y * f.y < SEEN || (f.x - this.h.x) ** 2 + (f.y - this.h.y) ** 2 < (this.h.range + 1) ** 2) && (!this.lights || f.burn > 0 || this.lit(f.x, f.y)); }
 
   // ---------- buildings ----------
   near(p, R, min = 0) {
@@ -673,7 +703,7 @@ export class FortSim {
         for (const c of this.coins) {
           if (c.z > .1 || c.tk) continue;
           const q = (c.x - w.x) ** 2 + (c.y - w.y) ** 2;
-          if (q < bd && c.x * c.x + c.y * c.y < 230) { bd = q; b = c; }
+          if (q < bd && c.x * c.x + c.y * c.y < 300) { bd = q; b = c; }
         }
         w.tgt = b;
         if (b) b.tk = 1;

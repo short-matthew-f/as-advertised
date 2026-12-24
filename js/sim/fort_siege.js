@@ -3,6 +3,7 @@
 import { hit, spawn } from './fort_foes.js';
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 export const CAMP_R = 7.6; // their fence
+export const REACH = 21; // how far out you can walk before the last march. The view paints a line there
 
 export function startSiege(s) {
   const L = s.lanes[s.out], c = L.pts[0], K = (s.o.K || {}).c ?? 1; s.phase = 'push'; s.pushAt = s.t;
@@ -30,6 +31,9 @@ export function startSiege(s) {
     f.x = z.x; f.y = z.y;
   }
   if (s.has('ram')) { const p = s.at(L, gs + 7.4, 2.3), w = s.addPlot('ram', p.x, p.y, 1, s.out); w.px = p.x; w.py = p.y; }
+  { const p = s.at(L, gs + 2.9, -2.2), w = s.addPlot('hire', p.x, p.y, 1, s.out); w.px = p.x; w.py = p.y; }
+  // whoever still owes you something comes along, and parks beside the road
+  if (s.owed) { const p = s.at(L, gs + 12, -2.8); s.cartAt = { x: p.x, y: p.y }; }
   s.ev.push({ e: 'push' });
 }
 // What there is to knock down right now, in order.
@@ -99,7 +103,7 @@ export function keepIn(s, dt = 0) {
     if (k) { const c = Math.cos(k), n = Math.sin(k), t = ux * c - uy * n; uy = ux * n + uy * c; ux = t; }
     h.x = x + ux * r; h.y = y + uy * r;
   };
-  if (!s.camp) { if (q > 15.5) { h.x *= 15.5 / q; h.y *= 15.5 / q; } } else {
+  if (!s.camp) { if (q > REACH) { h.x *= REACH / q; h.y *= REACH / q; } } else {
     const c = s.camp, G = s.tgate, dc = dist(h, c); if (G.hp > 0) push(c.x, c.y, CAMP_R + 1.1);
     if (Math.hypot(h.x, h.y) > 22.6 && dc > CAMP_R - .4) { // on the neck of land between the two: stay near the road, and go in by the gap in the fence
       const L = s.lanes[s.out]; let b = null, bd = 1e9; for (const p of L.pts) { const v = (p.x - h.x) ** 2 + (p.y - h.y) ** 2; if (v < bd) { bd = v; b = p; } }
