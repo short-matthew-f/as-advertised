@@ -18,16 +18,19 @@ const TEACH = {
   key: 'The padlock opens when the key touches that pin. Lava melts keys.',
   slide: 'Violet pins slide. Tap to send one across, tap again to bring it back.',
 };
+// A white lamp in the shaft, whatever the sky is doing outside: gold has to look like gold, and nothing like lava.
+const white = (c, k) => new T.Color(c).lerp(new T.Color(0xfff6e6), k).getHex();
+
 export class VaultView extends View {
   constructor(o) {
     super(o, { fov: 32, near: 110, far: 190, labels: 320, bits: 420 });
-    this.light({ size: 20, dir: [-7, 9, 14] }); this.rig.follow(10, 8, 0);
+    this.light({ size: 20, dir: [-7, 9, 14] , sun: white(this.R.sun, .7), sky: white(this.R.hemi, .5) }); this.rig.follow(10, 8, 0);
     const dark = new T.Color(this.R.sea).lerp(new T.Color(0x07080d), .86); this.scene.fog.color.copy(dark); this.scene.background = dark;
     this.look = { focus: .5, band: .46, soft: .3, blur: .5, bloom: .8, vig: .5 };
     this.help = 'Tap a ring to pull its pin. Bring home what the door asks for, then leave, or stay for the rest. A disaster spills a quarter of the pot and rings a bell: three bells and you are caught.';
     const one = new URLSearchParams(location.search).get('board'); // ?board=12 shows exactly that board
     const s = this.s = new HeistSim(one ? { ...o, boards: one.split(',').map(i => POOL[+i]) } : o);
-    this.acc = 0; this.fly = []; this.lost = []; this.shown = 0; this.tilt = 0; this.ring = [0, 0, 0]; this.oy = 0; this.depth = 0; this.px = 10; this.py = POTY; this.pinShake = {};
+    this.acc = 0; this.fly = []; this.lost = []; this.shown = 0; this.bump = 0; this.tilt = 0; this.ring = [0, 0, 0]; this.oy = 0; this.depth = 0; this.px = 10; this.py = POTY; this.pinShake = {};
     this.build(); this.gui();
     this.brief(o.name || 'The Vault', s.easy ? 'Get the gold to Nobody' : 'In, out, and do not wake the bells');
     if (Math.random() < .3) setTimeout(() => !this.dead && !this.paused && voice('ann_27'), 2600);
@@ -135,7 +138,7 @@ export class VaultView extends View {
   }
   on_spill(e) {
     if (e.why !== 'again') { this.shake.add(.6); sfx('die'); const H = this.s.b.hero; if (H.dead) this.bits.burst(H.x, H.y + .8 + this.oy, .8, C.gold, 24, { v: 5, floor: -99 }); }
-    toast(WHY[e.why] || 'That was not it.', 2300);
+    this.h.hint(''); this.hintT = 0; toast(WHY[e.why] || 'That was not it.', 2300);
     if (e.safe) { callout('Insured', 'nothing spilled this time', 'prize'); return; }
     if (!e.n) { this.shown = this.s.pot; return; }
     this.tilt = 1; sfx('spill'); this.shown = this.s.pot; this.labels.pop('-' + e.n, this.px, this.py + 5.4, 3, COL.bad, 2.6, { life: 1.5, up: 2.5 });
@@ -216,7 +219,7 @@ export class VaultView extends View {
   }
   words(s, bd, L, t) {
     const b = s.b, q = b.hero, full = q.gold >= b.need, hk = s.at.L.kill && b.husks.some(k => !k.dead), y = this.oy;
-    this.h.bar(q.gold / Math.max(1, b.need), full && hk ? 'Enough gold. Now deal with the husk' : full ? (b.open && !s.easy && b.left() > q.gold ? `The door is open. ${b.left() - q.gold} more up there` : 'That is enough') : `Gold ${q.gold} of ${b.need}`);
+    this.h.bar(q.gold / Math.max(1, b.need), b.over < 0 ? 'Gone' : full && hk ? 'Enough gold. Now deal with the husk' : full ? (b.open && !s.easy && b.left() > q.gold ? `The door is open. ${b.left() - q.gold} more up there` : 'That is enough') : `Gold ${q.gold} of ${b.need}`);
     if (s.marked) { L.text('×2', bd.x0 + .4, bd.y1 + 1.9 + y, 1, 2.3, 0xffd23d); L.text('×2', bd.x1 - .4, bd.y1 + 1.9 + y, 1, 2.3, 0xffd23d); }
     if (!q.dead && s.phase === 'board' && q.gold > 0) L.text(q.gold, q.x, q.y + 2.7 + y, 1, 1.1, full ? COL.prize : COL.coin);
     if (full && hk) for (const k of b.husks) if (!k.dead) L.text('!', k.x, k.y + 3.1 + y + Math.sin(t * 6) * .2, 1, 1.6, COL.bad);
