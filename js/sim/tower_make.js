@@ -1,0 +1,236 @@
+// The Tower, how levels are made: walk a hidden solution, price every room just under what you would have, then prove it.
+import { Rng } from '../core/rng.js';
+import { KIND, RELICS, seal, fresh, step, value, cleared, grab, blast } from './tower_rules.js';
+import { search, pathOf, totals, greedy, luck, Solver, work } from './tower_solve.js';
+
+// ---------- which rooms a tower gets ----------
+/* Each entry: [kind, first tier, chance at that tier, extra chance per tier]. New kinds arrive one after another. */
+const MIX = [['mul', 0, .3, .06], ['mul', 1, .18, .03], ['div', 1, .34, .04], ['grow', 3, .5, 0], ['grow', 5, .3, 0], ['bomb', 4, .3, 0], ['lock', 4, .35, 0], ['twin', 6, .35, 0], ['veil', 6, .35, 0], ['thief', 6, .2, 0], ['door', 10, .22, 0], ['add', 0, .55, 0]];
+const PAIR = { lock: ['lock', 'key'], twin: ['twin', 'twin'] };
+function recipe(r, size, tier, o, n0) {
+  const kinds = [], room = k => kinds.length + (PAIR[k]?.length || 1) <= size - 2, put = k => { if (room(k)) kinds.push(...(PAIR[k] || [k])); }, tw = o.twist;
+  if (tw === 'thief') put('thief');
+  if (tw === 'doorman') put('door');
+  if (tw === 'funnel') { put('mul'); put('mul'); put('mul'); if (r.chance(.5)) put('div'); }
+  const no = { shrink: ['grow', 'thief'], thief: ['thief'], doorman: ['door'], funnel: ['mul', 'door', 'bomb'], veil: ['veil'] }[tw]?.slice() || [];
+  if (n0 > 2500 && tw !== 'funnel') no.push(tw === 'doorman' ? 'mul' : 'door'); // numbers have to stay short enough to read
+  let muls = 0;
+  for (const [k, from, p, up] of MIX) if (k === 'mul' && muls++ && n0 > 2500) continue; else if (tier >= from && !no.includes(k) && r.chance(p + up * (tier - from)) && !(PAIR[k] && kinds.includes(k))) put(k);
+  while (kinds.length < size) kinds.push('foe');
+  r.shuffle(kinds);
+  if (tw === 'veil') { let open = 1 + (size > 6 ? 1 : 0); kinds.forEach((k, i) => { if (k === 'foe') { if (open-- <= 0) kinds[i] = 'veil'; } }); r.shuffle(kinds); }
+  return kinds;
+}
+// ---------- one ordinary tower ----------
+const LUCK = t => t < 1 ? .6 : t < 3 ? .38 : t < 6 ? .22 : .14; // aimless play may finish at most this often
+export function makeTower(r, n0, size, tier, o = {}) {
+  for (let att = 0; att < 700; att++) {
+    const T = draft(r, n0, size, tier, o);
+    if (!T || !legal(T)) continue;
+    const s0 = fresh(T, n0), b = top(search(T, s0, false, true));
+    if (!b) continue;
+    if (tier >= 2 && att < 420 && o.twist !== 'funnel' && greedy(T, s0, rank)) continue;
+    const enough = o.twist === 'funnel' ? .5 : LUCK(tier), rw = luck(T, s0, r, 60, enough);
+    if (rw > enough || (tier >= 1 && !rw && att < 260)) continue;
+    T.start = n0;
+    T.rw = rw;
+    T.path = pathOf(b);
+    return withChest(r, T, n0, o);
+  }
+  return plain(r, n0, size, o);
+}
+// Nothing clever worked (hardly ever happens): a row of foes that can be climbed one after another, with the rule of the place still on.
+function plain(r, n0, size, o) {
+  const T = { rooms: [], third: o.twist === 'three', fallback: 1 };
+  let n = n0;
+  for (let i = 0; i < size; i++) { const v = Math.max(1, Math.floor(n * .7)); T.rooms.push({ k: 'foe', n: v }); n += v; }
+  r.shuffle(T.rooms);
+  seal(T);
+  T.start = n0;
+  return T;
+}
+const top = L => L.reduce((a, q) => !a || q.s.n > a.s.n ? q : a, null);
+const rank = (T, s, i) => { const k = T.rooms[i].k; return KIND[k].fight ? value(T, s, i) : { key: -1, div: 1e9, bomb: 1e8, chest: Infinity }[k] ?? -2; };
+function draft(r, n0, size, tier, o) {
+  const kinds = recipe(r, size, tier, o, n0), T = seal({ rooms: kinds.map(k => ({ k, n: 0 })), third: o.twist === 'three' }), R = T.rooms;
+  const tw = R.flatMap((q, i) => q.k === 'twin' ? [i] : []);
+  if (tw.length) { R[tw[0]].tw = tw[1]; R[tw[1]].tw = tw[0]; }
+  for (const q of R) if (q.k === 'thief') q.g = Math.max(1, Math.round(n0 * r.r(.08, .2)));
+  // The order somebody could take them in. Keys come before locks, and a doorman is met while you are still small.
+  const ord = r.shuffle([...kinds.keys()]), at = k => ord.findIndex(i => kinds[i] === k);
+  if (T.key >= 0 && at('key') > at('lock')) { const a = at('key'), b = at('lock'); [ord[a], ord[b]] = [ord[b], ord[a]]; }
+  if (T.picky && at('door') > size - 4) { const a = at('door'), b = r.i(1, Math.max(1, size - 4)); [ord[a], ord[b]] = [ord[b], ord[a]]; }
+  const mul = r.chance(.85) ? 2 : 3;
+  let s = fresh(T, n0);
+  for (const i of ord) {
+    if (s.mask >> i & 1) continue;
+    const q = R[i], n = s.n, low = r.chance(.42) ? r.r(.72, .985) : r.r(.07, .4), below = Math.max(1, Math.min(n - 1, Math.round(n * low)));
+    if (n < 2) return null;
+    if (KIND[q.k].fight) {
+      if (q.k === 'grow') q.g = Math.max(1, Math.round(n * r.r(.06, .2)));
+      else if (o.twist === 'shrink') q.g = -Math.max(1, Math.round(below * r.r(.07, .12)));
+      q.n = below - (q.g || 0) * s.moves;
+      if (q.tw >= 0 && s.mask >> q.tw & 1) q.n = Math.floor(q.n / 2);
+    } else if (q.k === 'add') q.n = Math.max(1, Math.round(n * r.r(.2, .7)));
+    else if (q.k === 'mul') q.n = mul;
+    else if (q.k === 'door') { q.n = 2; q.lim = n + Math.max(1, Math.round(n * r.r(.05, .45))); }
+    else if (q.k === 'div') q.n = 2;
+    else if (q.k === 'bomb') for (const j of blast(T, s, i)) { // whatever is next to it may be far too big: that is what it is for
+      if (R[j].n) continue;
+      if (R[j].k !== 'foe' && R[j].k !== 'veil') { if (R[j].k === 'key' || R[j].k === 'thief' || PAIR[R[j].k] || R[j].k === 'door') return null; R[j].k = 'foe'; R[j].g = 0; }
+      R[j].n = Math.round(n * r.r(1.4, 4));
+      if (o.twist === 'shrink') R[j].g = -Math.max(1, Math.round(R[j].n * .09));
+    }
+    if (q.n < 1 && q.k !== 'key' && q.k !== 'bomb') return null;
+    s = step(T, s, i);
+    if (!s) return null;
+  }
+  return cleared(T, s) ? T : null;
+}
+// No two foes alike, so "the 53" always means one room.
+function legal(T) {
+  const v = T.rooms.filter(q => KIND[q.k].fight).map(q => q.n);
+  return new Set(v).size === v.length;
+}
+// A chest is an extra room. Its price is a real bite, but never more than you can have on the way.
+function withChest(r, T, n0, o) {
+  const p = o.twist === 'chests' ? 1 : o.tier >= 2 ? .28 : 0;
+  if (!r.chance(p) || T.rooms.length > 7) return T;
+  let s = fresh(T, n0), seen = [n0];
+  for (const i of T.path) { s = step(T, s, i); if (!cleared(T, s)) seen.push(s.n); }
+  const n = seen[Math.floor(seen.length * r.r(.3, .8))], at = r.i(0, T.rooms.length);
+  T.rooms.splice(at, 0, { k: 'chest', n: Math.max(1, Math.round(n * r.r(.1, .25))), c: r.i(3, 5) });
+  for (const q of T.rooms) if (q.tw >= at) q.tw++;
+  T.path = null;
+  return seal(T);
+}
+// ---------- a tower with him in it ----------
+/* Everything in here stands still (no growers, twins or keys), so the room marked as his next one really is. */
+export function makeDuel(r, n0, size, tier, o = {}) {
+  let keep = null, score = -1;
+  for (let att = 0; att < 260; att++) {
+    const kinds = ['add', 'mul'];
+    if (size > 5 && r.chance(.25 + tier * .05)) kinds.push('mul');
+    if (size > 6 && r.chance(.4)) kinds.push('add');
+    if (tier >= 6 && size > 6 && r.chance(.35)) kinds.push('bomb');
+    while (kinds.length < size) kinds.push('foe');
+    r.shuffle(kinds);
+    const m0 = Math.max(n0 + 1, Math.round(n0 * r.r(1.12, tier < 3 ? 1.5 : 2.1))), T = { rooms: [], duel: m0, third: o.twist === 'three' };
+    let v = n0 * r.r(.35, .8);
+    for (const k of kinds) {
+      if (k === 'foe') { const q = { k, n: Math.max(1, Math.round(v * r.r(.93, 1.07))) }; if (o.twist === 'shrink') q.g = -Math.max(1, Math.round(q.n * .08)); T.rooms.push(q); v *= r.r(1.12, 1.7); }
+      else T.rooms.push({ k, n: k === 'mul' ? 2 : k === 'add' ? Math.max(1, Math.round(n0 * r.r(.3, .9))) : 0 });
+    }
+    r.shuffle(T.rooms);
+    seal(T);
+    if (!legal(T)) continue;
+    const s0 = fresh(T, n0), wins = search(T, s0, true);
+    if (wins.length < 3) continue;
+    const rw = luck(T, s0, r, 60, .5), hi = tier < 2 ? .5 : tier < 5 ? .36 : tier < 9 ? .24 : .17, eager = greedy(T, s0, (T, s, i) => KIND[T.rooms[i].k].fight ? -value(T, s, i) : -s.n * .9);
+    // Best ones: several ways to win, but neither aimless nor plain greedy play is one of them.
+    const q = Math.min(wins.length, 8) / 8 - Math.max(0, rw - hi) * 6 - (rw ? 0 : .6) - (tier >= 3 && eager ? .5 : 0);
+    if (q > score || !keep) { score = q; keep = T; T.rw = rw; T.start = n0; }
+    if (score > .85) break;
+  }
+  return keep;
+}
+// ---------- a whole level ----------
+export const DUELS = 2; // from this tier he waits in the last tower instead of on top of it
+export function build(o) {
+  const r = new Rng(o.seed), tier = o.tier, un = o.un, cnt = tier < 1 ? 2 : tier < 9 ? 3 : 4, L = { towers: [], shelves: [], start: r.i(3, 6), tier, twist: o.twist, bargain: !!(un?.includes('bargain') ?? 1) };
+  let n = L.start;
+  for (let i = 0; i < cnt; i++) {
+    const last = i === cnt - 1, size = Math.min(8, 4 + (tier < 1 ? i : Math.floor(tier / 3) + Math.min(2, i)));
+    const T = (last && tier >= DUELS) || o.twist === 'duel' ? makeDuel(r, n, last ? Math.min(8, size + 1) : Math.max(5, size - 1), tier, o) : makeTower(r, n, size, tier + i * .4 | 0, { ...o, tier });
+    if (!T) return null;
+    L.towers.push(T);
+    // The next one is priced for a good finish of this one, not only for the very best.
+    const all = totals(T, [n], 0, 0);
+    n = all[Math.floor((all.length - 1) * (tier < 2 ? .5 : tier < 6 ? .3 : .12))];
+    if (!n || all[0] > (o.twist === 'funnel' ? 2e6 : 5e5)) return null;
+  }
+  return L;
+}
+// Where everybody starts, and the same level with the relics already chosen.
+const START = L => ({ n: L.start, rel: 0, used: 0 });
+const fixed = (L, picks) => { let k = 0; return { ...L, shelves: L.shelves.map(s => s && [s[picks[k++]]]) }; };
+// How well one choice of relics can end without guessing: an ending that really exists, and with no doorman about the very best one.
+const finest = L => L.towers.some(T => T.picky) ? play(L, [0, 0, 0], 5)[0]?.n || 0 : new Solver(L, true).ahead(0, START(L)).n;
+// Quick estimate, good enough to say which relics are worth about the same.
+const rough = L => { const S = new Solver(L, true); return (S.soft || S).ahead(0, START(L)).n; };
+// Play the level through for one fixed choice of relics: every way it can end, best first. Long lists are sampled evenly.
+export function play(L, picks, cap = 16) {
+  let at = [START(L)], k = 0;
+  L.towers.forEach((T, ti) => {
+    const id = L.shelves[ti] ? L.shelves[ti][picks[k++]] : null, out = new Map();
+    for (const e of at) {
+      const g = id ? grab(e, id, L.bargain) : e;
+      for (const q of search(T, fresh(T, g.n, g.rel, g.used), true, true)) out.set((q.s.used & 3) + 4 * q.s.n, q.s);
+    }
+    at = [...out.values()].sort((a, b) => b.n - a.n);
+    if (at.length > cap && ti < L.towers.length - 1) at = Array.from({ length: cap }, (_, i) => at[Math.round(i * (at.length - 1) / (cap - 1))]);
+  });
+  return at;
+}
+// ---------- the shelf: relics that suit what is ahead and are worth about the same ----------
+const NEEDS = { wrap: 'add', loupe: 'veil', receipt: 'div', hourglass: ['grow', 'thief'], skeleton: 'lock', shoes: ['mul', 'door'] };
+export const RUNGS = ['shoes', 'loupe', 'receipt', 'hourglass', 'skeleton', 'ladder']; // earned on the Tower's own ladder
+export const pool = un => RELICS.filter(id => !un || !RUNGS.includes(id) || un.includes(id));
+export const ahead = (L, ti, id) => { const k = [].concat(NEEDS[id] || []); return L.towers.slice(ti).reduce((a, T) => a + T.rooms.filter(q => k.includes(q.k)).length, 0); };
+function stock(L, r, un) {
+  const cnt = L.towers.length, size = un && !un.includes('four') ? 3 : un ? 4 : 3, held = new Set(), where = cnt < 3 ? [] : L.tier < DUELS ? [1] : [1, cnt - 1];
+  L.shelves = [];
+  for (const ti of where) {
+    const c = pool(un).filter(id => !held.has(id) && (!NEEDS[id] || ahead(L, ti, id)) && !(id === 'ladder' && ti > 1)).map(id => {
+      const t = { ...L, shelves: [] };
+      t.shelves[ti] = [id];
+      return { id, w: rough(t) };
+    }).filter(q => q.w);
+    if (c.length < size) return false;
+    // Any set of neighbours in this list is worth about the same. Take one of the closest sets, not always the closest.
+    c.sort((a, b) => a.w - b.w);
+    const sets = c.slice(0, c.length - size + 1).map((q, i) => ({ i, gap: c[i + size - 1].w / q.w })).sort((a, b) => a.gap - b.gap), near = sets.filter(q => q.gap < 1.12), { i } = r.pick(near.length ? near : sets.slice(0, 1));
+    L.shelves[ti] = r.shuffle(c.slice(i, i + size)).map(q => q.id);
+    L.worth = [...(L.worth || []), Object.fromEntries(c.map(q => [q.id, q.w]))];
+    for (const id of L.shelves[ti]) held.add(id);
+  }
+  return true;
+}
+/* The third star. Work out the best finish for every choice of relics, take the weakest choice, list the totals that
+   choice can really end on without guessing, and ask for one about a third of the way down. So the star is a number
+   this very level can end on, and no relic on the shelf puts it out of reach. */
+export function judge(L) {
+  let combos = [[]];
+  for (const s of L.shelves) if (s) combos = combos.flatMap(c => s.map((_, i) => [...c, i]));
+  L.ends = combos.map(c => ({ c, n: finest(fixed(L, c)) })).sort((a, b) => a.n - b.n);
+  if (!L.ends[0].n) return false;
+  const all = [...new Set(play(L, L.ends[0].c).map(s => s.n))].sort((a, b) => b - a), best = all[0];
+  L.boss = L.towers.at(-1).duel ? 0 : Math.max(2, Math.floor(best * .45));
+  const w = all.filter(n => n > L.boss);
+  L.goal = w[Math.min(w.length - 1, Math.max(1, Math.floor(w.length * .34)))] ?? best;
+  L.ways = w.length;
+  L.spread = 1 - w.at(-1) / best;
+  L.solver = new Solver(L);
+  L.best = L.solver.ahead(0, START(L)).n;
+  return true;
+}
+const EFFORT = 5e4; // states looked at per try: about 70 ms on a PC
+// Try a few and keep the one with the most to be good at: many different endings, not all on top of each other.
+export function makeLevel(o) {
+  let pick = null, score = -1;
+  for (let k = 0; k < 40 && (k < 8 || !pick); k++) {
+    const seed = o.seed + k * 7919;
+    let L = null;
+    work.max = work.n + (k < 20 ? EFFORT : EFFORT * 4);
+    try {
+      L = build({ ...o, seed });
+      if (L && !(stock(L, new Rng(seed ^ 0x5bd1), o.un) && judge(L))) L = null;
+    } catch (e) { if (e !== work) throw e; L = null; }
+    work.max = Infinity;
+    if (!L) continue;
+    const q = Math.min(L.ways, 6) / 6 + Math.min(L.spread, .15) / .15 - L.towers.filter(T => T.fallback).length;
+    if (q > score) { score = q; pick = L; }
+    if (L.ways >= 5 && L.spread >= .1 && score > 1.4) break;
+  }
+  return pick;
+}
