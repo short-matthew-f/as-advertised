@@ -76,7 +76,9 @@ export function mapOf(o) {
   const k = [o.tier, o.seed, o.twist].join();
   if (!made.has(k)) {
     if (made.size > 20) made.clear();
-    made.set(k, makeMap({ ...o, seed: o.seed + (CHOSEN[o.tier] || 0) * 104729 }));
+    let i = CHOSEN[o.tier] || 0, M;
+    do M = makeMap({ ...o, seed: o.seed + i * 104729 }); while (!M.best && ++i % 60); // a map nobody has looked at: at least one that can be won
+    made.set(k, M);
   }
   return made.get(k);
 }

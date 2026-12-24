@@ -700,7 +700,7 @@ export class QuestView extends View {
     if ((this.bt = (this.bt || 0) + k) < .3) return;
     this.bt = 0;
     const G = this.g;
-    this.bot ||= new QuestBot(+window.__bot, this.o.seed || 1);
+    this.bot ||= new QuestBot(Math.floor(+window.__bot), this.o.seed || 1);
     let a = this.helped ? { do: 'quit' } : this.bot.act(G);
     if (a.do === 'quit') { this.helped = true; const p = G.plan(); a = p.n ? { do: 'tap', i: p.route[0] } : { do: 'undo' }; } // in the real game it carries on, with help
     if (a.do === 'undo') { this.undo(); return; }
