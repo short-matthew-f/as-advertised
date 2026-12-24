@@ -56,8 +56,24 @@ export function ramOptions(p, r, un) {
   return { id: p.id, twist: p.twist, un, tier: p.tier, region: p.r, boss: p.r, seed: p.seed, name: p.name, mine, theirs, crew: S.crew,
     power: powerR(p.req) * f.dmg, crewHp: f.hp, crewDmg: 1, foe: foeR(p.req), req: p.req, captain: true, cap: !!p.cap };
 }
-// st = stars per place (1 careful but weak, 2 typical, 3 excellent)
+// The modest player, as devtools/soak.cjs builds him for every battle: a number 1.4 times what the card asks,
+// one of each building, no perks, nothing unlocked. Nobody who was told 'go ahead' has less than this.
+const FEW = ['tent', 'dojo', 'forge', 'mess', 'cannon', 'mason', 'lanternworks', 'mint'];
+function modest(seed) {
+  const r = new Rng(seed * 97), out = [];
+  Object.assign(S, { coins: 0, perks: [], places: {}, rivals: {}, mastery: {}, stats: { ...S.stats, bought: 0 } });
+  for (const p of [...RIVALS].sort((a, b) => a.r - b.r || a.req - b.req)) {
+    S.number = Math.round(p.req * 1.4) + 1;
+    S.crew = Math.min(46, 6 + Math.round(p.tier * 2.6));
+    S.cells = growIsland(new Rng(p.tier + 3 + (seed - 1) * 31), 5 + p.tier * 3);
+    S.cells.forEach((c, i) => { if (i && i % 3 === 1) c.b = { t: FEW[i % 8], l: 1 + Math.floor(p.tier / 5) }; });
+    out.push(ramOptions(p, r, M.unlocked('rival')));
+  }
+  return out;
+}
+// st = stars per place (0 the modest player above, 1 careful but weak, 2 typical, 3 excellent)
 export function states(st = 2, seed = 1) {
+  if (!st) return modest(seed);
   Object.assign(S, { cells: [{ x: 0, y: 0 }], coins: 0, crew: 1, number: 1, perks: [], places: {}, rivals: {}, mastery: {}, stats: { ...S.stats, bought: 0 } });
   const F = [0, .7, .85, 1], r = new Rng(seed * 97 + st), out = [];
   for (let reg = 0; reg < 5; reg++) {

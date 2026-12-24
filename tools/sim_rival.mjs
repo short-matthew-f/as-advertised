@@ -1,6 +1,6 @@
 // The 14 island battles of the campaign, with the crew, buildings and power a real campaign brings.
 //   node tools/sim_rival.mjs [key=value ...]
-//   n=12 runs each | sk=0,1,2 | st=2 (1 weak, 2 typical, 3 strong player) | un=real|none|all | only=r0v7,r0c
+//   n=12 runs each | sk=0,1,2 | st=2 (0 modest, 1 weak, 2 typical, 3 strong player) | un=real|none|all | only=r0v7,r0c
 //   twist=0 plain battles | pick=lunch forces a card | part=0 of=2 | crew=.8 pow=.8 hp=1 weaken the player | one=1 a one-square island
 import { states } from './rival_states.mjs';
 import { RivalSim, rivalBot } from '../js/sim/rival.js';
@@ -34,7 +34,7 @@ for (const st of ST) {
       const LL = [], c = { w: 0, stars: 0, three: 0, left: 0, keep: 0, par: 0, flips: 0, best: 0, sea: 0, down: 0, bonus: 0, close: 0 }, T = []; let par = 0;
       for (let i = 0; i < N; i++) {
         const s = new RivalSim(options(sets[i % sets.length][k], i)); let f = 0;
-let forced = !A.pick; // pick=: the first card is this one, whatever was dealt
+        let forced = !A.pick; // pick=: the first card is this one, whatever was dealt
         while (!s.over && f++ < 30 * 400) { if (!forced && s.offer) { forced = true; s.offer = null; if (A.pick !== 'none') s.learn(A.pick); } rivalBot(s, sk); s.update(1 / 30); s.ev.length = 0; }
         const r = s.result(); T.push(s.t); par = s.par(); c.down += s.st.down; c.flips += s.st.flips; c.best += s.st.best; c.sea += s.st.sea;
         if (!r.win) continue;
