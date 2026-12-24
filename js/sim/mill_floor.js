@@ -37,6 +37,7 @@ export class Floor {
   constructor(w = 4, h = 4) {
     this.w = w; this.h = h;
     this.p = []; this.off = new Set();
+    this.lids = []; this.lid = new Set(); // things lying on top, and the squares under them. A clone has none: plans look underneath
     this.halves = false; this.lean = [.5, .5]; // two halves, each with its own end of the wall; how the horde leans
   }
   clone() {
@@ -55,8 +56,10 @@ export class Floor {
     return m;
   }
   inside(c, x, y) {
-    return x >= 0 && y >= 0 && x + c.w <= this.w && y + c.h <= this.h && (!this.off.size || c.every(([a, b]) => !this.off.has((y + b) * this.w + x + a)));
+    return x >= 0 && y >= 0 && x + c.w <= this.w && y + c.h <= this.h && (!this.off.size && !this.lid.size || c.every(([a, b]) => !this.shut((y + b) * this.w + x + a)));
   }
+  shut(i) { return this.off.has(i) || this.lid.has(i); }
+  cover() { this.lid = new Set(this.lids.filter(q => q.on).flatMap(q => cellsOf(q).map(([a, b]) => (q.y + b) * this.w + q.x + a))); }
   // Everyone in the way of shape c at x, y. null if it would stick out.
   hits(m, c, x, y) {
     if (!this.inside(c, x, y)) return null; const o = [];
@@ -106,7 +109,7 @@ export class Floor {
       }
     }
     const per = new Map(), side = [0, 0];
-    for (const p of this.p) p.lock = p.at === 'floor' && this.off.size > 0 && cellsOf(p).some(([a, b]) => this.off.has((p.y + b) * W + p.x + a));
+    for (const p of this.p) p.lock = p.at === 'floor' && this.off.size + this.lid.size > 0 && cellsOf(p).some(([a, b]) => this.shut((p.y + b) * W + p.x + a));
     for (const p of this.p) if (p.at === 'floor') per.set(p.id, { speed: 1, n: 1, fire: 0, rate: 0, by: 0 });
     for (const { a, b, e } of near.values()) for (const [h, g] of [[a, b], [b, a]]) {
       const H = MACHINES[h.k]; if (!helps(h.k) || !makes(g.k)) continue;
@@ -125,7 +128,7 @@ export class Floor {
       made += q.goes * q.n; q.side = this.sideOf(p);
       side[0] += q.side === 1 ? 0 : q.side ? q.rate / 2 : q.rate; side[1] += q.side === 0 ? 0 : q.side === 2 ? q.rate / 2 : q.rate;
     }
-    const left = this.free(m), junk = this.p.some(p => p.at === 'floor' && p.junk), full = !left && !junk && !this.p.some(p => p.lock);
+    const left = this.free(m), junk = this.p.some(p => p.at === 'floor' && p.junk), full = !left && !junk && !this.lid.size && !this.p.some(p => p.lock);
     const st = { per, links, left, full, base: total, side, made }; this.sum(st); return st;
   }
   // What it all comes to. With two halves only as much as the half that is worse off can deal with, as the horde leans just now.

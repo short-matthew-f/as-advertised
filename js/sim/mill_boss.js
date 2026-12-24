@@ -1,7 +1,8 @@
 // What each of the five does to the floor. Every trick is announced (windup), happens once in full view, and can be undone by hand.
 // step(s, f, dt) is called while he is alive and in sight; true means he stands still for it.
-import { makes } from './mill_data.js';
+import { SHAPE, makes } from './mill_data.js';
 import { cellsOf } from './mill_floor.js';
+import { throwLid } from './mill_lids.js';
 
 const best = (s, skip = () => false) => s.floor.on().filter(p => makes(p.k) && !skip(p)).sort((a, b) => (s.st.per.get(b.id)?.rate || 0) - (s.st.per.get(a.id)?.rate || 0));
 const NEAR = 5.6; // he comes well into the picture before he does anything
@@ -100,6 +101,21 @@ export const TRICKS = {
     f.did++; f.act = 1.5; f.done = 0;
     f.want = p.id; s.ev.push({ e: 'windup', f, aim: [p] });
     return true;
+  },
+  // Terms & Conditions: page after page over your floor, more at a time the worse he does. Swiped off, they fly back at him and hurt.
+  pages(s, f, dt) {
+    if (f.act > 0) {
+      f.act -= dt;
+      if (f.act <= .5 && !f.done) {
+        f.done = 1; const n = s.night ? 1 : f.hp < f.max * .75 ? 3 : 2;
+        for (let i = 0; i < n; i++) throwLid(s, 'page', SHAPE.box, f);
+      }
+      return true;
+    }
+    if (f.y > (s.night ? 9 : NEAR)) return false;
+    f.wait = (f.wait ?? 0) - dt; if (f.wait > 0 || s.floor.lids.length > 3) return false;
+    f.did++; f.act = 1.3; f.done = 0;
+    f.wait = s.night ? 11 : 7.5; s.ev.push({ e: 'windup', f }); return true;
   },
 };
 export function ice(s, p, n, f) {

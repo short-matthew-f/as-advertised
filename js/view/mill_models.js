@@ -154,6 +154,28 @@ export function lockGeo() {
   k.box(.08, .14, .06, 0x3a1630, { y: .36, z: .17, rx: -.5, flat: 1 });
   return k.geo();
 }
+// What they throw on the floor. A comment is a speech bubble over two or three squares, a page is a sheet of small print over four.
+export function lidGeo(kind, c) {
+  const { w, h } = boxOf(c), k = new Kit(), at = (x, y) => ({ x: x + .5 - w / 2, z: y + .5 - h / 2 });
+  if (kind === 'page') {
+    k.box(w * .96, .07, h * .96, 0xfff6e6, { y: .62, r: .04, rx: .03, rz: -.03 });
+    k.box(w * .96, .05, h * .96, 0xe9d3da, { y: .55, r: .04, ry: .05 });
+    for (let i = 0; i < 6; i++) k.box(w * (i === 5 ? .4 : .74), .02, .07, 0x8f7f8d, { x: i === 5 ? -w * .17 : 0, y: .67, z: -h * .3 + i * .19, flat: 1 });
+    k.box(w * .8, .025, .16, 0xd0386c, { y: .67, z: -h * .4, flat: 1 });
+    return k.geo();
+  }
+  // one bubble without seams: a slab on every square and a bridge where two meet
+  for (const [x, y] of c) {
+    const p = at(x, y); k.box(.96, .16, .96, 0xd0457a, { ...p, y: .62, r: .12 });
+    k.box(.84, .05, .84, 0xe66a98, { ...p, y: .71, r: .1 });
+    for (const [a, b] of [[1, 0], [0, 1]]) if (c.some(q => q[0] === x + a && q[1] === y + b)) {
+      const q = at(x + a / 2, y + b / 2); k.box(a ? .5 : .96, .16, b ? .5 : .96, 0xd0457a, { ...q, y: .62, r: .02 });
+      k.box(a ? .5 : .84, .05, b ? .5 : .84, 0xe66a98, { ...q, y: .71, r: .01 });
+    }
+  }
+  const t = at(...c[c.length - 1]); k.cyl(.0, .2, .4, 0xd0457a, { x: t.x + .2, y: .5, z: t.z + .5, rx: 1.9, seg: 4 }); // the tail of the bubble
+  return k.geo();
+}
 // Your people: a marigold body, a teal scarf, and a face. Seen from behind when they fire, from the front when they have nothing to fire.
 export function gunnerGeo() {
   const k = new Kit();

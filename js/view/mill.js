@@ -17,6 +17,7 @@ import { Band } from './mill_sound.js';
 import { Teach } from './mill_teach.js';
 import { lookOf, SIDE } from './mill_looks.js';
 import { Night } from './mill_night.js';
+import { Lids } from './mill_lids.js';
 
 const FOV = 34, PITCH = 36 * Math.PI / 180, TILT = 36 * Math.PI / 180, TAN = Math.tan(FOV * Math.PI / 360);
 const HUSK = { grunt: 0x8a3463, runner: 0xb0486f, shield: 0x5b3f7a, brute: 0x6b2447 }, RED = 0xff7a9c, GOLD = 0xffcf4d;
@@ -29,12 +30,12 @@ export class MillView extends View {
     super(o, { fov: FOV, near: 27, far: 52, bits: 420, labels: 420 });
     const s = this.s = new MillSim(o);
     this.LK = lookOf(o.twist); this.look = { focus: .5, band: .5, soft: .3, blur: .25, vig: .22 };
-    this.light({ size: 11 }); this.eye = new T.PerspectiveCamera(FOV, 1, .5, 220);
+    this.light({ size: 11, hemi: this.LK.hemi ?? this.R.hp }); this.eye = new T.PerspectiveCamera(FOV, 1, .5, 220);
     this.P = new Map(); this.sets = new Map();
     this.band = new Band(s);
     this.build(); this.layout();
     this.hand = new Hand(this); this.teach = new Teach(this);
-    if (this.s.L.night) this.night = new Night(this);
+    if (this.s.L.night) this.night = new Night(this); if (this.s.L.junk) this.lids = new Lids(this);
     this.gui();
     this.help = 'Drag machines onto the floor and tap to turn them. They work better when the right ones touch. Hold Rush for double speed, and let go before it bursts.';
   }
@@ -209,7 +210,7 @@ export class MillView extends View {
     // one instanced crowd for each kind, size and shape
     const k = p.k + p.lv + (p.cut ? p.c.join('_') : ''); let q = this.sets.get(k);
     if (!q) {
-      q = { body: new Crowd(this.G, machineGeo(p.k, p.c, p.lv), 6), mover: new Crowd(this.G, moverGeo(p.k, p.c, p.lv), 6, { cast: false }) };
+      q = { body: new Crowd(this.G, machineGeo(p.k, p.c, p.lv), 6, { cast: !p.cut }), mover: new Crowd(this.G, moverGeo(p.k, p.c, p.lv), 6, { cast: false }) };
       this.sets.set(k, q);
     }
     return q;
@@ -508,6 +509,9 @@ export class MillView extends View {
     for (const p of e.out) this.disp(p).sq = -.5;
     if (e.out.length && !this.slid) { this.slid = 1; callout('Swiped!', 'what stuck out is in your tray', 'bad'); }
   }
+  on_thrown(e) { this.lids.thrown(e); }
+  on_landed(e) { this.lids.landed(e); }
+  on_tossed(e) { this.lids.tossed(e); }
   on_hook(e) { this.night.hook(e); }
   on_snap(e) { this.night.snap(e); }
   on_stolen(e) { this.night.stolen(e); }
@@ -582,7 +586,7 @@ export class MillView extends View {
       c.kick = 1.6;
       this.bits.burst(c.x, .65, this.crewZ(c) - .8, 0xffe9a8, 6, { v: 2.6, up: 1.2, glow: 1, s: 1, life: .25, g: 2 });
     }
-    this.rings.add(0, -1.4, 5, C.gold, .6);
+    this.rings.add(0, -1.4, 2.6, C.gold, .6);
   }
   on_grow() {
     this.layout(); sfx('build');
@@ -629,6 +633,7 @@ export class MillView extends View {
     return this.fc;
   }
   draw(dt, k) {
+    this.dt = dt;
     this.labels.begin();
     this.lamps(dt); this.beltNow();
     this.machines(dt); this.outlines();
@@ -745,7 +750,7 @@ export class MillView extends View {
         const a = this.centre(p, 1.1);
         this.labels.text('TAP', a.x, a.y + Math.sin(t * 8) * .06, a.z, .42, RED);
       }
-      if (p.lock && on) {
+      if (p.lock && on && !this.lids) {
         const a = this.centre(p, 1.2); this.labels.text('MOVE', a.x, a.y + Math.sin(t * 8) * .06, a.z, .42, RED);
       } else if (p.held && on) {
         const a = this.centre(p, 1);
@@ -792,6 +797,7 @@ export class MillView extends View {
       this.outline(T1[H.p.from.r % T1.length], H.p.from.x, H.p.from.y, 0xa88a70, 0);
     }
     if (tip) this.outline(tip.c, tip.x, tip.y, 0xffd45e, this.time % 1 < .6);
+    this.lids?.draw(this.paused || this.choosing ? 0 : this.dt);
     E.end(); F.end();
   }
   outline(c, x, y, color, fill) {
@@ -881,7 +887,8 @@ export class MillView extends View {
       return k < 1;
     });
     for (const b of s.balls) {
-      Bl.put(b.x, b.r * .8, -b.y, 0, b.r * 1.7, b.junk ? 0xb0608c : b.gold ? 0xffc23d : 0x8b9296, b.gold ? .15 : 0, 1, -b.y * 1.4);
+      if (b.junk) continue; // comments fly back as themselves
+      Bl.put(b.x, b.r * .8, -b.y, 0, b.r * 1.7, b.gold ? 0xffc23d : 0x8b9296, b.gold ? .15 : 0, 1, -b.y * 1.4);
       if (b.gold) this.bits.burst(b.x, .2, -b.y + .4, C.gold, 1, { v: 1, up: 2, glow: 1, life: .4 });
     }
     S2.end(); Bl.end();
@@ -925,7 +932,7 @@ const fresh = c => { c.begin(); return c; };
 const fmt1 = v => (Math.round(v * 10) / 10).toString();
 // Why it went wrong, in words, from what the rules counted. Never a guess.
 export const WHY = { jam: 'A machine stood still. Tap it to start it again', loose: 'A machine was left off the floor', alone: 'A helper was touching nothing', packed: 'The belt was packed. You needed more people', rush: 'You never let the Rush go in the gold', slow: 'The floor did not make enough',
-  ice: 'The ice was left on. Three taps break it', lock: 'A machine stood on a padlock. Move it off', side: 'One side ran short while the other had plenty', stolen: 'He had your best machine. Hold on to it next time' };
+  ice: 'The ice was left on. Three taps break it', lock: 'A machine stood on a padlock. Move it off', side: 'One side ran short while the other had plenty', lid: 'You left their comments lying on the floor. Swipe them off', stolen: 'He had your best machine. Hold on to it next time' };
 const shapePic = (c, color, s = 1) => {
   const { w, h } = boxOf(c), n = Math.max(w, h, 2), k = 60 / Math.max(3, n) * s;
   return `<svg class="shp" viewBox="0 0 ${w * k + 2} ${h * k + 2}" width="${w * k + 2}" height="${h * k + 2}">${c.map(([x, y]) => `<rect x="${x * k + 1.5}" y="${y * k + 1.5}" width="${k - 1}" height="${k - 1}" rx="4" fill="#${color.toString(16).padStart(6, '0')}" stroke="#2b1626" stroke-width="2"/>`).join('')}</svg>`;

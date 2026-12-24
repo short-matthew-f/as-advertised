@@ -1,6 +1,6 @@
 // The five levels of the Mill. Each has one rule of its own (the twist) and switches on only what belongs to it, so that new things
 // arrive one at a time. Everything after the first level is fixed: the same waves whatever you build, so that a good floor is worth having.
-//   merge: two alike join into the next size · pairs: cards bring two of everything · grow: a bigger floor may be on offer
+//   merge: two alike join into the next size · pairs: cards bring two of everything · grow: a bigger floor may be on offer · swell: after these waves it grows by itself
 //   makes, helps, team: what may be on the cards · finale: how much health he has left when the last machine comes
 // A wave: h is what one small husk takes, L says who comes: [kind, how many, from second, how they walk].
 // flow: so many a second for so long. The rows get wider as there are more of them.
@@ -53,6 +53,20 @@ export const LEVELS = {
       { h: 15.5, L: [R(4, 28), G(1.4, 30), B(3, 6, 8)] },
       { h: 22, L: [G(2.8, 32), S(1.1, 22, 5), B(5, 5, 5)] },
       { h: 21.5, L: [BOSS(480), G(2.2, 100, 1), R(2.4, 80, 14)] },
+    ],
+  },
+  // Comments Section: they write, and what they write lands on your floor. Swipe it off and it goes back to them.
+  junk: {
+    w: 5, h: 4, merge: 1, start: ['press', 'press', 'bellows'], crew: { gunner: 4 }, junk: { every: [13, 11, 9, 8, 7, 9], most: 3 }, swell: [2, 4],
+    makes: ['press', 'fletcher', 'oven'], helps: ['bellows', 'stamp', 'furnace', 'grease'], team: ['archer', 'baker'], night: .5, keep: 90, dark: [R(5, 40), S(2, 36, 3), B(6, 5, 6)],
+    gifts: { 1: [9, 'bellows'], 2: [9, 'press'], 3: [[7, 'press'], [18, 'bellows']], 4: [[7, 'stamp'], [18, 'grease']], 5: [[7, 'press'], [18, 'grease']] },
+    waves: [
+      { h: 4.2, L: [G(2, 30)] },
+      { h: 9.6, L: [G(1.8, 30), S(.8, 18, 8)] },
+      { h: 18, L: [G(2, 30), R(2, 20, 6)] },
+      { h: 29, L: [G(1.6, 30), S(1, 20, 4), B(4, 5, 6)] },
+      { h: 43, L: [R(4.5, 30), G(1.4, 32), B(4, 6, 5)] },
+      { h: 32.5, L: [BOSS(480), G(2.2, 100, 1), S(1.2, 60, 14), R(2, 60, 30)] },
     ],
   },
 };

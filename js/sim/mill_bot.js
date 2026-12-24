@@ -22,6 +22,12 @@ export function millBot(s, skill = 1, dt = 1 / 60) {
     }
     return;
   }
+  // something lies on the floor: swipe it off. Not everybody sees that at once
+  const lid = s.floor.lids.find(q => q.on);
+  if (lid) {
+    if (b.lid !== lid.id) { b.lid = lid.id; b.busy = skill < 0 ? 5 : [2.6, .8, .3][lv]; return; }
+    b.busy = [.6, .35, .25][lv]; s.toss(lid.id); return;
+  }
   // he pulls at a machine: put a thumb on it and hold
   const line = s.boss?.line;
   if (line && skill >= 0) {
@@ -84,9 +90,9 @@ export function millBot(s, skill = 1, dt = 1 / 60) {
     }
     b.busy = 1.2; return;
   }
-  // spare parts: whoever looks sees which hole they were cut for
-  const spare = loose.find(p => p.home);
-  if (spare && !b.todo.length && r.n() < [0, .75, 1][lv]) {
+  // spare parts: whoever looks may see which hole one was cut for, or may not
+  const sees = b.sees ||= {}, spare = loose.find(p => p.home && (sees[p.id] ??= r.n() < [0, .7, .86][lv]));
+  if (spare && !b.todo.length) {
     const h = spare.home, T = turns(spare.c);
     if (h.x + T[0].w <= s.floor.w && s.floor.clear(s.floor.map(spare), T[0], h.x, h.y)) {
       if (b.saw !== spare.id) { b.saw = spare.id; b.busy = [0, 1.1, .5][lv]; return; }

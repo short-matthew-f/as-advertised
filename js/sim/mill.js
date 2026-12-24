@@ -8,6 +8,7 @@ import { planWaves, makeOffer, applyOption, growFloor, flood, untaught } from '.
 import { LEVELS, OPEN } from './mill_levels.js';
 import { TRICKS, creep, thaw } from './mill_boss.js';
 import { nightfall, nightStep } from './mill_night.js';
+import { lidStep, toss } from './mill_lids.js';
 export { DT, TPS, FULL_TEMPO, MACHINES, CREW, FOES, BOSSES, FIELD } from './mill_data.js';
 export { millBot } from './mill_bot.js';
 
@@ -79,7 +80,7 @@ export class MillSim {
     }
     this.best = Math.max(this.best, st.total);
     if (st.full && !was?.full) {
-      this.fulls++; const go = this.t >= this.surgeAt && !this.quiet;
+      this.fulls++, this.night && (this.night.full = 1); const go = this.t >= this.surgeAt && !this.quiet;
       this.ev.push({ e: 'full', first: this.fulls === 1, surge: go });
       if (go && this.last && !this.flooded) this.sendFlood(44);
       if (go) {
@@ -162,6 +163,7 @@ export class MillSim {
     this.balls.push({ junk: 1, x: this.thick(), y: .2, r: .9, pow: 6 * this.power, hit: new Set() });
     this.ev.push({ e: 'fling', p }); return p;
   }
+  toss(id) { return this.over ? null : toss(this, id); }
   turn(id) {
     // a tap. On a machine that has stopped, it means "get on with it"
     const p = this.floor.get(id); if (!p || p.junk) return false;
@@ -315,10 +317,16 @@ export class MillSim {
   // What has to come off the belt every second so that nobody in this wave touches the wall.
 need(L = this.phase === 'wave' ? this.queue : this.next || [], foes = this.foes) {
     const N = this.needs(L, foes); let n = this.L.halves ? N[0] + N[1] : N[2];
-    // he is beaten in time if he falls before half the wall does: he walks slowly, and he knocks every 2.2 seconds
-    const b = this.boss, late = this.first ? 0 : this.wall / 2 / b?.hit * 2.2;
-    if (b?.hp > 0 && this.wave) n = Math.max(n, b.hp / this.power / Math.max(8, b.y / b.sp + late));
+    const b = this.boss;
+    if (b?.hp > 0 && this.wave) n = Math.max(n, b.hp / this.power / this.leftFor(b.y));
     return n;
+  }
+  // Seconds in which he has to fall, from this far away: he comes in fast, then walks slowly, and half the wall may go. The night shift
+  // sends him back once, which is worth another half minute.
+  leftFor(y) {
+    const F = FOES.boss, slow = this.first ? .58 : .4, far = Math.max(0, y - 5.6) / F.sp / 2.3 + Math.min(y, 5.6) / F.sp / slow;
+    if (this.first) return Math.max(8, far);
+    return Math.max(8, far + this.wall / 2 / F.hit * 2.2 + (this.L.night && !this.night ? 30 : 0));
   }
   // What goes out every second: the floor, and at night the big gun as well.
   made() { return this.st.total + (this.night?.rate || 0); }
@@ -425,6 +433,7 @@ need(L = this.phase === 'wave' ? this.queue : this.next || [], foes = this.foes)
     }
     if (this.L.halves && (this.leanT = (this.leanT || 0) - dt) <= 0) { this.leanT = .5; this.leaning(); }
     if (this.boss) creep(this, dt); if (this.night) nightStep(this, dt);
+    if (this.L.junk) lidStep(this, dt);
     if (this.L.scroll && this.phase === 'wave' && !this.night) {
       const was = this.slideT ??= this.L.scroll; this.slideT -= dt;
       if (was > 4 && this.slideT <= 4) this.ev.push({ e: 'slidesoon' });
@@ -620,7 +629,7 @@ need(L = this.phase === 'wave' ? this.queue : this.next || [], foes = this.foes)
       if (!this.queue.length && !this.foes.length) {
         this.phase = 'rest'; this.rest = 1.1;
         this.next = this.ahead();
-        const grow = this.first && this.wave === 2; // the floor gets a fifth column, and there is room to breathe again
+        const grow = this.first ? this.wave === 2 : !!this.L.swell?.includes(this.wave); // the floor gets bigger, and there is room to breathe again
         this.ev.push({ e: 'clear', w: this.wave, grow });
         if (grow) growFloor(this);
       }
@@ -640,13 +649,13 @@ need(L = this.phase === 'wave' ? this.queue : this.next || [], foes = this.foes)
   why() {
     // the one thing that cost the most, from what was counted during the fights
     const S = this.seen, n = Math.max(1, S.fight), P = this.floor.p.filter(p => !p.junk);
-    if (P.some(p => p.ice > 0) || S.ice / n > .2) return 'ice'; if (S.lock / n > .2) return 'lock';
+    if (P.some(p => p.ice > 0) || S.ice / n > .2) return 'ice'; if (S.lock / n > .2) return this.L.junk ? 'lid' : 'lock';
     if (S.side / n > .35) return 'side'; if (this.boss?.mine) return 'stolen'; if (P.some(p => p.jam > 0)) return 'jam'; if (S.loose / n > .3) return 'loose';
     if (S.alone / n > .3) return 'alone'; if (S.packed / n > .35) return 'packed';
     if (!this.golds && this.rushOn()) return 'rush'; return 'slow';
   }
   result() {
-    const win = this.over > 0, a = win && this.low >= (this.L.keep || 50), b = win && this.fulls > 0, keep = this.L.keep || 50;
-    return { win, stars: win ? 1 + a + b : 0, crit: [['Hold the wall', win], [keep > 50 ? 'Keep the wall above ' + keep : 'Keep the wall above half', a], ['Fill every square', b]], why: win ? '' : this.why(), pops: this.pops, coins: Math.round(this.pops * .16 + this.wave * 4), bonus: win ? 4 + this.golds + (b ? 5 : 0) : 0, wave: this.wave, facts: [{ k: 'floor', t: 'Best floor', v: Math.round(this.best * 10) / 10, s: this.best.toFixed(1) + ' a second' }, { k: 'golds', t: 'Perfect rushes', v: this.golds }] };
+    const win = this.over > 0, a = win && this.low >= (this.L.keep || 50), b = win && (this.L.night ? !!this.night?.full : this.fulls > 0), keep = this.L.keep || 50;
+    return { win, stars: win ? 1 + a + b : 0, crit: [['Hold the wall', win], [keep > 50 ? 'Keep the wall above ' + keep : 'Keep the wall above half', a], [this.L.night ? 'Fill the floor again at night' : 'Fill every square', b]], why: win ? '' : this.why(), pops: this.pops, coins: Math.round(this.pops * .16 + this.wave * 4), bonus: win ? 4 + this.golds + (b ? 5 : 0) : 0, wave: this.wave, facts: [{ k: 'floor', t: 'Best floor', v: Math.round(this.best * 10) / 10, s: this.best.toFixed(1) + ' a second' }, { k: 'golds', t: 'Perfect rushes', v: this.golds }] };
   }
 }

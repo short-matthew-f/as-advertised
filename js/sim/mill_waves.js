@@ -1,5 +1,5 @@
 // The Mill: who comes, and what you may choose from in between.
-import { MACHINES, CREW, FOES, BOSSES, makes, helps, TRAY } from './mill_data.js';
+import { FIELD, MACHINES, CREW, FOES, BOSSES, makes, helps, TRAY } from './mill_data.js';
 import { base, pack, places, turns, alike } from './mill_floor.js';
 
 // A block of husks walking in rows: n of them, cols wide.
@@ -63,7 +63,7 @@ export function preview(s) {
     const [a, b] = s.needs(L, []);
 return `Next: ${who}<br>A: make ${f(s.st.side[0])}, need ${f(a)} · B: make ${f(s.st.side[1])}, need ${f(b)}`;
   }
-  return `Next: ${who}<br>You make ${f(s.st.total)}. They need ${f(Math.max(s.need(L, []), him / s.power / 38))}`;
+  return `Next: ${who}<br>You make ${f(s.st.total)}. They need ${f(Math.max(s.need(L, []), him / s.power / s.leftFor(FIELD.len)))}`;
 }
 const MANY = { press: 'Presses', fletcher: 'Bolt cutters', oven: 'Pie ovens', bellows: 'Bellows', stamp: 'Stamps', furnace: 'Furnaces', grease: 'cans of Grease' };
 const card = {

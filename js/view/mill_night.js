@@ -81,8 +81,9 @@ export class Night {
     const v = this.v; this.t += dt; this.k = Math.min(1, this.k + dt * 1.3);
     // out go the lights: what still shines is the lamps, the shots and the gun
     const R = v.rig, k = this.k; this.day ??= [R.hemi.intensity, R.sun.intensity, R.sun.color.clone(), R.hemi.color.clone()];
-    R.hemi.intensity = this.day[0] * (1 - .52 * k); R.sun.intensity = this.day[1] * (1 - .74 * k);
-    R.sun.color.copy(this.day[2]).lerp(DARK.clone().setHex(0x7f9cff), k); R.hemi.color.copy(this.day[3]).lerp(DARK.clone().setHex(0x8fa8ff), k);
+    // as dark as it can be with every machine still told apart, on every sea
+    R.hemi.intensity = this.day[0] + (.92 - this.day[0]) * k; R.sun.intensity = this.day[1] + (.75 - this.day[1]) * k;
+    R.sun.color.copy(this.day[2]).lerp(DARK.clone().setHex(0xa9baff), k); R.hemi.color.copy(this.day[3]).lerp(DARK.clone().setHex(0xb4c2ff), k);
     look.vig = .22 + .3 * k;
     // the three machines fly up and into each other
     const fly = clamp(this.t / 1.1, 0, 1), e = fly * fly * (3 - 2 * fly), g = v.G.worldToLocal(V.set(0, .9, 0)).clone();

@@ -94,6 +94,7 @@ export class Teach {
     if (s.L.scroll && !s.slides && (s.phase === 'wait' ? this.t > 5 : s.slideT < 9)) return 'The floor will slide down. Start <b>at the top</b>';
     if (s.phase === 'wait') return this.t > 1.7 ? 'Drag the <b>Press</b> onto the floor' : '';
     if (f.p.some(q => q.ice > 0)) return '<b>Tap the ice.</b> A golden Rush melts all of it';
+    if (f.lids.some(q => q.on)) return '<b>Swipe it off.</b> ' + (s.boss ? 'It flies back at him' : 'It flies back at them');
     if (f.on().some(q => q.lock)) return 'Move it off the padlock, or break his tier';
     if (s.boss?.line) return s.boss.line.held ? '<b>Hold on.</b> The line is about to snap' : '<b>Put your thumb on it</b> and hold it back';
     if (s.boss?.mine) return 'He shoots with it. <b>Hurt him</b> and he drops it';

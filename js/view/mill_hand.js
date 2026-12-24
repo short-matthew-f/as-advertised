@@ -12,7 +12,7 @@ const CLEAR = 42; // px between the thumb and the lowest edge of what it holds
 export class Hand {
   constructor(v) {
     this.v = v; this.id = null;
-    this.p = null; this.up = false;
+    this.p = this.lid = null; this.up = false;
     this.x = this.y = 0; this.cv = document.getElementById('gl');
     this.off = [];
     const on = (t, k, f) => { t.addEventListener(k, f); this.off.push(() => t.removeEventListener(k, f)); };
@@ -33,7 +33,10 @@ export class Hand {
   down(e) {
     const v = this.v; if (v.blocked()) return;
     if (this.id !== null) { if (this.up) v.turnHeld(); return; } // a second finger anywhere turns what the first one holds
-    this.pos(e); const p = v.under(this.x, this.y);
+    this.pos(e);
+    const lid = v.lids?.under(this.x, this.y); // something lies on top: that is what the thumb gets
+    if (lid) { this.id = e.pointerId; this.lid = lid; this.x0 = this.x; this.y0 = this.y; return; }
+    const p = v.under(this.x, this.y);
     if (!p) return; this.id = e.pointerId;
     this.p = p; this.up = this.tug = false;
     this.x0 = this.x; this.y0 = this.y;
@@ -44,6 +47,7 @@ export class Hand {
   }
   move(e) {
     if (e.pointerId !== this.id) return; this.pos(e);
+    if (this.lid) { if (this.v.lids.pull(this.lid, this.x - this.x0, this.y - this.y0)) { this.v.s.toss(this.lid.id); this.clear(); } return; }
     this.far = Math.max(this.far, Math.hypot(this.x - this.x0, this.y - this.y0));
     if (!this.up && this.far > (this.tug ? 30 : PULL)) this.take(); if (this.up) this.aim(0);
   }
@@ -57,6 +61,7 @@ export class Hand {
   }
   lift(e) {
     if (e.pointerId !== this.id) return; this.pos(e);
+    if (this.lid) { this.v.lids.nudge(this.lid); return this.clear(); }
     const v = this.v, p = this.p, quick = this.far < TAP && this.t < TAPT;
     if (!this.up) {
       this.clear(); if (quick) v.tapped(p);
@@ -76,6 +81,7 @@ export class Hand {
     this.clear();
   }
   clear() {
+    if (this.lid) { this.v.lids.let(this.lid); this.lid = null; }
     this.id = null; this.p = null;
     this.up = false; this.plan = null;
     this.v.s.holding = null; this.v.released();
@@ -84,6 +90,7 @@ export class Hand {
   // Called every frame and on every move: where the machine floats and where it would land.
   update(dt) {
     if (this.id === null) return; if (this.v.blocked()) return this.drop();
+    if (this.lid) return;
     this.t += dt;
     // the Algorithm pulls at it: this thumb is there to hold it down, not to lift it
     if (this.v.s.boss?.line?.id === this.p.id && !this.up) this.tug = true;
