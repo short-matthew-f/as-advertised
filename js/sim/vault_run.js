@@ -11,6 +11,7 @@ export const DT = 1 / 60, BELLS = 3, STAGES = 3;
 
 // ---------- which boards ----------
 // b.d is how often a competent player gets it wrong before getting it right, measured by devtools/vault_rate.mjs.
+const ORDER = ['gas', 'bombs', 'key', 'slide']; // the order they turn up on the map
 const things = L => [L.fill.some(f => f[0] === 'P') && 'gas', L.bombs && 'bombs', L.key && 'key', L.slide && 'slide'].filter(Boolean);
 export const POOL = BOARDS.map((L, i) => ({ L, i, d: L.d ?? .5, things: things(L) }));
 const near = (list, d, r, used) => { // the closest in difficulty that has not been used, with a little variety
@@ -23,13 +24,15 @@ export function plan(o) {
   if (o.boards) return Array.from({ length: STAGES }, (_, k) => ({ plain: o.boards[k % o.boards.length], marked: o.boards[(k + 1) % o.boards.length] })); // tools: exactly these
   const r = new Rng((o.seed || 1) * 13 + 5), used = new Set(), tier = o.tier || 0, tw = o.twist, out = [];
   // Free play mixes in whatever the player has already met out at sea.
-  const met = ['gas', 'bombs', 'key', 'slide'].filter((_, i) => !tw && (o.region ?? 0) > i + 1);
+  const met = ORDER.filter((_, i) => !tw && (o.region ?? 0) > i + 1);
   for (let k = 0; k < STAGES; k++) {
     const pick = marked => {
       let list = POOL.filter(b => !b.things.length);
-      if (tw === 'slide') list = POOL.filter(b => k === 0 && !marked ? b.things.join() === 'slide' : b.things.length > 1 || b.things.includes('slide')); // the last vault has all of it
-      else if (tw) list = POOL.filter(b => b.things.join() === tw || (marked && k === 2 && b.things.length > 1 && b.things.includes(tw) && !b.things.includes('slide')));
+      const only = b => b.things.join() === tw, mixed = b => b.things.length > 1 && b.things.every(q => ORDER.indexOf(q) <= ORDER.indexOf(tw)); // never a thing nobody has met yet
+      if (tw === 'slide') list = POOL.filter(b => k === 0 && !marked ? only(b) : k === 2 || marked ? mixed(b) : only(b) || mixed(b)); // the last vault has all of it
+      else if (tw) list = POOL.filter(b => only(b) || (marked && k === 2 && mixed(b)));
       else if (met.length) list = POOL.filter(b => b.things.every(q => met.includes(q)));
+      if (!tier) list = list.filter(b => b.L.pins.length < 5 && !b.things.length); // the very first ones fit in one look
       return near(list, wish(tier, k, marked), r, used);
     };
     out.push({ plain: pick(false), marked: tier > 0 ? pick(true) : null });

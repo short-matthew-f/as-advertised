@@ -131,6 +131,7 @@ export class VaultSim {
         } else if (p.t === 'G' && !p.got && this.idle > .15 && dx < 4.2 && dy > -.6 && dy < 3 && !S.some(w => cross(H.x, H.y + .8, p.x, p.y, w))) p.got = 1;
         if (p.got) gold++;
       }
+      if (gold > H.gold) this.tg = this.t;
       H.gold = gold;
       for (const k of this.husks) if (!k.dead && Math.abs(k.x - H.x) < 1.2 && Math.abs(k.y - H.y) < 1.2) return this.lose('husk');
     }
@@ -139,13 +140,14 @@ export class VaultSim {
       this.hold = (this.hold || 0) + DT;
       if (this.hold > .7) { if (!this.stay) this.leave(); else if (!this.open) { this.open = 1; this.ev.push({ e: 'open' }); } }
     } else this.hold = 0;
-    if (!this.over && this.pins.every(p => !p.on || p.alt || p.lock) && (this.idle > 1.2 || this.t - this.tp > 5)) this.empty();
+    if (!this.over && this.pins.every(p => !p.on || p.alt || p.lock) && (this.idle > 1.2 || (this.t - this.tp > 5 && this.t - (this.tg || 0) > 1.5))) this.empty(); // not while gold is still coming in
   }
 
   // The door is open and you go. (stay = 1 means nobody goes until they say so: there may be more gold up there.)
   leave() { if (this.over) return; this.over = 1; this.ev.push({ e: 'end', win: 1 }); }
   empty() {
     if (this.open) return this.leave();
+    if (this.hold > 0) return; // it is enough, the door is about to open
     // With a sliding pin there is always one more thing to try, unless the gold itself has run out.
     if (this.pins.some(p => p.alt) && this.left() >= this.need) return;
     this.lose('empty');
@@ -247,7 +249,7 @@ export class VaultSim {
         if (d >= m || d < 1e-9) continue;
         const k = (m - d) / d * .5; b.x -= dx * k; b.y -= dy * k; q.x += dx * k; q.y += dy * k;
       }
-      for (const w of S) hitSeg(b, w, b.r);
+      for (const w of S) hitSeg(b, w, b.r, .03);
     }
   }
   touch(S) { // what the heavy things do when they meet something
@@ -312,12 +314,12 @@ function fall(b, h) {
   if (l > .26) { vx *= .26 / l; vy *= .26 / l; }
   b.px = b.x; b.py = b.y; b.x += vx; b.y += vy - G * h * h;
 }
-function hitSeg(p, w, r = R) {
+function hitSeg(p, w, r = R, f = .25) {
   if (p.x < w.x0 - r || p.x > w.x1 + r || p.y < w.y0 - r || p.y > w.y1 + r) return;
   const ax = w.a[0], ay = w.a[1], dx = w.b[0] - ax, dy = w.b[1] - ay, k = clamp01(((p.x - ax) * dx + (p.y - ay) * dy) / (dx * dx + dy * dy || 1e-9)), qx = p.x - ax - dx * k, qy = p.y - ay - dy * k, d2 = qx * qx + qy * qy, m = r + w.r;
   if (d2 >= m * m || d2 < 1e-9) return;
   const d = Math.sqrt(d2), s = (m - d) / d; p.x += qx * s; p.y += qy * s;
-  const f = .25; p.px += (p.x - p.px) * f * Math.abs(qy / d) * .35;
+  p.px += (p.x - p.px) * f * Math.abs(qy / d) * .35;
 }
 
 // Plays an order of pulls. wait: seconds between taps. rush: taps on the clock without waiting for things to settle. jit: uneven hands.
