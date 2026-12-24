@@ -315,9 +315,13 @@ export class MillSim {
   // What has to come off the belt every second so that nobody in this wave touches the wall.
 need(L = this.phase === 'wave' ? this.queue : this.next || [], foes = this.foes) {
     const N = this.needs(L, foes); let n = this.L.halves ? N[0] + N[1] : N[2];
-    if (this.boss?.hp > 0 && this.wave) n = Math.max(n, this.boss.hp / this.power / Math.max(8, this.boss.y / this.boss.sp));
+    // he is beaten in time if he falls before half the wall does: he walks slowly, and he knocks every 2.2 seconds
+    const b = this.boss, late = this.first ? 0 : this.wall / 2 / b?.hit * 2.2;
+    if (b?.hp > 0 && this.wave) n = Math.max(n, b.hp / this.power / Math.max(8, b.y / b.sp + late));
     return n;
   }
+  // What goes out every second: the floor, and at night the big gun as well.
+  made() { return this.st.total + (this.night?.rate || 0); }
   // The same for the left, for the right, and for everybody together. soon: only look that many seconds ahead.
   needs(L, foes, soon = 1e9) {
     const wt = this.phase === 'wave' ? this.wt : 0, A = [];

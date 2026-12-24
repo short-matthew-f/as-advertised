@@ -35,17 +35,17 @@ export class Hand {
     if (this.id !== null) { if (this.up) v.turnHeld(); return; } // a second finger anywhere turns what the first one holds
     this.pos(e); const p = v.under(this.x, this.y);
     if (!p) return; this.id = e.pointerId;
-    this.p = p; this.up = false;
+    this.p = p; this.up = this.tug = false;
     this.x0 = this.x; this.y0 = this.y;
     this.t = 0; this.far = 0;
     const q = v.onScreen(p); this.gx = q.x - this.x;
     this.gy = q.y - this.y; this.plan = null;
-    v.pressed(p);
+    v.pressed(p); v.s.holding = p.id; // a thumb on a machine holds it back from the Algorithm
   }
   move(e) {
     if (e.pointerId !== this.id) return; this.pos(e);
     this.far = Math.max(this.far, Math.hypot(this.x - this.x0, this.y - this.y0));
-    if (!this.up && this.far > PULL) this.take(); if (this.up) this.aim(0);
+    if (!this.up && this.far > (this.tug ? 30 : PULL)) this.take(); if (this.up) this.aim(0);
   }
   take() {
     if (this.up || !this.p) return;
@@ -78,14 +78,16 @@ export class Hand {
   clear() {
     this.id = null; this.p = null;
     this.up = false; this.plan = null;
-    this.v.released();
+    this.v.s.holding = null; this.v.released();
   }
   overTray() { return !this.plan && this.cy > this.v.px.tray - 30; }
   // Called every frame and on every move: where the machine floats and where it would land.
   update(dt) {
     if (this.id === null) return; if (this.v.blocked()) return this.drop();
     this.t += dt;
-    if (!this.up) { if (this.t > SLOW) this.take(); return; }
+    // the Algorithm pulls at it: this thumb is there to hold it down, not to lift it
+    if (this.v.s.boss?.line?.id === this.p.id && !this.up) this.tug = true;
+    if (!this.up) { if (this.t > SLOW && !this.tug) this.take(); return; }
     this.aim(dt);
   }
   aim(dt) {

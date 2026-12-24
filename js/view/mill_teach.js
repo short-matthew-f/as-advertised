@@ -91,9 +91,13 @@ export class Teach {
     if (s.rushing && !S.seen.mill_gold) return s.heat < RUSH.gold ? 'Keep holding: everything runs double' : '<b>Now let go</b>';
     if (this.line) return this.line.text;
     if (s.phase === 'wait' && f.halves && this.t > 5) return 'Left half feeds <b>A</b>, right half feeds <b>B</b>';
+    if (s.L.scroll && !s.slides && (s.phase === 'wait' ? this.t > 5 : s.slideT < 9)) return 'The floor will slide down. Start <b>at the top</b>';
     if (s.phase === 'wait') return this.t > 1.7 ? 'Drag the <b>Press</b> onto the floor' : '';
     if (f.p.some(q => q.ice > 0)) return '<b>Tap the ice.</b> A golden Rush melts all of it';
     if (f.on().some(q => q.lock)) return 'Move it off the padlock, or break his tier';
+    if (s.boss?.line) return s.boss.line.held ? '<b>Hold on.</b> The line is about to snap' : '<b>Put your thumb on it</b> and hold it back';
+    if (s.boss?.mine) return 'He shoots with it. <b>Hurt him</b> and he drops it';
+    if (s.night && loose.length) return 'Fill the floor again: <b>the belt feeds the gun</b>';
     const jam = f.p.find(q => q.jam > 0); if (jam) return 'Tap the machine that stopped';
     if (this.pair()) return 'Drop it <b>onto the other one</b>: they join';
     if (this.goal?.lesson) return '<b>Tap</b> it: it turns';
