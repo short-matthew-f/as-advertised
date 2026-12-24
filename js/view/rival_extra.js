@@ -1,6 +1,6 @@
 // The parts of the picture that belong to one place or one captain: marks in the world, a line under the bar,
 // and what is said when something of theirs happens.
-import { T, Kit, C, toy, S, sfx, toast, callout, look, voice, damp, theme, drive } from './base.js';
+import { T, Kit, C, toy, S, sfx, look, voice, damp, theme, drive } from './base.js';
 import { COL } from '../core/fx.js';
 import { CELL } from '../sim/rival.js';
 const once = k => { if (S.seen[k]) return false; S.seen[k] = 1; return true; };
@@ -64,21 +64,45 @@ export class Extras {
         { const [a, b] = s.rule.tally(s); return `Help for the leader in ${clock(s.termT)}: ${a} to ${b}`; }
       case 'one': return B && s.angry ? 'He is losing his temper. Charge him over!' : B && s.taken < s.need ? 'He shrinks with every square' : '';
       case 'snooze': return B?.slp ? (c.noise > .66 ? 'He is stirring' : 'Shh') : B && c.mad > 0 ? 'He is awake. Keep away from him' : '';
-      case 'coupon': return c.cast > 0 ? 'She is cashing in. Charge her!' : '';
       case 'clock':
-        return c.phase === 1 && B ? `Marked. He winds back in ${clock(c.t)}` : c.phase === 2 && B ? 'He is winding back. Charge him!' : '';
+        return c.phase === 1 && B ? `Marked. He winds back in ${clock(c.t)}` : '';
       case 'lawyer': return c.zones.some(q => q.on) ? 'Tear down the paper to get out' : '';
       case 'reviewer': return B?.guard ? 'Break his five stars first' : '';
     }
     return '';
   }
   say(id, title, text) { if (once('rv_' + id)) this.v.note(title, text); }
+  // a captain who cannot be hurt yet stands under glass, with a lock and the number of squares that opens it
+  glass(u, top, z, L, t) {
+    const s = this.s, stone = s.stone(u), on = stone || !!u.guard, m = this.dome ||= this.bell(), lock = this.lock2 ||= this.lock();
+    m.k = damp(m.k || 0, on ? 1 : 0, 9, .016);
+    m.visible = m.k > .03;
+    lock.visible = stone;
+    if (m.visible) {
+      const r = (u.r + 1.05) * (1 + (1 - m.k) * .5 + u.fl * .06);
+      m.position.set(u.x, .1, z);
+      m.scale.set(r, r * 1.75, r);
+      m.material.opacity = m.k * (.26 + .05 * Math.sin(t * 3) + u.fl * .3);
+      m.material.color.set(stone ? 0xbfe6ff : 0xffe27a);
+    }
+    if (!stone) return;
+    lock.position.set(u.x, top + .55 + Math.sin(t * 2.2) * .06, z);
+    lock.rotation.y = Math.sin(t * 1.3) * .4;
+    L.text(s.toShake(), u.x, top + .5, z + .4, .62, COL.white);
+  }
+  bell() {
+    const m = new T.Mesh(new T.SphereGeometry(1, 22, 9, 0, 6.283, 0, 1.571), new T.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+    m.renderOrder = 4;
+    m.visible = false;
+    this.v.scene.add(m);
+    return m;
+  }
   event(e) {
     const v = this.v, L = v.labels, b = v.bits, s = this.s, x = e.x, z = -e.y;
     switch (e.e) {
       case 'rouse': sfx('husk_groan', { vol: .6, gap: .3, rate: 1.2 }); L.pop('?', x, 2.4, z, COL.white, 1.3); break;
       case 'noticed':
-        callout('They noticed', e.n + ' of them, all at once', 'bad');
+        v.say.shout('They noticed', e.n + ' of them, all at once', 'bad');
         v.shake.add(.5); break;
       case 'paid':
         L.pop('+' + e.n, x, 2.6, z, COL.coin, 1.2, { life: 1.2, jit: 0 });
@@ -86,11 +110,11 @@ export class Extras {
         b.burst(x, .6, z, C.gold, 12, { v: 5, up: 8 });
         break;
       case 'isback':
-        callout('He is back', 'And he brought friends', 'bad'); sfx('boss_roar'); v.shake.add(.6); b.burst(x, 1, z, C.plum, 30, { v: 7 }); break;
-      case 'resize': if (!e.up) { L.pop('Smaller', x, 3.4, z, COL.good, .9, { life: 1.1 }); sfx('stagger', { vol: .6, gap: .1, rate: 1.4 }); } break;
+        v.say.shout('He is back', 'And he brought friends', 'bad'); sfx('boss_roar'); v.shake.add(.6); b.burst(x, 1, z, C.plum, 30, { v: 7 }); break;
+      case 'resize': if (!e.up) { v.say.word(L, 'Smaller', x, 3.4, z, COL.good, .9, { life: 1.1 }); sfx('stagger', { vol: .6, gap: .1, rate: 1.4 }); } break;
       case 'angry': L.pop('!', x, 4.4, z, COL.bad, 1.6, { life: 1.2 }); sfx('boss_roar', { vol: .7, gap: .5 }); v.shake.add(.3); break;
       case 'timber':
-        callout('Timber!', 'He is down. Hit him now', 'huge');
+        v.say.shout('Timber!', 'He is down. Hit him now', 'huge');
         sfx('boss_step');
         sfx('clash');
         v.shake.add(.9);
@@ -101,20 +125,20 @@ export class Extras {
         this.say('timber', 'Big things fall', 'Enough people in one Charge will knock him over');
         break;
       case 'stamp':
-        L.pop('Closed', x, 2.2, z, COL.good, .8, { life: 1.2, jit: 0 });
+        v.say.word(L, 'Closed', x, 2.2, z, COL.good, .8, { life: 1.2, jit: 0 });
         sfx('confirm', { vol: .6 });
         this.say('stamp', 'Closed for good', 'Nobody can take that square back');
         return true;
       case 'terms':
-        if (e.side === 2) { callout('A draw', 'Nobody gets help'); break; }
-        callout(e.side ? 'They hold more of it' : 'You hold more of it', `${e.n} more for ${e.side ? 'them' : 'you'}`, e.side ? 'bad' : 'prize');
+        if (e.side === 2) { v.say.shout('A draw', 'Nobody gets help'); break; }
+        v.say.shout(e.side ? 'They hold more of it' : 'You hold more of it', `${e.n} more for ${e.side ? 'them' : 'you'}`, e.side ? 'bad' : 'prize');
         sfx(e.side ? 'gate_bad' : 'gate_good');
         v.rings.add(x, z, 4, e.side ? 0xb0508a : C.gold, .7);
         break;
       case 'chest':
         sfx('popup'); v.rings.add(x, z, 2.4, C.gold, .6); this.say('chest', 'A chest', 'Stand on it before a raider carries it home'); break;
       case 'grab': sfx('husk_groan', { vol: .7, rate: 1.5 }); L.pop('Hey!', x, 2, z, COL.bad, .9, { life: 1 }); break;
-      case 'looted': callout('They got a chest', 'It was full of people', 'bad'); break;
+      case 'looted': v.say.shout('They got a chest', 'It was full of people', 'bad'); break;
       case 'opened':
         {
           const t = { crew: ['+3', COL.good], coins: ['+5', COL.coin], heal: ['Patched up', COL.good] }[e.what];
@@ -125,33 +149,33 @@ export class Extras {
         }
       case 'snooze':
         if (e.on) { sfx('husk_groan', { vol: .5, rate: .7 }); L.pop('Yawn', x, 4.2, z, COL.prize, 1.2, { life: 1.4 }); }
-        else { callout('He is awake', 'And he is furious', 'bad'); voice('ann_16'); sfx('boss_roar'); v.shake.add(.7); theme('boss'); this.say('snooze', 'Quiet pays', 'Land taken quietly is land taken while he sleeps'); } break;
+        else { v.say.shout('He is awake', 'And he is furious', 'bad'); voice('ann_16'); sfx('boss_roar'); v.shake.add(.7); theme('boss'); this.say('snooze', 'Quiet pays', 'Land taken quietly is land taken while he sleeps'); } break;
       case 'yawn': L.pop('...', x, 4, z, COL.white, 1.2, { life: 1.4 }); break;
       case 'tear':
-        sfx('snap', { vol: .35, gap: .05, rate: 1.6 }); b.burst(x, .4, z, 0xffd0dc, 8, { v: 4 }); L.pop('Void', x, 1.6, z, COL.good, .6); break;
+        sfx('snap', { vol: .35, gap: .05, rate: 1.6 }); b.burst(x, .4, z, 0xffd0dc, 8, { v: 4 }); break;
       case 'casting':
-        callout('Two for one!', `She is cashing in ${e.n} coupons`, 'bad');
+        v.say.shout('Two for one!', 'Charge her before she cashes them in', 'bad');
         sfx('charge', { rate: .8 });
-        this.say('coupon', 'Coupons', 'Walk over them to tear them up, or Charge her while she counts');
+        this.say('coupon', 'Coupons', 'Walk over them and she has less to cash in');
         break;
-      case 'cashed': callout(`${e.n} came back`, '', 'bad'); sfx('husk_groan'); v.shake.add(.3); break;
-      case 'spoiled': callout('Offer void', e.n ? `${e.n} coupons torn up` : '', 'prize'); sfx('shield_break'); v.stop(.08); v.shake.add(.4); break;
-      case 'double': callout('Cut-price copy', 'Same queen, half the quality', 'bad'); sfx('popup'); b.burst(x, 1, z, 0xffd0dc, 26, { v: 6 }); break;
+      case 'cashed': v.say.shout('Cashed in', `${e.n} of them came back`, 'bad'); sfx('husk_groan'); v.shake.add(.3); break;
+      case 'spoiled': v.say.shout('Offer void', e.n ? `${e.n} coupons torn up` : '', 'prize', 2); sfx('shield_break'); v.stop(.08); v.shake.add(.4); break;
+      case 'double': v.say.shout('Cut-price copy', 'Same queen, half the quality', 'bad'); sfx('popup'); b.burst(x, 1, z, 0xffd0dc, 26, { v: 6 }); break;
       case 'mark':
         sfx('confirm', { rate: .6 });
         v.rings.add(x, z, 5, 0x9ff5ec, .9);
         this.say('mark', 'He marked the time', 'Soon he will wind everything back to this moment');
         break;
-      case 'winding': callout('He is winding back', 'Charge him!', 'bad'); sfx('charge', { rate: .6 }); drive(1); break;
+      case 'winding': v.say.shout('He is winding back', 'Charge him!', 'bad'); sfx('charge', { rate: .6 }); drive(1); break;
       case 'jammed':
-        callout('Jammed!', 'Time goes on', 'prize');
+        v.say.shout('Jammed!', 'Time goes on', 'prize', 2);
         sfx('shield_break');
         v.stop(.08);
         v.shake.add(.5);
         b.burst(x, 1.6, z, C.brass, 26, { v: 7, up: 7 });
         break;
       case 'rewind':
-        callout('Rewind', `${e.sec} seconds, gone`, 'huge');
+        v.say.shout('Rewind', `${e.sec} seconds, gone`, 'huge');
         sfx('rewind');
         look.flash = .25;
         this.rew = 1.2;
@@ -160,9 +184,9 @@ export class Extras {
       case 'contract':
         sfx('toll', { vol: .6 }); this.say('contract', 'Read before you stand', 'Nobody leaves his circle until the paper is torn down'); break;
       case 'bound': sfx('gate_bad', { vol: .6 }); v.rings.add(x, z, e.r, 0xfff1d6, .5); break;
-      case 'five': callout('Five stars', 'Break his guard first', 'bad'); sfx('star', { vol: .7 }); v.rings.add(x, z, 3.4, 0xffe27a, .7); break;
-      case 'bare': callout('No stars left', 'Now he can be hurt', 'prize'); sfx('shield_break'); break;
-      case 'panned': callout('One star', 'He took a square back', 'bad'); break;
+      case 'five': v.say.shout('Five stars', 'Break his guard first', 'bad'); sfx('star', { vol: .7 }); v.rings.add(x, z, 3.4, 0xffe27a, .7); break;
+      case 'bare': v.say.shout('No stars left', 'Now he can be hurt', 'prize'); sfx('shield_break'); break;
+      case 'panned': v.say.shout('One star', 'He took a square back', 'bad'); break;
       default: return false;
     }
     return true;

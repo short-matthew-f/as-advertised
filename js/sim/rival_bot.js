@@ -95,10 +95,10 @@ export function rivalBot(s, skill = 1) {
     }
     if (b) { gx = b.x * CELL; gy = b.y * CELL; } else { gx = f1.x; gy = f1.y; }
   }
-  const d = hyp(gx - h.x, gy - h.y), close = near.reduce((m, u) => Math.min(m, hyp(u.x - h.x, u.y - h.y)), 9);
+  const d = hyp(gx - h.x, gy - h.y), awake = near.filter(u => !u.slp), close = awake.reduce((m, u) => Math.min(m, hyp(u.x - h.x, u.y - h.y)), 9);
   if (h.held) { if (d > 2) go(gx, gy, .6); return; }
   if (close < 2 && skill > 0) {
-    const u = near.reduce((a, b) => hyp(a.x - h.x, a.y - h.y) < hyp(b.x - h.x, b.y - h.y) ? a : b), l = hyp(h.x - u.x, h.y - u.y) || 1;
+    const u = awake.reduce((a, b) => hyp(a.x - h.x, a.y - h.y) < hyp(b.x - h.x, b.y - h.y) ? a : b), l = hyp(h.x - u.x, h.y - u.y) || 1;
     h.mx = (h.x - u.x) / l;
     h.my = (h.y - u.y) / l;
     return;

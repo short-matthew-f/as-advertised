@@ -9,7 +9,7 @@ const middle = q => [q.x * CELL, q.y * CELL];
 export const TWIST = {
   // Kevin and friends: all asleep until one of them is hit. All but Kevin: nothing wakes him, but he does roll
   asleep: {
-    nowaves: 1,
+    answer: 0, nowaves: 1,
     setup(s) {
       for (const u of s.units) if (u.side) u.slp = 1;
       const B = s.bossU; if (B) B.ball = 1;
@@ -20,7 +20,7 @@ export const TWIST = {
     kick(s, B, u, g) {
       if (B.kid === u.cid) return; B.kid = u.cid;
       const f = s.flags[1], home = !s.locked, a = home ? Math.atan2(f.y - B.y, f.x - B.x) : Math.atan2(u.cy, u.cx), v = home ? Math.max(11, hyp(f.x - B.x, f.y - B.y) * 2.6) : 8 + 5 * g;
-      B.kx = Math.cos(a) * v; B.ky = Math.sin(a) * v; B.n = 0; s.ev.push({ e: 'roll', x: B.x, y: B.y });
+      B.kx = Math.cos(a) * v; B.ky = Math.sin(a) * v; B.n = B.hitf = 0; s.ev.push({ e: 'roll', x: B.x, y: B.y });
     },
     roll(s, B, dt) {
       const v = hyp(B.kx, B.ky), f = s.flags[1]; if (v < .4) { B.kx = B.ky = 0; return; }
@@ -34,6 +34,7 @@ export const TWIST = {
         const a = Math.atan2(e.y - B.y, e.x - B.x); e.slp = 0; e.kx = Math.cos(a) * v; e.ky = Math.sin(a) * v;
         s.ev.push({ e: 'skittle', n: ++B.n, x: e.x, y: e.y }); s.hit(e, e.max * .7);
       }
+      s.asleep = s.units.filter(u => u.slp && !u.dead && !u.ball).length;
       if (hyp(f.x - B.x, f.y - B.y) > B.r + .5) return;
       if (s.locked) { if (!B.hitf) s.ev.push({ e: 'clank', x: f.x, y: f.y }); B.hitf = 1; return; }
       B.kx *= -.25; B.ky *= -.25; s.ev.push({ e: 'timber2', x: f.x, y: f.y }); s.byKevin = 1; s.hitFlag(1, f.max);
@@ -52,7 +53,7 @@ export const TWIST = {
     setup(s) { for (const u of s.units) if (u.side) { u.slp = 2; u.push = 0; } s.asleep = s.units.filter(u => u.slp).length; },
     step(s) {
       if (s.n % 6 || !s.asleep) return;
-      if (s.opened && s.asleep > 4) { // the flag is open, and at last the rest look up
+      if ((s.opened && s.asleep > 4) || s.alone) { // the flag is open, or your side has gone quiet: at last the rest look up
         s.ev.push({ e: 'noticed', n: s.asleep });
         for (const e of s.units) if (e.side) e.push = 1;
         this.look(s, () => true); return;
@@ -128,7 +129,7 @@ export const TWIST = {
       B.r = .8 + 1.15 * k;
       B.dmg = HARD.dmg(s.d) * (1.65 + 1 * k) * s.foe * s.few * (s.temper || 1);
       B.sp = 3.4 - 1.1 * k;
-      B.soft = (B.down ? 1 : .6) / (1 + 2.6 * k); // on his feet he hardly feels it: topple him first
+      B.soft = (B.down ? 1 : .5) / (1 + 2.6 * k); // on his feet he hardly feels it: topple him first
     },
     flip(s, q, side) { this.size(s); const B = s.bossU; if (B) s.ev.push({ e: 'resize', x: B.x, y: B.y, up: side }); },
     // enough people hitting him in one Charge and over he goes. The smaller he is, the fewer it takes
@@ -142,7 +143,7 @@ export const TWIST = {
       B.open = 2.2;
       B.up = s.t + 9;
       B.down = 1;
-      s.temper = 1;
+      s.temper = Math.max(1, (s.t / 80) ** 2); // the longer it lasts, the less it calms him
       this.size(s);
       s.slT = Math.max(s.slT, 4);
       s.ev.push({ e: 'timber', x: B.x, y: B.y });
@@ -155,14 +156,14 @@ export const TWIST = {
       const angry = !B.down && s.t > (B.up || 9) + 7;
       if (angry && !s.angry) s.ev.push({ e: 'angry', x: B.x, y: B.y });
       s.angry = angry;
-      if (angry) { s.temper = Math.min(5, (s.temper || 1) + dt * .09); this.size(s); }
+      if (angry) { s.temper = Math.min(6, (s.temper || 1) + dt * .14); this.size(s); }
       if (B.air) {
         const q = B.air, k = Math.min(1, q.t / q.T);
         B.x = B.ax + (q.x - B.ax) * k;
         B.y = B.ay + (q.y - B.ay) * k;
         B.kx = B.ky = 0;
         B.stun = Math.max(B.stun, .1);
-        if (q.hit) { B.air = null; B.stun = 1.9; B.open = 1.7; B.down = 1; this.size(s); }
+        if (q.hit) { B.air = null; B.stun = 1.7; B.open = 1; B.down = 1; this.size(s); } // getting up by himself, he leaves less of an opening than when you topple him
         return;
       }
       if (B.stun > 0) return;
@@ -180,7 +181,7 @@ export const TWIST = {
       B.ay = B.y;
     },
     think(s, u) { // he goes after whoever is standing on his land, or walks to what he has lost
-      if (!u.boss) return false;
+      if (!u.boss || s.alone) return false;
       const F = s.f;
       let b = null, bs = 1e9;
       for (const e of s.units) if (!e.side && !e.dead) {
