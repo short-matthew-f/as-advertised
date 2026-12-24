@@ -32,5 +32,7 @@ export const power = req => clamp((S.number / Math.max(1, req)) ** .24, .78, 1.4
 export const powerR = req => clamp((S.number / Math.max(1, req)) ** .34, .55, 1.45);
 export const foeR = req => clamp((Math.max(1, req) / Math.max(1, S.number)) ** .5, 1, 2.2); // someone with a bigger number really is bigger
 export function options(p) { const f = fx(), pw = power(p.req), o = { twist: p.twist, un: unlocked(p.kind), tier: p.tier, region: p.r, seed: p.seed + (S.places[p.id]?.tries || 0) * 31, name: p.name, power: pw * f.dmg }; if (p.kind === 'bridge') return { ...o, start: 1 + f.start, shield: f.shield, wlv: f.wlv }; if (p.kind === 'fort') return { ...o, crew: S.crew, bank: f.bank, horn: f.horn, gate: f.gate, walk: f.walk, crewHp: f.hp }; if (p.kind === 'house') return { ...o, power: pw, hearts: f.hearts + (pw > 1.15 ? 1 : 0), battery: f.battery / Math.max(.8, pw), quiet: f.quiet, walk: f.walk }; if (p.kind === 'tower') return { ...o, seed: p.seed, forgive: f.forgive }; return { ...o, seed: p.seed }; }
+// What the coins picked up on the way are worth at home. A fort is all about picking up coins, so each counts for less there: per minute it should pay like a bridge.
+export const lootOf = (p, r) => (r.coins || 0) * (p.kind === 'fort' ? .14 : .35) * (1 + p.tier * .12);
 export const price = t => Math.round(SHOP[t].base * 1.055 ** (S.stats.bought || 0));
 export const gateNeed = r => A[r + 1];
