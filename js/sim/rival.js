@@ -189,8 +189,10 @@ export class RivalSim {
     const before = this.t; this.t += dt; this.n = (this.n || 0) + 1;
     const h = this.h; h.fl = Math.max(0, h.fl - dt * 6); h.inv = Math.max(0, h.inv - dt);
     if (before < RAM && this.t >= RAM) this.crash();
-    // the first thing anybody does is press the button. Who has never seen a Charge gets to see his first one before the cards
-    if (this.first && this.t > RAM + .8 && (this.learnt > 1 || (!this.h.held && !this.was && this.h.ch <= 0))) {
+    // The first thing a new player does is press the button. He sees his first Charge through before any cards come, and they
+    // never come over a thumb that is holding. Somebody who presses nothing gets them after a few seconds
+    const idle = !this.h.held && !this.was && this.h.ch <= 0, ready = this.learnt > 1 || (idle && (this.went || this.t > RAM + 5));
+    if (this.first && this.t > RAM + .8 && ready) {
       this.first = false;
       this.deal('Choose a tactic', 'It lasts the whole battle.');
       if (this.offer) return;
@@ -388,7 +390,7 @@ export class RivalSim {
     h.cy = cy;
     h.face = a;
     this.last = { id, g, n: 0, sea: 0, broke: 0, t: 0, T: T + .75, done: 0, size: us.reduce((s, u) => s + people(u), 0) };
-    this.ev.push({ e: 'charge', g, n: us.length, x: h.x, y: h.y, a }); this.cap?.noise?.(this, .3);
+    this.went = 1; this.ev.push({ e: 'charge', g, n: us.length, x: h.x, y: h.y, a }); this.cap?.noise?.(this, .3);
   }
   // one of yours, at a run, meets one of theirs
   bowl(u, e) {
@@ -978,7 +980,7 @@ export class RivalSim {
     const win = this.over > 0, left = this.left(), most = this.lossGoal(), par = this.par(), a = this.st.lost <= most, b = this.t <= par, L = this.st, sec = Math.round(this.t);
     const facts = [{ k: 'land', t: 'Land taken', v: L.flips }, { k: 'charge', t: 'Best Charge', v: L.best }];
     // the star for losing few was missed: what took most of them, and what would have helped
-    const [why, n] = Object.entries(L.by).sort((a, b) => b[1] - a[1])[0] || [], tip = this.over && !a && BLAME[why] ? `<br><small>${BLAME[why].replace('#', n)}</small>` : '';
+    const [why, n] = Object.entries(L.by).sort((a, b) => b[1] - a[1])[0] || [], tip = this.over && !a && BLAME[why] ? `<br><small class="why">${BLAME[why].replace('#', n)}</small>` : '';
     if (win) facts.unshift({ k: 'time', t: 'Time', v: sec, s: sec + ' s', low: true });
     return { win, left, crew0: this.n0, stars: win ? 1 + (a ? 1 : 0) + (b ? 1 : 0) : 0, crit: [['Take their flag', win], [`Lose ${most} people or fewer (${this.st.lost})${tip}`, a], [`Under ${par} seconds (${sec})`, b]], pops: L.pops, coins: 10 + this.o.theirs.length * 3, bonus: Math.min(25, Math.round(L.earned + L.sea * .5 + Math.max(0, L.best - 4))), facts };
   }

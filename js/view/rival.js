@@ -441,8 +441,8 @@ export class RivalView extends View {
       if (Math.abs(x - h.x) > 8 || y - h.y < 0 || y - h.y > 9.5) return;
       p.set(x, top, -y).project(this.camera); need = Math.max(need, (low - (1 - p.y) / 2 * H) / px);
     };
-    const B = s.bossU, f = s.flags[1]; if (B && !B.slp && !B.ball) see(B.x, B.y, B.r * 2.6 + 1.2); see(f.x, f.y, 3.6);
-    return this.lift = damp(this.lift || 0, clamp((this.lift || 0) + need, 0, 3), 3, dt);
+    const B = s.bossU, f = s.flags[1]; if (B && !B.slp && !B.ball) see(B.x, B.y, (this.bossTop || 3.3) + .9); see(f.x, f.y, 3.6);
+    return this.lift = damp(this.lift || 0, clamp((this.lift || 0) + need, 0, 4.5), 3, dt);
   }
   flags(off) {
     const s = this.s, L = this.labels, t = this.time, I = this.land.isle;
@@ -541,6 +541,7 @@ export class RivalView extends View {
     m.scale.setScalar(k * (1 + u.fl * .04));
     if (u.slp) m.scale.x *= 1 + Math.sin(t * 1.8) * .04;
     const top = (1.55 - m.userData.lie * .55) * k + jump;
+    if (u.id === s.bossId) this.bossTop = top - jump; // as tall as he is drawn: headroom() asks
     if (u.stun > 0) L.text('★ ★ ★', u.x + Math.sin(t * 5) * .3, top + .1, z, .6, COL.good);
     if (u.ball) return this.kevin(u, m, k, z, t, dt, L);
     const stone = u.id === s.bossId && s.stone(u);
