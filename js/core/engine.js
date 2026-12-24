@@ -12,15 +12,15 @@ const quad = new T.Mesh(new T.PlaneGeometry(2, 2)), qs = new T.Scene(), qc = new
 const VS = 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}';
 const mk = (fs, u) => new T.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms: u, depthTest: false, depthWrite: false });
 const blurM = mk('varying vec2 v;uniform sampler2D t;uniform vec2 d;void main(){vec3 c=texture2D(t,v).rgb*.227;c+=(texture2D(t,v+d*1.385).rgb+texture2D(t,v-d*1.385).rgb)*.316;c+=(texture2D(t,v+d*3.231).rgb+texture2D(t,v-d*3.231).rgb)*.0703;gl_FragColor=vec4(min(c,vec3(4.)),1.);}', { t: { value: null }, d: { value: new T.Vector2() } });
-export const look = { focus: .47, band: .3, soft: .3, blur: 1, bloom: .55, vig: .28, sat: 1.08, tint: new T.Color(1, 1, 1), flash: 0, dark: 0 };
-const outM = mk(`varying vec2 v;uniform sampler2D t,b;uniform float focus,band,soft,blur,bloom,vig,sat,flash,dark,seed;uniform vec3 tint;
+export const look = { focus: .47, band: .3, soft: .3, blur: 1, bloom: .55, vig: .28, sat: 1.08, tint: new T.Color(1, 1, 1), flash: 0, dark: 0, hurt: 0 };
+const outM = mk(`varying vec2 v;uniform sampler2D t,b;uniform float focus,band,soft,blur,bloom,vig,sat,flash,dark,hurt,seed;uniform vec3 tint;
 vec3 srgb(vec3 c){return mix(c*12.92,1.055*pow(max(c,vec3(.0031308)),vec3(1./2.4))-.055,step(vec3(.0031308),c));}
 void main(){vec3 s=texture2D(t,v).rgb,g=texture2D(b,v).rgb;
  float k=smoothstep(band,band+soft,abs(v.y-focus))*blur;vec3 c=mix(s,g,k);
  vec3 h=max(g-.72,0.);c+=h*bloom;
  c*=tint;float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,sat);
  c=c/(1.+max(c-.8,0.)*.55);
- vec2 q=v-.5;c*=1.-vig*dot(q,q)*2.;c=mix(c,vec3(1.,.96,.86),flash);c*=1.-dark;
+ vec2 q=v-.5;c*=1.-vig*dot(q,q)*2.;c=mix(c,vec3(.62,.03,.12),hurt*smoothstep(.12,.5,dot(q,q)*1.6+.08));c=mix(c,vec3(1.,.96,.86),flash);c*=1.-dark;
  c=srgb(c);float n=fract(sin(dot(gl_FragCoord.xy+seed,vec2(12.9898,78.233)))*43758.5453);
  gl_FragColor=vec4(c+(n-.5)/160.,1.);}`,
   { t: { value: null }, b: { value: null }, seed: { value: 0 }, ...Object.fromEntries(Object.keys(look).map(k => [k, { value: look[k] }])) });
@@ -48,7 +48,7 @@ addEventListener('resize', resize); addEventListener('orientationchange', () => 
 window.visualViewport?.addEventListener('resize', resize); for (const t of [60, 250, 600, 1100, 2000]) setTimeout(resize, t);
 export function setQuality(q) { if (q === 'auto') { view.auto = true; return; } view.auto = false; applyTier(q); }
 function applyTier(q) { q = clamp(q, 0, 2); if (q === view.q && rt) return; view.q = q; view.dpr = 0; resize(); current?.scene?.traverse(o => { if (o.isLight && o.castShadow && o.shadow?.map && !o.userData.fixedShadow) { o.shadow.mapSize.set(tier().shadow, tier().shadow); o.shadow.map.dispose(); o.shadow.map = null; } }); }
-export function setScene(s) { const old = current; current = s; if (s) { s.camera.aspect = view.aspect; s.camera.updateProjectionMatrix(); Object.assign(look, { focus: .47, band: .3, soft: .3, blur: 1, bloom: .55, vig: .28, sat: 1.08, flash: 0, dark: 0 }, s.look || {}); look.tint = s.tint || new T.Color(1, 1, 1); s.enter?.(); } return old; }
+export function setScene(s) { const old = current; current = s; if (s) { s.camera.aspect = view.aspect; s.camera.updateProjectionMatrix(); Object.assign(look, { focus: .47, band: .3, soft: .3, blur: 1, bloom: .55, vig: .28, sat: 1.08, flash: 0, dark: 0, hurt: 0 }, s.look || {}); look.tint = s.tint || new T.Color(1, 1, 1); s.enter?.(); } return old; }
 export const scene = () => current;
 export function disposeScene(s) { s?.scene?.traverse(o => { if (o.geometry && !o.geometry.userData.keep) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); for (const m of [].concat(o.material || [])) if (!m.userData.keep) m.dispose(); if (o.isLight) o.shadow?.map?.dispose(); }); s?.dispose?.(); }
 function pass(mat, target) { quad.material = mat; renderer.setRenderTarget(target); renderer.render(qs, qc); }
@@ -68,7 +68,7 @@ function frame(now) {
   requestAnimationFrame(frame); if (loop.manual) return;
   const raw = (now - last) / 1000; last = now; const dt = Math.min(raw, .05); if (raw <= 0) return;
   step(dt); draw();
-  if (raw < .25) { acc += raw; cnt++; warm += raw; if (acc > 1) { view.fps = cnt / acc; acc = cnt = 0; if (view.auto && warm > 4) { slow = view.fps < 50 ? slow + 1 : 0; fast = view.fps > 58 ? fast + 1 : 0; if (slow >= 3 && view.q > 0) { applyTier(view.q - 1); slow = fast = 0; warm = 0; view.cap = view.q; } else if (fast >= 12 && view.q < (view.cap ?? 2)) { applyTier(view.q + 1); fast = 0; warm = 0; } } } }
+  if (raw < .25) { acc += raw; cnt++; warm += raw; if (acc > 1) { view.fps = cnt / acc; acc = cnt = 0; if (view.auto && warm > 4) { slow = view.fps < 50 ? slow + 1 : 0; fast = view.fps > 58 ? fast + 1 : 0; if (slow >= 4 && view.q === 0 && view.fps > 26 && view.fps < 34 && !view.capped) { view.capped = true; view.auto = false; applyTier(1); /* iPhone Low Power Mode holds every page at 30: not our fault, so keep the picture */ } else if (slow >= 3 && view.q > 0) { applyTier(view.q - 1); slow = fast = 0; warm = 0; view.cap = view.q; } else if (fast >= 12 && view.q < (view.cap ?? 2)) { applyTier(view.q + 1); fast = 0; warm = 0; } } } }
 }
 export function start() { resize(); requestAnimationFrame(t => { last = t; frame(t); }); }
 canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); }); canvas.addEventListener('webglcontextrestored', () => location.reload());

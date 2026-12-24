@@ -35,7 +35,7 @@ export class BridgeSim {
   // Everything the horde brings is sized against how strong you are now AND how strong you ought to be by now.
   load(k) { const p = this.endless ? Math.min(1, this.wave / 14) : (this.beat + 1) / Math.max(1, this.total); const exp = (3.6 + this.d * .42) * Math.exp(p * (2.4 + this.d * .012)) * 4 * (this.endless ? 1 + this.wave * .05 : 1); return (exp * .5 + this.dps / this.power * .5) * k; }
   horde(x, wd, sec, type = 'grunt', delay = 0) {
-    const f = FOES[type], hp = f.hp * this.hpk(); let cnt = Math.round(this.load(sec) / hp); cnt = clamp(cnt, 3, type === 'brute' ? 5 : 130); const real = this.load(sec) / cnt, per = clamp(real, hp * .7, hp * 9); const rows = Math.max(1, Math.floor(wd / (f.r * 2.05))), T = Math.ceil(cnt / rows);
+    if (!this.o.tier && !this.endless) sec *= this.beat < 1 ? .4 : this.beat < 3 ? .65 : .9; const f = FOES[type], hp = f.hp * this.hpk(); let cnt = Math.round(this.load(sec) / hp); cnt = clamp(cnt, 3, type === 'brute' ? 5 : 130); const real = this.load(sec) / cnt, per = clamp(real, hp * .7, hp * 9); const rows = Math.max(1, Math.floor(wd / (f.r * 2.05))), T = Math.ceil(cnt / rows);
     for (let i = 0; i < cnt; i++) { const row = Math.floor(i / rows), c = i % rows; this.q.push({ at: this.t + delay + row * .17 * (f.r / .42), k: 'foe', type, x: clamp(x + (c - (rows - 1) / 2) * f.r * 2.05 + this.rng.r(-.12, .12), -W + .3, W - .3), hp: per }); } return T * .17;
   }
   gate(x, w, op, val, delay = 0, o = {}) { this.q.push({ at: this.t + delay, k: 'gate', x, w, op, val, ...o }); }

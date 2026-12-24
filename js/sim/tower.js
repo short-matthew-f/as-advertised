@@ -33,7 +33,7 @@ function makeTower(r, n0, size, tier, last) {
 export function makeLevel(o) { let L; for (let k = 0; k < 14; k++) { L = build({ ...o, seed: o.seed + k * 7919 }); if (L.best < 400000) break; } return L; }
 function build(o) { const r = new Rng(o.seed), tier = o.tier; const cnt = 2 + (tier >= 1 ? 1 : 0) + (tier >= 9 ? 1 : 0); let n = r.i(3, 6); const start = n, towers = []; for (let i = 0; i < cnt; i++) { const size = Math.min(8, 4 + (tier === 0 ? i : Math.floor(tier / 3) + Math.min(2, i))); const T = makeTower(r, n, size, tier + i * .4 | 0, i === cnt - 1); towers.push(T); n = T.best; }
   // The boss: beatable only with a near-best number, so sloppy wins still fall short of three stars.
-  const best = n; let worst = start; return { towers, start, best, boss: Math.max(2, Math.floor(best * (tier < 2 ? .6 : .82))), tier }; }
+  const best = n; let worst = start; return { towers, start, best, boss: Math.max(2, Math.floor(best * (tier < 2 ? .45 : tier < 6 ? .58 : .7))), tier }; }
 /* Later towers are priced for the best possible number. A weaker finish can leave you stuck, which is why undo is free
    and the whole level can be replayed from any tower. */
 export class TowerGame {
@@ -43,7 +43,9 @@ export class TowerGame {
   try(i) { if (this.over) return { r: 'no' }; if (this.atBoss) { const win = this.st.n > this.L.boss; if (win) { this.st = { ...this.st, n: this.st.n + this.L.boss }; this.over = 1; } else this.deaths++; return { r: win ? 'win' : 'die', v: this.L.boss }; } const T = this.T; if (!canEnter(this.st, T, i)) return { r: T.rooms[i]?.k === 'lock' ? 'locked' : 'no' }; const v = value(T, T.rooms[i], this.st), s2 = enter(T, this.st, i); if (!s2) { this.deaths++; return { r: 'die', v }; } this.hist.push({ ti: this.ti, st: this.st }); const d = s2.n - this.st.n, mask0 = this.st.mask; this.st = s2; const res = { r: 'ok', k: T.rooms[i].k, d, v, gone: [] }; T.rooms.forEach((_, j) => { if (j !== i && s2.mask >> j & 1 && !(mask0 >> j & 1)) res.gone.push(j); }); if (cleared(T, s2)) { this.ti++; this.st = { n: s2.n, mask: 0, moves: 0 }; this.entry[this.ti] = s2.n; res.next = 1; } return res; }
   undo() { const h = this.hist.pop(); if (!h) return false; this.ti = h.ti; this.st = h.st; this.undos++; return true; }
   restartTower() { const e = this.entry[this.ti]; while (this.hist.length && this.hist[this.hist.length - 1].ti === this.ti) this.hist.pop(); this.st = { n: e, mask: 0, moves: 0 }; }
-  stuck() { if (this.atBoss) return this.st.n <= this.L.boss; return !solveFrom(this.T, this.st); }
+  // The best number you could still carry to the top from here, or 0 if this tower can no longer be finished.
+  reach() { if (this.atBoss) return this.st.n; const s = solveFrom(this.T, this.st); if (!s) return 0; let n = s.n; for (let i = this.ti + 1; i < this.L.towers.length; i++) { const q = solve(this.L.towers[i], n); if (!q) return 0; n = q.n; } return n; }
+  stuck() { return this.reach() <= this.L.boss; }
   hint() { if (this.atBoss) return -1; const s = solveFrom(this.T, this.st); this.hints++; return s ? s.path[0] : -2; }
   result() { const falls = Math.max(0, this.deaths - (this.o.forgive || 0)); const win = this.over > 0, n = this.st.n - (win ? this.L.boss : 0), near = n >= this.L.best * .92; return { win, n, stars: win ? 1 + (falls + this.hints === 0 ? 1 : 0) + (near ? 1 : 0) : 0, crit: [['Reach the top', win], ['No falls and no hints', falls + this.hints === 0], ['Leave with ' + Math.ceil(this.L.best * .92) + ' or more (' + n + ')', near]] }; }
 }

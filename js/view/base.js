@@ -18,8 +18,9 @@ export class View {
   pause() { if (this.paused || this.ended) return; this.paused = true; const v = sheet(`<h2>Paused</h2><p>${this.help || ''}</p>`, [['Keep playing', '', () => this.paused = false], ['Start over', 'alt', () => this.o.onRetry?.()], ['Leave', 'alt', () => this.o.onLeave?.()]], { mid: 1, stack: 1, dismiss: () => this.paused = false }); this.pv = v; }
   stop(sec) { this.freeze = Math.max(this.freeze, sec); }
   tick(dt) { // shared per-frame bookkeeping; returns the time step for the rules
-    this.time += dt; if (this.sea) { this.sea.material.uniforms.t.value = this.time; } let k = dt; if (this.paused) return 0; if (this.freeze > 0) { this.freeze -= dt; k = 0; } else if (this.slow > 0) { this.slow -= dt; k = dt * .35; } this.hurtFx = Math.max(0, this.hurtFx - dt * 1.6); look.flash = Math.max(0, look.flash - dt * 3); return k; }
+    this.time += dt; if (this.sea) { this.sea.material.uniforms.t.value = this.time; } let k = dt; if (this.paused) return 0; if (this.freeze > 0) { this.freeze -= dt; k = 0; } else if (this.slow > 0) { this.slow -= dt; k = dt * .35; } this.hurtFx = Math.max(0, this.hurtFx - dt * 1.3); look.hurt = Math.min(1, this.hurtFx * 1.2); look.flash = Math.max(0, look.flash - dt * 3); return k; }
   fx(dt) { const d = this.paused ? 0 : dt; this.bits.update(d); this.rings.update(d); this.labels.end(d); if (d) this.shake.apply(this.camera, d); }
+  brief(title, goal) { if (!this.demo) setTimeout(() => !this.dead && !this.ended && big(title, goal), 350); }
   finish(r, wait = 1.4) { if (this.ended) return; this.ended = true; input.act = false; setTimeout(() => { if (!this.dead) this.o.onEnd?.(r); }, wait * 1000); }
   dispose() { this.dead = true; this.labels.mat.dispose(); }
 }
