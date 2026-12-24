@@ -1,7 +1,7 @@
 // The Quest: a hero worth 3, a road up the hill, and somebody enormous at the top of it. The game itself.
 // Rules are in quest_rules.js, exact answers in quest_solve.js, map making in quest_map.js, players in quest_bot.js.
-import { CHEW, fresh, peek, pick, fall, clear, open, near, hunting, him, bossNow, GEAR, HAVE } from './quest_rules.js';
-import { Search, PICK, CATCH } from './quest_solve.js';
+import { CHEW, fresh, peek, pick, fall, clear, open, near, hunting, him, bossNow, yields, clock, useful, cards, LUNCH, GEAR, HAVE } from './quest_rules.js';
+import { Search, solve, PICK, CATCH } from './quest_solve.js';
 import { reason } from './quest_proof.js';
 import { mapOf, bankMap, LAYOUTS } from './quest_map.js';
 import { Rng } from '../core/rng.js';
@@ -17,7 +17,7 @@ export const FALLS = 3;
 export class QuestGame {
   constructor(o) {
     this.o = o;
-    this.falls = this.hints = this.undos = this.over = this.wave = this.bonus = 0;
+    this.falls = this.hints = this.undos = this.over = this.wave = this.bonus = this.spilt = 0; // spilt: what was lost at the bell by swinging too late
     this.rng = new Rng((o.seed || 1) * 7 + 3);
     this.un = o.un || [];
     this.start(o.map || (o.endless ? this.road() : o.day !== undefined ? bankMap(LAYOUTS[o.day % 5], Math.floor(o.day / 5)) : mapOf(o)));
@@ -47,7 +47,10 @@ export class QuestGame {
     this.offer = { title: 'Something for the road', options: ids.map(id => ({ id, name: GEAR[id][0], text: GEAR[id][1] })), go };
   }
   get lives() { return FALLS + (this.o.forgive || 0) - this.falls; }
-  look(i) { return peek(this.M, this.st, i); }
+  look(i) {
+    const p = peek(this.M, this.st, i);
+    return this.M.toll && (p.why === 'blocked' || p.why === 'far') ? peek(this.M, this.st, i, true) : p;
+  }
   /* One tap never runs a whole lap to get round him: where something comes within reach that was not before, the hero stops and you decide again.
      Only the first part of the same way is walked, so everything proven about it still holds. */
   lap(p, to) {
@@ -76,19 +79,45 @@ export class QuestGame {
       if (this.lives <= 0) this.over = -1;
     }
     if (p.after.won) this.over = 1;
+    this.given = this.gave = null;
     this.camp();
+    this.rest();
     return { r: 'ok', path: p.path, was, after: this.st, caught: !!p.caught, won: !!p.after.won };
   }
   // At a camp: one of three, and then on. Answered with take(i).
   camp() {
-    const s = this.st;
-    this.offer = s.pend < 0 ? null : { title: 'Take one along', options: this.M.spots[s.pend].gear.map(id => ({ id, name: GEAR[id][0], text: GEAR[id][1] })), next: i => pick(this.M, s, i) };
+    const s = this.st, M = this.M;
+    this.offer = null;
+    if (s.pend < 0) return;
+    const all = cards(M, s).map((id, k) => id === 'lunch' ? { id, k, name: LUNCH[0], text: LUNCH[1](M.spots[s.pend].lunch) } : { id, k, name: GEAR[id][0], text: GEAR[id][1] }), use = all.filter(q => useful(M, s, q.id));
+    if (use.length > 1) { this.offer = { title: 'Take one along', options: use, next: i => pick(M, s, use[i].k) }; return; }
+    this.st = pick(M, s, use[0]?.k ?? 0); // one thing is no choice: it is simply yours. Nothing at all, and nothing is said
+    this.given = use[0] || null;
+  }
+  // Once nobody follows you any more, the rest give up by themselves, wherever that costs you nothing: that is worked out, not guessed.
+  rest() {
+    const M = this.M, s = this.st;
+    if (this.over || this.offer || s.hs !== 2 || s.hs2 === 1 || clock(M, s)) return;
+    const most = x => { const q = solve(M, x, { limit: 4000 }); return q.full ? q.n : -1; };
+    let top;
+    for (const kinds of [['foe', 'key', 'chest', 'food'], ['foe', 'key', 'chest'], ['key', 'chest', 'food'], ['key']]) {
+      const g = yields(M, s, kinds);
+      if (!g) return;
+      top ??= most(s);
+      if (top < 0 || most(g.s) < top) continue;
+      this.gave = { ...g, from: s };
+      this.st = g.s;
+      return;
+    }
   }
   take(i) {
     const o = this.offer;
     if (!o) return;
     this.offer = null;
-    if (o.go) o.go(i); else this.st = o.next(i);
+    this.given = this.gave = null;
+    if (o.go) { o.go(i); return; }
+    this.st = o.next(i);
+    this.rest();
   }
   // Undo is free. A fall stays counted, everything else comes back.
   undo() {
@@ -119,7 +148,7 @@ export class QuestGame {
   /* Can it still be won from state s? Kept, because the rings are drawn anew after every undo. Undefined as long as it is not worked out:
      that takes a few milliseconds, and the picture never waits (ms: how long it may think now). */
   fate(s, ms = Infinity) {
-    const k = this.key(s), old = this.ends.get(k);
+    const k = this.key(s), old = this.ends.get(k) ?? (this.M.memo?.has(k) ? this.M.memo.get(k).n > 0 : undefined);
     if (old !== undefined) return old;
     if (this.asking?.k !== k) this.asking = { k, q: new Search(this.M, s, { enough: 1 }) };
     const q = this.asking.q, t0 = performance.now();
@@ -140,7 +169,7 @@ export class QuestGame {
   // The most anybody can ring with here. With things from practice, or brought along, it is more than the map says: 0 until that is worked out.
   get most() { return !this.more ? Math.max(this.M.best, this.st.n) : this.o.endless ? 0 : this.M.memo?.get(this.key(this.first))?.n || 0; }
   stuck() { return !this.over && !this.plan().n; }
-  why() { return reason(this.M, this.st); }
+  why(s = this.st) { return reason(this.M, s); }
   hint() {
     const p = this.plan();
     if (!p.n) return -2;
@@ -148,7 +177,7 @@ export class QuestGame {
     // Several plain steps in a row are one tap, as long as one tap would really walk them.
     const s = this.st, w = CATCH(0) - p.route[0];
     if (w === 0 || w === 1) return him(s, w).h;
-    if (p.route[0] <= PICK(0)) return p.route[0]; // at a camp: which of the three
+    if (p.route[0] <= PICK(0)) return -2 - Math.max(0, this.offer?.options.findIndex(q => q.k === PICK(0) - p.route[0]) ?? 0); // at a camp: which of the cards
     const k = p.route.findIndex(i => i < 0 || !clear(this.M, s, i)), q = k < 0 || p.route[k] < 0 ? {} : this.look(p.route[k]);
     return q.after && !q.caught && q.steps === k + 1 ? p.route[k] : p.route[0];
   }
@@ -159,7 +188,7 @@ export class QuestGame {
     return {
       win, n: s.n, clean, stars: win ? 1 + (clean ? 1 : 0) + (near ? 1 : 0) : 0, bonus: s.coins + (this.bonus || 0),
       crit: [['Beat him', win], ['No falls and no hints', clean], [`Get to ${M.goal.toLocaleString('en')} or more (you ${win ? 'had' : 'have'} ${s.n.toLocaleString('en')}${this.most ? ', best possible ' + this.most.toLocaleString('en') : ''})`, near]],
-      facts: [{ k: 'number', t: 'Biggest number', v: win ? s.n + bossNow(M, s) : null }, { k: 'catch', t: 'Biggest catch', v: Math.max(s.cat, win ? bossNow(M, s) : 0) || null }],
+      facts: [{ k: 'number', t: 'Biggest number', v: win ? s.n + bossNow(M, s) - this.spilt : null }, { k: 'catch', t: 'Biggest catch', v: Math.max(s.cat, win ? bossNow(M, s) : 0) || null }],
     };
   }
 }
