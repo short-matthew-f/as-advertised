@@ -63,7 +63,7 @@ export class VaultView extends View {
     this.pauseBtn(); h.bar(0, 'Gold');
     // Until the first pull: how, and in the first vault (it has no cards that could say it) what the stars are for. It waits for you, it does not run out.
     const how = !S.seen.vault && 'Tap a gold ring to pull its pin.';
-    const goal = s.easy && ['Open all three', 'No disasters', `${s.par} gold (end cups: up to x5)`].map(q => `<span>${g('star', 18)} ${q}</span>`).join(' ');
+    const goal = s.easy && ['Open all three', 'No disasters', `${s.par} gold (end cups multiply)`].map(q => `<span>${g('star', 18)} ${q}</span>`).join(' ');
     if (!this.demo && (how || goal)) { this.opening = 1; h.hint([how, goal].filter(Boolean).join('<br>')); h.he.classList.add('low', 'vlt', 'stars3'); }
   }
   cost() { const s = this.s; return [s.pot && `${s.price} gold`, !s.falls && !s.resets && 'the star for a clean run'].filter(Boolean).join(' and '); }
@@ -212,6 +212,7 @@ export class VaultView extends View {
   }
   on_magnet(e) { sfx('merge', { vol: .5 }); }
   on_won(e) {
+    this.h.hint(''); // the door is behind him
     const H = this.s.b.hero, n = Math.min(44, e.sum); look.flash = .22; sfx('jar_burst', { vol: .6 }); this.punch(.4);
     const mine = this.s.b.g.filter(p => p.got); this.gone = .001; // they fly from where they lie
     for (let i = 0; i < n; i++) { const p = mine[Math.floor(i / n * mine.length)] || H; this.fly.push({ x: p.x, y: p.y + this.oy, t: -.1 - i * .018, w: (Math.random() - .5) * 5, v: e.sum / n, last: i === n - 1 }); }
@@ -331,6 +332,7 @@ export class VaultView extends View {
     if (s.stuck) return 'Looks stuck: no order left that works';
     if (hk) return full ? `Gold done. Now stop the ${husk}` : `Gold ${gold} of ${b.need}, and stop the ${husk}`;
     if (!full) return `${s.at.L.kill ? `${b.husks.length > 1 ? 'Husks' : 'Husk'} gone. ` : ''}Gold ${gold} of ${b.need}`;
+    if (s.choice && s.phase === 'won') return `You left with ${gold}`;
     if (s.choice) return `Leave with ${s.sight.now}, or go for ${s.sight.then}`;
     return `${gold} gold. ${s.phase === 'won' && s.beyond > 7 ? 'The rest is out of reach' : 'That is enough'}`;
   }

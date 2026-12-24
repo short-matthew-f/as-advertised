@@ -223,7 +223,7 @@ export class HeistSim {
     for (let i = 0; this.job && i < LOOK; i++) { const q = this.job.next(); if (q.done) { this.sight = q.value; this.job = null; } }
     const v = this.sight; if (!v || this.choice) return;
     // What the Magnet picks up in passing it picks up either way.
-    const rest = b.left() - b.hero.gold, pull = n => this.has('magnet') ? Math.min(STRAY, n) : 0; v.now = b.hero.gold + pull(rest); v.then = b.hero.gold + v.gain + pull(rest - v.gain);
+    const rest = b.left() - b.hero.gold, pull = n => this.has('magnet') ? Math.min(STRAY, n) : 0; v.now = b.hero.gold + pull(rest); v.then = b.hero.gold + v.gain + pull(v.rest ?? rest);
     if (v.then - v.now < FEW) { this.beyond = rest - pull(rest); b.leave(); this.end({ win: 1 }); } // nothing left worth a risk
     else { this.choice = 1; this.ev.push({ e: 'choice', gain: v.gain, harm: v.harm }); }
   }
@@ -284,7 +284,8 @@ const LOOK = 24, SEEN = new Map();
 const pinsOf = b => b.pins.filter(p => p.on && !p.lock).map(p => p.i);
 function* foresee(b, sol, key) {
   if (key && SEEN.has(key)) return SEEN.get(key); // only the benches keep it
-  const out = { gain: 0, best: -1, harm: 0 }, g0 = b.hero.gold;
+  const g0 = b.hero.gold, out = { gain: 0, best: -1, harm: 0, rest: b.left() - g0 }; // rest: what still lies there afterwards, for the Magnet
+  const better = (c, i) => { const g = c.over < 0 ? 0 : c.hero.gold - g0; if (g > out.gain) { out.gain = g; out.best = i; out.rest = c.left() - c.hero.gold; } };
   const go = function* (from, i) {
     const c = from.clone(); c.pull(i); const t0 = c.t;
     while (!c.over && c.t - t0 < 7 && !(c.idle > .5 && c.t - t0 > .6 && c.t - (c.tg || 0) > .4)) { c.update(); c.ev.length = 0; yield; }
@@ -293,19 +294,17 @@ function* foresee(b, sol, key) {
   };
   const later = [];
   for (const i of pinsOf(b)) {
-    const c = yield* go(b, i), g = c.over < 0 ? 0 : c.hero.gold - g0;
-    if (g > out.gain) { out.gain = g; out.best = i; }
+    const c = yield* go(b, i); better(c, i);
     if (!c.over) later.push([i, c]);
   }
   // The way to a second pocket can be three pulls long. The stored answer knows it.
   const rest = [...sol].map(Number).filter(i => b.pins[i].on && !b.pins[i].alt); let c = b;
   if (rest.length > 1) {
     for (const i of rest) { if (c.over || !c.pins[i].on || c.pins[i].lock) break; const h = out.harm; c = yield* go(c, i); if (c.over < 0) out.harm = h; }
-    const g = c.over < 0 ? 0 : c.hero.gold - g0; if (g > out.gain) { out.gain = g; out.best = rest[0]; }
+    better(c, rest[0]);
   }
   for (const [i, c] of later) for (const j of pinsOf(c)) {
-    const d = yield* go(c, j), g = d.over < 0 ? 0 : d.hero.gold - g0;
-    if (g > out.gain) { out.gain = g; out.best = i; }
+    better(yield* go(c, j), i);
     if (c.hero.gold + 1 >= c.left()) break; // that was all of it
   }
   if (key) SEEN.set(key, out);
