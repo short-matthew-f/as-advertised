@@ -332,3 +332,20 @@ input[type=range]{width:46%;accent-color:var(--teal);height:28px;touch-action:pa
 #ui:has(.hud.qmap) .hint.lesson,#ui:has(.hud.qmap) .toast{opacity:0}
 /* the way back, when there is no way on */
 .hud.qs .now{background:var(--gold);animation:qglow .5s infinite alternate}@keyframes qglow{to{box-shadow:0 0 0 6px #ffc23d70}}.hud.qs .now path{stroke:#2b1626}
+/*@pour*/
+/* the fight is at the top and the count at the bottom, so words go on the garden behind them and under the tray */
+#ui:has(.hud.pr) .goal .bar{height:18px;margin:0}#ui:has(.hud.pr) .goal span{position:absolute;left:0;right:0;z-index:1;font-size:12.5px;line-height:18px;font-weight:800;text-shadow:0 1px 2px #000,0 0 4px #000a}
+#ui:has(.hud.pr) .callout,#ui:has(.hud.pr) .big{top:calc(var(--st) + 77px)}
+#ui:has(.hud.pr) .big{font-size:40px}#ui:has(.hud.pr) .callout{padding:0 17%}#ui:has(.hud.pr) .callout b{font-size:27px}#ui:has(.hud.pr) .callout.huge b{font-size:29px;white-space:nowrap}#ui:has(.hud.pr) .callout small{font-size:14px}
+#ui:has(.hud.pr) .hint.low{bottom:max(9px,calc(var(--sb) - 6px));width:94vw;font-size:15.5px;line-height:1.15}
+#ui:has(.hud.pr) .say{bottom:max(5px,calc(var(--sb) - 10px));max-width:97vw;font-size:13px;padding:5px 9px}#ui:has(.hud.pr):has(.say) .hint{visibility:hidden}
+#ui:has(.prput) .say{display:none}
+.hud.pr .pill.bad{background:#a8324fee}.hud.pr .pill.got{background:linear-gradient(#ffe88f,#ffb92e);color:var(--ink)}
+.prput{position:absolute;left:0;right:0;top:calc(var(--st) + 79px);text-align:center;pointer-events:none;padding:0 24px;animation:prpop .22s both}@keyframes prpop{from{transform:scale(.9)}}
+.prput b{display:block;font-size:31px;font-weight:900;line-height:1.05;text-shadow:0 3px 0 #0006,0 0 18px #0008}.prput span{display:block;font-size:16px;margin-top:5px;text-shadow:0 1px 4px #000c;text-wrap:balance}
+.btn.prgo{position:absolute;left:50%;transform:translateX(-50%);bottom:max(14px,calc(var(--sb) - 2px));min-width:220px;font-size:20px;animation:prglow .7s infinite alternate}@keyframes prglow{to{box-shadow:0 0 0 5px #ffd45a88,0 5px 0 #0004;filter:brightness(1.12)}}
+.prhalf span{text-align:left;padding-left:6px;letter-spacing:-.01em}
+.prhalf .bar::after{content:'';position:absolute;left:50%;top:50%;width:21px;height:25px;margin:-13px 0 0 -11px;z-index:2;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 21 25'%3E%3Cpath d='M4 2h13q4 10.500 0 21H4Q0 12.500 4 2z' fill='%23c98a4c' stroke='%233d2408' stroke-width='2'/%3E%3Cpath d='M3 8h15M3 17h15' stroke='%23ffc23d' stroke-width='2.500'/%3E%3C/svg%3E") center/contain no-repeat;animation:prglowy 1s infinite alternate}@keyframes prglowy{to{filter:drop-shadow(0 0 5px #ffd45a)}}
+.btn.prgo:active{transform:translateX(-50%) translateY(2px)}
+.prthumb{position:absolute;left:50%;bottom:27%;width:74px;height:74px;margin-left:-37px;pointer-events:none;animation:prslide 3.2s infinite ease-in-out}.prthumb i{position:absolute;inset:0;border-radius:50%;border:4px solid #fff;background:#fff5;animation:prpress 3.2s infinite}.prthumb i+i{background:none;animation-name:prwave}
+@keyframes prslide{0%,45%{transform:none}65%{transform:translateX(78px)}90%,100%{transform:translateX(-60px)}}@keyframes prpress{0%{transform:scale(1.5);opacity:0}12%,92%{transform:none;opacity:1}100%{transform:scale(1.5);opacity:0}}@keyframes prwave{0%,12%{transform:none;opacity:0}14%{opacity:.9}40%,100%{transform:scale(2);opacity:0}}
