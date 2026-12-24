@@ -165,6 +165,7 @@ input[type=range]{width:46%;accent-color:var(--teal);height:28px;touch-action:pa
 .pick.vault .pcard>span{margin-top:auto}
 .pick.vault .pcard b{font-size:18px}
 .hint.vlt{width:88vw}
+body:has(.say) .hint.vlt{bottom:calc(var(--sb) + 46px)} /* the rule stays readable while somebody talks */
 #ui:has(.act) .hint.vlt{left:16px;transform:none;width:calc(100% - 142px);text-align:left}
 #ui:has(.act.left) .hint.vlt{left:auto;right:16px;text-align:right}
 /*@rival*/

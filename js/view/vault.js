@@ -53,7 +53,7 @@ export class VaultView extends View {
     if (s.looks) this.tipBtn = h.btn('hint', 'Show the first pin', () => { if (s.look()) { this.tipBtn.remove(); sfx('confirm'); } });
     this.againBtn = h.btn('again', 'Start this board again', () => { if (this.choosing || !s.again()) sfx('back'); });
     this.pauseBtn(); h.bar(0, 'Gold');
-    if (!S.seen.vault) { h.hint('Tap a brass ring to pull its pin'); h.he.classList.add('low'); }
+    if (!S.seen.vault) { h.hint('Tap a brass ring to pull its pin'); h.he.classList.add('low', 'vlt'); }
   }
   // One line, once, at the moment it matters.
   teach(key, text, sec = 7) { if (S.seen[key] || window.__bot) return; S.seen[key] = 1; this.h.hint(text); this.h.he.classList.add('low'); this.h.he.classList.add('vlt'); this.hintT = sec; }
