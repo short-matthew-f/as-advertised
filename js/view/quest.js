@@ -504,9 +504,9 @@ export class QuestView extends View {
       const lo = Math.min(H.z, E.z), hi = Math.max(H.z, E.z), a = Math.min(H.x, E.x), b = Math.max(H.x, E.x);
       const need = Math.max(NEAR, (hi - lo) / .3, (b - a + 3) / this.wide);
       if (need < NEAR * 1.42) {
-        d = Math.min(need, NEAR * 1.32);
+        d = Math.min(need, NEAR * 1.42);
         const side = this.wide * d / 2 - 1.5;
-        x = b - side > a + side ? clamp((a + b) / 2, H.x - side + .6, H.x + side - .6) : clamp(x, b - side, a + side); // if only one of them fits, it is you
+        x = b - side > a + side ? clamp((a + b) / 2, H.x - side + 2.1, H.x + side - 2.1) : clamp(x, b - side, a + side); // if only one of them fits, it is you, and nearer to us the picture is narrower
         z = hi - .145 * d > lo + .155 * d ? (lo + hi) / 2 : clamp(z, hi - .145 * d, lo + .155 * d);
       }
     }
