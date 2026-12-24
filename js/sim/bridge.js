@@ -9,7 +9,7 @@ export { bridgeBot } from './bridge_bot.js';
 // mastery rungs; the rest is there from the start
 const LOCKED = new Set(['bounce', 'arc', 'locksmith', 'toy', 'twin', 'recruiter', 'pickgun', 'third']);
 // Difficulty. All of it is measured with tools/sim_bridge.mjs places; change one, run that again.
-const HARD0 = .97, HARD1 = .056; // how much harder each tier is
+const HARD0 = .97, HARD1 = .06; // how much harder each tier is
 const PACE0 = .4, PACE1 = 1.9; // and how much harder a run gets as it goes on
 const PLUS = .6; // size of the plus gates
 const JAR = 1.35; // how long a jar holds you in one place
@@ -17,11 +17,11 @@ const JAR = 1.35; // how long a jar holds you in one place
 // later tiers have more to pop, and two places have less than the rest.
 const CH = .075, CH_EARLY = 2.2, CH_BY = { popups: 1.1 }, CH_FIRST = 1.6;
 const EASE = .5, EASE_FOR = .42; // the opening is this much of a full one, and grows to full by this far into the run
-const MEET = .9; // a weaker island than the tier expects is met at this share of what it really has
+const MEET = .9, SHARE = .85; // a weaker island than the tier expects is met below what it really has, and only part of every improvement comes back
 const BACK = .8; // how much of your extra strength comes back as a bigger flood. 1 would eat every upgrade
 const GOAL = 15; // the crew star, per tier
 // some rules leave you with more people than others. Star goals have to fit the level
-const GOAL_BY = { popups: 1.2, sale: 1.3, finale: 1.4, fine: .95, narrow: .92 };
+const GOAL_BY = { popups: 1.2, sale: 1.3, finale: 1.3, fine: .95, narrow: .92 };
 const NARROW = 3.15; // half width while the edges are gone. Everything on an outer lane can still be reached from here.
 
 export class BridgeSim {
@@ -77,7 +77,7 @@ export class BridgeSim {
   // What your island lends you is expected to grow with the tiers. If yours has not, you are met where you are:
   // the number on the card is a promise that this can be won. Whatever you have beyond it is pure advantage.
   get island() {
-    const t = this.o.tier; return Math.min(1 + .055 * t, this.power * MEET) + .055 * (this.d - t);
+    const t = this.o.tier; return Math.min(1 + .055 * t, MEET * this.power ** SHARE) + .055 * (this.d - t);
   }
   // How many people short of an ordinary start you are. The first gate makes that up, so nobody meets the first flood with two.
   behind() { return this.wave > 1 ? 0 : Math.round(this.crewAt(0) - this.n); }
@@ -97,7 +97,8 @@ export class BridgeSim {
   // ---------- putting things on the deck ----------
   horde(x, wd, sec, type = 'grunt', delay = 0) {
     if (this.d < 1 && !this.endless && !this.boss) sec *= this.beat < 1 ? .4 : this.beat < 3 ? .6 : .6; // the very first ones are for learning
-    if (this.twist === 'renew') sec *= .74; // they come twice
+    // They come twice, and what stops that is Rush or fire. Nobody has either yet when a run begins.
+    if (this.twist === 'renew') sec *= .56 + .18 * Math.min(1, this.progress / EASE_FOR);
     if (this.twist === 'narrow') sec *= .85; // and here there is less room to stand
     const f = FOES[type], hp = f.hp * this.hpk(), want = this.load(sec), room = Math.min(this.room(type), type === 'brute' ? 5 : Math.round(5 + this.n * 1.55), 130);
     if (room < 1) return;
