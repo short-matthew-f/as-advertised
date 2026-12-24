@@ -5,24 +5,25 @@ export const LANE = 3.35; // centre of the outer lanes
 // The crowd number is what floods are sized from, so a narrow weapon is rated for a wide flood, not for a tidy line.
 // solid = damage per second one person does to a single big thing (jar, gate, boss).
 // crowd = the same against a flood. Both are MEASURED with tools/sim_bridge.mjs dps, not guessed: change a weapon, measure again.
+// tag = the short name on the counter. does = four words when a jar hands it to you.
 export const WEAPONS = {
-  pea: { name: 'Pea Shooter', rate: 4, dmg: 1, sp: 46, solid: 4, crowd: 4, evo: 'heavy', blurb: 'Honest work.' },
-  scatter: { name: 'Scatter', rate: 2.6, dmg: .56, n: 5, fan: .2, sp: 40, range: 26, solid: 4, crowd: 8, evo: 'split', blurb: 'Wide and short. Clears a crowd.' },
-  lance: { name: 'Lance', rate: 1.8, dmg: 2.1, pierce: 5, sp: 70, solid: 3.8, crowd: 9.5, evo: 'bounce', blurb: 'Goes through a whole line.' },
-  mortar: { name: 'Mortar', rate: 1.7, dmg: 2.3, splash: 3, arc: 1, solid: 3.9, crowd: 13, evo: 'burn', blurb: 'Lands on a whole crowd at once.' },
-  frost: { name: 'Frost', rate: 4, dmg: 1.05, pierce: 3, slow: 1.8, sp: 42, solid: 3.7, crowd: 6, evo: 'chill', blurb: 'Slows whatever it hits.' },
-  arc: { name: 'Arc', rate: 2.4, dmg: 1.75, chain: 3, sp: 60, solid: 3.8, crowd: 8, evo: 'quick', blurb: 'Jumps to three more.' },
-  twin: { name: 'Twin', rate: 4, dmg: .76, twin: 1, sp: 46, solid: 3.8, crowd: 8, evo: 'recruiter', blurb: 'Two lanes at once.' },
+  pea: { name: 'Pea Shooter', tag: 'Pea', does: 'small, straight, honest', rate: 4, dmg: 1, sp: 46, solid: 4, crowd: 4, evo: 'heavy', blurb: 'Honest work.' },
+  scatter: { name: 'Scatter', tag: 'Scatter', does: 'wide and short', rate: 2.6, dmg: .56, n: 5, fan: .2, sp: 40, range: 26, solid: 4, crowd: 8, evo: 'split', blurb: 'Wide and short. Clears a crowd.' },
+  lance: { name: 'Lance', tag: 'Lance', does: 'goes through a line', rate: 1.8, dmg: 2.1, pierce: 5, sp: 70, solid: 3.8, crowd: 9.5, evo: 'bounce', blurb: 'Goes through a whole line.' },
+  mortar: { name: 'Mortar', tag: 'Mortar', does: 'lands on a crowd', rate: 1.7, dmg: 2.3, splash: 3, arc: 1, solid: 3.9, crowd: 13, evo: 'burn', blurb: 'Lands on a whole crowd at once.' },
+  frost: { name: 'Frost', tag: 'Frost', does: 'slows what it hits', rate: 4, dmg: 1.05, pierce: 3, slow: 1.8, sp: 42, solid: 3.7, crowd: 6, evo: 'chill', blurb: 'Slows whatever it hits.' },
+  arc: { name: 'Arc', tag: 'Arc', does: 'jumps to three more', rate: 2.4, dmg: 1.75, chain: 3, sp: 60, solid: 3.8, crowd: 8, evo: 'quick', blurb: 'Jumps to three more.' },
+  twin: { name: 'Twin', tag: 'Twin', does: 'fires down two lanes', rate: 4, dmg: .76, twin: 1, sp: 46, solid: 3.8, crowd: 8, evo: 'recruiter', blurb: 'Two lanes at once.' },
 };
 // What a weapon becomes when you hold its upgrade. Silly, huge, and always better than what it was.
 export const EVO = {
-  pea: { name: 'Pea Cannon', rate: 2.2, dmg: 2.7, ball: 1, r: .55, sp: 38, blast: 2, solid: 5.9, crowd: 25, blurb: 'Same pea. Much bigger pea.' },
-  scatter: { name: 'Confetti', rate: 3, dmg: .62, n: 9, fan: .42, sp: 40, range: 30, paper: 1, solid: 6, crowd: 25, blurb: 'Congratulations, everyone.' },
-  lance: { name: 'Telegraph Pole', rate: 1.15, dmg: 5.2, pole: 1, pierce: 60, sp: 34, solid: 6, crowd: 25, blurb: 'Sideways. Through everybody.' },
-  mortar: { name: 'Volcano', rate: 1.6, dmg: 2.5, splash: 3.2, lava: 1, solid: 6, crowd: 25, blurb: 'The floor joins in.' },
-  frost: { name: 'Blizzard', rate: 7, dmg: 1.1, slow: 2.4, sp: 40, storm: 1, blast: 1.1, solid: 6, crowd: 25, blurb: 'Everyone in front of you slows down.' },
-  arc: { name: 'Static Cling', rate: 2.6, dmg: 2.45, chain: 9, solid: 6, crowd: 25, blurb: 'It jumps, and jumps, and jumps.' },
-  twin: { name: 'The Choir', rate: 2.4, dmg: .9, choir: 1, pierce: 5, sp: 30, solid: 6, crowd: 25, blurb: 'Three voices, one very loud note.' },
+  pea: { name: 'Pea Cannon', tag: 'Cannon', rate: 2.2, dmg: 2.7, ball: 1, r: .55, sp: 38, blast: 2, solid: 5.9, crowd: 25, blurb: 'Same pea. Much bigger pea.' },
+  scatter: { name: 'Confetti', tag: 'Confetti', rate: 3, dmg: .62, n: 9, fan: .42, sp: 40, range: 30, paper: 1, solid: 6, crowd: 25, blurb: 'Congratulations, everyone.' },
+  lance: { name: 'Telegraph Pole', tag: 'Pole', rate: 1.15, dmg: 5.2, pole: 1, pierce: 60, sp: 34, solid: 6, crowd: 25, blurb: 'Sideways. Through everybody.' },
+  mortar: { name: 'Volcano', tag: 'Volcano', rate: 1.6, dmg: 2.5, splash: 3.2, lava: 1, solid: 6, crowd: 25, blurb: 'The floor joins in.' },
+  frost: { name: 'Blizzard', tag: 'Blizzard', rate: 7, dmg: 1.1, slow: 2.4, sp: 40, storm: 1, blast: 1.1, solid: 6, crowd: 25, blurb: 'Everyone in front of you slows down.' },
+  arc: { name: 'Static Cling', tag: 'Cling', rate: 2.6, dmg: 2.45, chain: 9, solid: 6, crowd: 25, blurb: 'It jumps, and jumps, and jumps.' },
+  twin: { name: 'The Choir', tag: 'Choir', rate: 2.4, dmg: .9, choir: 1, pierce: 5, sp: 30, solid: 6, crowd: 25, blurb: 'Three voices, one very loud note.' },
 };
 
 export const FOES = {

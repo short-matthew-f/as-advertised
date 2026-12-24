@@ -2,7 +2,7 @@
 // Rules only. What happened goes into s.ev; the view turns that into noise and sparks.
 import { Rng, clamp } from '../core/rng.js';
 import { FK, PLOTS, PATHS, FROM, WALLHP, STONEHP, BOSSES } from './fort_data.js';
-import { planWave, startWave, spawn, foeAI, hit, ignite, rock, hitBoulder, go } from './fort_foes.js';
+import { planWave, startWave, spawn, foeAI, hit, ignite, rock, hitBoulder, go, slam } from './fort_foes.js';
 import { makeOffer, restock, apply, luck } from './fort_goods.js';
 import { startSiege, siegeAI, hitThing, targets, keepIn, REACH } from './fort_siege.js';
 export { FK, PLOTS, BOSSES, THEMES } from './fort_data.js';
@@ -20,7 +20,7 @@ export class FortSim {
     this.power = o.power ?? 1; this.twist = o.twist;
     this.un = o.un; this.endless = !!o.endless;
     Object.assign(this, { t: 0, ev: [], over: 0, wave: 0, phase: 'calm', tm: 12, pops: 0, earned: 0, low: 1, foes: [], coins: [], arrows: [], shells: [], lobs: [], patches: [], crew: [], porters: [], popups: [], spawnQ: [], plots: [], watch: [] });
-    Object.assign(this, { boulder: null, camp: null, tgate: null, tents: [], runner: null, runnerAt: 0, chest: null, decoy: null, rope: null, helper: null, offer: null, on: null, payT: 0, payN: 0, sale: null });
+    Object.assign(this, { boulder: null, camp: null, tgate: null, tents: [], runner: null, runnerAt: 0, chest: null, decoy: null, rope: null, helper: null, offer: null, on: null, payT: 0, payN: 0, lock: null, leapAt: 0, sale: null });
     this.st = { goods: 0, forks: 0, horns: 0, early: 0, best: 0, taken: 0, chests: 0, deaths: 0 };
     this.goods = {}; this.pairs = {}; this.owed = 0; this.cs = 0; this.R = FENCE;
     this.waves = o.waves ? o.waves : this.endless ? 1e9 : (d < 8 ? 6 : 7) - (o.twist === 'clock' ? 1 : 0); this.every = 30;
@@ -65,11 +65,12 @@ export class FortSim {
       if (this.plots.every(p => (p.x - x) ** 2 + (p.y - y) ** 2 > 6.2) && L.every(l => segDist(x, y, 0, 0, l.gate.x, l.gate.y) > 1.7)) free.push({ x, y, rr });
     }
     this.addPlot('hearth', 0, -2.7, 1);
-    // the cart gets its spot first: close to the hearth, on the side the fighting is
-    const g = L[this.out].gate, near = free.filter(f => f.rr < 5 && (f.x ** 2 + (f.y + 2.7) ** 2) > 8).sort((a, b) => (a.x - g.x) ** 2 + (a.y - g.y) ** 2 - (b.x - g.x) ** 2 - (b.y - g.y) ** 2)[0];
+    // The cart gets its spot first: close to the hearth, on the side the fighting is, and not in front of anything you pay for.
+    const g = L[this.out].gate, dg = f => Math.hypot(f.x - g.x, f.y - g.y), front = this.plots.flatMap(p => p.type === 'hearth' ? [p] : [p, ...(p.type === 'brazier' ? [] : [-.98, 0, .98].map(k => { const q = this.fronts(p)[0]; return { x: q.x + q.ux * k, y: q.y + q.uy * k }; }))]);
+    const cover = f => front.filter(q => hides(f, q.x, q.y)).length, near = free.filter(f => f.rr < 5 && (f.x ** 2 + (f.y + 2.7) ** 2) > 8).sort((a, b) => cover(a) * 9 + dg(a) - cover(b) * 9 - dg(b))[0];
     this.cartAt = near ? { x: near.x, y: near.y } : { x: 3.4, y: -1.2 };
     r.shuffle(free); free.sort((a, b) => a.y - b.y);
-    const kept = [], clear = (x, y, r) => this.plots.every(p => Math.hypot(p.x - x, p.y - y) > r) && Math.hypot(this.cartAt.x - x, this.cartAt.y - y) > r;
+    const kept = [], clear = (x, y, r) => this.plots.every(p => Math.hypot(p.x - x, p.y - y) > r) && Math.hypot(this.cartAt.x - x, this.cartAt.y - y) > r && !hides(this.cartAt, x, y);
     for (const p of this.plots) if (p.type === 'wall' || p.type === 'tower') {
       const a = L[p.lane].a, b = p.type === 'wall' ? 1.55 : 1.95;
       for (const k of [-.98, .98]) kept.push([p.x - Math.cos(a) * b - Math.sin(a) * k, p.y - Math.sin(a) * b + Math.cos(a) * k]);
@@ -91,10 +92,24 @@ export class FortSim {
       if (L.length > 2) list.push(['barracks', 3]);
     }
     for (const [t, n] of list) put(t, n);
-    this.settle();
+    this.settle(); this.repark();
     if (ruins) for (const p of this.plots) if (p.type !== 'hearth') { p.ruin = 1; p.need = 1; }
     // these two only need a door: repaired straight to level 2
     if (ruins) r.shuffle(this.plots.filter(p => p.ruin && (p.type === 'tower' || p.type === 'wall'))).slice(0, 2).forEach(p => p.good = 1);
+  }
+  // In a crowded yard the cart may still stand in front of something. Then it looks for a gap once everything else has its place.
+  repark() {
+    const all = []; let b = null, bs = 1e9;
+    for (const p of this.plots) {
+      all.push({ x: p.x, y: p.y, r: 2.1 }); if (p.type === 'hearth') continue;
+      const q = p.pad, two = PLOTS[p.type].fork && this.has('fork'); for (const k of two ? [-.98, 0, .98] : [0]) all.push({ x: q.x + q.ux * k, y: q.y + q.uy * k, r: 1.6 });
+    }
+    const cover = c => all.filter(q => hides(c, q.x, q.y)).length, g = this.lanes[this.out].gate; if (!cover(this.cartAt)) return;
+    for (let x = -7; x <= 7; x += .5) for (let y = -7; y <= 7; y += .5) {
+      const c = { x, y }, m = Math.hypot(x, y); if (m < 3 || m > 7 || all.some(q => Math.hypot(q.x - x, q.y - y) < q.r)) continue;
+      const v = cover(c) * 9 + Math.hypot(g.x - x, g.y - y) * .5 + m; if (v < bs) { bs = v; b = c; }
+    }
+    if (b && cover(b) < cover(this.cartAt)) this.cartAt = b;
   }
   // A bit of open yard towards the gate. You start here, come back here, and get paid here, so nothing may drink coins within reach of it.
   clearing() {
@@ -180,7 +195,7 @@ export class FortSim {
         let room = 1.55;
         for (const [x, y] of ends(q)) {
           for (const o of taken) if (o.p !== p || p.type !== 'wall') room = Math.min(room, Math.hypot(o.x - x, o.y - y) + (o.p === p ? .3 : 0));
-          room = Math.min(room, Math.hypot(x, y) - .9);
+          room = Math.min(room, Math.hypot(x, y) - .9); if (hides(this.cartAt, x, y)) room = Math.min(room, 1.42);
         }
         if (room > bs + .02) { bs = room; best = q; } if (room >= 1.55) break;
       }
@@ -199,24 +214,30 @@ export class FortSim {
     if (p.type !== 'wall') for (const k of [1.45, 1.9, 2.4]) add(p.x, p.y - k, 1, 0);
     return out;
   }
+  // Coins only leave your pack while your feet are inside the painted box and you have stopped walking.
+  // One stop buys one thing: after that, nothing here takes a coin until you have stepped out of the box.
+  boxR(p) { return p.lv && p.type !== 'hearth' ? .78 : 1.04; }
   pay(dt) {
-    const h = this.h; let on = null, bd = h.mv > .5 ? 1.2 : 2.6;
+    const h = this.h, K = this.lock; let on = null, bd = 1e9;
+    if (K && Math.max(Math.abs(K.x - h.x), Math.abs(K.y - h.y)) > K.r) this.lock = null;
     for (const p of this.plots) {
       if (!this.open(p)) continue;
-      const F = this.forked(p);
+      const R = this.boxR(p);
       for (const q of this.pads(p)) {
-        const v = (q.x - h.x) ** 2 + (q.y - h.y) ** 2;
-        if (v < Math.min(bd, F ? 1 : 9)) { bd = v; on = { p, side: q.side }; }
+        const v = Math.max(Math.abs(q.x - h.x), Math.abs(q.y - h.y));
+        if (v < R && v < bd) { bd = v; on = { p, side: q.side, x: q.x, y: q.y }; }
       }
     }
-    if (on?.p !== this.on?.p || on?.side !== this.on?.side) { this.on = on; this.payN = 0; this.payT = on && this.forked(on.p) ? .7 : .38; }
-    if (!on || h.stack <= 0) return; if (h.mv > .5 && !this.payN) { this.payT = Math.max(this.payT, .3); return; }
+    const wait = on && this.forked(on.p) ? .7 : .38;
+    if (on?.p !== this.on?.p || on?.side !== this.on?.side) { this.on = on; this.payN = 0; this.payT = wait; }
+    if (h.mv > .2) this.payT = Math.max(this.payT, this.payN ? .12 : wait); // a step inside the box you are paying at only interrupts it
+    if (!on || this.lock || h.stack <= 0 || h.mv > .2) return;
     this.payT -= dt; const p = on.p;
     while (this.payT <= 0 && h.stack > 0) {
       this.payN++; this.payT += Math.max(.016, .1 - this.payN * .006);
       h.stack--; p.paid++;
       this.ev.push({ e: 'pay', p, side: on.side, k: p.paid / this.cost(p) });
-      if (p.paid >= this.cost(p)) { this.build(p, on.side); this.on = null; this.payN = 0; break; }
+      if (p.paid >= this.cost(p)) { this.lock = { p, x: on.x, y: on.y, r: this.boxR(p) + .1 }; this.build(p, on.side); this.on = null; this.payN = 0; break; }
     }
   }
   build(p, side = 0) {
@@ -267,7 +288,7 @@ export class FortSim {
   unpop(q) {
     q.p.popup = null; q.dead = 1;
     this.popups = this.popups.filter(p => p !== q); this.drop(q.x, q.y - 1, 3);
-    this.ev.push({ e: 'popx', x: q.x, y: q.y });
+    this.ev.push({ e: 'popx', x: q.x, y: q.y, p: q.p });
   }
   newSale() {
     const c = this.plots.filter(p => p !== this.sale && this.open(p) && this.cost(p) >= 10);
@@ -513,8 +534,10 @@ export class FortSim {
     this.patches = this.patches.filter(p => p.t > 0);
     for (const s of this.lobs) {
       s.t += dt;
-      if (s.t < s.T) continue;
-      s.dead = 1;
+      if (s.by?.dead) s.dead = 1;
+      if (s.dead || s.t < s.T) continue;
+      s.dead = 1; if (s.pat) this.camp.played = Math.max(this.camp.played || 0, s.pat);
+      if (s.by) { slam(this, s); continue; }
       this.ev.push({ e: 'boom', x: s.x, y: s.y, r: s.r, foe: 1 });
       if (h.dead <= 0 && Math.hypot(h.x - s.x, h.y - s.y) < s.r) this.hurtHero(h.max * .3);
       for (const c of this.crew) if (Math.hypot(c.x - s.x, c.y - s.y) < s.r) { this.hurtCrew(c, c.max * .45); c.fl = 1; }
@@ -653,7 +676,16 @@ export class FortSim {
     const T = .75 + late, K = FK[f.k], q = this.at(this.lanes[f.lane], f.s + (f.st === 'road' && f.mv ? K.sp * T * .8 : 0), f.off), on = f.st === 'road';
     this.shells.push({ x0: p.x, y0: p.y, x: on ? q.x : f.x, y: on ? q.y : f.y, t: 0, T, d, r, fire });
   }
+  // A popup switches a building off, and while it is up it bills you. A coin at a time, but it does not stop.
+  billing(dt) {
+    for (const q of this.popups) {
+      q.bill = (q.bill ?? .9) - dt; if (q.bill > 0) continue;
+      q.bill = 2.4; if (this.h.dead > 0 || !this.h.stack) continue;
+      this.h.stack--; this.ev.push({ e: 'bill', x: q.x, y: q.y });
+    }
+  }
   plotAI(dt) {
+    this.billing(dt);
     for (const p of this.plots) {
       p.fl = Math.max(0, p.fl - dt * 5); p.pop = Math.max(0, p.pop - dt * 2.2); if (p.regrow > 0 && (p.regrow -= dt) <= 0 && !p.lv) this.build(p);
       if (p.ice && Math.hypot(p.x - this.h.x, p.y - this.h.y) < 2.3 && this.h.dead <= 0) { p.ice = 0; this.ev.push({ e: 'thaw', p }); } if (!p.lv) continue;
@@ -729,6 +761,7 @@ export class FortSim {
       c.mv = 0;
       if (this.pairs.union) c.hp = Math.min(c.max, c.hp + c.max * .05 * dt);
       if (c.hp <= 0) { c.dead = 1; this.ev.push({ e: 'crewdown', x: c.x, y: c.y }); return; }
+      if (c.thrown > 0) { c.thrown -= dt; const k = Math.max(0, c.thrown - .5) * 2.5; c.x += c.vx * k * dt; c.y += c.vy * k * dt; return; }
       let b = null, bd = push ? 60 : c.fork === 'wild' ? 70 : c.fork === 'shields' ? 16 : 34;
       for (const f of this.foes) {
         if (f.dead || !this.seen(f)) continue;
@@ -782,6 +815,8 @@ export class FortSim {
   }
 }
 const time = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
+// Does something standing at c, as tall as the peddler's cart, cover this spot on the screen? The camera looks down from the south.
+const hides = (c, x, y) => x - c.x > -1.5 && x - c.x < 2.4 && y - c.y > -1 && y - c.y < 3;
 function segDist(px, py, ax, ay, bx, by) {
   const dx = bx - ax, dy = by - ay, k = clamp(((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy), 0, 1);
   return Math.hypot(px - ax - dx * k, py - ay - dy * k);

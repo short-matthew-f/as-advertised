@@ -134,6 +134,8 @@ function soured(layers) {
           on average before hitting on a room that still leads out. This is what being hard means here.
    real   on that same way, how often a room that makes you bigger right now leads nowhere: a wrong turn that looks like a good idea
    sour   of all the ways out, the share that has to take a ÷ last, when nothing is left to win it back
+   open   in a tower with him: rooms still standing at the last moment on that way where it can be thrown away. Few = close to the end
+   edge   and by what factor that way beats him
    ends   every number it can end on, best first */
 export function survey(T, s0) {
   const layers = [new Map([['', { s: s0, to: [], div: [] }]])], ends = new Set();
@@ -155,12 +157,14 @@ export function survey(T, s0) {
     layers.push(next);
   }
   for (let d = layers.length - 1; d >= 0; d--) for (const q of layers[d].values()) if (!q.done) q.ok = q.to.length ? q.to.reduce((a, o) => a + o.ok, 0) / q.to.length : 0;
-  let traps = 0, real = 0;
+  const left = s => T.rooms.filter((_, i) => T.req >> i & 1 && !(s.mask >> i & 1)).length;
+  let traps = 0, real = 0, open = 0;
   for (let q = top?.up; q; q = q.up) {
     const good = q.to.filter(o => o.ok).length;
     traps += (q.to.length - good) / (good + 1);
+    if (!open && good < q.to.length) open = left(q.s); // the way is walked from its end
     if (q.to.some(o => !o.ok && o.s.n > q.s.n)) real++;
   }
   const luck = layers[0].get('').ok;
-  return { luck, traps, real, sour: luck ? soured(layers) / luck : 0, ends: [...ends].sort((a, b) => b - a) };
+  return { luck, traps, real, open: open || T.rooms.length, edge: top ? top.s.n / Math.max(1, top.s.m) : 0, sour: luck ? soured(layers) / luck : 0, ends: [...ends].sort((a, b) => b - a) };
 }

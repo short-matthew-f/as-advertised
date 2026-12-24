@@ -1,6 +1,7 @@
 // The Bridge on screen. The rules are in sim/bridge*.js, the models in bridge_models.js, each part of the picture in bridge_draw.js.
 import { View, T, Kit, C, toy, Crowd, input, S, sfx, big, toast, look, callout, bossCard, theme, drive, voice } from './base.js';
 import { BridgeSim, WEAPONS, EVO, FOES, UPS, BOSSES, W, STEPS, bridgeBot } from '../sim/bridge.js';
+import { usesJar } from '../sim/bridge_beats.js';
 import { jarParts, toyItem, doll, husk, bossGeo } from './models.js';
 import * as M from './bridge_models.js';
 import * as D from './bridge_draw.js';
@@ -9,7 +10,7 @@ import { view } from '../core/engine.js'; import { img, hasMedia, el, root } fro
 import { toyPic } from './thumb.js';
 
 export const FC = { grunt: 0x8a3463, runner: 0xa8476a, shield: 0x5b3f7a, brute: 0x6b2447, bomber: 0x3b2a3a, hauler: 0x2f6f7c };
-const said = new Set(); const sayOnce = (id, p = 1) => { if (said.has(id) || Math.random() > p) return; said.add(id); voice(id); };
+const said = new Set(); // announcer lines already used
 // One line when he changes, so the player knows what is new before it hits them.
 const TRICK = {
   install: ['', 'He brought friends', 'Two stamps now'], cooldown: ['', 'The cold lingers', 'He stamps as well'], pass: ['', 'New season', 'No armour. No patience.'],
@@ -20,8 +21,9 @@ const TRICK = {
 const near = (list, y = 34) => { for (const q of list) if (q.y < y) return true; return false; };
 const RUSH_TIP = 'Rush is full. Press it: five seconds where nobody can touch you.';
 const FIRST = [
+  [s => s.rushT > 0, 'Run them over! And every plus counts double.'],
+  [s => s.foes.some(f => f.big && f.y < 40), 'A big one! Keep your crew in front of him.'],
   [s => s.meter >= 1 && !s.rushes, RUSH_TIP],
-  [s => s.rushT > 0, 'Run them over!'],
   [s => s.boss && s.zones.length, 'Get off the striped ground'],
   [s => s.boss?.inst > .35, 'Hurt him before that bar fills'],
   [s => s.boss, 'Keep him in front of you'],
@@ -29,11 +31,12 @@ const FIRST = [
   [s => near(s.gates) && near(s.foes), 'Plus gates add people. Anyone in front of you gets shot.'],
   [s => near(s.gates), 'Walk through a plus to add that many people'],
   [s => near(s.foes), 'Stand in front of them. Your crew fires by itself.'],
-  [s => s.t < 7, 'Slide your thumb anywhere to move'],
+  [s => s.t < 7 && !S.seen.slide, 'Slide your thumb anywhere to move'],
 ];
 // After that, one line the first time each new thing turns up.
 const TIPS = [
   ['rush', s => s.meter >= 1, RUSH_TIP],
+  ['double', s => s.rushT > 0 && s.gates.some(q => q.val > 0 && q.op === '+' && q.y > 5 && q.y < 34), 'While you run, every plus counts double.'],
   ['toll', s => s.tolls.length, 'Three booths. Walk through the one you want.'],
   ['popup', s => s.boards.length, 'Shoot the little X to close the advert.'],
   ['cage', s => near(s.cages, 24), 'They have your people. Shoot whoever is carrying the cage.'],
@@ -49,6 +52,7 @@ const TIPS = [
   ['tw_renew', s => s.foes.some(f => f.down > 0), 'They get up once. Rush or fire finishes them.'],
   ['tw_edge', s => s.edgeT > 7.8, 'The edges are about to fall. Get to the middle.'],
   ['tw_ice', s => s.twist === 'ice' && s.t > 2, 'You slide. Stop early.'],
+  ['slide', s => !S.seen.bridge && s.t > 1 && s.t < 7, 'Slide your thumb anywhere to move'], // only for someone who skipped the first bridge
 ];
 
 export class BridgeView extends View {
@@ -83,11 +87,13 @@ export class BridgeView extends View {
     this.shade = crowd(M.shadeGeo(), 460);
     this.shade.m.material = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
     this.big = crowd(M.dollGeo(), 1);
-    // things in the air
-    this.shots = crowd(new Kit().box(.17, .17, .85, C.white, { tint: 1, r: .06 }).geo(), 320, { cast: false, mat: { glow: 1.25 } });
-    this.balls = crowd(new Kit().ball(.3, C.white, { seg: 10, tint: 1 }).geo(), 60);
-    this.poles = crowd(M.poleGeo(), 6); this.arms = crowd(M.poleArmGeo(), 12);
-    this.notes = crowd(M.noteGeo(), 30, { cast: false, mat: { glow: 1.2 } });
+    // things in the air. Yours glow gold; the wide ones are see-through, so a gap ahead is never hidden by your own shot
+    this.shots = crowd(M.cometGeo(), 320, { cast: false, mat: { glow: 1.3 } });
+    this.balls = crowd(new Kit().ball(.3, C.white, { seg: 10, tint: 1 }).geo(), 90, { mat: { glow: 1.2 } });
+    this.harm = crowd(M.harmGeo(), 40, { cast: false, mat: { glow: 1.15 } });
+    this.poles = crowd(M.poleGeo(), 6, { cast: false, mat: { glow: 1.3, alpha: .7 } });
+    this.arms = crowd(M.poleArmGeo(), 12, { cast: false, mat: { glow: 1.25, alpha: .7 } });
+    this.notes = crowd(M.noteGeo(), 30, { cast: false, mat: { glow: 1.2, alpha: .75 } });
     this.flakes = crowd(M.flakeGeo(), 60, { cast: false, mat: { glow: 1.2 } });
     this.lava = crowd(M.discGeo(), 24, { cast: false, mat: { glow: 1.1, alpha: .55 } });
     // gates, jars, logs, booths, adverts, cages
@@ -97,6 +103,7 @@ export class BridgeView extends View {
     const lg = new Kit(); lg.cyl(.55, .55, 1, C.wood, { rz: Math.PI / 2, seg: 14, tint: 1 });
     lg.cyl(.5, .5, 1.02, C.woodL, { rz: Math.PI / 2, seg: 14, tint: 1 }); this.logs = crowd(lg.geo(), 16);
     this.booth = crowd(M.boothGeo(), 6); this.cages = crowd(M.cageGeo(), 2);
+    this.coins = crowd(M.coinGeo(), 8, { mat: { glow: 1.1 } });
     this.frames = crowd(M.boardGeo(), 4);
     this.exes = crowd(new Kit().cyl(.5, .5, .14, 0xd2403f, { rx: Math.PI / 2, seg: 20 }).tor(.5, .07, C.white, { z: .07, seg: 22 }).geo(), 4);
     this.faces = []; this.falling = [];
@@ -130,47 +137,71 @@ export class BridgeView extends View {
     this.tilt = 0; this.runners = [];
     this.climbed = 0; this.rushK = 0;
     this.look = { focus: .36, band: .3, soft: .4, blur: .9 };
+    this.wordT = this.wordR = 0; this.gunId = this.s.w.id;
+    // the two star goals, in sight from the first second
+    this.goalN = o.endless ? 0 : this.s.goal(); this.goalJ = this.s.plan.filter(usesJar).length;
     if (this.demo) return;
     const h = this.hud(); h.pill('n', 'crew', this.s.n);
-    h.pill('j', 'jar', '0'); h.pill('w', 'bolt', '');
+    h.pill('j', 'jar', '0'); h.pill('w', 'bolt', ''); h.p.w.e.classList.add('gun');
     h.gap(); this.pauseBtn();
     h.bar(0, o.endless ? 'Wave 1' : '');
     this.rb = h.action('Rush', input); this.rb.classList.add('rush');
     this.rb.style.setProperty('--m', 0); this.newRush = !S.seen.rush;
     if (this.newRush) this.rb.style.display = 'none'; this.ups = el('div', 'ups live');
     root.append(this.ups);
-    if (!this.s.offer) this.brief(o.name || 'The Bridge', o.endless ? 'As far as you can' : 'Get as many across as you can');
+    if (!this.s.offer) this.onPick();
   }
-  onPick() { this.brief(this.o.name || 'The Bridge', this.o.endless ? 'As far as you can' : 'Get as many across as you can'); }
+  onPick() {
+    const j = this.goalJ, jars = j === 2 ? 'both jars' : 'all ' + j + ' jars';
+    this.brief(this.o.name || 'The Bridge', this.goalN ? `★ Reach the stairs with ${this.goalN}<br>★ Open ${jars}` : 'As far as you can');
+  }
 
   update(dt) {
     if (!this.demo) this.ask(this.s); const k = this.tick(dt), s = this.s;
     if (k > 0 && !s.over) {
       if (this.demo) this.demo(s, k);
       else {
-        input.mode = 'drag'; s.tx = clamp(s.tx + (input.kb ? input.x * 13 * k : input.dragX / view.w * 15.5), -W, W);
+        const by = input.kb ? input.x * 13 * k : input.dragX / view.w * 15.5;
+        input.mode = 'drag'; s.tx = clamp(s.tx + by, -W, W);
+        if (!S.seen.slide && (this.slid = (this.slid || 0) + Math.abs(by)) > 5) S.seen.slide = 1; // taught, for good
         if (input.actHit && !s.startRush() && s.rushT <= 0) { this.rb.classList.remove('no'); void this.rb.offsetWidth; this.rb.classList.add('no'); }
       }
       if (window.__bot) bridgeBot(s, window.__bot); s.update(k); if (!s.stairs) this.scroll += s.v * k;
     }
     for (const e of s.ev) ON[e.e]?.call(this, e, s); s.ev.length = 0;
-    D.drawAll(this, dt, k); if (!this.demo) { this.teach(dt); this.panel(); } this.fx(dt);
+    D.drawAll(this, dt, k); if (!this.demo) { this.words(); this.teach(dt); this.panel(); } this.fx(dt);
   }
-  // Callouts share one place on screen: a small one never talks over a big one.
+  // Only one voice at a time: a callout, then the announcer, then the hint. A small callout never talks over a big one,
+  // but what you have just been given is never lost: it waits its turn.
   shout(t, sub, cls = '', rank = 1) {
-    if (this.demo || (this.time - (this.shT || -9) < 1.1 && rank < this.shR)) return; this.shT = this.time; this.shR = rank; callout(t, sub, cls);
+    if (this.demo) return;
+    if (this.busy && rank < this.wordR) { if (cls === 'prize') this.held = [t, sub, cls, rank]; return; }
+    this.wordT = this.time + 1.3; this.wordR = rank; callout(t, sub, cls);
+  }
+  get busy() { return this.time < this.wordT; }
+  words() {
+    if (this.busy || this.paused || this.choosing) return;
+    if (this.held) { const h = this.held; this.held = null; this.shout(...h); } else if (this.line) { voice(this.line); this.line = null; }
+  }
+  joke(id, p = 1) { // a line from the announcer, once a visit, when nobody else is talking
+    if (this.demo || said.has(id) || Math.random() > p) return;
+    said.add(id); this.line = id;
   }
 
   // ---------- counters and the button ----------
   panel() {
-    const s = this.s, h = this.h; h.set('n', fmt(s.n)); h.set('j', s.jarsOpen + '/' + Math.max(s.jarsAll, s.jarsOpen));
+    const s = this.s, h = this.h, jars = Math.max(s.jarsAll, s.jarsOpen, this.goalJ), met = !!this.goalN && (s.foot ?? s.n) >= this.goalN;
+    h.set('n', fmt(s.n) + (this.goalN && !s.stairs ? met ? ' ★' : '/' + this.goalN : '')); h.set('j', s.jarsOpen + '/' + jars);
+    if (this.met !== met) { this.met = met; h.p.n.e.classList.toggle('met', met); }
+    if (s.jarsOpen >= jars && jars && !this.metJ) { this.metJ = 1; h.p.j.e.classList.add('met'); }
     const wk = s.w.id + s.w.lv + s.gun.evolved;
     if (this.wk !== wk) {
       this.wk = wk; const e = h.p.w.e;
       if (hasMedia('ico_' + s.w.id)) { const o = e.querySelector('img,svg'); if (o) o.outerHTML = img('ico_' + s.w.id); }
       e.classList.toggle('evo', s.gun.evolved);
-      h.set('w', s.w.lv > 1 ? s.w.lv : '', 1);
+      h.set('w', (s.gun.evolved ? EVO : WEAPONS)[s.w.id].tag + (s.w.lv > 1 ? ' ' + s.w.lv : ''), 1);
     }
+    this.gunId = s.w.id;
     if (this.gotN !== s.got.length) {
       this.gotN = s.got.length; const c = {};
       for (const u of s.got) c[u] = (c[u] || 0) + 1;
@@ -197,25 +228,37 @@ export class BridgeView extends View {
   // ---------- one line at the moment it matters, once ----------
   teach(dt) {
     const s = this.s; if (s.over || s.stairs) return this.say('');
-    if (!S.seen.bridge) { // the first level talks the whole way through
+    if (this.busy || root.querySelector('.say')) return this.say(''); // somebody else is talking; the tip keeps its time
+    if (!S.seen.bridge && s.d < 1 && !s.endless) { // the first level talks the whole way through
       for (const [on, text] of FIRST) if (on(s)) return this.say(text);
       return this.say('');
     }
-    if (this.tip && (this.tipT -= dt) > 0) return;
+    if (this.tip && (this.tipT -= dt) > 0) return this.say(this.tipS);
     if (this.tip) { S.seen[this.tip] = 1; this.tip = null; this.say(''); }
     for (const [id, on, text] of TIPS) {
       if (S.seen[id] || !on(s)) continue;
-      this.tip = id; this.tipT = 4.2; this.say(text); break;
+      this.tip = id; this.tipT = 4.2; this.say(this.tipS = text); break;
     }
   }
+  felled(e) { // the giant goes down
+    this.bits.burst(e.x, 1.5, -e.y, C.plum, 40, { v: 8, up: 8, s: 2 }); this.bits.burst(e.x, 2, -e.y, C.gold, 26, { v: 7, up: 9 });
+    this.rings.add(e.x, -e.y, 6, C.gold, .6); sfx('jar_burst', { rate: .7 }); sfx('husk_pop', { rate: .5 });
+    this.stop(.1); this.slow = .35; this.punch(.9); this.shake.add(.6);
+    this.shout(e.y < 9 ? 'Close one!' : 'Down!', '', 'prize', 2);
+  }
   say(t) { this.h.hint(t); this.h.he?.classList.add('low'); }
+  // floating words go up beside the crew, on the side with room, never through the crew number
+  beside(text, y, col, size) {
+    const s = this.s, off = s.radius + .5 + String(text).length * size * .36;
+    this.labels.pop(text, s.x + (s.x > .2 ? -off : off), y, .2, col, size, { jit: .2 });
+  }
 }
 
 // ---------- what the rules report, as noise, sparks and words ----------
 const ON = {
   fire(e) { sfx('shot_' + (e.w === 'twin' ? 'pea' : e.w), { vol: .38, gap: .09, vary: .16 }); },
   pop(e) {
-    const br = e.type === 'brute';
+    const br = e.type === 'brute'; if (e.big) return this.felled(e);
     this.bits.burst(e.x, .5, -e.y, e.fire ? 0xff8a3c : FC[e.type], br ? 16 : 4, { v: 3.4, s: br ? 1.5 : .8, glow: e.fire ? .5 : 0 });
     sfx('husk_pop', { vol: .42, gap: .05, vary: .3, pan: e.x / 7 }); if (br) this.shake.add(.12);
   },
@@ -225,8 +268,9 @@ const ON = {
     this.bits.burst(e.x, .7, -e.y, 0xffe27a, 4, { v: 6, up: 7, glow: .7 }); sfx('husk_pop', { vol: .5, gap: .04, rate: 1.3 }); this.shake.add(.05);
   },
   lose(e, s) {
+    if (e.why === 'giant') { this.shout('He got through', 'He took ' + e.n, 'bad', 3); this.stop(.08); }
     if (e.why !== 'grunt' && e.why !== 'runner') {
-      this.labels.pop('-' + e.n, s.x, 2.6, 0, COL.bad, 1.2); this.shake.add(.35);
+      this.beside('-' + e.n, 2.4, COL.bad, 1.2); this.shake.add(.35);
       this.hurtFx = 1;
     } else this.lossT = (this.lossT || 0) + e.n;
     sfx('hurt', { vol: .5, gap: .12 });
@@ -235,8 +279,8 @@ const ON = {
     if (this.time - (this.shr || 0) > .3) { this.shr = this.time; this.rings.add(s.x, 0, 3, 0xffe27a, .3); sfx('hit_wood', { vol: .5 }); }
   },
   gate(e, s) {
-    const L = this.labels, c = e.good ? COL.good : COL.bad;
-    L.pop((e.d >= 0 ? '+' : '') + e.d, s.x, 2.3, -.5, e.twice ? 0xffe27a : c, (e.small ? .75 : 1.35) * (e.twice ? 1.25 : 1));
+    const c = e.good ? COL.good : COL.bad;
+    this.beside((e.d >= 0 ? '+' : '') + e.d, e.small ? 2 : 2.8, e.twice ? 0xffcf4d : c, (e.small ? .75 : 1.35) * (e.twice ? 1.25 : 1));
     this.rings.add(s.x, 0, e.small ? 1.8 : 3.4, e.good ? C.gold : C.plum, .4);
     this.chain = e.small && this.time - (this.ct || 0) < 1 ? (this.chain || 0) + 1 : 0; this.ct = this.time;
     sfx(e.good ? 'gate_good' : 'gate_bad', { vol: e.small ? .4 : .8, rate: e.small ? 1 + Math.min(.8, this.chain * .06) : 1 });
@@ -244,18 +288,18 @@ const ON = {
   },
   swap() { sfx('flip'); this.shout('Swapped', '', 'bad', 0); },
   close(e, s) {
-    this.labels.pop('Close! ' + e.cm + ' cm', s.x, Math.max(5.6, (this.numY || 0) + 1.9), 0, 0xffe27a, .85, { jit: 0, life: 1.1 });
+    this.labels.pop('Close! ' + e.cm + ' cm', clamp(s.x, -1.7, 1.7), Math.max(5.6, (this.numY || 0) + 1.9), 0, 0xffe27a, .85, { jit: 0, life: 1.1 });
     this.rings.add(s.x, 0, 2.6, 0xffe27a, .35); sfx('streak', { vol: .6, rate: 1.1 });
     this.stop(.05);
   },
   dodge() { sfx('coin', { vol: .3 }); },
   ready() { sfx('charge'); },
   rush(e, s) {
-    S.seen.rush = 1; this.shout('Rush!', s.stairs ? 'Five steps, free' : '', 'huge', 3);
+    S.seen.rush = 1; this.shout('Rush!', s.stairs ? 'Five steps, free' : S.seen.double ? '' : 'Pluses count double', 'huge', 3);
     sfx('rush'); this.punch(1);
     this.shake.add(.3); look.flash = .22;
     this.bits.burst(s.x, .5, 0, C.gold, 26, { v: 7, up: 5, glow: .6 }); this.rings.add(s.x, 0, 5, C.gold, .5);
-    sayOnce('ann_24', .25);
+    this.joke('ann_24', .25);
   },
   calm() { sfx('back', { vol: .5 }); },
   // jars, booths, weapons
@@ -267,14 +311,17 @@ const ON = {
     sfx('jar_burst'); this.stop(.07);
     this.shake.add(.3); this.pulse = 1;
     look.flash = .25; if (this.demo) return;
+    // a name and about four words, for every new thing. The rules have already put it in your hands
+    const g = s.gun, fresh = this.gunId !== s.w.id; if (fresh && g.evolved) return; // `evolve` says it, louder
+    const gun = fresh ? ['New gun: ' + g.name, WEAPONS[g.id].does] : [g.name + ' ' + s.w.lv, 'hits a third harder'];
     const T2 = {
-      crew: ['+' + p.n + ' crew', 'They were in there the whole time'], ally: ['Field gun', 'It fires itself'],
-      shield: ['Shield ' + p.n, 'Takes the next hits for you'], toy: ['The big toy', 'She walks in front'],
-    }[p.t];
-    if (T2) this.shout(T2[0], T2[1], 'prize', 2); else this.gunNews = p.t; // the weapon itself is named below, once the rules have handed it over
+      crew: ['+' + p.n + ' crew', 'They were in there'], ally: ['Field gun', 'It fires itself'],
+      shield: ['Shield ' + p.n, 'Takes the next hits'], toy: ['The big toy', 'She takes hits first'],
+    }[p.t] || gun;
+    this.shout(T2[0], T2[1], 'prize', 2);
   },
   missed(e) { if (!this.demo) this.labels.pop('Jar missed', e.j.x * .7, 2, 0, COL.bad, .85, { jit: 0, life: 1.2 }); sfx('back'); },
-  toll() { sfx('toll', { vol: .5 }); sayOnce('ann_17', .6); },
+  toll() { sfx('toll', { vol: .5 }); this.joke('ann_17', .6); },
   up(e, s) {
     const u = UPS[e.id]; sfx('toll');
     sfx('pick'); this.pulse = 1;
@@ -282,16 +329,16 @@ const ON = {
     this.bits.burst(s.x, .6, 0, C.teal, 18, { v: 5, up: 6 }); this.shout(u.name, u.text, 'prize', 2);
   },
   evolve(e, s) {
-    const g = EVO[e.w]; this.gunNews = null;
+    const g = EVO[e.w]; this.held = null;
     this.shout(g.name, WEAPONS[e.w].name + ' evolved. ' + g.blurb, 'huge', 4); sfx('evolve');
     this.punch(1.3); this.stop(.14);
     this.shake.add(.5); look.flash = .5;
     this.pulse = 1;
     for (let i = 0; i < 3; i++) this.rings.add(s.x, 0, 4 + i * 2, [C.gold, C.prize, C.white][i], .5 + i * .15);
     this.bits.burst(s.x, 1, 0, C.gold, 40, { v: 8, up: 9, glow: .5 });
-    if (this.o.un?.length !== 0) sayOnce('ann_18', .7);
+    if (this.o.un?.length !== 0) this.joke('ann_18', .7);
   },
-  trial(e, s) { this.shout(s.gun.name, 'Trial started', s.gun.evolved ? 'huge' : 'prize', 3); sfx('flip'); this.pulse = 1; this.gunNews = null; },
+  trial(e, s) { this.shout(s.gun.name, 'Trial started', s.gun.evolved ? 'huge' : 'prize', 3); sfx('flip'); this.pulse = 1; },
   recruit(e, s) {
     this.labels.pop('+1', e.x, 1.6, -e.y, COL.good, .7); sfx('number_up', { vol: .4 }); this.runners.push({ x: e.x, z: -e.y, t: .6, T: .6 });
   },
@@ -300,7 +347,7 @@ const ON = {
     sfx('shield_break'); this.shake.add(.3);
   },
   block(e, s) {
-    this.labels.pop('blocked', s.x, 2.4, 0, COL.prize, .8); sfx('hit_wood');
+    this.beside('blocked', 2.4, COL.prize, .8); sfx('hit_wood');
   },
   boom(e) {
     this.rings.add(e.x, -e.y, e.r, 0xffb75e, .35);
@@ -309,8 +356,14 @@ const ON = {
   },
   zap(e) { if (this.zaps.length < 45) this.zaps.push({ ...e, t: .13 }); },
   flood() { this.shout('Flood!', 'All of them. All at once.', 'bad', 2); sfx('horn', { vol: .55 }); },
+  big() { this.shout('A big one!', '', 'bad', 3); sfx('boss_roar', { vol: .8 }); sfx('horn', { vol: .5 }); this.shake.add(.3); },
+  trail() { sfx('coin', { vol: .25, rate: .8 }); },
+  coin(e) {
+    sfx('coin', { vol: .45, rate: 1 + e.i * .09, vary: 0 }); this.bits.burst(e.x, .8, -e.y, C.gold, 5, { v: 3, up: 4, glow: .5 });
+  },
+  swept(e) { this.bits.burst(e.x, 1.1, -e.y, 0x7df0dd, 14, { v: 4, up: 4, glow: .4 }); }, // a gate nobody can reach any more
   // adverts and cages
-  popup() { sfx('popup_big'); this.shake.add(.25); sayOnce('ann_20', .5); }, adhit(e) {
+  popup() { sfx('popup_big'); this.shake.add(.25); this.joke('ann_20', .5); }, adhit(e) {
     if (e.on) this.bits.burst(e.x, 2.4, -e.y + .2, C.red, 1, { v: 2 });
   },
   adclosed(e) {
@@ -327,7 +380,7 @@ const ON = {
     this.shout('Freed!', '+' + e.n + ' crew', 'prize', 2);
   },
   joined(e, s) {
-    this.labels.pop('+' + e.n, s.x, 2.5, 0, COL.good, 1.3); sfx('gate_good');
+    this.beside('+' + e.n, 2.5, COL.good, 1.3); sfx('gate_good');
   }, taken() {
     this.shout('Taken', 'They got away with them', 'bad', 1);
   },
@@ -342,6 +395,7 @@ const ON = {
     if (e.visit) {
       if (e.again) this.shout('Him again', '', 'bad', 2); else bossCard({ img: 'por_boss_' + (this.bossN + 1), name: e.b.name, line: 'He came early.', ms: 2100 });
     } else bossCard({ img: 'por_boss_' + (this.bossN + 1), name: e.b.name, line: e.again && s.twist === 'early' ? 'Where were we.' : e.b.line, ms: 2300 });
+    if (!(e.visit && e.again)) { this.wordT = this.time + 2.2; this.wordR = 9; } // his card has the stage to itself
   },
   bossleft() { this.shout('He wanders off', 'He will be back', '', 2); },
   bossmove(e) { sfx('boss_roar', { vol: .4, gap: 1 }); this.bl = 1; }, copy(e, s) {
@@ -355,8 +409,8 @@ const ON = {
     if (e.pass) {
       sfx('shield_break');
       this.shout('Tier ' + (e.mark + 1) + '!', 'One is free. One is not.', 'prize', 3);
-    } else this.shout('Stage ' + e.stage, TRICK[s.boss.id][e.stage - 1], 'bad', 3);
-    if (e.stage === 2) sayOnce('ann_19', .7);
+    } else this.shout('Stage ' + e.stage, s.d < 1 && e.stage === 3 ? 'Faster now' : TRICK[s.boss?.id]?.[e.stage - 1], 'bad', 3);
+    if (e.stage === 2) this.joke('ann_19', .7);
   },
   cancel(e) { this.shout('Install cancelled', '', 'prize', 2); sfx('close'); this.bits.burst(e.x, 1, -e.y + 2, 0x2f9e6b, 20, { v: 5 }); }, installed() {
     this.shout('Installed', 'Get off his half', 'bad', 3); sfx('popup_big'); this.shake.add(.3);
@@ -385,9 +439,10 @@ const ON = {
     if (!s.endless && !s.stairs) this.shout('One down', 'There were two of them', 'bad', 3);
   },
   // the way out
-  stairs() {
+  stairs(e, s) {
     if (this.demo) return; this.say('');
-    this.best = S.rec?.['bridge:stairs'] || 0; this.shout('Up!', 'Whoever is left', 'huge', 3);
+    this.best = S.rec?.['bridge:stairs'] || 0; this.held = this.line = null;
+    this.shout('Up!', 'Every step costs people', 'huge', 4);
     sfx('horn', { vol: .6 });
   },
   stair(e, s) {
@@ -405,10 +460,11 @@ const ON = {
     if (e.i >= STEPS) sfx('jackpot'); this.shake.add(.6);
     this.cheer = 1; look.flash = .3;
     this.shout('×' + e.mult.toFixed(1), e.i >= STEPS ? 'All the way up' : this.newBest ? 'Best step yet' : 'coins', 'huge', 5);
-    sayOnce('ann_21', .25);
+    this.joke('ann_21', .25);
   },
   end(e, s) {
     if (this.demo) { this.over?.(e.win); return; } if (e.win) S.seen.bridge = S.seen.jar = 1; this.say(''); this.rb.style.display = 'none';
+    this.held = this.line = null;
     if (e.win) this.cheer = 1; else { sfx('die'); big('Fell in', 'The number was the point.'); } this.finish(s.result(), e.win ? .5 : 1.7);
   },
 };
