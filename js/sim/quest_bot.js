@@ -47,7 +47,7 @@ export class QuestBot {
     for (const q of can) q.w = this.like(M, s, q) + this.r.r(0, this.skill > 1 ? .25 : .7);
     can.sort((a, b) => b.w - a.w);
     if (this.skill === 2) { can.length = Math.min(can.length, 3); this.dream(M, can); can.sort((a, b) => b.w - a.w); }
-    return { do: 'tap', i: can[0].i, sure: can[0].p.ask };
+    return { do: 'tap', i: can[0].i, sure: can[0].p.ask && !g.dead(can[0].p) };
   }
   drift(g, all) {
     const M = g.M, s = g.st, r = this.r;
@@ -62,7 +62,7 @@ export class QuestBot {
     if (him && r.chance(.7)) return { do: 'tap', i: him.i };
     go.sort((a, b) => a.p.steps - b.p.steps);
     const q = go[Math.min(go.length - 1, r.i(0, 2))];
-    return { do: 'tap', i: q.i, sure: q.p.caught || q.p.ask };
+    return { do: 'tap', i: q.i, sure: q.p.caught || q.p.ask || r.chance(.5) }; // told that it is a dead end, he listens half the time
   }
   // Ring once nothing else is to be had.
   ready(M, s) { return !options(M, s).some(q => q.i !== M.gate && !q.p.why && M.spots[q.i].k !== 'key' && M.spots[q.i].k !== 'chest'); }

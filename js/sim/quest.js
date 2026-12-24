@@ -1,6 +1,6 @@
 // The Quest: a hero worth 3, a road up the hill, and somebody enormous at the top of it. The game itself.
 // Rules are in quest_rules.js, exact answers in quest_solve.js, map making in quest_map.js, players in quest_bot.js.
-import { CHEW, fresh, peek, pick, fall, clear, him, bossNow, GEAR, HAVE } from './quest_rules.js';
+import { CHEW, fresh, peek, pick, fall, clear, open, near, hunting, him, bossNow, GEAR, HAVE } from './quest_rules.js';
 import { Search, PICK, CATCH } from './quest_solve.js';
 import { reason } from './quest_proof.js';
 import { mapOf, bankMap, LAYOUTS } from './quest_map.js';
@@ -32,6 +32,7 @@ export class QuestGame {
     this.st = this.first = fresh(M, have);
     this.more = !!(have || this.un.length);
     this.hist = [];
+    this.ends = new Map();
     this.offer = this.planned = null;
   }
   // The next map of the endless road: the five kinds in turn, and he gets a little bigger every time.
@@ -47,13 +48,24 @@ export class QuestGame {
   }
   get lives() { return FALLS + (this.o.forgive || 0) - this.falls; }
   look(i) { return peek(this.M, this.st, i); }
+  /* One tap never runs a whole lap to get round him: where something comes within reach that was not before, the hero stops and you decide again.
+     Only the first part of the same way is walked, so everything proven about it still holds. */
+  lap(p, to) {
+    const M = this.M, s = this.st;
+    if (!p.path || p.caught || p.path.length < 6 || !hunting(s)) return p;
+    const close = x => M.spots.map((q, i) => i).filter(i => i !== to && i !== M.gate && !open(M, x, i) && near(M, x, x.at).some(j => j === i || open(M, x, j) && near(M, x, j).includes(i))).filter(i => { const y = peek(M, x, i); return y.after && !y.caught && !y.ask && y.steps < 3; });
+    const now = new Set(close(s));
+    for (let k = 2; k < p.path.length - 2; k++) if (close(p.path[k]).some(i => !now.has(i))) return { ...p, path: p.path.slice(0, k + 1), after: p.path[k], steps: k, got: 0, cut: 1 };
+    return p;
+  }
   /* Tap spot i. r says what happened: 'ok', or why not ('big', 'locked', 'short', 'him', 'far', 'blocked', 'here').
      'danger': he would catch you on the way; 'pay', 'push': it costs coins, or the shield. Nothing has happened yet, only a second tap (sure) goes through with it. */
   tap(i, sure) {
     if (this.over || this.offer) return { r: 'no' };
-    const p = this.look(i), was = this.st;
+    const p = this.lap(this.look(i), i), was = this.st;
     if (p.why) return { r: p.why, by: p.by };
     if (p.caught && !sure) return { r: 'danger', path: p.path };
+    if (!sure && this.dead(p)) return { r: 'dead', path: p.path, ask: p.ask };
     if (p.ask && !sure) return { r: p.ask, path: p.path };
     // A stroll with nobody about changes nothing, so there is nothing to undo.
     if (him(p.after, 0).on || him(p.after, 1).on || p.after.got || p.after.p !== was.p || p.after.a !== was.a || p.after.b !== was.b || p.after.won) this.hist.push(was);
@@ -104,6 +116,19 @@ export class QuestGame {
     while (!q.run(12)) if (performance.now() - t0 > ms) return null;
     return this.keep(q);
   }
+  /* Can it still be won from state s? Kept, because the rings are drawn anew after every undo. Undefined as long as it is not worked out:
+     that takes a few milliseconds, and the picture never waits (ms: how long it may think now). */
+  fate(s, ms = Infinity) {
+    const k = this.key(s), old = this.ends.get(k);
+    if (old !== undefined) return old;
+    if (this.asking?.k !== k) this.asking = { k, q: new Search(this.M, s, { enough: 1 }) };
+    const q = this.asking.q, t0 = performance.now();
+    while (!q.run(ms === Infinity ? ms : 12)) if (performance.now() - t0 > ms) return undefined;
+    this.ends.set(k, q.best > 0);
+    return q.best > 0;
+  }
+  // A tap that throws the map away: you could still win, and after it nobody could.
+  dead(p) { return !!p.after && !p.caught && !p.after.won && this.fate(p.after) === false && this.fate(this.st); }
   // What was worked out about a map once is kept with the map: after an undo the answer is there at once.
   key(s) { return [s.n, s.at, s.a, s.b, s.keys, s.coins, s.g, s.p, s.pend, s.camp, s.hs, s.h, s.m, s.hk, s.hs2, s.h2, s.m2, s.hk2, s.hold, s.c].join(); }
   known() { const p = this.M.memo?.get(this.key(this.st)); return p ? this.planned = { ...p, st: this.st } : null; }

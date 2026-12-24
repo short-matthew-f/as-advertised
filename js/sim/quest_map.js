@@ -120,7 +120,7 @@ const keep = (k, f) => { if (!made.has(k)) { if (made.size > 20) made.clear(); m
 const HOME = { first: 1035, toll: 1142, snow: 1214, wanted: 1335, pair: 1414 };
 export function mapOf(o) {
   return keep([o.tier, o.seed, o.twist, o.layout].join(), () => {
-    const seed = CHOSEN[o.seed] ? o.seed : HOME[o.layout || o.twist || 'first'], c = CHOSEN[seed];
+    const seed = HOME[o.layout || o.twist || 'first'], c = CHOSEN[seed]; // by kind and never by seed: the seed of one kind may happen to be the number of another
     if (c) return makeMap({ ...o, seed: seed + c[0] * 104729, best: c[1], share: c[2], goal: c[3] });
     let M, i = 0;
     do M = makeMap({ ...o, seed: o.seed + i++ * 104729, limit: 5000 }); while (!fair(M) && i < 60 || !M.best);
