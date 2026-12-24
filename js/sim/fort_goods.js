@@ -54,15 +54,17 @@ export function pool(s) {
     return true;
   });
 }
-export function makeOffer(s, title, sub) {
-  const r = s.rng, all = r.shuffle(pool(s)), pick = [], add = id => { if (id && !pick.includes(id)) pick.push(id); };
+export const makeOffer = (s, title, sub, ids) => ({ title, sub, options: restock(s, ids).map(id => card(s, id)) });
+// Three things for the cart. Handed the goods already on it, keeps those that still make sense and tops up the rest.
+export function restock(s, ids = []) {
+  const r = s.rng, ok = pool(s), pick = ids.filter(id => ok.includes(id) || FILL[id]), all = r.shuffle(ok), add = id => { if (id && !pick.includes(id)) pick.push(id); }; if (pick.length === 3) return pick;
   // Lean towards something that goes with what you carry, so a plan can come together.
   const fits = all.filter(id => !s.good(id) && PAIRS.some(p => (p.a === id && s.good(p.b)) || (p.b === id && s.good(p.a))));
   if (fits.length && r.chance(.7)) add(fits[0]);
   for (const id of all) { if (pick.length >= 3) break; if (s.good(id) && pick.some(q => s.good(q))) continue; add(id); } // at most one "take it again"
   for (const id of all) if (pick.length < 3) add(id);
   for (const id of r.shuffle(Object.keys(FILL))) if (pick.length < 3) add(id);
-  return { title, sub, options: r.shuffle(pick).map(id => card(s, id)) };
+  return r.shuffle(pick);
 }
 export function apply(s, id) {
   const h = s.h, had = s.good(id);

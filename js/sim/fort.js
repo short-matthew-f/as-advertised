@@ -3,7 +3,7 @@
 import { Rng, clamp } from '../core/rng.js';
 import { FK, PLOTS, PATHS, FROM, WALLHP, STONEHP, BOSSES } from './fort_data.js';
 import { planWave, startWave, spawn, foeAI, hit, ignite, rock, hitBoulder, go } from './fort_foes.js';
-import { makeOffer, apply, luck, pool } from './fort_goods.js';
+import { makeOffer, restock, apply, luck } from './fort_goods.js';
 import { startSiege, siegeAI, hitThing, targets, keepIn } from './fort_siege.js';
 export { FK, PLOTS, BOSSES, THEMES } from './fort_data.js';
 export { GOODS, PAIRS } from './fort_goods.js';
@@ -36,7 +36,7 @@ export class FortSim {
     // one wave in the middle has a chest runner in it, sometimes two
     this.runnerIn = this.endless ? [] : [r.i(2, 3), ...(this.waves > 5 ? [r.i(4, this.waves - 1)] : [])];
     this.next = planWave(this, 1); if (this.twist === 'flash') this.newSale();
-    if (this.has('peddler') && (!this.un || this.un.includes('head'))) { this.owed = 1; this.ev.push({ e: 'cart' }); }
+    if (this.has('peddler') && (!this.un || this.un.includes('head'))) this.bringCart();
   }
   has(k) { return this.endless || this.d >= FROM[k]; }
   good(id) { return this.goods[id] || 0; }
@@ -133,7 +133,7 @@ export class FortSim {
     if (p.type === 'pack') h.cap += 20; if (p.type === 'bow') { h.dmg *= 1.42; h.range += .4; } if (p.type === 'boots') h.sp += .9;
     if (p.type === 'porter') this.porters.push({ x: p.x, y: p.y, n: 0, p, tgt: null, ph: 0 });
     if (p.type === 'watch') { this.st.taken++; this.charge(6); this.ev.push({ e: 'taken', p }); }
-    if (p.type === 'ram') { this.ev.push({ e: 'ram', p }); hitThing(this, this.tgate, 1e9); }
+    if (p.type === 'ram') { p.roll = .55; this.ev.push({ e: 'ram', p }); }
   }
   // The camp goes up a size. It should feel like the best moment of the fort: everything mends, everyone near is thrown back, new ground opens.
   grow() {
@@ -222,11 +222,12 @@ export class FortSim {
     if (this.owed > 0 && !this.offer && Math.hypot(h.x - this.cartAt.x, h.y - this.cartAt.y) < 1.75) this.deal('Take one', 'He says they are all free.');
     this.pay(dt); if (this.phase === 'muster' && Math.hypot(h.x, h.y) > 11) this.march();
   }
-  deal(title, sub, chest) { this.offer = makeOffer(this, title, sub); this.offer.chest = chest; this.ev.push({ e: 'offer' }); }
+  bringCart() { this.owed++; if (!this.stock) this.stock = restock(this); this.ev.push({ e: 'cart', first: this.owed === 1 }); }
+  deal(title, sub, chest) { this.offer = makeOffer(this, title, sub, chest ? undefined : this.stock); this.offer.chest = chest; this.ev.push({ e: 'offer' }); }
   take(i) {
-    const o = this.offer; if (!o) return; const q = o.options[i] || o.options[0]; this.offer = null; if (o.chest) this.st.chests++; else this.owed--; this.st.goods++; (this.took ||= []).push(q.id);
+    const o = this.offer; if (!o) return; const q = o.options[i] || o.options[0]; this.offer = null; if (o.chest) this.st.chests++; else { this.owed--; this.stock = null; } this.st.goods++; (this.took ||= []).push(q.id);
     this.ev.push({ e: 'take', id: q.id, name: q.name }); apply(this, q.id);
-    if (this.owed > 0 && !o.chest) this.deal('And another', 'You kept him waiting. He kept count.'); else if (!this.owed) this.ev.push({ e: 'cartgo' });
+    if (this.owed > 0 && !o.chest) { this.stock = restock(this); this.deal('And another', 'You kept him waiting. He kept count.'); } else if (!this.owed) this.ev.push({ e: 'cartgo' });
   }
   // What the hero shoots at: the nearest thing worth an arrow.
   aim(more = 0) {
@@ -283,7 +284,7 @@ export class FortSim {
     const I = this.good('interest'); if (I && h.dead <= 0) { const n = Math.min(60, Math.max(8, Math.round(h.stack * .2)) * I * (this.pairs.compound ? 2 : 1)); this.drop(h.x, h.y, n); this.ev.push({ e: 'interest', n }); }
     if (this.luck) { this.luck = 0; luck(this); }
     const V = this.good('ironcrew') * 2; for (let n = this.crew.filter(c => c.home === -2).length; n < V; n++) this.crew.push(this.soldier(this.rng.r(-1, 1), 2.4, -2, 2));
-    if (this.has('peddler') && (this.owed < 3)) { this.owed++; this.ev.push({ e: 'cart' }); } if (this.twist === 'flash') this.newSale();
+    if (this.has('peddler') && this.owed < 3) this.bringCart(); if (this.twist === 'flash') this.newSale();
   }
   rally() { const w = this.watch.filter(w => w.lv).pop(); if (w) return { x: w.px, y: w.py }; if (this.camp) { const L = this.lanes[this.out], p = this.at(L, L.gs + 1.4); return { x: p.x, y: p.y }; } return { x: 0, y: -1.6 }; }
 
@@ -326,7 +327,7 @@ export class FortSim {
     for (const p of this.plots) {
       p.fl = Math.max(0, p.fl - dt * 5); p.pop = Math.max(0, p.pop - dt * 2.2); if (p.regrow > 0 && (p.regrow -= dt) <= 0 && !p.lv) this.build(p);
       if (p.ice && Math.hypot(p.x - this.h.x, p.y - this.h.y) < 2.3 && this.h.dead <= 0) { p.ice = 0; this.ev.push({ e: 'thaw', p }); } if (!p.lv) continue;
-      if (p.type === 'wall') { const R = this.good('repair'); if (R && p.hp < p.max) p.hp = Math.min(p.max, p.hp + p.max * .035 * R * dt); continue; } if (p.popup || p.ice) continue; p.at -= dt; const lv = p.lv;
+      if (p.type === 'wall') { const R = this.good('repair'); if (R && p.hp < p.max) p.hp = Math.min(p.max, p.hp + p.max * .035 * R * dt); continue; } if (p.roll > 0 && (p.roll -= dt) <= 0) hitThing(this, this.tgate, 1e9); if (p.popup || p.ice) continue; p.at -= dt; const lv = p.lv;
       if (p.type === 'tower' && p.at <= 0) p.at = this.towerShot(p) * (1.12 - .12 * this.hearth.lv); // a bigger camp has quicker hands
       if (p.type === 'watch' && p.at <= 0) { const t = this.near(p, 11) || targets(this).find(t => Math.hypot(t.x - p.x, t.y - p.y) < 13); p.at = t ? .55 : .2; if (t) { p.aim = Math.atan2(t.y - p.y, t.x - p.x); this.shoot(p, t, 9 * this.power ** .5 * (1 + this.d * .03), { z: 2.6, sp: 21 }); this.ev.push({ e: 'shoot' }); } }
       if (p.type === 'mortar' && p.at <= 0) { const f = this.near(p, 15, 4); if (f) { p.at = lv > 1 ? 1.7 : 2.5; this.pot(p, f, lv > 1 ? 34 : 19, 2.5, 0, .05); this.ev.push({ e: 'mortar' }); } else p.at = .3; }
