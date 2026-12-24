@@ -2,15 +2,16 @@
 export const W = 5; // half width of the deck
 export const LANE = 3.35; // centre of the outer lanes
 
+// The crowd number is what floods are sized from, so a narrow weapon is rated for a wide flood, not for a tidy line.
 // solid = damage per second one person does to a single big thing (jar, gate, boss).
-// crowd = the same against a flood. Both are MEASURED with tools/bench_bridge.mjs dps, not guessed: change a weapon, measure again.
+// crowd = the same against a flood. Both are MEASURED with tools/sim_bridge.mjs dps, not guessed: change a weapon, measure again.
 export const WEAPONS = {
   pea: { name: 'Pea Shooter', rate: 4, dmg: 1, sp: 46, solid: 4, crowd: 4, evo: 'heavy', blurb: 'Honest work.' },
   scatter: { name: 'Scatter', rate: 2.6, dmg: .56, n: 5, fan: .2, sp: 40, range: 26, solid: 4, crowd: 8, evo: 'split', blurb: 'Wide and short. Clears a crowd.' },
-  lance: { name: 'Lance', rate: 1.8, dmg: 2.05, pierce: 4, sp: 70, solid: 3.7, crowd: 12, evo: 'bounce', blurb: 'Goes through a whole line.' },
+  lance: { name: 'Lance', rate: 1.8, dmg: 2.1, pierce: 5, sp: 70, solid: 3.8, crowd: 9.5, evo: 'bounce', blurb: 'Goes through a whole line.' },
   mortar: { name: 'Mortar', rate: 1.7, dmg: 2.3, splash: 3, arc: 1, solid: 3.9, crowd: 13, evo: 'burn', blurb: 'Lands on a whole crowd at once.' },
-  frost: { name: 'Frost', rate: 4, dmg: 1.05, slow: 1.4, sp: 42, solid: 3.7, crowd: 6, evo: 'chill', blurb: 'Slows whatever it hits.' },
-  arc: { name: 'Arc', rate: 2.3, dmg: 1.7, chain: 3, sp: 60, solid: 3.6, crowd: 9, evo: 'quick', blurb: 'Jumps to three more.' },
+  frost: { name: 'Frost', rate: 4, dmg: 1.05, pierce: 2, slow: 1.6, sp: 42, solid: 3.7, crowd: 6, evo: 'chill', blurb: 'Slows whatever it hits.' },
+  arc: { name: 'Arc', rate: 2.4, dmg: 1.75, chain: 3, sp: 60, solid: 3.8, crowd: 8, evo: 'quick', blurb: 'Jumps to three more.' },
   twin: { name: 'Twin', rate: 4, dmg: .76, twin: 1, sp: 46, solid: 3.8, crowd: 8, evo: 'recruiter', blurb: 'Two lanes at once.' },
 };
 // What a weapon becomes when you hold its upgrade. Silly, huge, and always better than what it was.
@@ -40,15 +41,15 @@ export const MAXSHOT = 300;
 export const UPS = {
   quick: { name: 'Quick', text: 'fires faster', kind: 'gun' },
   heavy: { name: 'Heavy', text: 'hits harder', kind: 'gun' },
-  split: { name: 'Split', text: 'shots split', kind: 'gun' },
+  split: { name: 'Split', text: 'forks on hit', kind: 'gun' },
   bounce: { name: 'Bounce', text: 'shots skip on', kind: 'gun' },
   burn: { name: 'Burn', text: 'sets fire', kind: 'gun' },
   chill: { name: 'Chill', text: 'slows them', kind: 'gun' },
   ally: { name: 'Field gun', text: 'fires itself', kind: 'gun' },
   recruiter: { name: 'Recruiter', text: 'pops add crew', kind: 'crew' },
-  medic: { name: 'Medic', text: 'fewer losses', kind: 'crew' },
+  medic: { name: 'Medic', text: 'half the losses', kind: 'crew' },
   greeter: { name: 'Greeter', text: 'bigger pluses', kind: 'crew' },
-  drum: { name: 'Drum', text: 'more Rush', kind: 'tool' },
+  drum: { name: 'Drum', text: 'twice the Rush', kind: 'tool' },
   locksmith: { name: 'Locksmith', text: 'easier jars', kind: 'tool' },
 };
 

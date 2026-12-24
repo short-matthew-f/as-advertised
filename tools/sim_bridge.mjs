@@ -39,7 +39,7 @@ if (mode === 'dps') { // a crew of 40 against one big thing, and against an endl
     const mk = () => { const s = new BridgeSim({ tier: 5, seed: 3, start: 40, power: 1, un: undefined, plan: ['none'], demo: 0 }); s.offer = null; s.next = 1e9; s.w = { id: w, lv: 1 }; if (evo) s.up[WEAPONS[w].evo] = 1; if (up) { s.up[up] = (s.up[up] || 0) + 1; if (up === 'ally') s.ally = 1; } s.arm(); s.lose = () => { }; return s; };
     const a = mk(); a.jars.push({ x: 0, y: 13, hp: 1e9, max: 1e9, tm: 1e9, fl: 0, prize: {} }); for (let i = 0; i < 1200; i++) { a.update(1 / 60); a.ev.length = 0; } const solid = (1e9 - a.jars[0].hp) / 20 / 40;
     const b = mk(); let dealt = 0, k = 0; const hp = 60; for (let i = 0; i < 1800; i++) { // 9 wide rows, 0.6 apart, as thick as a real flood
-      if (i % 9 === 0) for (let c = 0; c < 7; c++) b.foes.push({ type: 'grunt', x: -2.7 + c * .9 + Math.sin(i + c) * .1, y: 30, hp, max: hp, r: .42, sp: 4.6, slow: 0, burn: 0, fl: 0, ph: 0 });
+      if (i % 9 === 0) for (let c = 0; c < 7; c++) b.foes.push({ off: 0, type: 'grunt', x: -2.7 + c * .9 + Math.sin(i + c) * .1, y: 30, hp, max: hp, r: .42, sp: 4.6, slow: 0, burn: 0, fl: 0, ph: 0 });
       const h0 = b.foes.map(f => [f, f.hp]); b.update(1 / 60); b.ev.length = 0; b.n = 40; b.recruits = 0; if (i > 600) { k++; for (const [f, h] of h0) dealt += Math.max(0, h - Math.max(0, f.hp)) * (f.y < 1.6 && f.hp > 0 && f.dead ? 0 : 1); } }
     return [solid, dealt / (k / 60) / 40, a.solid / 40, b.dps / 40];
   };
@@ -60,7 +60,7 @@ if (mode === 'beats') {
   const N = +A || 16, tier = +B || 8, guns = Object.keys(WEAPONS).filter(w => w !== 'pea'), only = C ? C.split(',') : ['gates', 'logs', 'stream', 'jar', 'shootgate', 'cage', 'popup', 'signature', 'flood', 'elite', 'bombs', 'rush', 'squeeze', 'boss'];
   for (const b of only) { let out = b.padEnd(10); for (const sk of [1, 2]) for (const p of [.18, .5, .85]) { let loss = 0, die = 0, jar = 0, all = 0, T = 0; for (let i = 0; i < N; i++) {
     const s = new BridgeSim({ tier, region: i % 5, boss: i % 5, seed: 900 + i * 13, start: 1, power: 1 + .055 * tier, un: ['bounce', 'arc', 'twin', 'recruiter'], plan: Array.from({ length: 16 }, () => 'gates') }), w = p < .3 ? (i % 2 ? 'pea' : guns[i % guns.length]) : guns[i % guns.length];
-    s.beat = Math.round(p * 16) - 2; s.plan[s.beat + 1] = b; s.plan[s.beat + 2] = 'none'; s.n = Math.round(s.crewAt((s.beat + 2) / 16)); const n0 = s.n; s.w = { id: w, lv: p > .7 ? 2 : 1 }; if (p > .4) s.up[['quick', 'split', 'burn', 'heavy'][i % 4]] = 1; if (p > .7) { s.up[WEAPONS[w].evo] = 1; } s.arm(); s.next = .5;
+    s.plan = [...s.o.plan]; s.o.plan = null; s.beat = Math.round(p * 16) - 2; s.plan[s.beat + 1] = b; s.plan[s.beat + 2] = 'none'; s.n = Math.round(s.crewAt((s.beat + 2) / 16)); const n0 = s.n; s.w = { id: w, lv: p > .7 ? 2 : 1 }; if (p > .4) s.up[['quick', 'split', 'burn', 'heavy'][i % 4]] = 1; if (p > .7) { s.up[WEAPONS[w].evo] = 1; } s.arm(); s.next = .5;
     const end = b === 'boss' ? 90 : 22; while (!s.over && s.t < end && !s.stairs) { s.meter = b === 'boss' ? s.meter : 0; bridgeBot(s, sk); s.update(1 / 60); s.ev.length = 0; if (s.beat >= Math.round(p * 16)) s.next = 1e9; } loss += Math.min(1, s.lost / n0); if (s.over < 0) die++; jar += s.jarsOpen; all += s.jarsAll; T += s.t; }
     out += `| ${sk}@${p} loss ${pc(loss, N).padStart(4)} die ${String(die).padStart(2)}${all ? ' jar ' + pc(jar, all) : ''}${b === 'boss' ? ' t' + (T / N).toFixed(0) : ''} `; } console.log(out); }
 }

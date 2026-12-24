@@ -98,7 +98,7 @@ function deck(V, dt) {
 }
 function motes(V, sc) { // dust, snow, loose pages, embers
   const M = V.motes, rising = V.o.region === 4; M.begin();
-  for (let i = 0; i < 36; i++) {
+  for (let i = 0; i < 24; i++) {
     const u = (hash(i) + V.time * (.05 + hash(i + 50) * .05)) % 1, h = (rising ? u : 1 - u) * 13;
     const x = (hash(i + 9) - .5) * 24 + Math.sin(V.time + i) * .8, z = 1 - ((hash(i + 20) * 50 + 50 - (sc * 1.1) % 50) % 50); // never right in front of the lens
     M.put(x, h, z, V.time + i, .5 + hash(i + 3), V.deck.air, 0, 1, V.time * 1.3 + i);
@@ -134,7 +134,7 @@ function stairs(V) {
   P.end();
   for (let i = 5; i <= STEPS; i += 5) {
     const [y, z] = at(i), past = i <= st.i;
-    if (z < 6) L.text('×' + (1 + i * .2).toFixed(0), 0, y + .5, z + .4, past ? 1.2 : 1.7, past ? COL.good : 0xffffff);
+    if (z < 6) L.text('×' + (1 + i * .2).toFixed(0), -3.3, y + .5, z + .4, past ? 1.1 : 1.6, past ? COL.good : 0xffffff);
   }
   const [ty, tz] = at(STEPS); V.drum.position.set(0, ty, tz - 4.4);
   V.drum.rotation.z = V.cheer ? Math.sin(V.time * 30) * .03 : 0; V.drum.scale.setScalar(1 + (V.cheer ? Math.abs(Math.sin(V.time * 9)) * .05 : 0));
@@ -185,7 +185,7 @@ function guests(V, dt, gold) {
 function crewWords(V, dt, cold) { // the number, and what stands between it and trouble
   const s = V.s, L = V.labels, R = s.radius, top = 2.5 + R * .5 + (s.toy ? 2.4 : 0); V.show = damp(V.show, s.n, 14, dt);
   if (s.n > 0) L.text(fmt(Math.round(V.show)), s.x, top, -R * .4, 1.35 + Math.min(.5, s.n / 260), cold ? 0xbfefff : COL.me);
-  if (s.shield) L.text('+' + s.shield, s.x, top - 1, .4, .7, COL.prize);
+  if (s.shield) L.text('+' + s.shield, s.toy ? s.x - 1.9 : s.x, s.toy ? 2 : top - 1, s.toy ? -R * .8 - 1.3 : .4, .7, COL.prize);
   if (V.lossT && (V.lt = (V.lt || 0) + dt) > .35) { L.pop('-' + V.lossT, s.x, 2.2, .5, COL.bad, .8); V.lossT = 0; V.lt = 0; }
   if (V.demo) return;
   if (s.twist === 'demo' && s.trialT < 6 && !s.stairs) L.text('Trial ends in ' + Math.ceil(s.trialT), s.x, top + 1.7, -R * .4, .62, s.trialT < 3 ? COL.bad : COL.coin);
@@ -225,7 +225,7 @@ function shots(V, dt) {
     if (b.big) A.put(x, .8, -b.y, Math.atan2(b.vx, -b.vy), 3.4, 0xff5a7d, .4);
     else B.put(x, .8, -b.y, t * 5, b.r / .3 * 1.25, b.w === 'frost' ? 0x8fdcff : 0xff5a7d, .4 + .2 * Math.sin(t * 20));
   }
-  for (const l of s.lava) V.lava.put(l.x, 0, -l.y, 0, l.r * Math.min(1, l.t * 3), Math.sin(t * 9 + l.x) > 0 ? 0xe8481a : 0xf06a1f);
+  for (const l of s.lava) V.lava.put(l.x, 0, -l.y, 0, l.r * .72 * Math.min(1, l.t * .7), Math.sin(t * 9 + l.x) > 0 ? 0xd8431a : 0xe86a22);
   if (V.rushK > .1) V.lava.put(s.x, 0, 0, t * 2, (s.radius + .7) * V.rushK, 0xffa51f); // the ground under you is lit
   for (const q of all) q.end();
 }
@@ -289,7 +289,7 @@ function booths(V) {
   const s = V.s, t = V.time, L = V.labels, B = V.booth; B.begin();
   for (const q of s.tolls) for (const o of q.opts) {
     const z = -q.y, here = Math.abs(s.x - o.x) < o.w / 2, evo = !!o.tag, won = q.used === o.id; if (q.used && !won && z > 1) continue;
-    B.put(o.x, 0, z, 0, 1, evo ? 0xffc23d : here ? 0x3ad6c6 : 0x1f8f8a, won ? .7 : evo ? .18 + .14 * Math.sin(t * 7) : here ? .12 : 0);
+    B.put(o.x, 0, z, 0, 1, evo ? 0xffc23d : here ? 0x3ad6c6 : 0x1f8f8a, won ? .2 : evo ? .18 + .14 * Math.sin(t * 7) : here ? .12 : 0);
     if (won) continue; prize(V, o.id, o.x, 1.12 + Math.sin(t * 2.4 + o.x) * .1, z + .7, here ? 1.2 : 1, t * 1.4 + o.x);
     if (q.y > 38) continue; const u = V.UPS[o.id];
     L.text(u.name, o.x, 2.5, z + .35, .64, COL.white); L.text(u.text, o.x, 4.1, z, .46, COL.white); if (evo) L.text('Evolves', o.x, 4.75, z, .56, 0xffe27a);

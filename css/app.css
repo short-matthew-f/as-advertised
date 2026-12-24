@@ -167,6 +167,7 @@ input[type=range]{width:46%;accent-color:var(--teal);height:28px;touch-action:pa
 /* hints share the bottom with the button, so they keep to the other side of it */
 #ui:has(.act.rush) .hint.low{left:18px;right:auto;transform:none;width:calc(100% - 154px);text-align:left;bottom:calc(var(--sb) + 40px)}
 #ui:has(.act.rush.left) .hint.low{left:auto;right:18px;text-align:right}
+#ui:has(.act.rush):has(.say) .hint.low{bottom:calc(var(--sb) + 104px)} /* and out of the announcer's way */
 /* what you are carrying */
 .ups{position:absolute;left:12px;top:calc(var(--st) + 92px);display:flex;flex-direction:column;gap:5px;pointer-events:none}
 .ups span{position:relative;width:38px;height:38px;border-radius:12px;background:#2b162699;display:grid;place-items:center;animation:rusharrive .4s cubic-bezier(.2,1.5,.4,1)}

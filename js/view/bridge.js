@@ -34,7 +34,7 @@ export class BridgeView extends View {
     this.shade = crowd(M.shadeGeo(), 460); this.shade.m.material = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); // seen only by the sun
     this.big = crowd(M.dollGeo(), 1);
     // things in the air
-    this.shots = crowd(new Kit().box(.17, .17, .85, C.white, { tint: 1, r: .06 }).geo(), 320, { cast: false, mat: { glow: 1.25 } }); this.balls = crowd(new Kit().ball(.3, C.white, { seg: 10, tint: 1 }).geo(), 60); this.poles = crowd(M.poleGeo(), 6); this.arms = crowd(M.poleArmGeo(), 12); this.notes = crowd(M.noteGeo(), 30, { cast: false, mat: { glow: 1.2 } }); this.flakes = crowd(M.flakeGeo(), 60, { cast: false, mat: { glow: 1.2 } }); this.lava = crowd(M.discGeo(), 24, { cast: false, mat: { glow: 1.25, alpha: .8 } });
+    this.shots = crowd(new Kit().box(.17, .17, .85, C.white, { tint: 1, r: .06 }).geo(), 320, { cast: false, mat: { glow: 1.25 } }); this.balls = crowd(new Kit().ball(.3, C.white, { seg: 10, tint: 1 }).geo(), 60); this.poles = crowd(M.poleGeo(), 6); this.arms = crowd(M.poleArmGeo(), 12); this.notes = crowd(M.noteGeo(), 30, { cast: false, mat: { glow: 1.2 } }); this.flakes = crowd(M.flakeGeo(), 60, { cast: false, mat: { glow: 1.2 } }); this.lava = crowd(M.discGeo(), 24, { cast: false, mat: { glow: 1.1, alpha: .55 } });
     // gates, jars, logs, booths, adverts, cages
     this.gp = crowd(new Kit().box(.17, 2.15, .17, C.white, { y: 1.02, tint: 1, r: .06 }).geo(), 90); this.gpan = crowd(new Kit().box(1, 1.6, .06, C.white, { y: 1.15, tint: 1, flat: 1 }).geo(), 46, { cast: false, mat: { alpha: .62, glow: 1.1 } });
     const J = jarParts(); this.jl = crowd(J.lid, 6); this.jg = crowd(J.glass, 6, { cast: false, mat: { alpha: .34, double: 1 } }); this.toys = {};
@@ -83,7 +83,7 @@ export class BridgeView extends View {
     const wk = s.w.id + s.w.lv + s.gun.evolved; if (this.wk !== wk) { this.wk = wk; const e = h.p.w.e; if (hasMedia('ico_' + s.w.id)) { const o = e.querySelector('img,svg'); if (o) o.outerHTML = img('ico_' + s.w.id); } e.classList.toggle('evo', s.gun.evolved); h.set('w', s.w.lv > 1 ? s.w.lv : '', 1); }
     if (this.gotN !== s.got.length) { this.gotN = s.got.length; const c = {}; for (const u of s.got) c[u] = (c[u] || 0) + 1; this.ups.innerHTML = Object.keys(c).slice(-7).map(u => `<span>${toyPic(u)}${c[u] > 1 ? `<b>${c[u]}</b>` : ''}</span>`).join(''); }
     if (this.newRush && (s.meter >= 1 || s.rushT > 0)) { this.newRush = false; this.rb.style.display = ''; this.rb.classList.add('arrive'); } // the button turns up the first time it can do something
-    const m = s.rushT > 0 ? s.rushT / 5 : s.meter, full = s.meter >= 1 && s.rushT <= 0; this.rb.style.setProperty('--m', m.toFixed(3)); if (this.rf !== full) { this.rf = full; this.rb.classList.toggle('full', full); } const on = s.rushT > 0; if (this.ro !== on) { this.ro = on; this.rb.classList.toggle('going', on); }
+    const m = s.rushT > 0 ? s.rushT / (s.rushL || 5) : s.meter, full = s.meter >= 1 && s.rushT <= 0; this.rb.style.setProperty('--m', m.toFixed(3)); if (this.rf !== full) { this.rf = full; this.rb.classList.toggle('full', full); } const on = s.rushT > 0; if (this.ro !== on) { this.ro = on; this.rb.classList.toggle('going', on); }
     if (s.stairs) h.bar(s.stairs.i / STEPS, 'Coins ×' + s.mult.toFixed(1)); else if (s.boss && !s.boss.visit) h.bar(s.boss.hp / s.boss.max, s.boss.name, 1); else if (s.endless) h.bar((s.wave % 7) / 7, 'Wave ' + Math.max(1, s.wave));
     else h.bar(clamp((s.beat + (s.t > 1.2 ? 1 - Math.max(0, s.next - s.t) / 11 : 0)) / Math.max(1, s.total - 1), 0, 1), this.o.name || 'The Bridge');
     const seg = !!s.boss && !s.boss.visit ? (s.boss.id === 'pass' ? 's5' : 's3') : ''; if (this.seg !== seg) { this.seg = seg; h.br.classList.remove('s3', 's5'); if (seg) h.br.classList.add(seg); }
@@ -126,7 +126,7 @@ const ON = {
     if (!e.good) this.shake.add(.3); else if (!e.small) this.bits.burst(s.x, .4, 0, C.gold, 14, { v: 5 });
   },
   swap() { sfx('flip'); this.shout('Swapped', '', 'bad', 0); },
-  close(e, s) { this.labels.pop('Close! ' + e.cm + ' cm', s.x, 3.4, 0, 0xffe27a, .95, { jit: 0, life: 1.1 }); this.rings.add(s.x, 0, 2.6, 0xffe27a, .35); sfx('streak', { vol: .6, rate: 1.1 }); this.stop(.05); },
+  close(e, s) { this.labels.pop('Close! ' + e.cm + ' cm', s.x, 5.6, 0, 0xffe27a, .85, { jit: 0, life: 1.1 }); this.rings.add(s.x, 0, 2.6, 0xffe27a, .35); sfx('streak', { vol: .6, rate: 1.1 }); this.stop(.05); },
   dodge() { sfx('coin', { vol: .3 }); },
   ready() { sfx('charge'); },
   rush(e, s) { S.seen.rush = 1; this.shout('Rush!', s.stairs ? 'Five steps, free' : '', 'huge', 3); sfx('rush'); this.punch(1); this.shake.add(.3); look.flash = .22; this.bits.burst(s.x, .5, 0, C.gold, 26, { v: 7, up: 5, glow: .6 }); this.rings.add(s.x, 0, 5, C.gold, .5); sayOnce('ann_24', .25); },
@@ -169,7 +169,7 @@ const ON = {
   // the way out
   stairs() { if (this.demo) return; this.say(''); this.best = S.rec?.['bridge:stairs'] || 0; this.shout('Up!', 'Whoever is left', 'huge', 3); sfx('horn', { vol: .6 }); },
   stair(e, s) { sfx('stair_' + Math.min(5, 1 + Math.floor((e.i - 1) / 4)), { vol: .75, rate: 1 + ((e.i - 1) % 4) * .06, vary: 0, gap: .02 }); if (e.whole) { this.labels.pop('×' + (1 + e.i * .2).toFixed(0), 0, 5.4, -1, C.gold, 2.2, { jit: 0, life: 1 }); this.punch(.35); this.bits.burst(0, 1, -1, C.gold, 16, { v: 6, up: 7 }); } if (this.best && e.i === this.best + 1) { this.newBest = 1; this.bits.burst(2, 1, -1, C.teal, 20, { v: 5, up: 7 }); } },
-  top(e) { sfx('drum_big'); if (e.i >= STEPS) sfx('jackpot'); this.shake.add(.6); this.cheer = 1; look.flash = .3; this.shout('×' + e.mult.toFixed(1), e.i >= STEPS ? 'All the way up' : this.newBest ? 'Best step yet' : 'coins', 'huge', 5); sayOnce('ann_21', .25); },
+  top(e) { if (this.rb) this.rb.style.display = 'none'; sfx('drum_big'); if (e.i >= STEPS) sfx('jackpot'); this.shake.add(.6); this.cheer = 1; look.flash = .3; this.shout('×' + e.mult.toFixed(1), e.i >= STEPS ? 'All the way up' : this.newBest ? 'Best step yet' : 'coins', 'huge', 5); sayOnce('ann_21', .25); },
   end(e, s) {
     if (this.demo) { this.over?.(e.win); return; } if (e.win) S.seen.bridge = S.seen.jar = 1; this.say(''); this.rb.style.display = 'none';
     if (e.win) this.cheer = 1; else { sfx('die'); big('Fell in', 'The number was the point.'); } this.finish(s.result(), e.win ? .5 : 1.7);

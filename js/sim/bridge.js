@@ -1,7 +1,7 @@
 // The Bridge: one doll, one lane, three things you want, one place to stand. Rules only; the view turns s.ev into noise.
 import { Rng, clamp } from '../core/rng.js';
 import { W, WEAPONS, EVO, FOES, ROOM, MAXSHOT, UPS, BOSSES, RUSH, STEPS } from './bridge_data.js';
-import { BEATS, makePlan, endlessBeat, usesJar, usesPlus } from './bridge_beats.js';
+import { BEATS, makePlan, withTolls, endlessBeat, usesJar, usesPlus } from './bridge_beats.js';
 import { bossStep, bossHit, enterBoss } from './bridge_boss.js';
 export { W, WEAPONS, EVO, FOES, UPS, BOSSES, RUSH, STEPS } from './bridge_data.js';
 export { bridgeBot } from './bridge_bot.js';
@@ -30,7 +30,7 @@ export class BridgeSim {
     this.meter = 0; this.rushT = 0; this.rushes = 0; this.stairs = null; this.closest = null; this.closes = 0; this.recruits = 0;
     this.jarsOpen = 0; this.jarsAll = 0; this.pops = 0; this.coins = 0; this.lost = 0; this.dist = 0; this.wave = 0; this.beat = -1; this.beatId = ''; this.side = this.rng.chance(.5) ? 1 : -1;
     this.trialT = 14; this.edgeT = 0; this.offer = null; this.queue = this.twist === 'finale' ? [3] : []; // bosses that come before the real one
-    this.arm(); this.plan = this.endless ? [] : o.plan ? [...o.plan] : makePlan(this); this.total = this.plan.length; this.next = 1.2;
+    this.arm(); this.plan = this.endless ? [] : o.plan ? withTolls(o.plan) : makePlan(this); this.total = this.plan.length; this.next = 1.2;
     if (this.has('pickgun') && this.d >= 1 && this.twist !== 'demo') this.offerGun();
   }
   has(id) { if (this.o.demo) return false; return !LOCKED.has(id) || !this.o.un || this.o.un.includes(id); }
@@ -128,12 +128,12 @@ export class BridgeSim {
   // ---------- Rush ----------
   charge(k) {
     if (this.rushT > 0 || this.meter >= 1 || this.over) return;
-    this.meter = Math.min(1, this.meter + k * (1 + .5 * (this.up.drum || 0))); if (this.meter >= 1) this.ev.push({ e: 'ready' });
+    this.meter = Math.min(1, this.meter + k * (1 + (this.up.drum || 0))); if (this.meter >= 1) this.ev.push({ e: 'ready' });
   }
   startRush() {
     if (this.meter < 1 || this.rushT > 0 || this.over || this.offer) return false;
     this.meter = 0; this.rushes++; this.ev.push({ e: 'rush' });
-    if (this.stairs) this.stairs.free = 5; else { this.rushT = RUSH; this.frozen = 0; }
+    if (this.stairs) this.stairs.free = 5; else { this.rushT = RUSH + (this.up.drum ? 1.5 : 0); this.rushL = this.rushT; this.frozen = 0; }
     return true;
   }
   close(gap) { // missed by a hair
@@ -143,7 +143,7 @@ export class BridgeSim {
   // ---------- people come and go ----------
   lose(k, why) {
     if (this.over || k <= 0) return; if (this.rushT > 0) { this.ev.push({ e: 'shrug' }); return; }
-    if (this.up.medic) k *= .67 ** this.up.medic;
+    if (this.up.medic) k *= .5 ** this.up.medic;
     this.owe += k; k = Math.floor(this.owe + 1e-6); if (!k) return; this.owe = Math.max(0, this.owe - k); k = Math.min(this.n, k);
     if (this.toy) { const s = Math.min(this.toy.hp, k); this.toy.hp -= s; this.toy.fl = 1; k -= s; if (this.toy.hp <= 0) { this.toy = null; this.ev.push({ e: 'toydead' }); } if (!k) return; }
     if (this.shield > 0) { const s = Math.min(this.shield, k); this.shield -= s; k -= s; this.ev.push({ e: 'block', n: s }); if (!k) return; }
@@ -192,6 +192,7 @@ export class BridgeSim {
     this.boss = null; this.bosses++; this.coins += 10;
     if (this.endless) { this.next = this.t + 2.4; return; }
     if (this.queue.length) { this.queue.shift(); this.gate(this.side * 2.5, 4.8, '+', this.plus(.4), .8); this.gate(-this.side * 2.5, 4.8, '+', this.plus(.2), .8); this.plan.push('boss'); this.total = this.plan.length; this.next = this.t + 7; return; }
+    this.shots.length = this.shells.length = this.lava.length = 0; this.rushT = this.frozen = 0; // the fight is over, nothing stays hanging in the air
     this.foot = this.n; this.stairs = { t: -2.1, i: 0, left: [], free: 0, cost: stairCosts(this.goal()), done: 0 }; this.ev.push({ e: 'stairs' });
   }
   hitJar(j, d) {
@@ -353,7 +354,7 @@ export class BridgeSim {
     if (this.twist === 'popups' && !this.o.demo) { const where = { stream: -this.side, jar: this.side, flood: -this.side, signature: -this.side, elite: -this.side }[b]; if (where) this.board(where, b === 'jar' ? .4 : 1.2); }
     if (this.twist === 'narrow' && ['flood', 'stream', 'elite', 'bombs', 'jar', 'rush', 'signature'].includes(b) && this.edgeT <= 0) this.edgeT = 9.6;
   }
-  get hard() { return (this.d < 2 && !this.endless ? .86 : 1) * (HARD0 + this.d * HARD1) * (PACE0 + .5 * this.progress + PACE1 * this.progress ** 2); } // a run gets harder as well as a sea
+  get hard() { return (this.o.plan ? .62 : this.d < 2 && !this.endless ? .86 : 1) * (HARD0 + this.d * HARD1) * (PACE0 + .5 * this.progress + PACE1 * this.progress ** 2); } // a run gets harder as well as a sea
   twists(dt) {
     if (this.twist === 'narrow') { // shake for 1.8 s, gone for 6, back again
       if (this.boss && this.edgeT <= 0 && this.boss.st === 'fight' && (this.edgeW = (this.edgeW || 0) + dt) > 7) { this.edgeT = 9.6; this.edgeW = 0; }
@@ -369,7 +370,7 @@ export class BridgeSim {
       g.used = 1; const b = this.n; let twice = 0;
       if (g.op === '×') this.gain(this.n * (g.val - 1));
       else if (g.op === '-' || g.val < 0) this.lose(Math.min(Math.abs(g.val), this.n - 1), 'gate'); // a gate can gut you but never finish you: you cannot always go round
-      else { twice = this.rushT > 0; this.gain(Math.round(g.val * (twice ? 2 : 1) * (1 + .25 * (this.up.greeter || 0)) + (g.small && this.up.greeter ? this.rng.n() * .5 - .25 : 0))); this.charge(g.small ? .012 : .05); }
+      else { twice = this.rushT > 0; this.gain(Math.round(g.val * (twice ? 2 : 1) * (1 + .5 * (this.up.greeter || 0)) + (g.small && this.up.greeter ? this.rng.n() * .5 - .25 : 0))); this.charge(g.small ? .012 : .05); }
       this.ev.push({ e: 'gate', x: g.x, good: this.n >= b, d: this.n - b, small: g.small, twice, op: g.op });
     }
     this.gates = this.gates.filter(g => g.y > -6 && !g.used);
@@ -423,7 +424,8 @@ export class BridgeSim {
 
   // ---------- the stairs: whoever is left buys coins with company ----------
   climb(dt) {
-    const c = this.stairs; c.t += dt; if (c.done) { if (c.t > 1.5) { this.over = 1; this.ev.push({ e: 'end', win: 1 }); } return; }
+    const c = this.stairs; c.t += dt; this.x += clamp(-this.x, -5 * dt, 5 * dt); this.tx = this.x; // up the middle
+    if (c.done) { if (c.t > 1.5) { this.over = 1; this.ev.push({ e: 'end', win: 1 }); } return; }
     if (c.t < 0) return; const cost = c.free > 0 ? 0 : c.cost[c.i];
     if (c.i >= STEPS || this.n - cost < 1) { c.done = 1; c.t = 0; this.ev.push({ e: 'top', i: c.i, mult: this.mult }); return; }
     c.t -= Math.max(.15, .32 - c.i * .012); if (c.free > 0) c.free--; this.n -= cost; c.left.push(cost); c.i++; this.ev.push({ e: 'stair', i: c.i, n: cost, whole: c.i % 5 === 0 });

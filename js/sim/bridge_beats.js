@@ -124,6 +124,12 @@ export function makePlan(s) {
   L.push('gates', 'boss');
   return L;
 }
+// A plan written by hand (the climb up his arm) still gets booths, or nobody there would ever evolve anything.
+// It is short, so `hard` is gentler for it: there is less time to grow into tier 11.
+export function withTolls(plan) {
+  if (plan.includes('toll') || plan.length < 5) return [...plan];
+  return [...plan.slice(0, 2), 'toll', ...plan.slice(2, 4), 'toll', ...plan.slice(4)];
+}
 // Without an end: the same shape every seven waves, with him as the seventh.
 export function endlessBeat(s) {
   const r = s.rng, k = s.wave % 7;
