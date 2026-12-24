@@ -40,10 +40,9 @@ function crack(s, b) {
   s.q.sort((a, c) => a.at - c.at);
 }
 
-// A fight nobody is winning has to end: after a minute he comes to the fence himself, and hits harder the longer he stands there.
-const PATIENCE = 60;
+// A fight nobody is winning has to end: after a while he comes to the fence himself, and hits harder the longer he stands there.
 export function bossStep(s, b, dt) {
-  if (b.stage === 1 && !b.late && b.seen > PATIENCE) { b.late = 1; s.ev.push({ e: 'late' }); }
+  if (b.stage === 1 && !b.late && b.seen > (s.endless ? 60 : 110)) { b.late = 1; s.ev.push({ e: 'late' }); }
   b.moving = 0; const to = b.stage === 1 && !b.late ? HOLD : FENCE + 1.35; if (b.stage > 1) b.tm += dt;
   if (b.st === 'stagger') { b.x = Math.min(4.2, b.x + 1.2 * dt * Math.max(0, 1 - b.tm)); if (b.tm > STAG) { b.st = 'fight'; s.ev.push({ e: 'roar' }); } return; }
   if (b.st === 'fight') b.seen += dt;
