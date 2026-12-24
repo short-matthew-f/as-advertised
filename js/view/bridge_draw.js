@@ -136,7 +136,8 @@ function stairs(V) {
   P.end();
   for (let i = 5; i <= STEPS; i += 5) {
     const [y, z] = at(i), past = i <= st.i;
-    if (z < 6) L.text('×' + (1 + i * .2).toFixed(0), -3.3, y + .5, z + .4, past ? 1.1 : 1.6, past ? COL.good : 0xffffff);
+    const side = -3.3 + .9 * clamp((z + 12) / 12, 0, 1); // the screen is narrower close by
+    if (z < 6) L.text('×' + (1 + i * .2).toFixed(0), side, y + .5, z + .4, past ? 1.1 : 1.6, past ? COL.good : 0xffffff);
   }
   const [ty, tz] = at(STEPS); V.drum.position.set(0, ty, tz - 4.4);
   V.drum.rotation.z = V.cheer ? Math.sin(V.time * 30) * .03 : 0; V.drum.scale.setScalar(1 + (V.cheer ? Math.abs(Math.sin(V.time * 9)) * .05 : 0));
@@ -306,7 +307,7 @@ function booths(V) {
     if (q.y > 38) continue; const u = V.UPS[o.id];
     L.text(u.name, o.x, 2.5, z + .35, .64, COL.white);
     if (evo) { L.text('evolves your', o.x, 4.72, z, .46, 0xffe27a); L.text(WEAPONS[s.w.id].name, o.x, 4.1, z, .54, 0xffe27a); }
-    else L.text(u.text, o.x, 4.1, z, .46, COL.white);
+    else L.text(u.text, o.x, 4.1, z, .42, COL.white);
   }
   B.end();
 }

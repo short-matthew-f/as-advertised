@@ -5,6 +5,7 @@
 //   guns    [N] [tier] [twist] the same for each weapon, plain and evolved
 //   endless [N]              waves reached
 //   rush    [N]              does using Rush ever hurt?
+//   red                      seconds of steady fire before a red gate reaches zero. The rule: about 1.7, for every gun and any crew
 globalThis.localStorage ??= { getItem: () => null, setItem() { }, removeItem() { } };
 globalThis.document ??= { addEventListener() { }, hidden: false }; globalThis.addEventListener ??= () => { };
 const { BridgeSim, bridgeBot, WEAPONS, EVO, UPS } = await import('../js/sim/bridge.js');
@@ -37,6 +38,23 @@ if (mode === 'places') {
     const R = Array.from({ length: N }, (_, i) => play(opt(p, i, un), sk)), W = R.filter(r => r.win), why = {};
     for (const r of R) if (!r.win) why[r.why || 'time'] = (why[r.why || 'time'] || 0) + 1;
     console.log(`t${String(p.tier).padEnd(2)} ${(p.twist || '-').padEnd(7)} sk${sk} win ${pc(W.length, N).padStart(4)} | stars ${avg(W.map(r => r.stars)).toFixed(1)} jars ${pc(W.filter(r => r.crit[1][1]).length, W.length)} crew ${pc(W.filter(r => r.crit[2][1]).length, W.length)} all3 ${pc(W.filter(r => r.stars === 3).length, W.length)} | n ${avg(W.map(r => r.n)).toFixed(0)} of ${R[0].s.goal()} | ${avg(W.map(r => r.t)).toFixed(0)}s boss ${avg(W.map(r => r.bossT)).toFixed(0)}s | rush ${avg(R.map(r => r.rushes)).toFixed(1)} evo ${pc(R.filter(r => r.evo).length, N)} close ${avg(R.map(r => r.s.closes)).toFixed(1)} step ${avg(W.map(r => r.s.stairs?.i || 0)).toFixed(0)} badgate ${avg(R.map(r => r.bad)).toFixed(1)} | foes ${Math.max(...R.map(r => r.foes))} shots ${Math.max(...R.map(r => r.shots))} ${JSON.stringify(why).replace(/"/g, '')}`);
+  }
+}
+if (mode === 'red') {
+  for (const op of ['±', '-']) for (const w in WEAPONS) for (const evo of [0, 1]) {
+    const row = [[6, 5], [30, 12], [150, 40]].map(([n, val]) => {
+      const s = new BridgeSim({ tier: 8, seed: 5, region: 3 });
+      s.offer = null; s.n = n; s.w = { id: w, lv: 1 }; if (evo) s.up[WEAPONS[w].evo] = 1; s.arm();
+      s.next = 1e9; s.gate(-2.5, 4.8, op, op === '-' ? val : -val, 0, { grow: 1 });
+      let first = 0, start = null;
+      for (let i = 0; i < 600; i++) {
+        s.tx = -2.5; s.update(1 / 60); s.ev.length = 0; const g = s.gates[0]; if (!g) continue;
+        start ??= g.val; if (!first && g.val !== start) first = s.t;
+        if (first && g.op !== '-' && g.val >= 0) return s.t - first;
+      }
+      return 99;
+    });
+    console.log(op, (evo ? EVO[w].name : WEAPONS[w].name).padEnd(15), row.map(x => x.toFixed(2)).join('  '), Math.max(...row) > 1.9 ? 'TOO SLOW' : 'ok');
   }
 }
 if (mode === 'dps') { // a crew of 40 against one big thing, and against an endless even flood

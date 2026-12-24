@@ -33,7 +33,7 @@ function steer(s, skill) {
   const toll = s.tolls.find(t => !t.used && t.y < 22), pick = toll && (toll.want ??= choose(s, toll, skill)), soon = s.edgeT > 7.7 ? 3.15 - R * .8 : 99; // the edge is shaking
   // Will what is coming be dead before it gets here? If not, everything else can wait. Sharp players feel this early, others late.
   let hp = 0, eta = 9;
-  for (const f of s.foes) if (!f.cage && !(f.down > 0) && f.y < (sharp ? 24 : 14)) { hp += f.hp; eta = Math.min(eta, (f.y - R) / f.sp); }
+  for (const f of s.foes) if (!f.cage && !(f.down > 0) && f.y < (sharp ? 18 : 14)) { hp += f.hp; eta = Math.min(eta, (f.y - R) / f.sp); }
   const press = ok ? clamp(hp / Math.max(1, s.dps * (s.rushT > 0 ? 1.4 : .7)) - Math.max(0, eta) * (sharp ? .55 : .3), 0, 3) : 0;
   let best = 0, bs = -1e9;
   for (let x = -4.4; x <= 4.4; x += .4) {
@@ -46,7 +46,7 @@ function steer(s, skill) {
       if (s.twist === 'fine' && sharp && g.pair && !g.swapped) q = s.gates.find(o => o !== g && o.pair === g.pair) || g;
       if (g.wrap && g.y > (sharp ? 15 : 10)) continue; // still wrapped
       const val = q.op === '×' ? s.n : q.op === '-' || q.val < 0 ? (q.val < 0 ? (q.grow && q.y > 8 ? s.n * .15 : q.val * 1.5) : -q.val * 1.5) : q.val;
-      v += val / Math.max(3, s.n) * 40 / (1 + t * .5);
+      v += val / Math.max(3, s.n) * (sharp ? 58 : 40) / (1 + t * .5);
     }
     for (const j of s.jars) if (Math.abs(x - j.x) < R + .8) {
       const cheap = s.twist === 'sale' && sharp && (j.price ?? 2) > 1 && j.tm > 4 ? .5 : 1;

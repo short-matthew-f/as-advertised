@@ -47,9 +47,9 @@ export const UPS = {
   chill: { name: 'Chill', text: 'slows them', kind: 'gun' },
   ally: { name: 'Field gun', text: 'fires itself', kind: 'gun' },
   recruiter: { name: 'Recruiter', text: 'pops add crew', kind: 'crew' },
-  medic: { name: 'Medic', text: 'half the losses', kind: 'crew' },
-  greeter: { name: 'Greeter', text: 'bigger pluses', kind: 'crew' },
-  drum: { name: 'Drum', text: 'twice the Rush', kind: 'tool' },
+  medic: { name: 'Medic', text: 'fewer losses', kind: 'crew' },
+  greeter: { name: 'Greeter', text: 'pluses +50%', kind: 'crew' },
+  drum: { name: 'Drum', text: 'more Rush', kind: 'tool' },
   locksmith: { name: 'Locksmith', text: 'easier jars', kind: 'tool' },
 };
 

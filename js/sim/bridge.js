@@ -250,7 +250,7 @@ export class BridgeSim {
     if (g.op === '×' || (!g.grow && g.op !== '-')) return false;
     g.acc = (g.acc || 0) + d; g.top ??= Math.max(12, this.plus(.75));
     const need = Math.max(.05, Math.min(this.solid * .085, g.v0 < 0 ? this.solid * 1.7 / -g.v0 : 1e9));
-    while (g.acc >= need && g.val < g.top) {
+    while (g.acc >= need && (g.op === '-' || g.val < g.top)) { // the cap is for pluses. A minus can always be shot away
       g.acc -= need; g.val++; g.fl = 1; if (g.op === '-') { g.val -= 2; if (g.val <= 0) { g.op = '+'; g.val = 1; g.grow = 1; } }
     }
     return true;
@@ -271,7 +271,7 @@ export class BridgeSim {
       const row = (B, f) => { for (let i = 0; i < B; i++) f(B === 1 ? 0 : ((i + .5) / B - .5) * 2 * R * .92, all / B); };
       if (w.arc) this.lob(all, w.splash, false, w.lava ? 3 : 1);
       else if (w.pole) at(0, 0, all, { r: R + .8, p: w.pierce, pole: 1 });
-      else if (w.choir) for (const a of [-.17, 0, .17]) at(0, a, all, { r: .75 + R * .35, p: w.pierce, note: 1 });
+      else if (w.choir) for (const a of [-.17, 0, .17]) at(0, a, all, { r: .75 + R * .35, p: w.pierce, note: 1, firm: a ? .5 : 2 }); // only the middle note reaches a gate far away, so it does most of that work
       else if (w.ball) row(Math.min(this.n, 3), (dx, d) => at(dx, 0, d, { r: w.r, blast: w.blast, ball: 1 }));
       else if (w.storm) row(Math.min(this.n, 4), (dx, d) => at(dx + r.r(-.6, .6), r.r(-.12, .12), d, { blast: w.blast, flake: 1 }));
       else if (w.n) row(Math.min(this.n, 4), (dx, d) => { for (let k = 0; k < w.n; k++) { const u = (k / (w.n - 1) - .5) * 2; at(dx, Math.sign(u) * Math.abs(u) ** 1.7 * w.fan, d, { end: w.range, paper: w.paper, p: 2 }); } });
@@ -285,20 +285,20 @@ export class BridgeSim {
   }
   // A shell picks the nearest thing in front of the crew that is worth a shell. Everything that can be shot has to be in this list.
   lob(d, r, ally, shells = 1) {
-    let best = null, bd = 1e9; const reach = ally ? 9 : this.radius + 1.3;
-    const see = (o, x, y, k = 1) => {
+    let best = null, bd = 1e9, drift = 0; const reach = ally ? 9 : this.radius + 1.3;
+    const see = (o, x, y, k = 1, dr = 0) => {
       const dx = Math.abs(x - this.x); if (y < (ally ? 3 : 1) || y > 34 || dx > reach) return;
-      const s = (y + dx * 2) * k; if (s < bd) { bd = s; best = o; }
+      const s = (y + dx * 2) * k; if (s < bd) { bd = s; best = o; drift = dr; }
     };
     for (const f of this.foes) if (!f.dead && !(f.down > 0)) see(f, f.x, f.y);
-    for (const j of this.jars) if (!j.dead) see(j, j.x, j.y, .9);
+    for (const j of this.jars) if (!j.dead) see(j, j.x, j.y, .9, j.y > 13 ? Math.min(this.v * 1.5, (j.y - 13) / .45) : 0); // it slides in and parks at 13
     for (const b of this.boards) if (!b.dead && !(b.drop > 0)) see({ x: b.xx, y: b.y }, b.xx, b.y, .8);
     if (this.boss) see(this.boss, this.boss.x, this.boss.y);
     if (!ally) for (const g of this.gates) if ((g.op === '-' || (g.grow && g.val < (g.top ?? 1e9))) && g.y > 2 && g.y < 34 && Math.abs(g.x - this.x) < g.w / 2) {
-      const s = g.y * .8; if (s < bd && !(best && best.y < 7)) { bd = s; best = g; }
+      const s = g.y * .8; if (s < bd && !(best && best.y < 7)) { bd = s; best = g; drift = this.v; } // gates come with the deck: without this every shell lands behind them
     }
     if (!best) { if (ally) return; best = { x: this.x, y: 24, sp: 0 }; }
-    const fl = .3 + best.y * .009, x = best.w ? this.x : best.x, y = Math.max(1, best.y - (best.sp || 0) * fl);
+    const fl = .3 + best.y * .009, x = best.w ? this.x : best.x, y = Math.max(1, best.y - (drift || best.sp || 0) * fl);
     for (let i = 0; i < shells; i++) {
       const a = shells > 1 ? (i - 1) * 2.1 : 0;
       this.shells.push({ ally, x0: this.x, x: clamp(x + a, -W, W), y: y + (i === 1 ? 0 : 1.6 * (shells > 1)), t: -i * .06, T: fl, d: shells > 1 ? d / 2 : d, r, lava: !ally && this.gun.lava });
@@ -367,7 +367,7 @@ export class BridgeSim {
       }
       // a pole ploughs on through
       if (s.dead) continue;
-      const solid = s.d * (s.kid ? 1 : this.solidMul), once = o => {
+      const solid = s.d * (s.firm || 1) * (s.kid ? 1 : this.solidMul), once = o => {
         if (!s.pole) { s.dead = 1; return true; } if (s.hit?.has(o)) return false; (s.hit ||= new Set()).add(o); return true;
       };
       for (const j of this.jars) if (!j.dead && top > j.y - .9 && back < j.y + .9 && Math.abs(s.x - j.x) < 1.25 + r) { if (once(j)) this.hitJar(j, solid); if (s.dead) break; }
