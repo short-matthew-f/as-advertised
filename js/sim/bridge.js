@@ -528,6 +528,8 @@ export class BridgeSim {
       }
     }
   }
+  // what a plus really gives you now. Its sign says the same number
+  worth(g, luck = 0) { return Math.round(g.val * (this.rushT > 0 ? 2 : 1) * (1 + .5 * (this.up.greeter || 0)) + luck); }
   walkThrough(dt) { // gates and booths
     for (const g of this.gates) {
       g.fl = Math.max(0, g.fl - dt * 6); const py = g.y;
@@ -538,7 +540,7 @@ export class BridgeSim {
       else if (g.op === '-' || g.val < 0) this.lose(Math.min(Math.abs(g.val), this.n - 1), 'gate');
       else {
         twice = this.rushT > 0;
-        this.gain(Math.round(g.val * (twice ? 2 : 1) * (1 + .5 * (this.up.greeter || 0)) + (g.small && this.up.greeter ? this.rng.n() * .5 - .25 : 0)));
+        this.gain(this.worth(g, g.small && this.up.greeter ? this.rng.n() * .5 - .25 : 0));
         this.charge(g.small ? .012 : .05);
       }
       this.ev.push({ e: 'gate', x: g.x, good: this.n >= b, d: this.n - b, small: g.small, twice, op: g.op });
@@ -636,11 +638,12 @@ export class BridgeSim {
     c.i++; this.ev.push({ e: 'stair', i: c.i, n: cost, whole: c.i % 5 === 0 });
   }
   get mult() { return 1 + .2 * (this.stairs?.i || 0); }
+  need(step) { let k = 1; for (let i = 0; i < step; i++) k += this.stairs.cost[i]; return k; } // people it takes to stand on that step
 
   result() {
     const win = this.over > 0, n = this.foot ?? this.n, goal = this.goal(), jars = this.jarsOpen >= this.jarsAll, steps = this.stairs?.i || 0;
     const facts = [{ k: 'peak', t: 'Biggest crowd', v: this.peak }];
-    if (steps) facts.push({ k: 'stairs', t: 'Stairs', v: steps, s: '×' + this.mult.toFixed(1) });
+    if (steps) facts.push({ k: 'stairs', t: 'Stairs', v: steps, s: '×' + this.mult.toFixed(1) + (steps < STEPS ? ' (×5 takes ' + this.need(STEPS) + ')' : '') });
     if (this.closest != null) facts.push({ k: 'close', t: 'Closest call', v: this.closest, s: this.closest + ' cm', low: 1 });
     return {
       win, n, peak: this.peak, jars: this.jarsOpen, jarsAll: this.jarsAll, stars: win ? 1 + (jars ? 1 : 0) + (n >= goal ? 1 : 0) : 0,

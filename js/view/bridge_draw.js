@@ -7,9 +7,11 @@ import { adTexture } from './bridge_models.js';
 import { COL } from '../core/fx.js';
 import { clamp, fmt } from '../core/rng.js';
 
-export const SHOT = { pea: 0xffe27a, scatter: 0xffb75e, lance: 0xff8fa3, frost: 0xa8ecff, arc: 0xd2a6ff, twin: 0x7df0dd };
+// Everything you fire is some kind of gold. Pink, plum and red are his: nothing of yours may use them.
+export const SHOT = { pea: 0xffe27a, scatter: 0xffcf4d, lance: 0xfff3b0, frost: 0xf6ffd2, arc: 0xf4ff7a, twin: 0xffeb9c };
+const GOLD = 0xffd45a, NOTE = [0xffe27a, 0xfff6cf, 0xe6ff8a], CONFETTI = [0xffe27a, 0xfff6cf, 0xb9ff7a, 0x7df0dd, 0xffb52e];
+const HARM = 0xff3d78;
 const HUSK = { grunt: 0x8a3463, runner: 0xa8476a, shield: 0x5b3f7a, brute: 0x6b2447, bomber: 0x3b2a3a, hauler: 0x2f6f7c };
-const PAPER = [0xff5a7d, 0xffcf4d, 0x24b7ae, 0x9f7be0, 0xffffff];
 const ICE = [0x86c3dc, 0x78b6d2, 0x97cfe4, 0x80bcd7];
 const RISE = .62, TREAD = 1.5; // one stair
 const hash = i => { const v = Math.sin(i * 127.1) * 43758.5; return v - Math.floor(v); };
@@ -139,6 +141,8 @@ function stairs(V) {
     const [y, z] = at(i), past = i <= st.i;
     const side = -3.3 + .9 * clamp((z + 12) / 12, 0, 1); // the screen is narrower close by
     if (z < 6) L.text('×' + (1 + i * .2).toFixed(0), side, y + .5, z + .4, past ? 1.1 : 1.6, past ? COL.good : 0xffffff);
+    // what that step asks for. Gold: you have enough. Pink: you do not
+    if (z < 0 && !past) { const need = V.s.need(i); L.text(need + ' people', -side * .72, y + .5, z + .4, .85, V.s.foot >= need ? 0xffe27a : COL.bad); }
   }
   const [ty, tz] = at(STEPS); V.drum.position.set(0, ty, tz - 4.4);
   V.drum.rotation.z = V.cheer ? Math.sin(V.time * 30) * .03 : 0; V.drum.scale.setScalar(1 + (V.cheer ? Math.abs(Math.sin(V.time * 9)) * .05 : 0));
@@ -195,7 +199,10 @@ function guests(V, dt, gold) {
 }
 function crewWords(V, dt, cold) { // the number, and what stands between it and trouble
   const s = V.s, L = V.labels, R = s.radius, top = V.numY = 2.5 + R * .5 + (s.toy ? 2.4 : 0); V.show = damp(V.show, s.n, 14, dt);
-  if (s.n > 0) L.text(fmt(Math.round(V.show)), s.x, top, -R * .4, 1.35 + Math.min(.5, s.n / 260), cold ? 0xbfefff : COL.me);
+  // The number ducks down onto its own people while a gate is behind it: what a gate says always comes first.
+  const hides = q => q.y > 0 && q.y < 9 + (s.toy ? 4 : 0) && Math.abs(q.x - s.x) < q.w / 2 + 1.5;
+  const d = V.duck = damp(V.duck || 0, s.gates.some(hides) || s.tolls.some(q => q.y > 0 && q.y < 13) ? 1 : 0, 12, dt), size = 1.35 + Math.min(.5, s.n / 260);
+  if (s.n > 0) L.text(fmt(Math.round(V.show)), s.x, top + (.55 - top) * d, -R * .4 + (R * 1.2 + .5) * d, size * (1 - .2 * d), cold ? 0xbfefff : COL.me);
   if (s.shield) L.text('+' + s.shield, s.toy ? s.x - 1.9 : s.x, s.toy ? 2 : top - 1, s.toy ? -R * .8 - 1.3 : .4, .7, COL.prize);
   if (V.lossT && (V.lt = (V.lt || 0) + dt) > .35) { L.pop('-' + V.lossT, s.x, 2.2, .5, COL.bad, .8); V.lossT = 0; V.lt = 0; }
   if (V.demo) return;
@@ -224,7 +231,7 @@ function foes(V, k) {
 
 // ---------- everything that flies ----------
 function shots(V, dt) {
-  const s = V.s, t = V.time, B = V.balls, A = V.shots, all = [A, B, V.poles, V.arms, V.notes, V.flakes, V.lava];
+  const s = V.s, t = V.time, B = V.balls, A = V.shots, all = [A, B, V.harm, V.poles, V.arms, V.notes, V.flakes, V.lava];
   for (const q of all) q.begin();
   for (const b of s.shots) shot(V, b, t); zaps(V, dt);
   // while you run, the air is drawn in lines
@@ -233,38 +240,43 @@ function shots(V, dt) {
     A.put(x, .4 + hash(j + 3) * 2.2, z, 0, .9 * V.rushK, 0xffd98a, .1);
   }
   for (const q of s.shells) {
-    if (q.t < 0) continue; const u = q.t / q.T;
-    B.put(q.x0 + (q.x - q.x0) * u, .8 + Math.sin(u * Math.PI) * 5, -(q.y * u), 0, 1.25, q.lava ? 0xff6a1a : 0x3b2a3a);
+    if (q.t < 0) continue;
+    for (let i = 0; i < 3; i++) { // the shell and two sparks behind it
+      const u = q.t / q.T - i * .07; if (u < 0) break;
+      B.put(q.x0 + (q.x - q.x0) * u, .8 + Math.sin(u * Math.PI) * 5, -(q.y * u), 0, 1.25 - i * .38, q.lava ? 0xffb52e : GOLD, i ? 0 : .25);
+    }
   }
-  for (const b of s.bolts) { // the Algorithm's copies are always pink, or blue if they slow you
+  for (const b of s.bolts) { // the Algorithm's copies of your gun
     if (b.wait > 0) continue; const x = b.px ?? b.x;
-    if (b.big) A.put(x, .8, -b.y, Math.atan2(b.vx, -b.vy), 3.4, 0xff5a7d, .4);
-    else B.put(x, .8, -b.y, t * 5, b.r / .3 * 1.25, b.w === 'frost' ? 0x8fdcff : 0xff5a7d, .4 + .2 * Math.sin(t * 20));
+    V.harm.put(x, .85, -b.y, 0, b.r / .3 * (b.big ? 1.7 : 1.35), HARM, .12 + .12 * Math.sin(t * 20), 1, 0, t * 6);
   }
-  for (const l of s.lava) V.lava.put(l.x, 0, -l.y, 0, l.r * .72 * Math.min(1, l.t * .7), Math.sin(t * 9 + l.x) > 0 ? 0xd8431a : 0xe86a22);
+  for (const l of s.lava) V.lava.put(l.x, 0, -l.y, 0, l.r * .72 * Math.min(1, l.t * .7), Math.sin(t * 9 + l.x) > 0 ? 0xffb52e : 0xffd45a);
   if (V.rushK > .1) V.lava.put(s.x, 0, 0, t * 2, (s.radius + .7) * V.rushK, 0xffa51f); // the ground under you is lit
   for (const q of all) q.end();
 }
 function shot(V, b, t) { // each evolved weapon has its own silhouette
-  const z = -b.y, yaw = -Math.atan2(b.vx, b.vy), A = V.shots;
+  const z = -b.y, yaw = -Math.atan2(b.vx, b.vy), A = V.shots, grow = Math.min(1, .4 + b.y * .1); // small while it is still among your people
+  const own = V.deck.gold; // a pale deck needs a deeper gold
   if (b.pole) {
-    const P = V.poles, j = P.n, w = b.r * 2; P.put(b.x, .95, z, 0, 1.25, 0xffffff, .1, 1, t * 9); stretch(P, j, w);
-    for (const x of [-.36, .36]) V.arms.put(b.x + x * w, .95, z, 0, 1.1, 0xffffff, 0, 1, t * 9);
-  } else if (b.ball) V.balls.put(b.x, .85, z, t * 6, b.r / .3, 0x86c93f, 0, 1, t * 8);
-  else if (b.note) {
+    const P = V.poles, j = P.n, w = b.r * 2; P.put(b.x, .8, z, 0, 1.3 * grow, own || GOLD, own ? 0 : .15); stretch(P, j, w);
+    for (const x of [-.36, .36]) V.arms.put(b.x + x * w, .8, z, 0, 1.1 * grow, 0xffeb9c, .1, 1, t * 9);
+  } else if (b.ball) { // still a pea
+    V.balls.put(b.x, .85, z, t * 6, b.r / .3 * grow, 0xb4ee3c, .06, 1, t * 8);
+    A.put(b.x, .85, z + 1.3, yaw, 1.5 * grow, 0xe6ff8a);
+  } else if (b.note) {
     for (const q of [0, .9])
-      V.notes.put(b.x, .7 + q * .3, z + q, yaw, (.75 + b.r * .75) * (1 - q * .22), PAPER[Math.floor(b.y * .3 + q) % 3 + 1] ?? PAPER[1], .4);
+      V.notes.put(b.x, .7 + q * .3, z + q, yaw, (.75 + b.r * .75) * (1 - q * .22) * grow, own || NOTE[Math.floor(b.y * .3 + q) % 3] || GOLD, own ? 0 : .25);
   }
-  else if (b.flake) V.flakes.put(b.x, .9, z, 0, 1.1, 0xdff8ff, .5, 1, .5, t * 7 + b.x * 3);
-  else if (b.paper) A.put(b.x, .8, z, yaw + t * 9 + b.vx, .62, PAPER[Math.floor(Math.abs(b.vx * 9)) % 5], 0, 1, t * 11 + b.vx);
-  else A.put(b.x, .75, z, yaw, b.kid ? .6 : b.w === 'lance' ? 1.7 : .95, SHOT[b.w] || SHOT.pea);
+  else if (b.flake) { V.flakes.put(b.x, .9, z, 0, 1.25, own || 0xfff6cf, own ? .1 : .5, 1, .5, t * 7 + b.x * 3); A.put(b.x, .8, z + .7, yaw, .8, own || SHOT.frost); }
+  else if (b.paper) A.put(b.x, .8, z, yaw + t * 9 + b.vx, .5, CONFETTI[Math.floor(Math.abs(b.vx * 9)) % 5], 0, 1, t * 11 + b.vx);
+  else A.put(b.x, .75, z, yaw, b.kid ? .6 : b.w === 'lance' ? 1.6 : .9, own || SHOT[b.w] || SHOT.pea);
 }
 // Every jump is two thick strokes with a kink, drawn with the same bars as the shots.
 function zaps(V, dt) {
   const A = V.shots, stroke = (x0, z0, x1, z1, wide) => {
     const dx = x1 - x0, dz = z1 - z0, i = A.n; if (i >= A.max) return;
-    A.put((x0 + x1) / 2, .95, (z0 + z1) / 2, Math.atan2(dx, dz), wide, 0xc58bff, .35);
-    const k = (Math.hypot(dx, dz) + .1) / (.85 * wide); for (let q = 8; q < 11; q++) A.a[i * 16 + q] *= k;
+    A.put((x0 + x1) / 2, .95, (z0 + z1) / 2, Math.atan2(-dx, -dz), wide, SHOT.arc, .35);
+    const k = (Math.hypot(dx, dz) + .1) / (1.5 * wide); for (let q = 8; q < 11; q++) A.a[i * 16 + q] *= k;
   };
   for (const z of V.zaps) {
     if ((z.t -= dt) <= 0) continue; z.k ??= (Math.random() < .5 ? -1 : 1) * (.25 + Math.random() * .3);
@@ -285,8 +297,9 @@ function gates(V) {
     for (const x of [-1, 1]) gp.put(g.x + x * (g.w / 2 - .1), 0, z, 0, sm, blink ? 0xfff1d6 : col);
     const i = ga.n; ga.put(g.x, 0, z, 0, 1, blink ? 0x9f7be0 : col, g.fl * .4, sm * bob);
     if (i < ga.max) { stretch(ga, i, g.w - .3); ga.a[i * 16 + 10] = 1; }
-    const v = g.op === '×' ? '×' + g.val : g.op === '-' ? '-' + g.val : (g.val >= 0 ? '+' : '') + g.val;
-    L.text(v, g.x, 1.18 * sm, z + .1, (g.small ? .95 : 1.35) * bob, g.wrap && bad ? COL.bad : COL.white);
+    const two = s.rushT > 0 && !bad && g.op !== '×'; // Rush doubles every plus, and the sign says so
+    const v = g.op === '×' ? '×' + g.val : g.op === '-' ? '-' + g.val : g.val < 0 ? g.val : '+' + s.worth(g);
+    L.text(v, g.x, 1.18 * sm, z + .1, (g.small ? .95 : 1.35) * bob * (two ? 1.2 : 1), g.wrap && bad ? COL.bad : two ? 0xffcf4d : COL.white);
     if (g.wrap) L.text(g.wrap, g.x, 2.75, z + .1, .8, g.wrap === 'Free' ? 0xbdf5d2 : 0xffe27a);
     else if (swap) L.text('Subject to change', g.x, 2.7, z + .1, .46, 0xe0ccff);
     else if (bad && !g.small && (g.grow || g.op === '-') && g.y > 3 && g.y < 38) L.text('Shoot it', g.x, 2.75 + Math.sin(t * 6) * .1, z + .1, .72, COL.coin);
@@ -355,8 +368,10 @@ function logs(V) {
     const z = -l.y;
     for (const [a, b] of [[-W - .4, l.gap - l.gw / 2], [l.gap + l.gw / 2, W + .4]]) {
       if (b - a < .3) continue; const i = G.n;
-      G.put((a + b) / 2, .56, z, 0, 1, l.ice ? 0xbfeeff : 0xffffff, l.ice ? .2 : 0, 1, l.y * 1.8); stretch(G, i, b - a);
+      G.put((a + b) / 2, .56, z, 0, 1, l.ice ? 0xbfeeff : 0xf08a86, l.ice ? .2 : 0, 1, l.y * 1.8); stretch(G, i, b - a);
+      if (l.y < 32) mark(V, (a + b) / 2, z + .2, b - a, 1.9, 0xff3d66, .55); // striped means the same thing everywhere
     }
+
     if (l.y < 26) mark(V, l.gap, z, l.gw - .4, 1.5, 0xffe27a, .22, 1);
   }
   G.end();
@@ -418,7 +433,9 @@ function him(V, b, m, dt) {
   if (b.id === 'pass')
     for (let i = b.mark; i < 4; i++)
       V.plates.put(b.x, .9 + (i - b.mark) * .95 + hop, z, t * (i % 2 ? .6 : -.6), 3.9, [0xb87a4a, 0xc8d2da, 0xffc23d, 0x7de0ff][i], hurt ? .4 : 0);
-  L.text(fmt(Math.ceil(b.hp)), b.x, 5.6, z, 1.7, COL.bad); if (hurt) L.text('now!', b.x, 7, z, .9 + Math.sin(t * 16) * .06, 0xffe27a);
+  if (!(V.busy && V.wordR > 2)) { // while something big is being said there, his bar at the top is enough
+    L.text(fmt(Math.ceil(b.hp)), b.x, 5.6, z, 1.7, COL.bad); if (hurt) L.text('now!', b.x, 7, z, .9 + Math.sin(t * 16) * .06, 0xffe27a);
+  }
   if (b.id === 'install' && b.st === 'fight' && b.inst > 0) installBar(V, b, z, t);
 }
 function installBar(V, b, z0, t) { // at his feet, where you are looking anyway

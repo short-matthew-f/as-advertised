@@ -168,12 +168,15 @@ input[type=range]{width:46%;accent-color:var(--teal);height:28px;touch-action:pa
 /* hints share the bottom with the button, so they keep to the other side of it */
 #ui:has(.act.rush) .hint.low{left:18px;right:auto;transform:none;width:calc(100% - 154px);text-align:left;bottom:calc(var(--sb) + 40px)}
 #ui:has(.act.rush.left) .hint.low{left:auto;right:18px;text-align:right}
-#ui:has(.act.rush):has(.say) .hint.low{bottom:calc(var(--sb) + 104px)} /* and out of the announcer's way */
+
 /* what you are carrying */
 .ups{position:absolute;left:12px;top:calc(var(--st) + 92px);display:flex;flex-direction:column;gap:5px;pointer-events:none}
 .ups span{position:relative;width:38px;height:38px;border-radius:12px;background:#2b162699;display:grid;place-items:center;animation:rusharrive .4s cubic-bezier(.2,1.5,.4,1)}
 .ups img{width:33px;height:33px}.ups b{position:absolute;right:-4px;bottom:-4px;min-width:17px;padding:0 3px;border-radius:9px;background:var(--gold);color:var(--ink);font-size:12px;line-height:17px;text-align:center}
 .pill.evo{background:linear-gradient(#ffe88f,#ffb92e);color:var(--ink);box-shadow:0 0 14px #ffcf4d99}
+.pill.gun{font-size:14px;gap:4px;padding:0 10px 0 7px}
+.pill.met b{color:#ffcf4d}
+.big small br{line-height:1.5}
 /* where he will stagger */
 .s3 .bar,.s5 .bar{position:relative}.s3 .bar::after,.s5 .bar::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#0000 calc(33.3% - 1.5px),#fff1d6 0 calc(33.3% + 1.5px),#0000 0 calc(66.6% - 1.5px),#fff1d6 0 calc(66.6% + 1.5px),#0000 0)}
 .s5 .bar::after{background:repeating-linear-gradient(90deg,#0000 0 calc(20% - 3px),#fff1d6 0 20%)}
