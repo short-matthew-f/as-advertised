@@ -30,8 +30,8 @@ const card = (L, ti, id) => { const n = AHEAD[id] && ahead(L, ti, id), t = AHEAD
 function preview(T) {
   const c = {}, W = { mul: '×', div: '÷', add: '+', grow: 'grower', thief: 'thief', lock: 'lock', bomb: 'bomb', veil: 'curtain', twin: 'twin', door: 'doorman' };
   for (const r of T.rooms) if (W[r.k]) c[r.k] = (c[r.k] || 0) + 1;
-  const s = Object.entries(c).map(([k, n]) => W[k].length < 2 ? `${n} ${W[k]}` : n > 1 ? `${n} ${W[k]}s` : `a ${W[k]}`);
-  return `Next: ${T.rooms.length} rooms` + (T.duel ? ', and him' : '') + (s.length ? `. ${s.join(', ')}` : '');
+  const s = Object.entries(c).map(([k, n]) => W[k].length < 2 ? `${n > 1 ? n : 'one'} ${W[k]}` : n > 1 ? `${n} ${W[k]}s` : `a ${W[k]}`);
+  return `Next: ${T.rooms.length} rooms` + (T.duel ? ' and him' : '') + (s.length ? `${T.duel ? ',' : ''} with ${s.length > 1 ? s.slice(0, -1).join(', ') + ' and ' : ''}${s.at(-1)}` : '');
 }
 // A win by less than a tenth, or by one, is a photo finish. In a row they pay more.
 export const isPhoto = (n, v) => n - v <= 1 || (n - v) * 10 < n;

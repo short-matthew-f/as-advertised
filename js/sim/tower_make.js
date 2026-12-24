@@ -23,7 +23,7 @@ function recipe(r, size, tier, o, n0) {
 }
 // ---------- one ordinary tower ----------
 // Wrong turns per tower (see traps): at least, at most.
-const TRAPS = (t, tw) => t < 1 ? [0, 3] : t < 2 ? [.4, 1.8] : t < 3 ? [2, 3.4] : t < 5 ? [3, 4.6] : t < 7 ? [4.8, 6.6] : t < 9 ? [4.2, 6] : tw === 'funnel' ? [1.6, 5] : [4.6, 6.6];
+const TRAPS = (t, tw) => t < 1 ? [0, 3] : t < 2 ? [.4, 1.8] : t < 3 ? [2, 3.4] : t < 5 ? [3, 4.6] : t < 7 ? [4.8, 6.6] : t < 9 ? [4.6, 6.8] : tw === 'funnel' ? [1.6, 5] : [4.6, 6.6];
 const LUCK = t => t < 1 ? .6 : t < 3 ? .38 : t < 5 ? .22 : t < 7 ? .12 : t < 9 ? .07 : .04; // aimless play may finish at most this often
 export function makeTower(r, n0, size, tier, o = {}) {
   for (let att = 0; att < 700; att++) {
@@ -132,7 +132,7 @@ export function makeDuel(r, n0, size, tier, o = {}) {
     if (!legal(T)) continue;
     const s0 = fresh(T, n0), { luck, traps, ends } = survey(T, s0);
     if (ends.length < 3) continue;
-    const hi = o.twist === 'duel' ? .3 : tier < 2 ? .5 : tier < 5 ? .36 : tier < 9 ? .24 : .17, want = o.twist === 'duel' ? (size > 7 ? 2.45 : 1.6) : 1.6 + tier * .16, eager = greedy(T, s0, (T, s, i) => KIND[T.rooms[i].k].fight ? -value(T, s, i) : -s.n * .9);
+    const hi = o.twist === 'duel' ? .3 : tier < 2 ? .5 : tier < 5 ? .36 : tier < 9 ? .24 : .17, want = o.twist === 'duel' ? (size > 7 ? 2.6 : 1.7) : 1.6 + tier * .16, eager = greedy(T, s0, (T, s, i) => KIND[T.rooms[i].k].fight ? -value(T, s, i) : -s.n * .9);
     // Best ones: several ways to win, but neither aimless nor plain greedy play is one of them.
     const q = Math.min(ends.length, 8) / 8 - Math.abs(traps - want) * .5 - Math.max(0, luck - hi) * 6 - (tier >= 3 && eager ? .5 : 0);
     if (q > score || !keep) { score = q; keep = T; T.luck = luck; T.traps = traps; T.start = n0; }
@@ -193,11 +193,12 @@ function stock(L, r, un) {
       t.shelves[ti] = [id];
       return { id, w: rough(t) };
     }).filter(q => q.w);
-    if (c.length < size) return false;
+    if (c.length < 3) return false;
+    const take = Math.min(size, c.length); // four cards when there are four to be had
     // Any set of neighbours in this list is worth about the same. Take one of the closest sets, not always the closest.
     c.sort((a, b) => a.w - b.w);
-    const sets = c.slice(0, c.length - size + 1).map((q, i) => ({ i, gap: c[i + size - 1].w / q.w })).sort((a, b) => a.gap - b.gap), near = sets.filter(q => q.gap < 1.12), { i } = r.pick(near.length ? near : sets.slice(0, 1));
-    L.shelves[ti] = r.shuffle(c.slice(i, i + size)).map(q => q.id);
+    const sets = c.slice(0, c.length - take + 1).map((q, i) => ({ i, gap: c[i + take - 1].w / q.w })).sort((a, b) => a.gap - b.gap), near = sets.filter(q => q.gap < 1.12), { i } = r.pick(near.length ? near : sets.slice(0, 1));
+    L.shelves[ti] = r.shuffle(c.slice(i, i + take)).map(q => q.id);
     L.worth = [...(L.worth || []), Object.fromEntries(c.map(q => [q.id, q.w]))];
     for (const id of L.shelves[ti]) held.add(id);
   }
@@ -231,24 +232,33 @@ export function judge(L) {
   for (const e of L.ends) delete e.l;
   return true;
 }
+/* The towers come from the seed alone, so today's tower is the same one for everybody. What you have earned only changes
+   what is on the shelves between them, and with that the goal. */
+const EVERYONE = []; // what is on offer to somebody who has earned nothing
+function restock(L, un, seed) {
+  if (!un.length || !L.shelves.some(Boolean)) return L;
+  const own = { ...L, shelves: [], worth: undefined, bargain: un.includes('bargain') };
+  return stock(own, new Rng(seed ^ 0x5bd1), un) && judge(own) ? own : L;
+}
 const EFFORT = 5e4; // states looked at per try: about 70 ms on a PC
 // Try a few and keep the one with the most to be good at: many different endings, not all on top of each other.
 export function makeLevel(o) {
-  let pick = null, score = -1;
+  const un = o.un || [...RUNGS, 'bargain']; // no list given: everything there is
+  let pick = null, score = -1, from = 0;
   const w0 = work.n;
   for (let k = 0; k < 40 && !(pick && (k > 7 || work.n - w0 > EFFORT * 3)); k++) {
     const seed = o.seed + k * 7919;
     let L = null;
     work.max = work.n + (k < 20 ? EFFORT : EFFORT * 4);
     try {
-      L = build({ ...o, seed });
-      if (L && !(stock(L, new Rng(seed ^ 0x5bd1), o.un) && judge(L))) L = null;
+      L = build({ ...o, seed, un: EVERYONE });
+      if (L && !(stock(L, new Rng(seed ^ 0x5bd1), EVERYONE) && judge(L))) L = null;
     } catch (e) { if (e !== work) throw e; L = null; }
     work.max = Infinity;
     if (!L) continue;
     const q = Math.min(L.ways, 6) / 6 + Math.min(L.spread, .15) / .15 - L.towers.filter(T => T.fallback).length;
-    if (q > score) { score = q; pick = L; }
+    if (q > score) { score = q; pick = L; from = seed; }
     if (L.ways >= 5 && L.spread >= .1 && score > 1.4) break;
   }
-  return pick;
+  return pick && restock(pick, un, from);
 }

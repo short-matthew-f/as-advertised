@@ -22,7 +22,7 @@ const TEACH = {
   sale: 'Everyone in here shrinks with every move.',
   door: 'The doorman lets you in only while you are smaller than his number.',
   chest: 'A chest holds coins, and costs you a little of your number. You can leave it.',
-  mul: 'A sword doubles you. It is worth more when you are big.',
+  mul: 'A sword multiplies you. It is worth more when you are big.',
   div: 'Spikes halve you. They cost least while you are small.',
   grow: 'The green one grows every time you move.',
   bomb: 'The bomb takes out the rooms above and below it, whatever is in them.',
@@ -59,6 +59,7 @@ export class TowerView extends View {
     this.tapped = null;
     this.head();
     this.raise(true);
+    this.warm = o.endless ? ['hourglass', 'ladder', 'lunch'] : [...new Set(this.L.shelves.filter(Boolean).flat())];
     this.intro();
   }
   get L() { return this.g.L; }
@@ -534,7 +535,7 @@ export class TowerView extends View {
     this.won = true;
     this.face = false;
     this.H.r = .3;
-    big('Bigger', star ? `${full(n)} · star` : full(n));
+    if (!res.photo2) big('Bigger', star ? `${full(n)} · star` : full(n)); // a photo finish has already said its piece
     sfx('jar_burst');
     for (let i = 0; i < 4; i++) this.bits.burst(-2 + i * 1.4, 4.5, 2, [C.gold, C.teal, C.red, C.lilac][i], 18, { v: 4, up: 5, life: 1.4 });
     if (star) sfx('star');
@@ -606,7 +607,7 @@ export class TowerView extends View {
   }
   // One new thing at a time, in one line, the first time you meet it.
   teach() {
-    if (!S.seen.tower || !this.T || this.taught === this.at || window.__bot) return;
+    if (!S.seen.tower || !this.L.tier && !this.o.endless || !this.T || this.taught === this.at || window.__bot || root.querySelector('.toast')) return; // never talk over another line
     this.taught = this.at;
     const R = this.T.rooms, on = k => k === 'duel' ? this.T.duel : k === 'third' ? this.T.third : k === 'sale' ? R.some(r => r.g < 0) : R.some(r => r.k === k), k = Object.keys(TEACH).find(k => on(k) && !S.seen['t_' + k]);
     if (!k) return;
@@ -647,6 +648,8 @@ export class TowerView extends View {
       if (window.__bot && !this.script) this.botTurn(k);
       if (!this.script) { this.ask(G); if (!G.offer && this.time > 2.6) this.teach(); }
     }
+    // Portraits for the relic cards are drawn ahead, one at a time, so that nothing stutters when the cards come up.
+    if (this.warm.length && this.time > .5 && this.time > (this.warmT || 0)) { this.warmT = this.time + .35; toyPic(this.warm.pop()); }
     this.play(k);
     this.move1(this.paused || this.choosing ? 0 : dt, k);
     this.draw(dt);
