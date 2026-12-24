@@ -1,0 +1,347 @@
+[
+ {
+  "file": "key_title.webp",
+  "made_with": "Juggernaut Moss V1",
+  "licence": "Apache-2.0"
+ },
+ {
+  "file": "icon_app.webp",
+  "made_with": "Juggernaut Moss V1",
+  "licence": "Apache-2.0"
+ },
+ {
+  "file": "card_fort.webp",
+  "made_with": "Juggernaut Moss V1",
+  "licence": "Apache-2.0"
+ },
+ {
+  "file": "card_island.webp",
+  "made_with": "Juggernaut Moss V1",
+  "licence": "Apache-2.0"
+ },
+ {
+  "file": "card_bridge.webp",
+  "made_with": "Juggernaut Moss V1",
+  "licence": "Apache-2.0"
+ },
+ {
+  "file": "card_house.webp",
+  "made_with": "Juggernaut Moss V1",
+  "licence": "Apache-2.0"
+ },
+ {
+  "file": "card_tower.webp",
+  "made_with": "Juggernaut Moss V1",
+  "licence": "Apache-2.0"
+ },
+ {
+  "file": "card_vault.webp",
+  "made_with": "Juggernaut Moss V1",
+  "licence": "Apache-2.0"
+ },
+ {
+  "file": "card_sponsor.webp",
+  "made_with": "Juggernaut Moss V1",
+  "licence": "Apache-2.0"
+ },
+ {
+  "file": "sfx_tap.m4a",
+  "made_with": "coded (numpy synthesis)",
+  "licence": "original code, ours"
+ },
+ {
+  "file": "sfx_confirm.m4a",
+  "made_with": "coded (numpy synthesis)",
+  "licence": "original code, ours"
+ },
+ {
+  "file": "sfx_back.m4a",
+  "made_with": "coded (numpy synthesis)",
+  "licence": "original code, ours"
+ },
+ {
+  "file": "sfx_coin_1.m4a",
+  "made_with": "coded (numpy synthesis)",
+  "licence": "original code, ours"
+ },
+ {
+  "file": "sfx_coin_2.m4a",
+  "made_with": "coded (numpy synthesis)",
+  "licence": "original code, ours"
+ },
+ {
+  "file": "sfx_coin_3.m4a",
+  "made_with": "coded (numpy synthesis)",
+  "licence": "original code, ours"
+ },
+ {
+  "file": "sfx_coin_4.m4a",
+  "made_with": "coded (numpy synthesis)",
+  "licence": "original code, ours"
+ },
+ {
+  "file": "sfx_coin_spend.m4a",
+  "made_with": "Stable Audio 3 Medium",
+  "licence": "Stability AI Community License (outputs ours)"
+ },
+ {
+  "file": "sfx_build.m4a",
+  "made_with": "Stable Audio 3 Medium + coded layer",
+  "licence": "Stability AI Community License (outputs ours)"
+ },
+ {
+  "file": "sfx_snap.m4a",
+  "made_with": "Stable Audio 3 Medium + coded layer",
+  "licence": "Stability AI Community License (outputs ours)"
+ },
+ {
+  "file": "sfx_merge.m4a",
+  "made_with": "coded (numpy synthesis)",
+  "licence": "original code, ours"
+ },
+ {
+  "file": "sfx_shot_pea.m4a",
+  "made_with": "coded (numpy synthesis)",
+  "licence": "original code, ours"
+ },
+ {
+  "file": "sfx_shot_scatter.m4a",
+  "made_with": "Stable Audio 3 Medium",
+  "licence": "Stability AI Community License (outputs ours)"
+ },
+ {
+  "file": "sfx_shot_lance.m4a",
+  "made_with": "coded (numpy synthesis)",
+  "licence": "original code, ours"
+ },
+ {
+  "file": "sfx_shot_mortar.m4a",
+  "made_with": "Stable Audio 3 Medium + coded layer",
+  "licence": "Stability AI Community License (outputs ours)"
+ },
+ {
+  "file": "sfx_shot_frost.m4a",
+  "made_with": "Stable Audio 3 Medium + coded layer",
+  "licence": "Stability AI Community License (outputs ours)"
+ },
+ {
+  "file": "sfx_shot_arc.m4a",
+  "made_with": "Stable Audio 3 Medium",
+  "licence": "Stability AI Community License (outputs ours)"
+ },
+ {
+  "file": "sfx_hit_wood.m4a",
+  "made_with": "Stable Audio 3 Medium + coded layer",
+  "licence": "Stability AI Community License (outputs ours)"
+ },
+ {
+  "file": "sfx_husk_pop.m4a",
+  "made_with": "Stable Audio 3 Medium",
+  "licence": "Stability AI Community License (outputs ours)"
+ },
+ {
+  "file": "sfx_husk_groan_1.m4a",
+  "made_with": "Stable Audio 3 Medium",
+  "licence": "Stability AI Community License (outputs ours)"
+ },
+ {
+  "file": "sfx_husk_groan_2.m4a",
+  "made_with": "Stable Audio 3 Medium",
+  "licence": "Stability AI Community License (outputs ours)"
+ },
+ {
+  "file": "sfx_gate_good.m4a",
+  "made_with": "coded (numpy synthesis)",
+  "licence": "original code, ours"
+ },
+ {
+  "file": "sfx_gate_bad.m4a",
+  "made_with": "coded (numpy synthesis)",
+  "licence": "original code, ours"
+ },
+ {
+  "file": "sfx_jar_crack.m4a",
+  "made_with": "Stable Audio 3 Medium",
+  "licence": "Stability AI Community License (outputs ours)"
+ },
+ {
+  "file": "sfx_jar_burst.m4a",
+  "made_with": "Stable Audio 3 Medium",
+  "licence": "Stability AI Community License (outputs ours)"
+ },
+ {
+  "file": "sfx_boss_step.m4a",
+  "made_with": "Stable Audio 3 Medium + coded layer",
+  "licence": "Stability AI Community License (outputs ours)"
+ },
+ {
+  "file": "sfx_boss_roar.m4a",
+  "made_with": "Stable Audio 3 Medium",
+  "licence": "Stability AI Community License (outputs ours)"
+ },
+ {
+  "file": "sfx_hurt.m4a",
+  "made_with": "Stable Audio 3 Medium + coded layer",
+  "licence": "Stability AI Community License (outputs ours)"
+ },
+ {
+  "file": "sfx_spill.m4a",
+  "made_with": "Stable Audio 3 Medium",
+  "licence": "Stability AI Community License (outputs ours)"
+ },
+ {
+  "file": "sfx_horn.m4a",
+  "made_with": "coded (numpy synthesis)",
+  "licence": "original code, ours"
+ },
+ {
+  "file": "sfx_torch_click.m4a",
+  "made_with": "Stable Audio 3 Medium",
+  "licence": "Stability AI Community License (outputs ours)"
+ },
+ {
+  "file": "sfx_door_creak.m4a",
+  "made_with": "Stable Audio 3 Medium",
+  "licence": "Stability AI Community License (outputs ours)"
+ },
+ {
+  "file": "sfx_floorboard.m4a",
+  "made_with": "Stable Audio 3 Medium",
+  "licence": "Stability AI Community License (outputs ours)"
+ },
+ {
+  "file": "sfx_heartbeat.m4a",
+  "made_with": "coded (numpy synthesis)",
+  "licence": "original code, ours"
+ },
+ {
+  "file": "sfx_lamp_on.m4a",
+  "made_with": "coded (numpy synthesis)",
+  "licence": "original code, ours"
+ },
+ {
+  "file": "sfx_room_lit.m4a",
+  "made_with": "coded (numpy synthesis)",
+  "licence": "original code, ours"
+ },
+ {
+  "file": "sfx_number_up.m4a",
+  "made_with": "coded (numpy synthesis)",
+  "licence": "original code, ours"
+ },
+ {
+  "file": "sfx_number_big.m4a",
+  "made_with": "coded (numpy synthesis)",
+  "licence": "original code, ours"
+ },
+ {
+  "file": "sfx_sword.m4a",
+  "made_with": "Stable Audio 3 Medium",
+  "licence": "Stability AI Community License (outputs ours)"
+ },
+ {
+  "file": "sfx_die.m4a",
+  "made_with": "Stable Audio 3 Medium",
+  "licence": "Stability AI Community License (outputs ours)"
+ },
+ {
+  "file": "sfx_pin_pull.m4a",
+  "made_with": "Stable Audio 3 Medium + coded layer",
+  "licence": "Stability AI Community License (outputs ours)"
+ },
+ {
+  "file": "sfx_lava_hiss.m4a",
+  "made_with": "Stable Audio 3 Medium",
+  "licence": "Stability AI Community License (outputs ours)"
+ },
+ {
+  "file": "sfx_splash.m4a",
+  "made_with": "Stable Audio 3 Medium",
+  "licence": "Stability AI Community License (outputs ours)"
+ },
+ {
+  "file": "sfx_star.m4a",
+  "made_with": "coded (numpy synthesis)",
+  "licence": "original code, ours"
+ },
+ {
+  "file": "sfx_popup.m4a",
+  "made_with": "coded (numpy synthesis)",
+  "licence": "original code, ours"
+ },
+ {
+  "file": "sfx_close.m4a",
+  "made_with": "coded (numpy synthesis)",
+  "licence": "original code, ours"
+ },
+ {
+  "file": "mus_sea.m4a",
+  "made_with": "original composition (Python/MIDI) played with FluidR3 GM soundfont",
+  "licence": "composition ours; FluidR3 soundfont MIT"
+ },
+ {
+  "file": "mus_bridge.m4a",
+  "made_with": "original composition (Python/MIDI) played with FluidR3 GM soundfont",
+  "licence": "composition ours; FluidR3 soundfont MIT"
+ },
+ {
+  "file": "mus_fort.m4a",
+  "made_with": "original composition (Python/MIDI) played with FluidR3 GM soundfont",
+  "licence": "composition ours; FluidR3 soundfont MIT"
+ },
+ {
+  "file": "mus_house.m4a",
+  "made_with": "original composition (Python/MIDI) played with FluidR3 GM soundfont",
+  "licence": "composition ours; FluidR3 soundfont MIT"
+ },
+ {
+  "file": "mus_house_lit.m4a",
+  "made_with": "original composition (Python/MIDI) played with FluidR3 GM soundfont",
+  "licence": "composition ours; FluidR3 soundfont MIT"
+ },
+ {
+  "file": "mus_tower.m4a",
+  "made_with": "original composition (Python/MIDI) played with FluidR3 GM soundfont",
+  "licence": "composition ours; FluidR3 soundfont MIT"
+ },
+ {
+  "file": "mus_rival.m4a",
+  "made_with": "original composition (Python/MIDI) played with FluidR3 GM soundfont",
+  "licence": "composition ours; FluidR3 soundfont MIT"
+ },
+ {
+  "file": "mus_sponsor.m4a",
+  "made_with": "original composition (Python/MIDI) played with FluidR3 GM soundfont",
+  "licence": "composition ours; FluidR3 soundfont MIT"
+ },
+ {
+  "file": "mus_win.m4a",
+  "made_with": "original composition (Python/MIDI) played with FluidR3 GM soundfont",
+  "licence": "composition ours; FluidR3 soundfont MIT"
+ },
+ {
+  "file": "mus_lose.m4a",
+  "made_with": "original composition (Python/MIDI) played with FluidR3 GM soundfont",
+  "licence": "composition ours; FluidR3 soundfont MIT"
+ },
+ {
+  "file": "mus_region.m4a",
+  "made_with": "original composition (Python/MIDI) played with FluidR3 GM soundfont",
+  "licence": "composition ours; FluidR3 soundfont MIT"
+ },
+ {
+  "file": "amb_sea.m4a",
+  "made_with": "Stable Audio 3 Medium",
+  "licence": "Stability AI Community License (outputs ours)"
+ },
+ {
+  "file": "amb_night.m4a",
+  "made_with": "Stable Audio 3 Medium",
+  "licence": "Stability AI Community License (outputs ours)"
+ },
+ {
+  "file": "amb_fire.m4a",
+  "made_with": "Stable Audio 3 Medium",
+  "licence": "Stability AI Community License (outputs ours)"
+ }
+]

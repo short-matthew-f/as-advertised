@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "As Advertised",
+  "short_name": "As Advertised",
+  "description": "The game the ads promised. All of it. No purchases.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "portrait",
+  "background_color": "#0f5f6e",
+  "theme_color": "#0f5f6e",
+  "icons": [
+    {"src": "media/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "media/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}

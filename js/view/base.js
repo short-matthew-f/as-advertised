@@ -1,0 +1,26 @@
+import * as T from 'three';
+import { Bits, Rings, Labels, Shake, sea, sky } from '../core/fx.js'; import { Kit, C, lights, toy } from '../core/kit.js'; import { Crowd } from '../core/crowd.js'; import { input } from '../core/input.js'; import { S } from '../core/save.js'; import { Hud, sheet, closeSheets, big, toast, clear } from '../ui/ui.js'; import { sfx } from '../core/audio.js'; import { look } from '../core/engine.js'; import { damp } from '../core/rng.js';
+// Five seas, five moods.
+export const REGIONS = [
+  { name: 'Skippable Shallows', top: 0x5fb9cf, bot: 0xfbe3b4, sea: 0x137c8b, sea2: 0x3dbdb6, fog: 0xbfe3d6, sun: 0xffe2ae, hemi: 0xcfeaf0, ground: 0x9b7458, land: C.grass, landD: C.grassD, side: C.wood, power: 2.5, hp: 1.35, dir: [-6, 13, 7] },
+  { name: 'The Midroll', top: 0xe08a5a, bot: 0xffd9a0, sea: 0x23616d, sea2: 0x63a79a, fog: 0xffcf9a, sun: 0xffc98a, hemi: 0xffe3c4, ground: 0x8f5c48, land: C.sand, landD: 0xcfa866, side: 0xb8703f, power: 2.6, hp: 1.2, dir: [-9, 9, 5] },
+  { name: 'Limited Time', top: 0x86a9c8, bot: 0xeef4f5, sea: 0x3a6f92, sea2: 0x9cc9da, fog: 0xdfecee, sun: 0xfff3dc, hemi: 0xe6f2fa, ground: 0x8b8fa2, land: C.snow, landD: 0xc9dbe2, side: 0x8f7a78, power: 2.15, hp: 1.5, dir: [5, 13, 7] },
+  { name: 'Terms & Conditions', top: 0x4c3d6e, bot: 0xd98aa0, sea: 0x3d3566, sea2: 0x8f6aa6, fog: 0xc58aa6, sun: 0xffb8a0, hemi: 0xc9b4e6, ground: 0x5c4468, land: 0x9c86b8, landD: 0x77629a, side: 0x6d4f6c, power: 2.2, hp: 1.25, dir: [8, 9, 4] },
+  { name: 'The Sponsor', top: 0x1d1a33, bot: 0xb8452f, sea: 0x231a2c, sea2: 0x74302f, fog: 0x7d3530, sun: 0xffa566, hemi: 0x9c88b4, ground: 0x4a2430, land: 0x5b4a56, landD: 0x40323f, side: 0x35242f, power: 2.4, hp: 1.05, dir: [-4, 8, -8] }];
+export class View {
+  constructor(o, cam = {}) {
+    this.o = o; this.R = REGIONS[o.region ?? 0]; this.scene = new T.Scene(); this.camera = new T.PerspectiveCamera(cam.fov || 50, .46, .5, 220); this.scene.fog = new T.Fog(cam.fog ?? this.R.fog, cam.near ?? 34, cam.far ?? 95); this.scene.background = new T.Color(this.R.fog); this.bits = new Bits(this.scene, cam.bits || 320); this.rings = new Rings(this.scene); this.labels = new Labels(this.scene, cam.labels || 700); this.shake = new Shake(); this.shake.scale = S.set.shake; this.time = 0; this.ended = false; this.input = input; input.mode = 'stick'; this.freeze = 0; this.slow = 0; this.hurtFx = 0;
+  }
+  light(o = {}) { const R = this.R; return this.rig = lights(this.scene, { sky: R.hemi, ground: R.ground, hemi: R.hp, sun: R.sun, power: R.power, dir: R.dir, ...o }); }
+  addSea(o = {}) { const R = this.R; this.sea = sea({ a: R.sea, b: R.sea2, fog: R.fog, sun: R.sun, ...o }); this.scene.add(this.sea); this.sky = sky(R.top, R.bot, { glow: R.sun, sun: [R.dir[0] * -.08, .16, -1] }); this.scene.add(this.sky); this.scene.background = null; }
+  hud() { clear(); return this.h = new Hud(); }
+  pauseBtn() { this.h.btn('pause', 'Pause', () => this.pause()); }
+  pause() { if (this.paused || this.ended) return; this.paused = true; const v = sheet(`<h2>Paused</h2><p>${this.help || ''}</p>`, [['Keep playing', '', () => this.paused = false], ['Start over', 'alt', () => this.o.onRetry?.()], ['Leave', 'alt', () => this.o.onLeave?.()]], { mid: 1, stack: 1, dismiss: () => this.paused = false }); this.pv = v; }
+  stop(sec) { this.freeze = Math.max(this.freeze, sec); }
+  tick(dt) { // shared per-frame bookkeeping; returns the time step for the rules
+    this.time += dt; if (this.sea) { this.sea.material.uniforms.t.value = this.time; } let k = dt; if (this.paused) return 0; if (this.freeze > 0) { this.freeze -= dt; k = 0; } else if (this.slow > 0) { this.slow -= dt; k = dt * .35; } this.hurtFx = Math.max(0, this.hurtFx - dt * 1.6); look.flash = Math.max(0, look.flash - dt * 3); return k; }
+  fx(dt) { const d = this.paused ? 0 : dt; this.bits.update(d); this.rings.update(d); this.labels.end(d); if (d) this.shake.apply(this.camera, d); }
+  finish(r, wait = 1.4) { if (this.ended) return; this.ended = true; input.act = false; setTimeout(() => { if (!this.dead) this.o.onEnd?.(r); }, wait * 1000); }
+  dispose() { this.dead = true; this.labels.mat.dispose(); }
+}
+export { T, Kit, C, toy, Crowd, input, S, sfx, big, toast, damp, look, sheet, closeSheets };

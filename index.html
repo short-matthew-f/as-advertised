@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>As Advertised</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="description" content="The game the ads promised. All of it. No purchases.">
+<meta name="theme-color" content="#0f5f6e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="As Advertised">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="media/icon-180.png">
+<link rel="icon" href="media/icon-192.png">
+<link rel="stylesheet" href="css/app.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+</head>
+<body>
+<div id="app">
+  <canvas id="gl"></canvas>
+  <div id="stick"><i></i></div>
+  <div id="ui"></div>
+  <div id="fade"></div>
+  <div id="boot"><div class="bootdoll"></div><p id="bootmsg">Setting up the toys</p><div class="bootbar"><i id="bootbar"></i></div></div>
+</div>
+<script>
+// Plain script on purpose: it still runs if a module fails to load.
+(function(){
+  var shown=false;
+  function fail(m){ if(shown||window.__AA_READY) return; shown=true;
+    var b=document.getElementById('bootmsg'); if(!b) return;
+    b.innerHTML='Something broke while loading.<br><small></small><br><button id="bootfix">Repair and reload</button>';
+    b.querySelector('small').textContent=String(m).slice(0,160);
+    document.getElementById('bootfix').onclick=function(){
+      var done=function(){location.reload()};
+      if(!('serviceWorker' in navigator)) return done();
+      navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.filter(function(r){return location.href.indexOf(r.scope)===0}).map(function(r){return r.unregister()}))})
+      .then(function(){return caches.keys()}).then(function(ks){return Promise.all(ks.filter(function(k){return k.indexOf('asadv-')===0}).map(function(k){return caches.delete(k)}))}).then(done,done);
+    };
+  }
+  window.addEventListener('error',function(e){fail(e.message||'A file did not load')},true);
+  window.addEventListener('unhandledrejection',function(e){fail(e.reason&&e.reason.message||e.reason)});
+})();
+</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
