@@ -103,6 +103,7 @@ export class BridgeView extends View {
     const lg = new Kit(); lg.cyl(.55, .55, 1, C.wood, { rz: Math.PI / 2, seg: 14, tint: 1 });
     lg.cyl(.5, .5, 1.02, C.woodL, { rz: Math.PI / 2, seg: 14, tint: 1 }); this.logs = crowd(lg.geo(), 16);
     this.booth = crowd(M.boothGeo(), 6); this.cages = crowd(M.cageGeo(), 2);
+    this.coins = crowd(M.coinGeo(), 8, { mat: { glow: 1.1 } });
     this.frames = crowd(M.boardGeo(), 4);
     this.exes = crowd(new Kit().cyl(.5, .5, .14, 0xd2403f, { rx: Math.PI / 2, seg: 20 }).tor(.5, .07, C.white, { z: .07, seg: 22 }).geo(), 4);
     this.faces = []; this.falling = [];
@@ -179,7 +180,7 @@ export class BridgeView extends View {
   }
   get busy() { return this.time < this.wordT; }
   words() {
-    if (this.busy) return;
+    if (this.busy || this.paused || this.choosing) return;
     if (this.held) { const h = this.held; this.held = null; this.shout(...h); } else if (this.line) { voice(this.line); this.line = null; }
   }
   joke(id, p = 1) { // a line from the announcer, once a visit, when nobody else is talking
@@ -239,6 +240,12 @@ export class BridgeView extends View {
       this.tip = id; this.tipT = 4.2; this.say(this.tipS = text); break;
     }
   }
+  felled(e) { // the giant goes down
+    this.bits.burst(e.x, 1.5, -e.y, C.plum, 40, { v: 8, up: 8, s: 2 }); this.bits.burst(e.x, 2, -e.y, C.gold, 26, { v: 7, up: 9 });
+    this.rings.add(e.x, -e.y, 6, C.gold, .6); sfx('jar_burst', { rate: .7 }); sfx('husk_pop', { rate: .5 });
+    this.stop(.1); this.slow = .35; this.punch(.9); this.shake.add(.6);
+    this.shout(e.y < 9 ? 'Close one!' : 'Down!', '', 'prize', 2);
+  }
   say(t) { this.h.hint(t); this.h.he?.classList.add('low'); }
   // floating numbers go up beside the crew, never through the crew number
   get aside() { const s = this.s; return s.x + (s.x > .2 ? -1 : 1) * (s.radius + 1.25); }
@@ -248,7 +255,7 @@ export class BridgeView extends View {
 const ON = {
   fire(e) { sfx('shot_' + (e.w === 'twin' ? 'pea' : e.w), { vol: .38, gap: .09, vary: .16 }); },
   pop(e) {
-    const br = e.type === 'brute';
+    const br = e.type === 'brute'; if (e.big) return this.felled(e);
     this.bits.burst(e.x, .5, -e.y, e.fire ? 0xff8a3c : FC[e.type], br ? 16 : 4, { v: 3.4, s: br ? 1.5 : .8, glow: e.fire ? .5 : 0 });
     sfx('husk_pop', { vol: .42, gap: .05, vary: .3, pan: e.x / 7 }); if (br) this.shake.add(.12);
   },
@@ -258,6 +265,7 @@ const ON = {
     this.bits.burst(e.x, .7, -e.y, 0xffe27a, 4, { v: 6, up: 7, glow: .7 }); sfx('husk_pop', { vol: .5, gap: .04, rate: 1.3 }); this.shake.add(.05);
   },
   lose(e, s) {
+    if (e.why === 'giant') { this.shout('He got through', 'He took ' + e.n, 'bad', 3); this.stop(.08); }
     if (e.why !== 'grunt' && e.why !== 'runner') {
       this.labels.pop('-' + e.n, this.aside, 2.4, 0, COL.bad, 1.2); this.shake.add(.35);
       this.hurtFx = 1;
@@ -345,6 +353,12 @@ const ON = {
   },
   zap(e) { if (this.zaps.length < 45) this.zaps.push({ ...e, t: .13 }); },
   flood() { this.shout('Flood!', 'All of them. All at once.', 'bad', 2); sfx('horn', { vol: .55 }); },
+  big() { this.shout('A big one!', '', 'bad', 3); sfx('boss_roar', { vol: .8 }); sfx('horn', { vol: .5 }); this.shake.add(.3); },
+  trail() { sfx('coin', { vol: .25, rate: .8 }); },
+  coin(e) {
+    sfx('coin', { vol: .45, rate: 1 + e.i * .09, vary: 0 }); this.bits.burst(e.x, .8, -e.y, C.gold, 5, { v: 3, up: 4, glow: .5 });
+  },
+  swept(e) { this.bits.burst(e.x, 1.1, -e.y, 0x7df0dd, 14, { v: 4, up: 4, glow: .4 }); }, // a gate nobody can reach any more
   // adverts and cages
   popup() { sfx('popup_big'); this.shake.add(.25); this.joke('ann_20', .5); }, adhit(e) {
     if (e.on) this.bits.burst(e.x, 2.4, -e.y + .2, C.red, 1, { v: 2 });
@@ -447,6 +461,7 @@ const ON = {
   },
   end(e, s) {
     if (this.demo) { this.over?.(e.win); return; } if (e.win) S.seen.bridge = S.seen.jar = 1; this.say(''); this.rb.style.display = 'none';
+    this.held = this.line = null;
     if (e.win) this.cheer = 1; else { sfx('die'); big('Fell in', 'The number was the point.'); } this.finish(s.result(), e.win ? .5 : 1.7);
   },
 };

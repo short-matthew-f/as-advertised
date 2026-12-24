@@ -2,7 +2,7 @@
 import { Rng, clamp } from '../core/rng.js';
 import { W, WEAPONS, EVO, FOES, ROOM, MAXSHOT, UPS, BOSSES, RUSH, STEPS } from './bridge_data.js';
 import { BEATS, makePlan, withTolls, endlessBeat, usesJar, usesPlus } from './bridge_beats.js';
-import { bossStep, bossHit, enterBoss } from './bridge_boss.js';
+import { bossStep, bossHit, bossLoad, enterBoss } from './bridge_boss.js';
 export { W, WEAPONS, EVO, FOES, UPS, BOSSES, RUSH, STEPS } from './bridge_data.js';
 export { bridgeBot } from './bridge_bot.js';
 
@@ -22,6 +22,7 @@ const BACK = .8; // how much of your extra strength comes back as a bigger flood
 const GOAL = 15; // the crew star, per tier
 // some rules leave you with more people than others. Star goals have to fit the level
 const GOAL_BY = { popups: 1.2, sale: 1.3, finale: 1.3, fine: .95, narrow: .92 };
+const GIANT = 5.6, ANGER = 8.5, BITE = .1; // the first level's giant: seconds of steady fire he takes, how much faster pain makes him, his share of the crew
 const NARROW = 3.15; // half width while the edges are gone. Everything on an outer lane can still be reached from here.
 
 export class BridgeSim {
@@ -34,6 +35,7 @@ export class BridgeSim {
     this.zones = []; this.frost = []; this.bolts = []; this.boards = []; this.cages = []; this.tolls = []; this.q = []; this.ev = [];
     this.ft = 0; this.at = 0; this.over = 0; this.boss = null; this.bosses = 0; this.frozen = 0; this.sluggish = 0; this.owe = 0;
     this.meter = 0; this.rushT = 0; this.rushes = 0; this.stairs = null; this.closest = null; this.closes = 0; this.recruits = 0;
+    this.trail = []; this.idle = 0; this.dice = new Rng((o.seed || 0) + 9001);
     this.jarsOpen = 0; this.jarsAll = 0;
     this.pops = 0; this.coins = 0;
     this.lost = 0; this.dist = 0;
@@ -205,7 +207,7 @@ export class BridgeSim {
     if (this.twist === 'renew' && !f.again && !f.cage && how !== 'fire' && !this.rushT) {
       f.again = 1; f.down = 1.3; f.hp = f.max * .5; f.burn = 0; this.ev.push({ e: 'down', x: f.x, y: f.y }); return true;
     }
-    f.dead = 1; this.pops++; this.ev.push({ e: 'pop', x: f.x, y: f.y, type: f.type, fire: how === 'fire' });
+    f.dead = 1; this.pops++; this.ev.push({ e: 'pop', x: f.x, y: f.y, type: f.type, big: f.big, fire: how === 'fire' });
     this.charge(this.perPop * f.max / Math.max(1, this.load(1)));
     if (this.rng.chance(.07)) this.coins++;
     if (this.up.recruiter && ++this.recruits >= 30 / this.up.recruiter) {
@@ -236,7 +238,7 @@ export class BridgeSim {
     this.ev.push({ e: 'bossdead', x: b.x, y: b.y });
     for (const f of this.foes) if (!f.dead) { f.dead = 1; this.ev.push({ e: 'pop', x: f.x, y: f.y, type: f.type }); }
     this.q.length = 0;
-    this.zones.length = this.logs.length = this.walls.length = this.bolts.length = this.frost.length = 0;
+    this.zones.length = this.logs.length = this.walls.length = this.bolts.length = this.frost.length = this.trail.length = 0;
     for (const g of this.boards) g.tm = 0;
     this.boss = null; this.bosses++; this.coins += 10;
     if (this.endless) { this.next = this.t + 2.4; return; }
@@ -246,8 +248,11 @@ export class BridgeSim {
       this.total = this.plan.length; this.next = this.t + 7;
       return;
     }
-    // the fight is over, nothing stays hanging in the air
+    // the fight is over, and nothing moves from here on but you: whatever is still out there goes now
     this.shots.length = this.shells.length = this.lava.length = 0; this.rushT = this.frozen = 0;
+    for (const g of this.gates) if (g.y > 0) this.ev.push({ e: 'swept', x: g.x, y: g.y });
+    for (const g of this.boards) this.ev.push({ e: 'adgone', b: g });
+    this.gates.length = this.tolls.length = this.jars.length = this.cages.length = this.boards.length = 0;
     this.foot = this.n; this.stairs = { t: -2.1, i: 0, left: [], free: 0, cost: stairCosts(this.goal()), done: 0 }; this.ev.push({ e: 'stairs' });
   }
   hitJar(j, d) {
@@ -432,6 +437,11 @@ export class BridgeSim {
     // off: each heads for its own bit of your crowd, so a flood stays a flood
     if (s.k === 'foe')
       this.foes.push({ type: s.type, x: s.x, y: 46, hp: s.hp, max: s.hp, r: FOES[s.type].r, sp: FOES[s.type].sp, slow: 0, burn: 0, fl: 0, ph: this.rng.r(0, 9), off: this.rng.r(-1, 1) });
+    if (s.k === 'giant') { // the first level's one fright: sized on your own fire, so he falls close to you, but he falls
+      const hp = this.solid * GIANT;
+      this.foes.push({ type: 'brute', big: 1, x: s.x, y: 46, hp, max: hp, r: 1.2, sp: 5.6, slow: 0, burn: 0, fl: 0, ph: 0, off: 0 });
+      this.ev.push({ e: 'big' });
+    }
     if (s.k === 'gate') {
       if (s.small) s.val = Math.max(s.val, Math.round(this.n / 26));
       this.gates.push({ x: s.x, w: s.w, op: s.op, val: s.val, y: s.y ?? 46, small: s.small, grow: s.grow, wrap: s.wrap, pair: s.pair, v0: s.op === '-' ? -s.val : s.val, fl: 0 });
@@ -467,7 +477,7 @@ export class BridgeSim {
     for (let i = 0; i < this.q.length;) {
       if (this.q[i].at <= this.t) { const s = this.q[i]; this.q[i] = this.q[this.q.length - 1]; this.q.pop(); this.spawn(s); } else i++;
     }
-    this.fire(dt); this.walkThrough(dt);
+    this.fire(dt); this.walkThrough(dt); this.sprinkle(dt);
     this.fly(dt); if (this.over || this.stairs) return;
     this.dodge(dt); if (this.over) return;
     this.crowd(dt); if (this.over) return;
@@ -484,9 +494,16 @@ export class BridgeSim {
     this.vx += ((this.x - x0) / dt - this.vx) * Math.min(1, dt * 9);
   }
   beats() {
-    if (this.t < this.next || (this.boss && !this.boss.visit)) return; let b; this.beat++;
+    const gates = () => this.gates.some(g => g.y > -1) || this.q.some(q => q.k === 'gate');
+    if (this.waiting) { if (!gates()) { const b = this.waiting; this.waiting = null; this.begin(b); } return; }
+    if (this.t < this.next || (this.boss && !this.boss.visit)) return;
+    let b; this.beat++;
     if (this.endless) { this.wave++; this.d = this.o.tier + this.wave * .22; b = endlessBeat(this); } else b = this.plan[this.beat];
     if (!BEATS[b]) return;
+    // He never walks in while a gate is on its way to you: his card would cover it. He is sized now, so waiting costs you nothing.
+    if ((b === 'boss' || b === 'visit') && gates()) { this.waiting = b; this.sized = bossLoad(this); } else this.begin(b);
+  }
+  begin(b) {
     this.side = this.rng.chance(.68) ? -this.side : this.side;
     const n = Math.max(this.n, 2), c = { r: this.rng, d: this.d, n, side: this.side, hard: this.hard };
     this.beatId = b; this.ev.push({ e: 'beat', b });
@@ -533,7 +550,9 @@ export class BridgeSim {
   walkThrough(dt) { // gates and booths
     for (const g of this.gates) {
       g.fl = Math.max(0, g.fl - dt * 6); const py = g.y;
-      g.y -= this.v * dt; if (!(py > 0 && g.y <= 0 && Math.abs(this.x - g.x) < g.w / 2 + .15)) continue;
+      // The little ones stand alone, so touching one with the edge of the crowd is enough. Of two big ones, your middle decides.
+      const edge = g.small && g.val > 0 ? Math.max(.15, this.radius * .8) : .15;
+      g.y -= this.v * dt; if (!(py > 0 && g.y <= 0 && Math.abs(this.x - g.x) < g.w / 2 + edge)) continue;
       g.used = 1; const b = this.n; let twice = 0;
       if (g.op === '×') this.gain(this.n * (g.val - 1));
       // a gate can gut you but never finish you: you cannot always go round
@@ -554,6 +573,23 @@ export class BridgeSim {
       }
     }
     this.tolls = this.tolls.filter(t => t.y > -7);
+  }
+  // ---------- an empty road ----------
+  // Between two beats there can be five seconds with nothing to do. A line of coins drops in: something to steer for, worth next to nothing.
+  // It leads towards the better gate if one is coming. It has its own dice, so nothing else about a run changes.
+  sprinkle(dt) {
+    if (this.o.demo) return; // the advert at the very start stays exactly as it was
+    const R = this.radius;
+    for (const c of this.trail) {
+      c.y -= this.v * dt; c.t += dt; if (c.t < .3 || Math.abs(c.y) > R || Math.abs(c.x - this.x) > R + .5) continue;
+      c.got = 1; this.coins += .3; this.ev.push({ e: 'coin', x: c.x, y: c.y, i: c.i });
+    }
+    if (this.trail.length) this.trail = this.trail.filter(c => !c.got && c.y > -6);
+    const here = q => q.y > 0 && q.y < 30, busy = this.boss || this.jars.length || this.boards.length || this.cages.length || this.foes.some(here) || this.gates.some(here) || this.logs.some(here) || this.tolls.some(here);
+    this.idle = busy ? 0 : this.idle + dt; if (this.idle < .3 || this.trail.length) return;
+    const best = this.gates.filter(g => g.y > 0 && g.op !== '-' && g.val > 0).sort((a, b) => b.val - a.val)[0], to = best ? clamp(best.x, -3, 3) : (this.dice.chance(.5) ? 1 : -1) * this.dice.r(1.6, 3);
+    for (let i = 0; i < 7; i++) { const u = i / 6; this.trail.push({ i, t: -i * .06, x: this.x + (to - this.x) * u * u * (3 - 2 * u), y: 13 + i * 1.7 }); }
+    this.ev.push({ e: 'trail' });
   }
   dodge(dt) { // everything you get out of the way of
     const R = this.radius;
@@ -615,12 +651,14 @@ export class BridgeSim {
       if (f.burn > 0) { f.burn -= dt; this.hurt(f, f.burnD * dt, 'fire'); if (f.dead) continue; }
       if (f.slow > 0) f.slow -= dt;
       if (f.cage) { f.x = f.cage.x + f.ox; f.y = f.cage.y + f.oy; continue; }
+      if (f.big) f.sp = 4.4 + ANGER * (1 - f.hp / f.max); // the more it hurts, the faster he comes: close for a good shot, slow for a poor one
       f.y -= f.sp * (f.slow > 0 ? .5 : 1) * dt;
       if (f.y < 17) f.x += clamp(this.x + f.off * (R + .5) - f.x, -1, 1) * (f.type === 'runner' ? 3.2 : 1.9) * (f.slow > 0 ? .6 : 1) * dt;
       if (!(f.y < front + f.r && f.y > -front - .5 && Math.abs(f.x - this.x) < wide + f.r)) continue;
       if (rush) { this.kill(f, 'rush'); this.ev.push({ e: 'trample', x: f.x, y: f.y }); continue; }
       f.dead = 1; this.ev.push({ e: 'clash', x: f.x, y: Math.max(.2, f.y), type: f.type });
       if (f.type === 'bomber') this.lose(3 + this.n * .06, 'bomb');
+      else if (f.big) this.lose(Math.min(this.n - 1, 2 + this.n * BITE), 'giant'); // he takes a bite, never the lot
       else this.lose(FOES[f.type].bite * Math.max(.75, this.n / 140) * (1 + this.d * .02), f.type);
       if (this.over) return;
     }

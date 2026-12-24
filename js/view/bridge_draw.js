@@ -21,7 +21,7 @@ export function drawAll(V, dt, k) {
   V.labels.begin(); V.shade.begin(); V.mk = 0; V.mp = V.PLAIN;
   V.rushK = damp(V.rushK, s.rushT > 0 ? 1 : 0, s.rushT > 0 ? 9 : 4, dt);
   climbing(V, dt); camera(V, dt); deck(V, dt); stairs(V);
-  gates(V); jars(V); booths(V); adverts(V, dt); logs(V);
+  gates(V); jars(V); booths(V); adverts(V, dt); logs(V); coins(V);
   crew(V, dt); foes(V, k); shots(V, dt); hazards(V); boss(V, dt);
   for (let i = V.mk; i < V.PLAIN; i++) V.marks[i].visible = false;
   for (let i = V.mp; i < V.marks.length; i++) V.marks[i].visible = false;
@@ -215,18 +215,30 @@ function crewWords(V, dt, cold) { // the number, and what stands between it and 
 function foes(V, k) {
   const s = V.s, F = V.foes, L = V.labels, t = V.time; for (const q in F) F[q].begin();
   for (const f of s.foes) {
-    const z = -f.y, far = z > -39 ? 0 : (z + 39) * .5, size = f.type === 'brute' ? 1.95 : f.type === 'hauler' ? 1.12 : 1, m = F[f.type] || F.grunt;
+    const z = -f.y, far = z > -39 ? 0 : (z + 39) * .5, size = f.big ? 3 : f.type === 'brute' ? 1.95 : f.type === 'hauler' ? 1.12 : 1, m = F[f.type] || F.grunt;
     // lying there, about to renew
     if (f.down > 0) {
       m.put(f.x, .3, z, f.ph, size, f.down < .4 && Math.sin(t * 40) > 0 ? 0xffffff : 0xc9b4e6, 0, 1, -1.45); continue;
     }
-    f.ph += k * (f.sp || 5) * .62; const hot = f.burn > 0, tone = hot ? 0xff7a2e : f.slow > 0 ? 0x7da7c9 : HUSK[f.type];
+    f.ph += k * (f.sp || 5) * (f.big ? .3 : .62); if (f.big) giant(V, f, z);
+    const hot = f.burn > 0, tone = hot ? 0xff7a2e : f.slow > 0 ? 0x7da7c9 : HUSK[f.type];
     m.hop(f.x, z, 0, size, tone, f.ph, true, Math.max(f.fl * .8, hot ? .08 + .08 * Math.sin(t * 30 + f.ph) : 0), far, .12);
     if (size < 1.5 && !far && f.type !== 'bomber') V.shade.hop(f.x, z, 0, size, 0, f.ph, true, 0, 0);
-    if ((f.type === 'brute' && f.hp < f.max) || (f.type === 'hauler' && f.fl > .1))
+    if (!f.big && ((f.type === 'brute' && f.hp < f.max) || (f.type === 'hauler' && f.fl > .1)))
       L.text(Math.ceil(f.hp), f.x, f.type === 'brute' ? 2.6 : 1.9, z, .72, COL.bad);
   }
   for (const q in F) F[q].end();
+}
+
+// The first level's one fright: every step shakes the deck, harder as he gets near. No striped ground: here you are meant to stand in front.
+function giant(V, f, z) {
+  const near = clamp(1 - f.y / 40, 0, 1), step = Math.floor(f.ph);
+  if (V.gst !== step) {
+    V.gst = step; V.shake.add(.08 + near * .22); sfx('boss_step', { vol: .4 + near * .6 });
+    V.bits.burst(f.x, .1, z + .6, 0xc79a6a, 5, { v: 3, up: 2 });
+  }
+
+  V.labels.text(Math.max(1, Math.ceil(f.hp)), f.x, 4.2, z, 1.15 + near * .4, COL.bad);
 }
 
 // ---------- everything that flies ----------
@@ -368,11 +380,21 @@ function logs(V) {
     const z = -l.y;
     for (const [a, b] of [[-W - .4, l.gap - l.gw / 2], [l.gap + l.gw / 2, W + .4]]) {
       if (b - a < .3) continue; const i = G.n;
-      G.put((a + b) / 2, .56, z, 0, 1, l.ice ? 0xbfeeff : 0xf08a86, l.ice ? .2 : 0, 1, l.y * 1.8); stretch(G, i, b - a);
+      G.put((a + b) / 2, .56, z, 0, 1, 0xf08a86, 0, 1, l.y * 1.8); stretch(G, i, b - a);
       if (l.y < 32) mark(V, (a + b) / 2, z + .2, b - a, 1.9, 0xff3d66, .55); // striped means the same thing everywhere
     }
 
     if (l.y < 26) mark(V, l.gap, z, l.gw - .4, 1.5, 0xffe27a, .22, 1);
+  }
+  G.end();
+}
+
+function coins(V) { // they fall in one after the other, bounce once, and wait for you
+  const G = V.coins; G.begin();
+  for (const c of V.s.trail) {
+    if (c.t < 0) continue;
+    const u = Math.min(1, c.t / .34), hop = u < 1 ? (1 - u * u) * 9 : Math.abs(Math.sin((c.t - .34) * 9)) * Math.max(0, .7 - c.t) * 1.2;
+    G.put(c.x, .62 + hop, -c.y, V.time * 4 + c.i * .5, 1, 0xffffff);
   }
   G.end();
 }

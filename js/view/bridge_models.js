@@ -217,6 +217,12 @@ export function shardGeo() {
   k.cone(.09, .3, 0xcdf4ff, { x: -.17, y: .14, z: .06, seg: 5, rz: .5 }); return k.geo();
 }
 
+// a coin on the road. It stands up and spins
+export function coinGeo() {
+  const k = new Kit(); k.cyl(.36, .36, .1, C.gold, { rx: Math.PI / 2, seg: 14 });
+  k.cyl(.25, .25, .13, 0xffe88f, { rx: Math.PI / 2, seg: 12 }); return k.geo();
+}
+
 // ---------- the way out ----------
 export function stepGeo() {
   const k = new Kit(); k.box(9.2, .8, 1.56, C.white, { y: -.4, r: .05, tint: 1 });
