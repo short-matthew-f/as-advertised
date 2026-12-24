@@ -13,6 +13,7 @@ export { CELL, growIsland, dock, foeCount };
 export const STEP = 1 / 60;   // the rules always move in these steps, whatever the screen does
 export const RAM = .5;        // seconds until the islands meet
 export const REACH = 4.4;     // how far round you a Charge picks people up
+const FALL = 16;              // seconds your own flag stands at the very least, however many are at it
 const size = lv => 1 + (lv - 1) * .34;
 export const radius = u => u.boss ? u.r : .32 * size(u.lv);
 const people = u => 2 ** (Math.min(u.lv, 5) - 1);
@@ -27,7 +28,7 @@ export class RivalSim {
     if (this.d < 1) { this.foe = Math.min(this.foe, 1.25); this.power = Math.max(this.power, .9); }
     this.capI = CAPTAIN[o.twist] ?? (o.cap ? o.region ?? 0 : -1);
     this.isCap = this.capI >= 0;
-    this.foe *= this.isCap ? EASE[this.capI] : this.d > 7 ? 1.14 : 1;
+    this.foe *= this.isCap ? EASE[this.capI] : this.d > 7 ? (this.twist === 'elite' ? 1.06 : 1.24) : 1;
     this.un = o.un ? new Set(o.un) : null;
     this.t = 0; this.acc = 0; this.over = 0; this.ev = []; this.offer = null; this.nid = 1; this.chId = 0;
     this.units = []; this.by = new Map(); this.balls = []; this.arrows = []; this.slams = []; this.props = [];
@@ -64,9 +65,9 @@ export class RivalSim {
     this.flipT = d < 1 ? 2.4 : 4.8;
   }
   setFlags() {
-    const d = this.d, F = this.f, hp1 = HARD.push(d) * (this.isCap || this.twist === 'one' ? 6 : d < 1 ? 4 : 14 * K.flag), hp0 = 220 + d * 60;
+    const d = this.d, F = this.f, hp1 = HARD.push(d) * (this.isCap || this.twist === 'one' ? 6 : d < 1 ? 4 : 21 * K.flag), hp0 = 220 + d * 60;
     this.flags = [{ x: F.f0.x * CELL, y: F.f0.y * CELL, hp: hp0, max: hp0, fl: 0 }, { x: F.f1.x * CELL, y: F.f1.y * CELL, hp: hp1, max: hp1, fl: 0 }];
-    this.locked = true; this.opened = false;
+    this.locked = true; this.opened = false; this.give = 0; this.calm = 0;
   }
   setHero() {
     const p = this.power, q = this.f.start, hp = 125 * (.6 + .4 * p) * (1 + this.d * .05);
@@ -179,6 +180,8 @@ export class RivalSim {
     this.rule.step?.(this, dt); this.cap?.step?.(this, dt); if (this.over) return;
     this.stages();
     for (const f of this.flags) f.fl = Math.max(0, f.fl - dt * 5);
+    const own = this.flags[0]; this.give = Math.min(own.max / 30, this.give + own.max / FALL * dt);
+    if (own.fl > 0) this.calm = 0; else if ((this.calm += dt) > 4) own.hp = Math.min(own.max, own.hp + own.max * .02 * dt);
     if (this.units.some(u => u.dead)) this.units = this.units.filter(u => !u.dead);
     if (this.props.some(p => p.dead)) this.props = this.props.filter(p => !p.dead);
     if (h.dead > 0 && !this.units.some(u => !u.side)) this.end(0);
@@ -583,6 +586,7 @@ export class RivalSim {
     if (s && this.locked) { this.ev.push({ e: 'clank', x: f.x, y: f.y }); return; }
     if (s && this.asleep) this.wake(null, 0);
     if (s && this.tac.crowbar) d *= 1.3;
+    if (!s) { d = Math.min(d, f.max * .03, this.give); this.give -= d; } // your own flag always leaves you time to come back for it
     f.hp -= d; f.fl = 1; this.ev.push({ e: 'flag', s }); if (f.hp <= 0) { f.hp = 0; this.end(s); }
   }
   hitProp(p, d) {
@@ -695,7 +699,7 @@ export class RivalSim {
           q.tt = q.home ? 9 : 14; if (mine < this.n0 * 1.05 + 1) { this.crew(x, y, this.d > 7 ? 2 : 1); this.ev.push({ e: 'help', side: 0, x, y }); }
         }
       }
-      if (q.b.t === 'cannon' && awake) this.gun(q, dt, 11, 3.4 - .4 * Math.min(3, q.b.l));
+      if (q.b.t === 'cannon' && awake && !(q.side && this.d < 1)) this.gun(q, dt, 11, 3.4 - .4 * Math.min(3, q.b.l));
     }
     if (awake) for (const q of this.shore) this.gun(q, dt, 34, 7.5);
     // tents further back: people walk in
@@ -747,7 +751,7 @@ export class RivalSim {
   slam(x, y, r, T, d, kind) { this.slams.push({ x, y, r, t: 0, T, d, kind }); this.ev.push({ e: 'wind', x, y, kind }); }
   tricks(dt) {
     const B = this.bossU;
-    if (B && !B.slp && !B.stun && !this.asleep && B.slam !== 0) {
+    if (B && this.d > 0 && !B.slp && !B.stun && !this.asleep && B.slam !== 0) { // Kevin just stands there
       this.slT -= dt * this.fury(B);
       if (this.slT <= 0) {
         this.slT = Math.max(3, (this.isCap ? 5 : 6.4) - this.d * .13);

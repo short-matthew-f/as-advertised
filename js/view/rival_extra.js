@@ -77,6 +77,13 @@ export class Extras {
     const v = this.v, L = v.labels, b = v.bits, s = this.s, x = e.x, z = -e.y;
     switch (e.e) {
       case 'rouse': sfx('husk_groan', { vol: .6, gap: .3, rate: 1.2 }); L.pop('?', x, 2.4, z, COL.white, 1.3); break;
+      case 'noticed':
+        callout('They noticed', e.n + ' of them, all at once', 'bad');
+        sfx('husk_groan');
+        v.shake.add(.5); break;
+      case 'noticed':
+        callout('They noticed', e.n + ' of them, all at once', 'bad');
+        v.shake.add(.5); break;
       case 'paid':
         L.pop('+' + e.n, x, 2.6, z, COL.coin, 1.2, { life: 1.2, jit: 0 });
         sfx('coin', { rate: 1 + s.taken * .06, vary: 0 });

@@ -182,7 +182,7 @@ export class RivalView extends View {
         break;
       case 'fuse': sfx('lava_hiss', { vol: .5, gap: .1 }); break;
       case 'wind':
-        sfx('boss_roar', { vol: .6, gap: .5 }); if (once('slam')) toast('Red ground is about to be hit. Walk your people off it.', 4600); break;
+        sfx('boss_roar', { vol: .6, gap: .5 }); if (once('rv_slam')) toast('Red ground is about to be hit. Walk your people off it.', 4600); break;
       case 'slam':
         sfx('boss_step'); this.shake.add(.5); this.rings.add(x, z, e.r + .6, 0xff5a7d, .4); b.burst(x, .3, z, 0xe8d2b0, 24, { v: 7, up: 6 }); break;
       case 'flag':
@@ -279,7 +279,7 @@ export class RivalView extends View {
     const mine = s.left(), en = s.units.reduce((a, u) => a + (u.side ? 1 : 0), 0); this.h.set('n', `${mine} against ${en}`);
     const full1 = s.rally >= 1;
     this.h.act(full1 ? 'Let go:<br>Charge!' : 'Hold:<br>gather', full1 ? 0 : s.rally, h.dead > 0);
-    if (this.glow !== full1) { this.glow = full1; this.h.ab.classList.toggle('ready', full1); }
+    if (this.glow !== full1) { this.glow = full1; this.h.ab.classList.toggle('rvready', full1); }
   }
   // Frame the hero and what is ahead of him, never more sea than the island needs
   camera_(dt) {

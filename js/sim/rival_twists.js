@@ -17,7 +17,14 @@ export const TWIST = {
   idle: {
     answer: .35, nowaves: 1,
     setup(s) { for (const u of s.units) if (u.side) { u.slp = 2; u.push = 0; } s.asleep = s.units.filter(u => u.slp).length; },
-    step(s) { if (s.n % 6 || !s.asleep) return; for (const q of s.f.theirs) if (q.p0 > 0) this.rouse(s, q.i); },
+    step(s) {
+      if (s.n % 6 || !s.asleep) return;
+      for (const q of s.f.theirs) if (q.p0 > 0) this.rouse(s, q.i);
+      if (!s.opened || !s.asleep) return;
+      s.ev.push({ e: 'noticed', n: s.asleep }); // the flag is open, and at last somebody looks up
+      for (const q of s.f.theirs) this.rouse(s, q.i);
+      for (const e of s.units) if (e.side) e.push = 1;
+    },
     rouse(s, i) {
       let n = 0;
       for (const e of s.units) if (e.slp && !e.dead && e.post === i) { e.slp = 0; e.stun = s.r.r(.1, .7); e.push = s.r.chance(.5) ? 1 : 0; n++; }
@@ -34,11 +41,10 @@ export const TWIST = {
   },
   // Nobody is in charge for the first while. Then somebody is
   afk: {
-
     setup(s) {
       const B = s.bossU;
       if (B) { s.drop(B); s.units = s.units.filter(u => u !== B); }
-      s.gone = 48 - s.d;
+      s.gone = 35;
       const f = s.flags[1];
       const p = { id: s.nid++, k: 'chair', x: f.x + 1, y: f.y - .6, r: .5 };
       s.f.keep(p);
@@ -65,7 +71,7 @@ export const TWIST = {
     answer: 0, nowaves: 1,
     setup(s) {
       const B = s.bossU;
-      B.hp = B.max = HARD.push(s.d) * 17 * s.foe;
+      B.hp = B.max = HARD.push(s.d) * 20 * s.foe;
       B.push = 1;
       B.lone = 1;
       B.slam = 0;

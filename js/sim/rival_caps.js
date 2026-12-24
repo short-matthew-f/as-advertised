@@ -145,7 +145,7 @@ export const CAPT = [
     stage(s) { const n = s.stage; this.stop(s); s.cs.used = n - 1; s.cs.t = 3.5; },
     // a snapshot is a flat copy: people, squares, flags. Cheap, and there is never more than one
     snap(s) {
-      return { t: s.t, units: s.units.filter(u => !u.dead).map(u => ({ ...u })), sq: s.f.sq.map(q => [q.side, q.cap, q.paid || 0, q.done]), flags: s.flags.map(f => f.hp), left: s.left(), opened: s.opened };
+      return { t: s.t, units: s.units.filter(u => !u.dead).map(u => ({ ...u })), sq: s.f.sq.map(q => [q.side, q.cap, q.paid || 0, q.done]), flags: s.flags.map(f => f.hp), lost: s.st.lost, opened: s.opened };
     },
     rewind(s) {
       const c = s.cs, S = c.snap, now = new Map(s.units.map(u => [u.id, u])), was = new Set(S.units.map(u => u.id)); const changed = [];
@@ -163,6 +163,7 @@ export const CAPT = [
       s.h.ch = 0;
       s.count();
       s.locked = !(s.taken >= s.need && s.bossDown);
+      s.st.lost = S.lost; // whoever comes back was not lost
       s.rally = 0;
       s.was = false;
       const B = s.bossU;

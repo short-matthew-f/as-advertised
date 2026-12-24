@@ -73,7 +73,7 @@ export function rivalBot(s, skill = 1) {
     if (B.hold > 3.4) { h.held = false; B.hold = 0; B.wait = 1; return; }
   } else B.wait -= dt;
   const near = foes.filter(u => hyp(u.x - h.x, u.y - h.y) < 8.5), mates = crew.filter(u => hyp(u.x - h.x, u.y - h.y) < 8).length;
-  if (!h.held && B.wait <= 0 && mates > 2 && near.length >= (skill > 1 ? 2 : 1) && s.t > .8) { h.held = true; B.hold = 0; }
+  if (!h.held && B.wait <= 0 && mates > 2 && (near.length >= (skill > 1 ? 2 : 1) || near.some(u => u.boss)) && s.t > .8) { h.held = true; B.hold = 0; }
   if (extra) return;
   // 3. somebody is at your own flag
   const f0 = s.flags[0], thief = foes.find(u => hyp(u.x - f0.x, u.y - f0.y) < 4);
