@@ -12,7 +12,7 @@ export const WEAPONS = {
 };
 export const FOES = { grunt: { hp: 2, sp: 4.6, r: .42, bite: 1 }, runner: { hp: 1.4, sp: 8.2, r: .38, bite: 1 }, shield: { hp: 7, sp: 4.1, r: .5, bite: 2 }, brute: { hp: 26, sp: 3.5, r: .95, bite: 7 }, bomber: { hp: 3, sp: 5, r: .5, bite: 3, boom: 3 } };
 export const BOSSES = [
-  { id: 'install', name: 'Mister Install', line: 'He only wants one tap.', moves: ['slam', 'add'] },
+  { id: 'install', name: 'Mister Install', line: 'He would very much like to be installed.', moves: ['slam', 'add'] },
   { id: 'cooldown', name: 'The Cooldown', line: 'Please wait 4 hours.', moves: ['roll', 'slam'] },
   { id: 'pass', name: 'The Battle Pass', line: 'Tier 1 of 400.', moves: ['add', 'wall', 'slam'] },
   { id: 'algorithm', name: 'The Algorithm', line: 'It thinks you would like this.', moves: ['aim', 'roll', 'add'] },
@@ -33,7 +33,7 @@ export class BridgeSim {
   }
   lanes() { return this.rng.shuffle([-3.35, 0, 3.35]); }
   // Everything the horde brings is sized against how strong you are now AND how strong you ought to be by now.
-  load(k) { const p = this.endless ? Math.min(1, this.wave / 14) : (this.beat + 1) / Math.max(1, this.total); const exp = (3.6 + this.d * .42) * Math.exp(p * (2.4 + this.d * .012)) * 4 * (this.endless ? 1 + this.wave * .05 : 1); return (exp * .5 + this.dps / this.power * .5) * k; }
+  load(k) { const p = this.endless ? Math.min(1, this.wave / 14) : (this.beat + 1) / Math.max(1, this.total); const exp = (3.6 + this.d * .42) * Math.exp(p * (2.4 + this.d * .012)) * 4 * (this.endless ? 1 + this.wave * .05 : 1); const m = this.endless ? .5 : Math.min(.5, .12 + this.o.tier * .13); return (exp * m + this.dps / this.power * (1 - m)) * k; } // early levels lean on who you are, later ones on who you should be
   horde(x, wd, sec, type = 'grunt', delay = 0) {
     if (!this.o.tier && !this.endless) sec *= this.beat < 1 ? .4 : this.beat < 3 ? .65 : .9; const f = FOES[type], hp = f.hp * this.hpk(); let cnt = Math.round(this.load(sec) / hp); cnt = clamp(cnt, 3, type === 'brute' ? 5 : 130); const real = this.load(sec) / cnt, per = clamp(real, hp * .7, hp * 9); const rows = Math.max(1, Math.floor(wd / (f.r * 2.05))), T = Math.ceil(cnt / rows);
     for (let i = 0; i < cnt; i++) { const row = Math.floor(i / rows), c = i % rows; this.q.push({ at: this.t + delay + row * .17 * (f.r / .42), k: 'foe', type, x: clamp(x + (c - (rows - 1) / 2) * f.r * 2.05 + this.rng.r(-.12, .12), -W + .3, W - .3), hp: per }); } return T * .17;
@@ -56,7 +56,7 @@ export class BridgeSim {
     if (b === 'boss') { this.startBoss(); len = 1e9; }
     return len;
   }
-  startBoss(k = 1) { const b = BOSSES[(this.o.boss ?? this.o.region ?? 0) % 5]; const hp = this.load(11 + this.d * .25) * k; this.boss = { ...b, x: 0, y: 48, hp, max: hp, st: 'walk', tm: 0, i: 0, fl: 0, seen: 0 }; this.ev.push({ e: 'boss', b: this.boss }); }
+  startBoss(k = 1) { const b = BOSSES[(this.o.boss ?? this.o.region ?? 0) % 5]; const hp = this.load(this.o.tier ? 11 + this.d * .25 : 9) * k; this.boss = { ...b, x: 0, y: 48, hp, max: hp, st: 'walk', tm: 0, i: 0, fl: 0, seen: 0 }; this.ev.push({ e: 'boss', b: this.boss }); }
   lose(k, why) { if (this.over || k <= 0) return; k = Math.min(this.n, Math.ceil(k)); if (this.shield > 0) { const s = Math.min(this.shield, k); this.shield -= s; k -= s; this.ev.push({ e: 'block', n: s }); if (!k) return; } this.n -= k; this.lost += k; this.ev.push({ e: 'lose', n: k, why }); if (this.n <= 0) { this.n = 0; this.over = -1; this.why = why; this.ev.push({ e: 'end', win: 0 }); } }
   gain(k) { this.n = Math.min(999, this.n + k); this.peak = Math.max(this.peak, this.n); }
   hurt(f, dmg, i) { f.hp -= dmg; f.fl = 1; if (f.hp > 0) return false; f.dead = 1; this.pops++; this.ev.push({ e: 'pop', x: f.x, y: f.y, type: f.type }); if (this.rng.chance(.07)) this.coins++; if (f.type === 'bomber') this.boom(f.x, f.y, 3, 14 * this.hpk() + this.dps * .3); return true; }
