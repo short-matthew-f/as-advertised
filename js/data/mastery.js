@@ -10,7 +10,7 @@ export const MASTERY = { // id: what the game's own rules call it. Until it is e
   vault: [['handful', 'Fourth handful', 'One more drop at the end.'], ['pegs', 'Softer pegs', 'Gold bounces less wildly.'], ['net', 'Net', 'The edge cups pay a little more.'], ['insure', 'Insurance', 'The first disaster spills nothing.'], ['wide', 'A wider five', 'The best cup is easier to hit.'], ['tip', 'Tip-off', 'One free look at the first pin.'], ['magnet', 'Magnet', 'Stray gold finds you.'], ['gold', 'Gilded pegs', 'Some pegs pay when they are hit.']],
   rival: [['shields', 'Shield wall', 'A tactic: charges hit harder and hurt less.'], ['bombard', 'Bombard', 'A tactic: shells fall on their biggest one.'], ['fast', 'Fast hands', 'Gathering takes less time.'], ['ambush', 'Ambush', 'A tactic: some of you land behind them.'], ['medic', 'Medics', 'Crew mend on your own land.'], ['veterans', 'Veterans', 'Two of your crew start bigger.'], ['banner', 'The banner', 'A tactic: near you, land turns faster and hits hurt less.'], ['titan', 'Titans', 'Crew can merge one size further.']] };
 // Games whose new rules are in. The others keep earning quietly, but promise nothing they cannot do yet.
-export const READY = new Set(['tower', 'fort', 'house', 'rival']);
+export const READY = new Set(['tower', 'fort', 'house', 'rival', 'bridge']);
 export const need = (k, i) => Math.round(STEP[i] * FULLXP[k] / 5) * 5; export const LEVELS = 8;
 export const xpOf = k => S.mastery?.[k] || 0; export const levelOf = (k, x = xpOf(k)) => { let n = 0; while (n < LEVELS && x >= need(k, n)) n++; return n; };
 export const unlocked = k => MASTERY[k].slice(0, levelOf(k)).map(m => m[0]);
