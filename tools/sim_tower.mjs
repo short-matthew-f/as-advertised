@@ -4,7 +4,7 @@ import { newTower, TowerBot, playStep, makeLevel, levelOf, RELIC } from '../js/s
 globalThis.addEventListener ??= () => { };
 globalThis.document ??= { addEventListener() { } };
 const { PLACES } = await import('../js/data/world.js');
-const [, , what = 'places', runs = 60] = process.argv, N = +runs;
+const [, , what = 'places', arg] = process.argv, N = +(arg || (what === 'tower' ? 10 : 60)); // 'tower': called from the bench that runs every game, so be quick
 const real = [...PLACES.filter(p => p.kind === 'tower').map(p => ({ name: p.name, tier: p.tier, seed: p.seed, twist: p.twist, region: p.r })), { name: 'The crown (finale)', tier: 10, seed: 9301, region: 4, boss: 4, forgive: 9 }];
 export function run(o, skill, seed, force) {
   const g = newTower(o), b = new TowerBot(skill, seed);
@@ -24,7 +24,7 @@ function row(o, skill, seeds) {
   }
   return `skill ${skill}: win ${pc(w, N)}  number star ${pc(star, w)}  no falls ${pc(clean, w)}  all three ${pc(st[3], w)}  taps ${(acts / (w || 1)).toFixed(0).padStart(2)}, undos ${(un / (w || 1)).toFixed(0)}  photos ${(ph / (w || 1)).toFixed(1)} (chain ${chain})  coins ${(co / (w || 1)).toFixed(0)}`;
 }
-if (what === 'places') for (const p of real) for (const un of [[], undefined]) {
+if (what === 'places' || what === 'tower') for (const p of real) for (const un of [[], undefined]) {
   if (!wanted(p.tier)) continue;
   const t0 = performance.now(), L = makeLevel({ ...p, un }), ms = performance.now() - t0;
   console.log(`\nt${p.tier} ${p.name} [${p.twist || 'no rule'}] ${un ? 'nothing unlocked' : 'all unlocked'}: ${ms.toFixed(0)} ms, rooms ${L.towers.map(T => T.rooms.length + (T.duel ? '+him' : '')).join(' ')}, start ${L.start}, goal ${L.goal}, best ${L.best}, relics ${L.ends[0].n}-${L.ends.at(-1).n}, shelves ${L.shelves.filter(Boolean).map(s => s.join('/')).join(' | ')}${L.towers.some(T => T.fallback) ? ' FALLBACK' : ''}`);

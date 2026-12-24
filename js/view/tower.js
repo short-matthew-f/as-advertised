@@ -240,10 +240,15 @@ export class TowerView extends View {
     if (this.script || this.ended || this.g.offer) return;
     if (!this.g.undo()) { toast('Nothing to undo.'); return; }
     sfx('rewind', { vol: .6 });
+    this.hush();
     this.stuckShown = false;
     this.st = this.g.st;
     this.num = this.g.st.n;
-    if (this.stood !== this.at) this.raise(false); else this.place(false);
+    if (this.stood !== this.at) { // back into the tower below, so its keepsake goes too
+      const m = this.trophies.pop();
+      if (m) { this.scene.remove(m); m.geometry.dispose(); }
+      this.raise(false);
+    } else this.place(false);
     this.numE = this.g.atBoss ? this.L.boss : this.g.st.m;
     Object.assign(this.H, { roll: 0, x: MX, z: .3, sq: 1, r: .5, flat: 0 });
     Object.assign(this.E, { x: TX, z: .1, r: -.45, roll: 0, gone: false, sq: 1, laugh: 0 });
@@ -258,6 +263,7 @@ export class TowerView extends View {
     this.hintT = 3;
     sfx('gate_good');
   }
+  hush() { root.querySelectorAll('.toast').forEach(e => e.remove()); } // advice about a moment that has passed
   stairs() { if (!this.script && !this.ended && !this.g.offer) { this.g.stairs(); this.asked = null; } }
   // ---------- what happens, told as a little film ----------
   /* A script is a generator that yields [seconds, u => ...] steps, u running from 0 to 1. Leftover time goes into the next step,
@@ -401,7 +407,7 @@ export class TowerView extends View {
     const H = this.H, p = [];
     for (let i = 0; i < 4; i++) p.push(i * .12);
     sfx('coin_spend', { vol: .5 });
-    this.labels.pop('-' + num(res.stolen), H.x + .3, H.y + 1.6, 1.2, COL.bad, .7, { life: .9, jit: 0 });
+    this.labels.pop('-' + num(res.stolen), H.x + 1.2, H.y + 1.2, 1.4, COL.bad, .95, { life: .9, jit: 0 });
     this.num = res.after.n;
     yield [.26, u => { this.loot = p.map(q => { const v = clamp(u * 1.4 - q, 0, 1); return [lerp(H.x, TX + .4, v), lerp(H.y + .8, th.y + .9, v) + Math.sin(v * PI) * 1.2, 1.2]; }); }];
     this.loot = null;
@@ -432,7 +438,7 @@ export class TowerView extends View {
     for (const r of this.there) this.crumble(r, C.wood);
     this.wantD = 28;
     this.wantY = 4.6;
-    root.querySelectorAll('.toast').forEach(e => e.remove()); // nothing left to advise
+    this.hush();
     drive(1);
     H.r = 1.35;
     E.r = -1.35;
@@ -539,6 +545,7 @@ export class TowerView extends View {
   *onward(res) {
     const G = this.g, H = this.H, papers = this.rooms.filter(r => r.where === 'mine').sort((a, b) => a.k - b.k).map(r => r.paper), y0 = H.y;
     G.settle();
+    this.hush();
     sfx('confirm');
     this.bits.burst(MX, 1, .6, C.gold, 30, { v: 6 });
     if (G.wave) callout(`${G.wave} up`, '', 'prize');
@@ -555,7 +562,7 @@ export class TowerView extends View {
       sfx('snap');
     }
     H.y = 0;
-    if (this.o.endless && G.offer) { this.clearRooms(); this.E.on = false; yield [.9]; return; } // the next one is built once you have chosen
+    if (this.o.endless && G.offer) { this.clearRooms(); this.E.on = false; yield [.5]; return; } // the next one is built once you have chosen
     this.num = G.st.n;
     this.raise(true);
     this.name(G);
@@ -631,8 +638,11 @@ export class TowerView extends View {
   update(dt) {
     const k = this.tick(dt), G = this.g;
     input.mode = 'tap';
+    if (input.taps.length && !this.ended && !this.paused && !this.choosing) { // also during a hit-stop: a tap waits its turn
+      const r = this.roomAt(input.taps[0].x, input.taps[0].y);
+      if (r) this.tapped = { r, t: this.time };
+    }
     if (k > 0 && !this.ended) {
-      if (input.taps.length) { const r = this.roomAt(input.taps[0].x, input.taps[0].y); if (r) this.tapped = { r, t: this.time }; }
       if (this.tapped && !this.script) { const q = this.tapped; this.tapped = null; if (this.time - q.t < .7 && !G.offer && (q.r.hall || q.r.where === 'there')) this.tap(q.r); }
       if (window.__bot && !this.script) this.botTurn(k);
       if (!this.script) { this.ask(G); if (!G.offer && this.time > 2.6) this.teach(); }
@@ -729,7 +739,7 @@ export class TowerView extends View {
       const busy = this.busy === r, txt = (str, c, size = .95, dy = 0, dx = 0) => L.text(str, LX + dx, ty + dy, 1.25, size * fit(str) * Math.max(.84, k2), c);
       let shut = false;
       if (R.k === 'veil') { const id = this.at + ':' + i; if (!hidden(T0, s, i) || busy) this.peeked.add(id); shut = !this.peeked.has(id); r.open = damp(r.open, shut ? 0 : 1, 7, this.dt); }
-      if (third && idle) this.dress.frame.put(TX, r.y, 0, 0, 1, GOLD, 0, this.rh);
+      if (third && idle && !['chest', 'key', 'bomb'].includes(R.k)) this.frame(r, 0, GOLD); // only where doubling means something
       if (isFight(R)) this.drawFoe(r, L, t, { x, y, z, txt, shut, third, k2, busy });
       else this.drawThing(r, L, t, { x, y, z, txt, k2, busy });
       if (R.k === 'lock' && !(s.rel & REL.skeleton) && !(s.mask >> T0.key & 1)) this.dress.chain.put(TX, r.y, D / 2 - .1, 0, 1, 0xffffff, 0, k2);
@@ -740,12 +750,14 @@ export class TowerView extends View {
       }
       if (i === him) { // the one he is after
         const p = .5 + .5 * Math.sin(t * 6);
-        this.dress.frame.put(TX, r.y, .03, 0, 1.0 + p * .012, HIS, 0, this.rh);
+        this.frame(r, .03 + p * .05, HIS);
         L.text('his next', TX + .68, r.y + this.rh * .86, 1.5, .48, HIS);
       }
-      if (this.hint1 === i && this.hintT > 0) { this.dress.frame.put(TX, r.y, .05, 0, 1.01, OK, 0, this.rh); L.text('!', TX + 1.45, ty + Math.sin(t * 9) * .12, 1.3, 1.1, COL.coin); }
+      if (this.hint1 === i && this.hintT > 0) { this.frame(r, .06, OK); L.text('!', TX + 1.45, ty + Math.sin(t * 9) * .12, 1.3, 1.1, COL.coin); }
     }
   }
+  // The crowd keeps volume when it stretches (taller means thinner). These two numbers cancel that: one wide, rh high.
+  frame(r, z, c) { this.dress.frame.put(TX, r.y, z, 0, Math.cbrt(this.rh), c, 0, this.rh / Math.cbrt(this.rh)); }
   half(x, y, z, w, k2) { // a curtain half, squeezed sideways: the crowd only scales evenly, so stretch it by hand
     const c = this.dress.curtain, o = c.n * 16;
     c.put(x, y, z, 0, 1, 0xffffff, 0, k2);
