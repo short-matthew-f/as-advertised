@@ -50,7 +50,7 @@ export class MillSim {
 
   // ---------- machines ----------
   machine(k, lv = 1, c) {
-    return { id: this.ids++, k, lv, c: c || base(k, lv), cut: !!c, junk: !!MACHINES[k].junk, r: 0, x: 0, y: 0, at: 'tray', slot: -1, jam: 0, n: 0, phase: 0, held: null, born: this.t };
+    return { id: this.ids++, k, lv, c: c || base(k, lv), cut: !!c, r: 0, x: 0, y: 0, at: 'tray', slot: -1, jam: 0, n: 0, phase: 0, held: null, born: this.t };
   }
   deliver(k, lv, o = {}) {
     const p = this.machine(k, lv, o.c); if (o.hit) p.hit = o.hit;
@@ -155,23 +155,16 @@ export class MillSim {
     // let go over the tray
     const p = this.hand; if (!p || p.from.at === 'tray') return this.back();
     const i = this.freeSlot();
-    if (i < 0 || p.junk) return p.junk ? this.fling() : this.back(); this.hand = null;
+    if (i < 0) return this.back();
+    this.hand = null;
     p.at = 'tray'; p.slot = i;
     this.changed(); this.ev.push({ e: 'stow', p });
     return p;
   }
-  fling() {
-    // junk goes back where it came from, at speed
-    const p = this.hand; if (!p?.junk) return this.back();
-    this.hand = null; this.floor.p.splice(this.floor.p.indexOf(p), 1);
-    this.changed();
-    this.balls.push({ junk: 1, x: this.thick(), y: .2, r: .9, pow: 6 * this.power, hit: new Set() });
-    this.ev.push({ e: 'fling', p }); return p;
-  }
   toss(id) { return this.over ? null : toss(this, id); }
   turn(id) {
     // a tap. On a machine that has stopped, it means "get on with it"
-    const p = this.floor.get(id); if (!p || p.junk) return false;
+    const p = this.floor.get(id); if (!p) return false;
     if (p.ice > 0) {
       p.ice--; p.creep = 0; this.ev.push({ e: p.ice ? 'chip' : 'thaw', p });
       if (!p.ice) this.changed(); return true;
@@ -517,7 +510,7 @@ need(L = this.phase === 'wave' ? this.queue : this.next || [], foes = this.foes)
     this.foes = L.filter(f => f.hp > 0); if (!this.foes.length) return;
     const S = this.seen; S.fight += dt;
     S.idle += dt * idle; if (this.belt.count() > this.belt.n * .9) S.packed += dt;
-    if (this.floor.inTray().some(p => !p.junk)) S.loose += dt;
+    if (this.floor.inTray().length) S.loose += dt;
     if (this.floor.on().some(p => p.ice > 0)) S.ice += dt; if (this.floor.on().some(p => p.lock)) S.lock += dt;
     if (this.L.halves && this.st.base > this.need() * 1.1 && this.st.total < this.need() * .8) S.side += dt;
     if (this.floor.on().some(p => helps(p.k) && !this.st.per.get(p.id)?.by)) S.alone += dt;
@@ -581,7 +574,7 @@ need(L = this.phase === 'wave' ? this.queue : this.next || [], foes = this.foes)
     if (this.hand) Object.assign(f.get(this.hand.id), this.hand.from);
     const q = lastPiece(f, this.rng);
     if (q && q.moves < 4) return this.bigPress(q.c, q.moves);
-    const g = f.clone(), loose = g.inTray().filter(p => !p.junk);
+    const g = f.clone(), loose = g.inTray();
     if (loose.length) {
       const way = solve(g, this.rng);
       if (!way) { this.last = this.floor.get(loose[0].id); return this.last; } // no room even for what there is: then that is the last one
@@ -663,7 +656,7 @@ need(L = this.phase === 'wave' ? this.queue : this.next || [], foes = this.foes)
   // ---------- how it went ----------
   why() {
     // the one thing that cost the most, from what was counted during the fights
-    const S = this.seen, n = Math.max(1, S.fight), P = this.floor.p.filter(p => !p.junk);
+    const S = this.seen, n = Math.max(1, S.fight), P = this.floor.p;
     if (P.some(p => p.ice > 0) || S.ice / n > .2) return 'ice'; if (S.lock / n > .2) return this.L.junk ? 'lid' : 'lock';
     if (S.side / n > .35) return 'side'; if (this.boss?.mine) return 'stolen'; if (P.some(p => p.jam > 0)) return 'jam'; if (S.loose / n > .3) return 'loose';
     if (S.alone / n > .3) return 'alone'; if (S.packed / n > .35) return 'packed';

@@ -87,7 +87,7 @@ export class Teach {
     const s = this.s, f = s.floor, loose = f.inTray(), H = this.v.hand;
     if (this.bot || s.over || s.offer) return '';
     const p = this.what;
-    if (p) { const M = MACHINES[p.k]; return `<b>${p.name || M.n}</b> ${p.junk ? M.t : M.t + '.'}`; }
+    if (p) { const M = MACHINES[p.k]; return `<b>${p.name || M.n}</b> ${M.t}.`; }
     if (s.rushing && !S.seen.mill_gold) return s.heat < RUSH.gold ? 'Keep holding: everything runs double' : '<b>Now let go</b>';
     if (this.line) return this.line.text;
     if (s.phase === 'wait' && f.halves && this.t > 5) return 'Left half feeds <b>A</b>, right half feeds <b>B</b>';
