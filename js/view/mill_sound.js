@@ -34,7 +34,10 @@ export class Band {
   pick(n) { const X = this.at(); if (!X || !this.gap('p', .05)) return; this.tone(X, S(PENTA[4 + (n % 6)] + 12), .05, 'triangle', .07); }
   // Called every frame: whatever belongs to the floor as a whole.
   update() {
-    const s = this.s, b = Math.floor(s.clock / 12); if (b === this.beat) return; this.beat = b; if (!s.st.full || s.over || !s.foes.length) return; const X = this.at(b * 12); if (!X) return;
+    const s = this.s, b = Math.floor(s.clock / 12); if (b === this.beat) return; this.beat = b; if (s.over || !s.foes.length || s.phase === 'wait') return; const X = this.at(b * 12); if (!X) return;
+    if (s.boss?.hp > 0) { this.tone(X, b % 4 === 3 ? 98 : 73, .3, 'sine', .4, { to: 48 }); if (b % 2) this.tone(X, S(b % 8 < 4 ? -24 : -23), .42, 'sawtooth', .07); } // his drum, in our time
+    else if (b % 2 === 0) this.tone(X, 62, .2, 'sine', .22, { to: 44 }); // a quiet floor to stand on, until there is a recorded bed
+    if (!s.st.full) return;
     const n = BASS[b % 8]; this.tone(X, S(n - 24), .34, 'triangle', .42); this.tone(X, S(n - 12), .2, 'sawtooth', .05); this.hiss({ ...X, t: X.t + .25 / s.tempo() }, .04, 7800, .09, { type: 'highpass' }); if (b % 2) this.hiss(X, .1, 1800, .13);
     if (s.fury > 0 || b % 4 === 0) [0, 7, 12].forEach(q => this.tone(X, S(n + q), .3, 'triangle', .06));
   }

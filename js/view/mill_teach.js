@@ -24,12 +24,19 @@ export class Teach {
   let() { this.what = null; this.idle = 0; this.goal = null; }
   placed(e) {
     const p = e.p, v = this.v, M = MACHINES[p.k]; this.goal = null; if (this.new === p) this.new = null;
-    if (e.links > 0) { const a = v.centre(p, 1.2); if (!S.seen.mill_touch || this.first) { if (!this.told) { this.told = 1; callout(p.k === 'stamp' ? 'Two at a time!' : 'Twice as fast!', 'because they touch', 'prize'); } } S.seen.mill_touch = 1; v.labels.pop('×2', a.x, a.y, a.z, 0xffcf4d, .8, { life: 1.1 }); }
+    if (e.links > 0) { const a = v.centre(p, 1.2); if (!S.seen.mill_touch || this.first) { if (!this.told) { this.told = 1; callout(p.k === 'stamp' ? 'Two at a time!' : 'Twice as fast!', 'because they touch', 'prize'); } } S.seen.mill_touch = 1; this.gain(e.p); }
+  }
+  // What it brought, where it was put: only when it helped, and never on top of the big moment.
+  gain(p) {
+    const v = this.v, now = this.s.st.total, was = v.liftWas ?? now;
+    if (this.s.st.full || now - was < .05) return;
+    const a = v.centre(p, .9);
+    v.labels.pop('+' + (Math.round((now - was) * 10) / 10), a.x, a.y, a.z, 0xffcf4d, .7, { life: 1, up: .6 });
   }
   full() { this.last = null; }
   empty() { }
   stomped(e) { this.once(e.first ? '' : 'refill', e.first ? '' : 'Hold Rush. It fills the belt twice as fast', 5); }
-  rushed(e) { S.seen.mill_rush = 1; if (!e.gold && !this.soon) { this.soon = 1; this.once('soon', 'Hold it longer: let go when the ring turns gold', 5); } }
+  rushed(e) { S.seen.mill_rush = 1; if (!e.gold && !this.soon) { this.soon = 1; this.once('soon', 'Longer. Let go when the ring is gold', 5); } }
   once(key, text, sec = 5) { if (!text || this.bot) return; this.line = { key, text, t: sec }; }
 
   // ---------- which line is true right now ----------
@@ -37,12 +44,12 @@ export class Teach {
     const s = this.s, f = s.floor, loose = f.inTray(), H = this.v.hand; if (this.bot || s.over || s.offer) return '';
     const p = this.what; if (p) { const M = MACHINES[p.k]; return `<b>${p.name || M.n}</b> ${p.junk ? M.t : M.t + '.'}`; }
     if (this.line) return this.line.text;
-    if (s.phase === 'wait') return this.t > 1.7 ? 'Drag the <b>Press</b> onto the floor. It makes bullets' : '';
+    if (s.phase === 'wait') return this.t > 1.7 ? 'Drag the <b>Press</b> onto the floor' : '';
     const jam = f.p.find(q => q.jam > 0); if (jam) return 'Tap the machine that stopped';
     if (s.last && s.last.at === 'tray') return f.fits(s.last.c) && !this.v.fitsNow(s.last) ? '<b>Make it fit.</b> Tap it to turn it' : '<b>Make it fit.</b> You may move the others';
     if (loose.length) { const q = loose[loose.length - 1], M = MACHINES[q.k]; return `<b>${M.n}.</b> ${M.t}`; }
-    const alone = this.first && f.on().find(q => helps(q.k) && !s.st.per.get(q.id)?.by); if (alone && f.on().some(q => makes(q.k))) return `The <b>${MACHINES[alone.k].n}</b> has to touch a Press. Drag it there`;
-    if (s.rushOn() && !S.seen.mill_rush && s.foes.some(q => q.y < 9)) return 'Hold <b>Rush</b> for double speed. Let go in the gold';
+    const alone = this.first && f.on().find(q => helps(q.k) && !s.st.per.get(q.id)?.by); if (alone && f.on().some(q => makes(q.k))) return `Put the <b>${MACHINES[alone.k].n}</b> right next to a Press`;
+    if (s.rushOn() && !S.seen.mill_rush && s.foes.some(q => q.y < 9)) return 'Hold <b>Rush</b> to go faster. Let go in the gold';
     return '';
   }
   // Where the drawn hand points: the first machine, the first neighbour, and the last piece if it takes long.

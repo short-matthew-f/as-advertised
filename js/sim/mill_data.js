@@ -21,7 +21,7 @@ export const MACHINES = {
   bellows: { n: 'Bellows', t: 'What touches it runs twice as fast', step: 1, lv: [{ c: SHAPE.two, k: 1 }, { c: SHAPE.corner, k: 2 }, { c: SHAPE.tee, k: 3 }] },
   stamp: { n: 'Stamp', t: 'What touches it makes two at a time', twin: 1, lv: [{ c: SHAPE.tee, k: 1 }, { c: SHAPE.ess, k: 2 }, { c: SHAPE.double, k: 3 }] },
   furnace: { n: 'Furnace', t: 'What touches it comes out burning', fire: 1, lv: [{ c: SHAPE.box, k: .5 }, { c: SHAPE.el, k: 1 }, { c: SHAPE.pee, k: 1.5 }] },
-  grease: { n: 'Grease', t: 'One square. What touches it runs half as fast again', step: 1, lv: [{ c: SHAPE.one, k: .5 }] },
+  grease: { n: 'Grease', t: 'Speeds up what touches it a little', step: 1, lv: [{ c: SHAPE.one, k: .5 }] },
   junk: { n: 'Junk', t: 'Drag it off. It flies back at them', junk: 1, lv: [{ c: SHAPE.two }] },
 };
 export const maxLv = k => MACHINES[k].lv.length;
@@ -41,7 +41,7 @@ export const FOES = {
   runner: { hp: 1.4, sp: 1.35, hit: 1.2, r: .28, s: .82 },
   shield: { hp: 5, sp: .7, hit: 2, r: .32, s: 1 },
   brute: { hp: 22, sp: .56, hit: 5, r: .5, s: 1.3, num: 1 },
-  boss: { hp: 300, sp: .36, hit: 5, r: .9, s: 2.05, num: 1 },
+  boss: { hp: 300, sp: .32, hit: 5, r: .85, s: 1.75, num: 1 },
 };
 export const BOSSES = [
   { n: 'Mister Install', line: 'Your belt will restart in 3, 2, 2.', does: 'stomp' },
@@ -50,4 +50,4 @@ export const BOSSES = [
   { n: 'The Algorithm', line: 'He has seen your best machine. He wants it.', does: 'pull' },
   { n: 'Terms & Conditions', line: 'By having a floor you agree to less of it.', does: 'pages' },
 ];
-export const FIELD = { len: 13.5, half: 2.75, wall: .95, range: 8.8 }; // from the wall to where they come from; half the width they use
+export const FIELD = { len: 11.5, half: 2.75, wall: .95, range: 6.9 }; // from the wall to where they come from; half the width they use

@@ -7,41 +7,125 @@ import { Rng } from '../core/rng.js';
 const HAND = [1.7, 1.05, .7]; // seconds for one drag
 export function millBot(s, skill = 1, dt = 1 / 60) {
   const b = s.bot ||= { r: new Rng((s.o.seed || 1) * 13 + 5), busy: skill > 1 ? .8 : 1.6, todo: [], fail: 0, tries: 0 }, lv = skill < .5 ? 0 : skill < 1.5 ? 1 : 2, r = b.r;
-  if (s.over) return; if (s.offer) { if (s.hand) s.back(); return s.take(choose(s, skill, r)); }
+  if (s.over) return;
+  if (s.offer) { if (s.hand) s.back(); return s.take(choose(s, skill, r)); }
   rush(s, skill, b, dt);
   if ((b.busy -= dt) > 0) return;
-  if (s.hand) { // finish the drag that was started
-    const t = b.goal; b.goal = null; const p = s.hand; if (t && t.turn != null) p.r = t.r; const q = t && s.plan(t.x, t.y, t); b.busy = lv > 1 ? .12 : .35;
-    if (q && q.x === t.x && q.y === t.y && (q.type !== 'merge' || t.merge)) s.put(q); else { s.back(); b.fail++; b.todo.length = 0; } return;
+  if (s.hand) {
+    // finish the drag that was started
+    const t = b.goal; b.goal = null;
+    const p = s.hand; if (t && t.turn != null) p.r = t.r;
+    const q = t && s.plan(t.x, t.y, t); b.busy = lv > 1 ? .12 : .35;
+    if (q && q.x === t.x && q.y === t.y && (q.type !== 'merge' || t.merge)) s.put(q); else {
+      s.back(); b.fail++;
+      b.todo.length = 0;
+    }
+    return;
   }
-  const jam = s.floor.p.find(p => p.jam > 0); if (jam) { b.jam = (b.jam || 0) + 1; b.busy = [2.6, .9, .35][lv]; if (b.jam > 1) { b.jam = 0; s.turn(jam.id); } return; }
-  const take = (p, x, y, rr, o = {}) => { s.grab(p.id); b.goal = { x, y, r: rr, turn: 1, ...o }; b.busy = HAND[lv] + (rr !== p.r ? .25 : 0); };
+  const jam = s.floor.p.find(p => p.jam > 0);
+  if (jam) {
+    b.jam = (b.jam || 0) + 1; b.busy = [2.6, .9, .35][lv];
+    if (b.jam > 1) { b.jam = 0; s.turn(jam.id); }
+    return;
+  }
+  const take = (p, x, y, rr, o = {}) => {
+    s.grab(p.id); b.goal = { x, y, r: rr, turn: 1, ...o };
+    b.busy = HAND[lv] + (rr !== p.r ? .25 : 0);
+  };
   const loose = s.floor.inTray();
-  if (lv > 0 && s.floor.merge) for (const p of loose) { const q = s.floor.on().find(q => alike(p, q)); if (q) { const c = cellsOf(p), e = cellsOf(q); return take(p, Math.round(q.x + e.w / 2 - c.w / 2), Math.round(q.y + e.h / 2 - c.h / 2), p.r, { merge: 1 }); } }
-  if (lv === 0) { // anywhere there is room
-    for (const p of loose) { const L = places(s.floor, p); if (L.length) { const q = r.pick(L); return take(p, q.x, q.y, q.r); } }
-    if (loose.length && (b.tries++ % 4) === 3) { const p = loose[0], on = s.floor.on(); if (on.length) { const q = r.pick(on); s.grab(q.id); const L = places(s.floor, q); const t = L.length ? r.pick(L) : null; b.goal = t && { ...t, turn: 1 }; b.busy = HAND[0]; return; } } b.busy = 1.2; return;
+  if (lv > 0 && s.floor.merge) for (const p of loose) {
+    const q = s.floor.on().find(q => alike(p, q));
+    if (q) {
+      const c = cellsOf(p), e = cellsOf(q);
+      return take(p, Math.round(q.x + e.w / 2 - c.w / 2), Math.round(q.y + e.h / 2 - c.h / 2), p.r, { merge: 1 });
+    }
+  }
+  if (lv === 0) {
+    // anywhere there is room
+    for (const p of loose) {
+      const L = places(s.floor, p);
+      if (L.length) { const q = r.pick(L); return take(p, q.x, q.y, q.r); }
+    }
+    if (loose.length && (b.tries++ % 4) === 3) {
+      const p = loose[0], on = s.floor.on();
+      if (on.length) {
+        const q = r.pick(on); s.grab(q.id);
+        const L = places(s.floor, q); const t = L.length ? r.pick(L) : null;
+        b.goal = t && { ...t, turn: 1 }; b.busy = HAND[0];
+        return;
+      }
+    }
+    b.busy = 1.2; return;
   }
   // The rest: is there a plan to carry out?
-  if (b.todo.length) { const t = b.todo[0], p = s.floor.get(t.id); if (!p || (p.at === 'floor' && p.x === t.x && p.y === t.y && p.r === t.r)) { b.todo.shift(); return; } if (p.at === 'floor' || p.at === 'tray') { const c = turns(p.c)[t.r], m = s.floor.map(p), hit = s.floor.hits(m, c, t.x, t.y); if (hit?.length && b.todo.length > 1 && !b.turned) { b.todo.push(b.todo.shift()); b.turned = (b.turned || 0) + 1; if (b.turned < b.todo.length) return; } b.turned = 0; return take(p, t.x, t.y, t.r); } }
-  const sig = s.floor.p.map(p => p.id + p.at[0] + p.lv).join() + s.floor.w * s.floor.h; if (sig === b.sig) { b.busy = .25; return; }
-  b.sig = sig; b.busy = lv > 1 ? .3 : .7;
-  if (s.last?.at === 'tray') { const w = solve(s.floor, r); b.busy = lv > 1 ? .8 : 2; if (w) { b.todo = w; b.sig = ''; return; } } // anyone who has understood it wants that last gap closed
-  if (lv > 1 || loose.some(p => !places(s.floor, p).length)) { // look for a better floor altogether
-    const now = s.st.total, F = s.floor.clone(), hit = search(F, r, lv > 1 ? { runs: 6, steps: 350 } : { runs: 3, steps: 120 }), out = hit.at.filter(q => q.at !== 'floor').length;
-    if (hit.rate > now * 1.08 + .2 || out < loose.length) { b.todo = hit.at.filter(q => { const p = s.floor.get(q.id); return q.at === 'floor' && (p.at !== 'floor' || p.x !== q.x || p.y !== q.y || p.r !== q.r); }); b.sig = hit.at.map(q => q.id).join(); return; }
+  if (b.todo.length) {
+    const t = b.todo[0], p = s.floor.get(t.id);
+    if (!p || (p.at === 'floor' && p.x === t.x && p.y === t.y && p.r === t.r)) { b.todo.shift(); return; }
+    if (p.at === 'floor' || p.at === 'tray') {
+      const c = turns(p.c)[t.r], m = s.floor.map(p), hit = s.floor.hits(m, c, t.x, t.y);
+      if (hit?.length && b.todo.length > 1 && !b.turned) {
+        b.todo.push(b.todo.shift()); b.turned = (b.turned || 0) + 1;
+        if (b.turned < b.todo.length) return;
+      }
+      b.turned = 0; return take(p, t.x, t.y, t.r);
+    }
   }
-  for (const p of loose) { // one at a time, where it does the most good
-    let g = null; const f = s.floor.clone(), c = f.get(p.id); for (const q of places(f, c)) { Object.assign(c, { at: 'floor', ...q }); const v = f.rate() + open(f) * .02 + r.n() * (lv > 1 ? 0 : .3); if (!g || v > g.v) g = { v, ...q }; } if (g) return take(p, g.x, g.y, g.r);
+  const sig = s.floor.p.map(p => p.id + p.at[0] + p.lv).join() + s.floor.w * s.floor.h;
+  if (sig === b.sig) { b.busy = .25; return; }
+  b.sig = sig; b.busy = lv > 1 ? .3 : .7;
+  // anyone who has understood it wants that last gap closed
+  if (s.last?.at === 'tray') {
+    const w = solve(s.floor, r); b.busy = lv > 1 ? .8 : 2;
+    if (w) {
+      b.todo = w; b.sig = '';
+      return;
+    }
+  }
+  if (lv > 1 || loose.some(p => !places(s.floor, p).length)) {
+    // look for a better floor altogether
+    const now = s.st.total, F = s.floor.clone(), hit = search(F, r, lv > 1 ? { runs: 6, steps: 350 } : { runs: 3, steps: 120 }), out = hit.at.filter(q => q.at !== 'floor').length;
+    if (hit.rate > now * 1.08 + .2 || out < loose.length) {
+      b.todo = hit.at.filter(q => {
+        const p = s.floor.get(q.id);
+        return q.at === 'floor' && (p.at !== 'floor' || p.x !== q.x || p.y !== q.y || p.r !== q.r);
+      });
+      b.sig = hit.at.map(q => q.id).join(); return;
+    }
+  }
+  for (const p of loose) {
+    // one at a time, where it does the most good
+    let g = null; const f = s.floor.clone(), c = f.get(p.id);
+    for (const q of places(f, c)) {
+      Object.assign(c, { at: 'floor', ...q });
+      const v = f.rate() + open(f) * .02 + r.n() * (lv > 1 ? 0 : .3);
+      if (!g || v > g.v) g = { v, ...q };
+    }
+    if (g) return take(p, g.x, g.y, g.r);
   }
 }
 const open = f => -f.gaps().length;
 function rush(s, skill, b, dt) {
-  if (skill < 0) return; const near = s.foes.some(f => !f.idle && f.y < 10), lv = skill < .5 ? 0 : skill < 1.5 ? 1 : 2;
+  if (skill < 0) return;
+  const near = s.foes.some(f => !f.idle && f.y < 10), lv = skill < .5 ? 0 : skill < 1.5 ? 1 : 2;
   if (s.rushing) { if (s.heat >= b.stop) s.rush(false); return; }
-  if (!near || s.cool > 0 || (b.wait = (b.wait ?? 2) - dt) > 0) return; b.wait = [6, 2.4, .25][lv]; b.stop = lv > 1 ? .97 + b.r.r(0, .1) : lv ? b.r.r(.55, 1.05) : b.r.r(.2, 1.4); s.rush(true);
+  if (!near || s.cool > 0 || (b.wait = (b.wait ?? 2) - dt) > 0) return;
+  b.wait = [6, 2.4, .25][lv];
+  b.stop = lv > 1 ? .97 + b.r.r(0, .1) : lv ? b.r.r(.55, 1.05) : b.r.r(.2, 1.4);
+  s.rush(true);
 }
 function choose(s, skill, r) {
-  const L = s.offer.options; if (skill < .5) return Math.floor(r.n() * L.length); const hands = s.hands() * 1.3, now = s.st.total;
-  let b = 0, bs = -1; L.forEach((o, i) => { let v; if (o.do.machine) { const f = s.floor.clone(); f.p.push({ ...s.machine(o.do.machine) }); s.ids--; const q = search(f, r, { runs: 3, steps: skill > 1.5 ? 200 : 60 }); v = Math.min(q.rate, hands + (o.do.crew ? 1 : 0)); } else if (o.do.crew) v = Math.min(now * 1.25, hands + (o.do.n || 1) * 1.9); else v = now * (s.st.left < 3 ? 1.35 : 1.05); v *= 1 + r.n() * (skill > 1.5 ? .02 : .4); if (v > bs) { bs = v; b = i; } }); return b;
+  const L = s.offer.options; if (skill < .5) return Math.floor(r.n() * L.length);
+  const hands = s.hands() * 1.3, now = s.st.total;
+  let b = 0, bs = -1;
+  L.forEach((o, i) => {
+    let v;
+    if (o.do.machine) {
+      const f = s.floor.clone(); f.p.push({ ...s.machine(o.do.machine) });
+      s.ids--; const q = search(f, r, { runs: 3, steps: skill > 1.5 ? 200 : 60 });
+      v = Math.min(q.rate, hands + (o.do.crew ? 1 : 0));
+    } else if (o.do.crew) v = Math.min(now * 1.25, hands + (o.do.n || 1) * 1.9); else v = now * (s.st.left < 3 ? 1.35 : 1.05);
+    v *= 1 + r.n() * (skill > 1.5 ? .02 : .4);
+    if (v > bs) { bs = v; b = i; }
+  });
+  return b;
 }
