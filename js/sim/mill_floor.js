@@ -27,7 +27,9 @@ export function turns(c) {
 }
 export const base = (k, lv = 1) => MACHINES[k].lv[lv - 1].c;
 export const cellsOf = p => { const t = turns(p.c); return t[p.r % t.length]; };
-export const alike = (a, b) => a.k === b.k && a.lv === b.lv && !a.junk && a.lv < maxLv(a.k) && !a.cut && !b.cut;
+// Not working just now, and why does not matter here: jammed, frozen or locked.
+export const halted = p => p.jam > 0 || p.ice > 0 || !!p.lock;
+export const alike = (a, b) => a.k === b.k && a.lv === b.lv && !a.junk && a.lv < maxLv(a.k) && !a.cut && !b.cut && !(a.ice > 0 || b.ice > 0);
 const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
 export class Floor {
@@ -107,13 +109,13 @@ export class Floor {
       const H = MACHINES[h.k]; if (!helps(h.k) || !makes(g.k)) continue;
       const q = per.get(g.id), v = H.lv[h.lv - 1].k;
       links.push({ from: h, to: g, at: e[e.length >> 1] }); per.get(h.id).by++;
-      if (h.jam > 0) continue;
+      if (halted(h)) continue;
       if (H.step) q.speed += v; if (H.twin) q.n += v;
       if (H.fire) q.fire = Math.max(q.fire, v);
     }
     let total = 0, made = 0;
     for (const p of this.p) {
-      if (p.at !== 'floor' || !makes(p.k) || p.jam > 0) continue;
+      if (p.at !== 'floor' || !makes(p.k) || halted(p)) continue;
       const M = MACHINES[p.k], q = per.get(p.id);
       q.goes = TPS / M.base * q.speed;
       q.rate = q.goes * q.n * this.hit(p) * (1 + q.fire) * WORTH[M.make]; total += q.rate;
@@ -145,7 +147,7 @@ export class Floor {
         if (!free || d < free.cost) free = { type: 'free', moves: [], ...at };
         continue;
       }
-      if (p.junk || hit.some(q => q.junk)) continue; // junk is nobody's to push around
+      if (p.junk || hit.some(q => q.junk || q.ice > 0)) continue; // junk is nobody's to push around, and ice holds
       if (this.merge && hit.length === 1 && alike(p, hit[0]) && d < 1.1 && (!pair || d < pair.cost)) {
         pair = { type: 'merge', into: hit[0], moves: [], lay: this.grown(p, hit[0], x, y), ...at };
       }

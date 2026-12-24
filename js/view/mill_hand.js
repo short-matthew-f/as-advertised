@@ -102,7 +102,7 @@ export class Hand {
     // staying in one place means it: only then does what lies there move over
     if (!this.spot || Math.hypot(q[0] - this.spot[0], q[1] - this.spot[1]) > .55) { this.spot = q; this.stay = 0; }
     this.stay += dt;
-    const was = this.plan, n = v.s.plan(q[0] - c.w / 2, q[1] - c.h / 2, was, this.stay > DEEP);
+    const was = this.plan, twin = v.twin(this.p, this.cx, this.cy), n = twin ? v.s.joins(twin) : v.s.plan(q[0] - c.w / 2, q[1] - c.h / 2, was, this.stay > DEEP);
     this.plan = n;
     if (n && (!was || was.x !== n.x || was.y !== n.y || was.type !== n.type || was.r !== n.r)) v.aimed(n, was); else if (!n && was) v.aimed(null, was);
   }

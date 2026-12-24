@@ -2,9 +2,11 @@
 // Rules only. What happened goes into s.ev; the view turns that into noise and sparks.
 import { Rng, clamp } from '../core/rng.js';
 import { DT, TPS, BEAT, FULL_TEMPO, RUSH_TEMPO, TRAY, MACHINES, CREW, FOES, BOSSES, FIELD, makes, helps } from './mill_data.js';
-import { Floor, base, cellsOf, turns, lastPiece, solve } from './mill_floor.js';
+import { Floor, alike, base, cellsOf, turns, halted, lastPiece, solve } from './mill_floor.js';
 import { Belt, SPEED, EDGE } from './mill_belt.js';
 import { planWaves, makeOffer, applyOption, growFloor, flood, untaught } from './mill_waves.js';
+import { LEVELS, OPEN } from './mill_levels.js';
+import { TRICKS, creep, thaw } from './mill_boss.js';
 export { DT, TPS, MACHINES, CREW, FOES, BOSSES, FIELD } from './mill_data.js';
 export { millBot } from './mill_bot.js';
 
@@ -23,21 +25,18 @@ export class MillSim {
     this.rng = new Rng((o.seed ?? 1) + 7); this.power = o.power ?? 1;
     this.twist = o.twist; this.un = o.un;
     this.endless = !!o.endless;
-    this.first = d < 3 && !this.endless;
+    this.first = d < 3 && !this.endless && !LEVELS[o.twist];
+    const L = this.L = this.first ? LEVELS.first : LEVELS[o.twist] || OPEN;
     Object.assign(this, { ev: [], t: 0, acc: 0, clock: 0, over: 0, ids: 1, wave: 0, wt: 0, phase: 'wait', rest: 0, wall: 100, low: 100, pops: 0, offer: null, hand: null, foes: [], shots: [], balls: [], crew: [], queue: [], parcels: [] });
     Object.assign(this, { rushing: false, heat: 0, cool: 0, surge: 0, surgeAt: 0, volley: 0, fury: 0, fulls: 0, shifts: 0, jams: 0, golds: 0, best: 0, boss: null });
     this.pace = 1; // how much faster the thumb's time runs than ours: the picture may be in slow motion, a held thumb is not
-    this.seen = { idle: 0, packed: 0, fight: 0, loose: 0, alone: 0 }; // what really went wrong, second by second
-    const f = this.floor = new Floor(4, 4); f.merge = d >= 3;
-    f.tray = TRAY; this.belt = new Belt(4, 4);
-    this.hire('gunner', 3); this.waves = planWaves(this);
-    this.next = this.waves[0]; this.changed();
-    if (this.first) {
-      this.deliver('press'); this.line();
-    } else {
-      this.deliver('press'); this.deliver('press');
-      this.deliver('bellows'); this.line();
-    }
+    this.seen = { idle: 0, packed: 0, fight: 0, loose: 0, alone: 0, ice: 0 }; // what really went wrong, second by second
+    const f = this.floor = new Floor(L.w, L.h); f.merge = !!L.merge;
+    f.tray = TRAY; this.belt = new Belt(L.w, L.h);
+    for (const k in L.crew) this.hire(k, L.crew[k]);
+    this.waves = planWaves(this); this.next = this.waves[0]; this.changed();
+    for (const k of L.start) this.deliver(k);
+    this.line();
     this.ev.length = 0; this.ev.push({ e: 'deliver', p: f.p[0] });
   }
 
@@ -106,7 +105,7 @@ export class MillSim {
 
   // ---------- the hand: every one of these is one thing a thumb can do ----------
   grab(id) {
-    const p = this.floor.get(id); if (!p || this.hand || this.over) return null;
+    const p = this.floor.get(id); if (!p || this.hand || this.over || p.ice > 0) return null; // ice holds it to the floor
     p.from = { at: p.at, x: p.x, y: p.y, r: p.r, slot: p.slot }; p.at = 'hand';
     p.held = null; this.hand = p;
     this.changed(); this.ev.push({ e: 'lift', p });
@@ -114,6 +113,11 @@ export class MillSim {
   }
   // deep: the thumb has stayed there on purpose, so what lies there may have to move
   plan(fx, fy, keep, deep) { return this.hand ? this.floor.plan(this.hand, fx, fy, { keep, deep }) : null; }
+  // Dropped right onto its twin, on the floor or in the tray.
+  joins(q) {
+    const p = this.hand, f = this.floor; if (!p || !q || q === p || !f.merge || !alike(p, q)) return null;
+    return { type: 'merge', into: q, moves: [], x: q.x, y: q.y, r: q.r, lay: q.at === 'floor' ? f.grown(p, q) : { at: 'tray', c: base(q.k, q.lv + 1), r: 0 } };
+  }
   guess(q) {
     // what the floor would make if it were dropped like this
     if (!q) return this.st;
@@ -156,6 +160,10 @@ export class MillSim {
   turn(id) {
     // a tap. On a machine that has stopped, it means "get on with it"
     const p = this.floor.get(id); if (!p || p.junk) return false;
+    if (p.ice > 0) {
+      p.ice--; p.creep = 0; this.ev.push({ e: p.ice ? 'chip' : 'thaw', p });
+      if (!p.ice) this.changed(); return true;
+    }
     if (p.jam > 0) {
       p.jam = 0; this.changed();
       this.ev.push({ e: 'fixed', p }); return true;
@@ -178,7 +186,7 @@ export class MillSim {
     this.rushing = false; const h = this.heat;
     this.heat = 0; if (h < .2) return this.ev.push({ e: 'puff' });
     const gold = h >= RUSH.gold; this.cool = gold ? RUSH.quick : RUSH.cool;
-    if (gold) this.golds++;
+    if (gold) { this.golds++; this.boss && thaw(this); }
     const load = this.volley > 0 ? 0 : this.swallow(gold ? 1 : .4);
     const pow = Math.max(3, this.st.base) * (gold ? 1 : .55) * h + load * .35;
     this.balls.push({ x: this.thick(), y: .3, r: .7 + .4 * h + Math.min(gold ? .9 : .4, load * .022), gold, load, pow: pow * this.power, hit: new Set() });
@@ -199,7 +207,7 @@ export class MillSim {
   burst() {
     this.rushing = false; this.heat = 0;
     this.cool = 2.5; this.jams++;
-    const L = this.floor.on().filter(p => makes(p.k) && !(p.jam > 0));
+    const L = this.floor.on().filter(p => makes(p.k) && !halted(p));
     const p = L.length ? this.rng.pick(L) : null;
     if (p) {
       p.jam = 1; p.held = null;
@@ -268,7 +276,7 @@ export class MillSim {
     this.shown = Math.min(12, this.next.length);
   }
   spawn(g, idle) {
-    const F = FOES[g.k], hp = (g.hp ?? F.hp) * this.hard();
+    const F = FOES[g.k], hp = g.hp ?? F.hp * this.hard();
     const f = { id: this.ids++, k: g.k, x: g.x, y: idle ? 6.7 + (g.at || 0) * .5 : FIELD.len + (g.y || 0), hp, max: hp, inc: 0, sp: F.sp * (g.sp || 1), hit: F.hit, r: F.r, s: F.s, w: g.w ?? this.rng.n(), idle: !!idle, at: .6, fl: 0, burn: 0, back: 0 };
     this.foes.push(f);
     if (g.k === 'boss') {
@@ -278,7 +286,7 @@ export class MillSim {
     }
     return f;
   }
-  hard() { return this.d < 3 ? 1 : 1 + (this.d - 2) * .16; }
+  hard() { return this.d < 3 ? 1 : 1 + (this.d - 2) * .16; } // for waves that are made up as we go
   start() {
     this.began = true; this.beginWave();
     for (const f of this.foes) f.idle = false;
@@ -295,7 +303,7 @@ export class MillSim {
   // What has to come off the belt every second so that nobody in this wave touches the wall.
   need(L = this.phase === 'wave' ? this.queue : this.next || [], foes = this.foes) {
     const wt = this.phase === 'wave' ? this.wt : 0;
-    const A = [...foes.filter(f => f.k !== 'boss').map(f => [far(f.y, f.sp), f.hp]), ...L.filter(g => g.k !== 'boss').map(g => [g.at - wt + far(FIELD.len, FOES[g.k].sp * (g.sp || 1)), (g.hp ?? FOES[g.k].hp) * this.hard()])].sort((a, b) => a[0] - b[0]);
+    const A = [...foes.filter(f => f.k !== 'boss').map(f => [far(f.y, f.sp), f.hp]), ...L.filter(g => g.k !== 'boss').map(g => [g.at - wt + far(FIELD.len, FOES[g.k].sp * (g.sp || 1)), (g.hp ?? FOES[g.k].hp) * (g.hp ? 1 : this.hard())])].sort((a, b) => a[0] - b[0]);
     let s = 0, n = 0;
     for (const [t, hp] of A) { s += hp / this.power; n = Math.max(n, s / Math.max(5, t)); }
     if (this.boss?.hp > 0 && this.wave) n = Math.max(n, this.boss.hp / this.power / Math.max(8, this.boss.y / this.boss.sp));
@@ -385,13 +393,14 @@ export class MillSim {
         this.loose = 1; this.ev.push({ e: 'volley' });
       }
     }
+    if (this.boss) creep(this, dt);
     this.fight(dt, idle / Math.max(1, want)); this.fly(dt);
     this.waveStep(dt);
   }
   tick(i) {
     this.now = i;
     for (const p of this.floor.p) {
-      if (p.at !== 'floor' || !p.rate || p.jam > 0) continue;
+      if (p.at !== 'floor' || !p.rate || halted(p)) continue;
       if (p.held) {
         this.unload(p, p.held);
         if (p.held) { p.n = Math.floor(i * p.rate + p.phase); continue; }
@@ -425,7 +434,7 @@ export class MillSim {
       const stop = FIELD.wall + (f.k === 'boss' ? .7 : f.k === 'brute' ? .3 : 0);
       let sp = f.sp;
       if (f.y > FIELD.range && f.k !== 'boss') sp *= 1.9; // no strolling before they can be hit
-      if (f.k === 'boss') sp *= !f.did ? 2.3 : this.first ? .58 : 1; // he comes in fast, so that he can be seen, and takes his time after that
+      if (f.k === 'boss') sp *= !f.did ? 2.3 : this.first ? .58 : .4; // he comes in fast, so that he can be seen, and takes his time after that
       for (let j = i - 1; j >= 0 && j > i - 14; j--) {
         const g = L[j];
         if (g.k !== 'boss' && Math.abs(g.x - f.x) < (g.r + f.r) * .8 && f.y - g.y < g.r + f.r && f.y - g.y >= 0) {
@@ -444,7 +453,7 @@ export class MillSim {
           f.at = f.k === 'boss' ? 2.2 : 1.15; this.wall = Math.max(0, this.wall - f.hit);
           this.low = Math.min(this.low, this.wall);
           this.ev.push({ e: 'knock', f, d: f.hit });
-          if (this.wall <= 0) {
+          if (this.wall <= 0 && !this.god) {
             this.over = -1; this.ev.push({ e: 'breach' });
             return;
           }
@@ -455,21 +464,12 @@ export class MillSim {
     const S = this.seen; S.fight += dt;
     S.idle += dt * idle; if (this.belt.count() > this.belt.n * .9) S.packed += dt;
     if (this.floor.inTray().some(p => !p.junk)) S.loose += dt;
+    if (this.floor.on().some(p => p.ice > 0)) S.ice += dt;
     if (this.floor.on().some(p => helps(p.k) && !this.st.per.get(p.id)?.by)) S.alone += dt;
   }
-  // The first boss has one trick, and he shows it the moment he arrives: one stamp of his foot and the belt is bare.
   bossStep(f, dt) {
-    if (f.act > 0) {
-      f.act -= dt;
-      if (f.act <= .55 && !f.done) { f.done = 1; this.stomp(f); }
-      return true;
-    }
-    if ((f.did === 0 && f.y < 5.4) || (f.did === 1 && f.hp < f.max * .5 && (this.flooded || !this.first))) {
-      f.did++; f.act = 1.5;
-      f.done = 0; this.ev.push({ e: 'windup', f });
-      return true;
-    }
-    return false;
+    if (this.L.finale && !this.soon && !this.last && f.hp < f.max * this.L.finale && f.did) this.soon = .8;
+    return TRICKS[f.B.does]?.(this, f, dt);
   }
   stomp(f) {
     let n = 0;
@@ -517,7 +517,7 @@ export class MillSim {
     // it never lies the right way round already: turning it is half the fun
     const T = turns(c), n = T[0].length, was = this.floor.clone();
     if (this.hand) Object.assign(was.get(this.hand.id), this.hand.from);
-    this.last = this.deliver('press', 2, { c: T[0], hit: Math.max(1, Math.min(6, n - 1)), name: 'The Big Press' });
+    this.last = this.deliver('press', 2, { c: T[0], hit: Math.max(1, Math.min(6, n - 1), ...this.floor.p.filter(p => p.k === 'press').map(p => this.floor.hit(p))), name: 'The Big Press' });
     const m = was.map(), lies = r => {
       const t = turns(this.last.c)[r];
       for (let y = 0; y + t.h <= was.h; y++) for (let x = 0; x + t.w <= was.w; x++) if (was.clear(m, t, x, y)) return true;
@@ -551,7 +551,7 @@ export class MillSim {
     if (this.phase === 'wave') {
       this.wt += dt;
       while (this.queue.length && this.queue[0].at <= this.wt) this.spawn(this.queue.shift());
-      const gift = this.first && GIFTS[this.wave];
+      const gift = (this.first ? GIFTS : this.L.gifts)?.[this.wave];
       if (gift && this.sent !== this.wave && this.wt > gift[0] && !this.hand) {
         this.sent = this.wave; const k = typeof gift[1] === 'function' ? gift[1](this) : gift[1]; this.deliver(k, 1, { r: untaught(this, k) });
       }
@@ -579,12 +579,12 @@ export class MillSim {
   why() {
     // the one thing that cost the most, from what was counted during the fights
     const S = this.seen, n = Math.max(1, S.fight), P = this.floor.p.filter(p => !p.junk);
-    if (P.some(p => p.jam > 0)) return 'jam'; if (S.loose / n > .3) return 'loose';
+    if (P.some(p => p.ice > 0) || S.ice / n > .2) return 'ice'; if (P.some(p => p.jam > 0)) return 'jam'; if (S.loose / n > .3) return 'loose';
     if (S.alone / n > .3) return 'alone'; if (S.packed / n > .35) return 'packed';
     if (!this.golds && this.rushOn()) return 'rush'; return 'slow';
   }
   result() {
-    const win = this.over > 0, a = win && this.low >= 50, b = win && this.fulls > 0;
-    return { win, stars: win ? 1 + a + b : 0, crit: [['Hold the wall', win], ['Keep the wall above half', a], ['Fill every square', b]], why: win ? '' : this.why(), pops: this.pops, coins: Math.round(this.pops * .16 + this.wave * 4), bonus: win ? 4 + this.golds + (b ? 5 : 0) : 0, wave: this.wave, facts: [{ k: 'floor', t: 'Best floor', v: Math.round(this.best * 10) / 10, s: this.best.toFixed(1) + ' a second' }, { k: 'golds', t: 'Perfect rushes', v: this.golds }] };
+    const win = this.over > 0, a = win && this.low >= (this.L.keep || 50), b = win && this.fulls > 0, keep = this.L.keep || 50;
+    return { win, stars: win ? 1 + a + b : 0, crit: [['Hold the wall', win], [keep > 50 ? 'Keep the wall above ' + keep : 'Keep the wall above half', a], ['Fill every square', b]], why: win ? '' : this.why(), pops: this.pops, coins: Math.round(this.pops * .16 + this.wave * 4), bonus: win ? 4 + this.golds + (b ? 5 : 0) : 0, wave: this.wave, facts: [{ k: 'floor', t: 'Best floor', v: Math.round(this.best * 10) / 10, s: this.best.toFixed(1) + ' a second' }, { k: 'golds', t: 'Perfect rushes', v: this.golds }] };
   }
 }

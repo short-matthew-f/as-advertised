@@ -4,7 +4,7 @@ import { S, sfx, callout } from './base.js';
 import { MACHINES, helps, makes } from '../sim/mill_data.js';
 import { gainOf } from '../sim/mill_waves.js';
 import { RUSH } from '../sim/mill.js';
-import { cellsOf, turns, solve, places } from '../sim/mill_floor.js';
+import { alike, cellsOf, turns, solve, places } from '../sim/mill_floor.js';
 import { Rng } from '../core/rng.js';
 import { root, el } from '../ui/ui.js';
 
@@ -75,6 +75,13 @@ export class Teach {
   }
   once(key, text, sec = 5) { if (!text || this.bot) return; this.line = { key, text, t: sec }; }
 
+  merged() { this.joined = 1; S.seen.mill_merge = 1; this.goal = null; this.idle = 0; }
+  // Two alike lying about, for whoever has not joined any yet.
+  pair() {
+    const f = this.s.floor; if (!f.merge || this.joined || S.seen.mill_merge) return null;
+    for (const p of f.inTray()) for (const q of f.p) if (q !== p && q.at === 'floor' && alike(p, q)) return { p, q };
+    return null;
+  }
   // ---------- which line is true right now ----------
   now() {
     const s = this.s, f = s.floor, loose = f.inTray(), H = this.v.hand;
@@ -84,7 +91,9 @@ export class Teach {
     if (s.rushing && !S.seen.mill_gold) return s.heat < RUSH.gold ? 'Keep holding: everything runs double' : '<b>Now let go</b>';
     if (this.line) return this.line.text;
     if (s.phase === 'wait') return this.t > 1.7 ? 'Drag the <b>Press</b> onto the floor' : '';
+    if (f.p.some(q => q.ice > 0)) return '<b>Tap the ice.</b> A golden Rush melts all of it';
     const jam = f.p.find(q => q.jam > 0); if (jam) return 'Tap the machine that stopped';
+    if (this.pair()) return 'Drop it <b>onto the other one</b>: they join';
     if (this.goal?.lesson) return '<b>Tap</b> it: it turns';
     if (s.last && s.last.at === 'tray') return turns(s.last.c).length > 1 && f.fits(s.last.c) && !this.v.fitsNow(s.last) ? '<b>Make it fit.</b> Tap it to turn it' : '<b>Make it fit.</b> You may move the others';
     if (loose.length) {
@@ -94,7 +103,7 @@ export class Teach {
     const alone = this.first && !s.boss && !s.st.full && f.on().find(q => helps(q.k) && !s.st.per.get(q.id)?.by);
     if (alone && f.on().some(q => makes(q.k))) return `Put the <b>${MACHINES[alone.k].n}</b> right next to a Press`;
     if (this.first && s.wave === 1 && s.t < 14 && f.on().length === 1 && this.isShort()) return `You make <b>${s.st.total}</b> a second. They need more`;
-    if (s.rushOn() && !s.cool && !s.rushing) {
+    if (s.rushOn() && !s.cool && !s.rushing && s.st.total) {
       if (!S.seen.mill_rush && s.foes.some(q => q.y < 9)) return 'Hold <b>Rush</b>. When it turns gold, let go';
       if (this.refill > 0) return 'Hold <b>Rush</b> to fill the belt again';
     }
@@ -105,7 +114,9 @@ export class Teach {
   // Where the drawn hand points: the first machine, the first neighbour, and the last piece if it takes long.
   find() {
     const s = this.s, f = s.floor;
-    if (this.bot || !this.first || s.over || this.v.hand.id !== null) return null;
+    if (this.bot || s.over || this.v.hand.id !== null) return null;
+    const two = this.pair(); if (two && this.idle > .8) return { p: two.p, c: cellsOf(two.q), x: two.q.x, y: two.q.y, r: two.q.r, join: 1 };
+    if (!this.first) return null;
     if (s.phase === 'wait') {
       const p = f.inTray()[0];
       return p && this.t > 1.7 && { p, c: cellsOf(p), x: 1, y: 1, r: p.r };

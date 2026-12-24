@@ -1,7 +1,7 @@
 // Somebody to play the Mill when nobody is there. Every move costs what a thumb needs: one machine at a time, and it stands still meanwhile.
 //   2 sharp: searches for the best floor and rides the rush to the edge · 1 competent: puts things where they help, rushes carefully
 //   below .5 careless: any free place, any choice, lets the rush burst · below 0: has not understood the neighbours or the button at all
-import { search, places, cellsOf, turns, alike, solve } from './mill_floor.js';
+import { base, search, places, cellsOf, turns, alike, solve } from './mill_floor.js';
 import { Rng } from '../core/rng.js';
 
 const HAND = [1.7, 1.05, .7]; // seconds for one drag
@@ -15,12 +15,19 @@ export function millBot(s, skill = 1, dt = 1 / 60) {
     // finish the drag that was started
     const t = b.goal; b.goal = null;
     const p = s.hand; if (t && t.turn != null) p.r = t.r;
-    const q = t && s.plan(t.x, t.y, t, true); b.busy = lv > 1 ? .12 : .35;
-    if (q && q.x === t.x && q.y === t.y && (q.type !== 'merge' || t.merge)) s.put(q); else {
+    const into = t?.merge && s.floor.get(t.merge), q = into ? s.joins(into) : t && s.plan(t.x, t.y, t, true); b.busy = lv > 1 ? .12 : .35;
+    if (q && (into || (q.x === t.x && q.y === t.y && q.type !== 'merge'))) s.put(q); else {
       s.back(); b.fail++;
       b.todo.length = 0;
     }
     return;
+  }
+  const iced = s.floor.on().find(p => p.ice > 0);
+  if (iced) {
+    // see it first, then tap until it breaks
+    if (b.iced !== iced.id) { b.iced = iced.id; b.busy = skill < 0 ? 4 : [2.6, 1, .45][lv]; return; }
+    b.busy = [.6, .3, .2][lv]; s.turn(iced.id);
+    if (!iced.ice) b.iced = 0; return;
   }
   const jam = s.floor.p.find(p => p.jam > 0);
   if (jam) {
@@ -33,11 +40,20 @@ export function millBot(s, skill = 1, dt = 1 / 60) {
     b.busy = HAND[lv] + (rr !== p.r ? .25 : 0);
   };
   const loose = s.floor.inTray();
-  if (lv > 0 && s.floor.merge) for (const p of loose) {
-    const q = s.floor.on().find(q => alike(p, q));
-    if (q) {
-      const c = cellsOf(p), e = cellsOf(q);
-      return take(p, Math.round(q.x + e.w / 2 - c.w / 2), Math.round(q.y + e.h / 2 - c.h / 2), p.r, { merge: 1 });
+  if (lv > 0 && s.floor.merge) {
+    // two alike belong together, wherever they are
+    const all = [...loose, ...s.floor.on()];
+    for (const p of all) {
+      const q = all.find(q => q !== p && q.at === 'floor' && alike(p, q));
+      if (q) {
+        const c = cellsOf(p), e = cellsOf(q), f = s.floor;
+        const x = Math.max(0, Math.min(f.w - c.w, Math.round(q.x + e.w / 2 - c.w / 2))), y = Math.max(0, Math.min(f.h - c.h, Math.round(q.y + e.h / 2 - c.h / 2)));
+        return take(p, x, y, p.r, { merge: q.id });
+      }
+    }
+    for (const p of loose) {
+      const q = loose.find(q => q !== p && alike(p, q)); if (!q) continue;
+      return take(p, 0, 0, p.r, { merge: q.id });
     }
   }
   if (lv === 0) {
@@ -103,6 +119,18 @@ export function millBot(s, skill = 1, dt = 1 / 60) {
     if (g) return take(p, g.x, g.y, g.r);
   }
 }
+// What would be left if everything alike were joined.
+function joinAll(f) {
+  for (let again = true; again;) {
+    again = false;
+    for (const p of f.p) {
+      const q = f.p.find(q => q !== p && alike(p, q)); if (!q) continue;
+      f.p.splice(f.p.indexOf(p), 1); q.lv++;
+      q.c = base(q.k, q.lv); q.at = 'tray';
+      again = true; break;
+    }
+  }
+}
 const open = f => -f.gaps().length;
 function rush(s, skill, b, dt) {
   if (skill < 0) return;
@@ -120,8 +148,8 @@ function choose(s, skill, r) {
   L.forEach((o, i) => {
     let v;
     if (o.do.machine) {
-      const f = s.floor.clone(); f.p.push({ ...s.machine(o.do.machine) });
-      s.ids--; const q = search(f, r, { runs: 3, steps: skill > 1.5 ? 200 : 60 });
+      const f = s.floor.clone(); for (let i = 0; i < (o.do.n || 1); i++) f.p.push(s.machine(o.do.machine));
+      if (f.merge) joinAll(f); const q = search(f, r, { runs: 3, steps: skill > 1.5 ? 200 : 60 });
       v = Math.min(q.rate, hands + (o.do.crew ? 1 : 0));
     } else if (o.do.crew) v = Math.min(now * 1.25, hands + (o.do.n || 1) * 1.9); else v = now * (s.st.left < 3 ? 1.35 : 1.05);
     v *= 1 + r.n() * (skill > 1.5 ? .02 : .4);

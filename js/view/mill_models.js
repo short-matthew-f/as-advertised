@@ -137,6 +137,13 @@ export const goodsGeo = { // lying down, nose first, about .4 long
   k.ball(.04, C.red, { y: .13, seg: 6, rows: 4 }); return k.geo();
 },
 };
+// A block of ice over one square, with a few spikes.
+export function iceGeo() {
+  const k = new Kit(), w = { tint: 1, flat: 1 };
+  k.box(.98, .74, .98, C.white, { y: .37, r: .1, tint: 1 });
+  for (const [x, z, h, a] of [[-.28, .2, .4, .2], [.25, -.22, .5, -.15], [.1, .3, .28, .3]]) k.cone(.14, h, C.white, { x, z, y: .7 + h / 2, rz: a, seg: 5, ...w });
+  return k.geo();
+}
 // Your people: a marigold body, a teal scarf, and a face. Seen from behind when they fire, from the front when they have nothing to fire.
 export function gunnerGeo() {
   const k = new Kit();

@@ -1,0 +1,32 @@
+// The five levels of the Mill. Each has one rule of its own (the twist) and switches on only what belongs to it, so that new things
+// arrive one at a time. Everything after the first level is fixed: the same waves whatever you build, so that a good floor is worth having.
+//   merge: two alike join into the next size · pairs: cards bring two of everything · grow: a bigger floor may be on offer
+//   makes, helps, team: what may be on the cards · finale: how much health he has left when the last machine comes
+// A wave: h is what one small husk takes, L says who comes: [kind, how many, from second, how they walk].
+// flow: so many a second for so long. The rows get wider as there are more of them.
+const flow = (k, rate, secs, at = 0, o = {}) => {
+  const cols = Math.max(3, Math.min(7, Math.round(rate * 2)));
+  return [k, Math.round(rate * secs), at, { cols, gap: cols / rate, wide: Math.min(.92, 5.2 / cols), ...o }];
+};
+const G = (rate, secs, at, o) => flow('grunt', rate, secs, at, o), R = (rate, secs, at, o) => flow('runner', rate, secs, at, o), S = (rate, secs, at, o) => flow('shield', rate, secs, at, o);
+const B = (n, at, gap = 4, o) => ['brute', n, at, { cols: n > 3 ? 2 : 1, gap, wide: 2.4, ...o }], BOSS = hp => ['boss', 1, 0, { hp }];
+
+export const LEVELS = {
+  first: { w: 4, h: 4, start: ['press'], crew: { gunner: 3 }, makes: ['press'], helps: ['bellows', 'stamp', 'grease'] },
+  // Two for One: a floor that never grows, and two of everything. Whoever does not join them runs out of squares.
+  pairs: {
+    w: 4, h: 4, merge: 1, pairs: 1, start: ['press', 'press'], crew: { gunner: 4 },
+    makes: ['press'], helps: ['bellows', 'stamp', 'grease'], finale: .45, keep: 90,
+    gifts: { 2: [9, 'grease'], 4: [9, 'grease'] },
+    waves: [
+      { h: 1.6, L: [G(2.2, 26)] },
+      { h: 3.2, L: [G(2.4, 29), R(1.2, 12, 12)] },
+      { h: 6, L: [G(2.6, 30), B(3, 5, 7)] },
+      { h: 11, L: [R(4, 26), G(1.6, 24, 6)] },
+      { h: 14, L: [G(3, 30), B(5, 4, 5), R(3, 8, 20)] },
+      { h: 14, L: [BOSS(290), G(2.7, 66, 1), R(2.2, 9, 9), R(3, 9, 22), R(3, 9, 36)] },
+    ],
+  },
+};
+// Without a twist and past the first sea (endless, daily, the finale): everything is on.
+export const OPEN = { w: 4, h: 4, merge: 1, grow: 1, start: ['press', 'press', 'bellows'], crew: { gunner: 3 }, makes: ['press', 'fletcher', 'oven'], helps: ['bellows', 'stamp', 'furnace', 'grease'], team: ['archer', 'baker'], drum: 1 };

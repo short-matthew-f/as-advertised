@@ -318,10 +318,11 @@ input[type=range]{width:46%;accent-color:var(--teal);height:28px;touch-action:pa
 #ui:has(.hud.ml) .big{top:calc(var(--st) + 74px);font-size:38px}#ui:has(.hud.ml) .callout{top:calc(var(--st) + 82px)}#ui:has(.hud.ml) .big small{font-size:16px;line-height:1.35}
 #ui:has(.hud.ml) .say,#ui:has(.hud.ml) .say.huge{left:50%;transform:translateX(-50%);bottom:auto;top:calc(var(--st) + 50px);max-width:92vw}#ui:has(.hud.ml) .aid{bottom:auto;top:calc(var(--st) + 52px);max-width:90vw}
 .hint.ml{bottom:calc(var(--foot,28px) - 23px);width:calc(100vw - 20px);font-size:14px;line-height:20px;white-space:nowrap;font-weight:700}.hint.ml b{color:#ffd257}
+.veil.pick.ml .shps{display:flex;gap:4px;justify-content:center;align-items:flex-end;min-height:30px}.veil.pick.ml .shps svg+svg{margin-left:2px}
 .bossin.ml>div{top:calc(var(--st) + 110px)}.bossin.ml>i{display:none}.bossin.ml img{width:104px;height:104px;margin:-24px 0 -10px}.bossin.ml b{font-size:26px}.bossin.ml small{text-wrap:balance}
 /* the cards stand over the field, so the floor they are for stays in sight */
 .veil.pick.ml{background:linear-gradient(#0b2a33f0 0 38%,#0b2a3300 46%);justify-content:flex-start;padding:calc(var(--st) + 14px) 10px 0}
-.veil.pick.ml .picks{width:100%;max-width:400px;grid-template-columns:repeat(3,1fr);gap:8px}.veil.pick.ml h2,.veil.pick.ml .psub{grid-column:1/-1}.veil.pick.ml h2{font-size:23px}.veil.pick.ml .psub{font-size:14px;margin:-8px 0 2px}
+.veil.pick.ml .picks{width:100%;max-width:400px;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.veil.pick.ml h2,.veil.pick.ml .psub{grid-column:1/-1}.veil.pick.ml h2{font-size:23px}.veil.pick.ml .psub{font-size:14px;line-height:1.35;margin:-8px 0 2px}
 .veil.pick.ml .pcard{position:relative;flex-direction:column;align-items:center;text-align:center;gap:2px;padding:8px 6px 10px;min-height:196px;border-radius:18px}.veil.pick.ml .pcard img{width:76px;height:76px;margin:-2px 0 -4px}.veil.pick.ml .pcard b{font-size:17px}.veil.pick.ml .pcard small{font-size:13px;line-height:1.18}.veil.pick.ml .pcard .shp{height:32px;width:auto;margin:2px 0}.veil.pick.ml .pcard em{top:-10px;right:auto;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:11.5px}
 /* Rush: the ring is the heat. Gold at the end of it means let go */
 .act.mrush{width:88px;height:88px;bottom:calc(var(--foot,28px) + 8px);right:14px;overflow:visible;font-size:20px;color:#2b1626;background:radial-gradient(circle at 50% 30%,#fffaf0,#e9d6b8 75%);box-shadow:0 5px 0 #a58c66}
