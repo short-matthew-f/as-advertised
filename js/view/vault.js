@@ -35,12 +35,12 @@ export class VaultView extends View {
     this.light({ size: 20, dir: [-7, 9, 14] , sun: white(this.R.sun, .7), sky: white(this.R.hemi, .5) }); this.rig.follow(10, 8, 0);
     const dark = new T.Color(this.R.sea).lerp(new T.Color(0x07080d), .86); this.scene.fog.color.copy(dark); this.scene.background = dark;
     this.look = { focus: .5, band: .46, soft: .3, blur: .5, bloom: .8, vig: .5 };
-    this.help = 'Tap a ring to pull its pin. Once the door is open, leave, or stay for the rest of the gold. A disaster rings a bell and spills a quarter of the pot.';
+    this.help = 'Tap a ring to pull its pin. Enough gold opens the door, and where the rest is a risk you choose: leave, or stay. A disaster spills a quarter of the pot' + (o.tier ? ' and rings a bell.' : '.');
     const one = new URLSearchParams(location.search).get('board'); // ?board=12 shows exactly that board
     const s = this.s = new HeistSim(one ? { ...o, boards: one.split(',').map(i => POOL[+i]) } : o);
     this.acc = 0; this.fly = []; this.lost = []; this.gone = 0; this.held = null; this.shown = 0; this.bump = 0; this.tilt = 0; this.ring = [0, 0, 0]; this.oy = 0; this.depth = 0; this.px = 10; this.py = POTY; this.pinShake = {};
     this.build(); this.gui();
-    this.brief(o.name || 'The Vault', s.easy ? `Stars: open three boards, no disasters, ${s.par} gold home` : '');
+    if (s.easy) this.brief(o.name || 'The Vault', `Stars: open three boards, no disasters, ${s.par} gold home`); // elsewhere the first pair of cards says it, and nothing lands on the board
     if (Math.random() < .3) setTimeout(() => !this.dead && !this.paused && voice('ann_27'), 2600);
   }
 
@@ -228,8 +228,8 @@ export class VaultView extends View {
     }
     const q = s.hero, won = this.s.phase === 'won' && cur;
     const hot = b => Math.min(1, (b.warm || 0) / COOK), shiver = b => Math.sin(t * 50) * .09 * hot(b); // lava overhead: you see it coming
-    if (!q.dead) this.hero.put(q.x + shiver(q), q.y + y + (won ? Math.abs(Math.sin(t * 7)) * .9 : s.open && cur ? Math.abs(Math.sin(t * 5)) * .35 : 0), .95, won ? t * 5 : 0, 1.55, tint(0xffc23d, hot(q)), hot(q) * .5, 1 + Math.sin(t * 2.4) * .02);
-    for (const k of s.husks) if (!k.dead) this.hk.hop(k.x + shiver(k), .95, k.dir ? k.dir * 1.57 : 0, 1.5, tint(0x8a3463, hot(k)), k.ph || t * .4, !!k.dir, hot(k) * .7, k.y + y);
+    if (!q.dead) this.hero.put(q.x + shiver(q), q.y + y + (won ? Math.abs(Math.sin(t * 7)) * .9 : s.open && cur ? Math.abs(Math.sin(t * 5)) * .35 : 0), .95, won ? t * 5 : 0, 1.55, tint(0xffc23d, hot(q)), hot(q) * .12, 1 + Math.sin(t * 2.4) * .02);
+    for (const k of s.husks) if (!k.dead) this.hk.hop(k.x + shiver(k), .95, k.dir ? k.dir * 1.57 : 0, 1.5, tint(0x8a3463, hot(k)), k.ph || t * .4, !!k.dir, hot(k) * .15, k.y + y);
     for (const b of s.things) {
       b.roll = (b.roll || 0) - (b.x - (b.lx ?? b.x)) / b.r; b.lx = b.x;
       if (b.k === 'bomb') this.bomb.put(b.x, b.y + y, .15, 0, 1 + Math.max(0, Math.sin(t * 5)) * .02, 0xffffff, 0, 1, 0, b.roll);
@@ -256,7 +256,7 @@ export class VaultView extends View {
     for (const f of this.fly) {
       f.t += (k || 0) / .62; if (f.t < 0) { this.fly[j++] = f; continue; }
       if (f.t >= 1) { this.shown = f.last ? s.pot : Math.min(s.pot, this.shown + f.v); this.bump = 1; sfx('coin', { gap: .03, rate: note(4 + 7 * Math.min(1, j / 30)) * .8, vary: 0, vol: .5 }); continue; }
-      const e = f.t * f.t; this.coin.put(f.x + (this.px - f.x) * e + Math.sin(f.t * 3.14) * f.w, f.y + (this.py + 3.6 - f.y) * f.t + Math.sin(f.t * 3.14) * 6, 2.5, f.t * 14, 2.3, 0xffffff, .1, 1, 1.4); this.fly[j++] = f;
+      const e = f.t * f.t; this.coin.put(f.x + (this.px - f.x) * e + Math.sin(f.t * 3.14) * f.w, f.y + (this.py + 3.6 - f.y) * f.t + Math.sin(f.t * 3.14) * 6, 2.5, f.t * 14, 2.3, 0xffffff, 0, 1, 1.4); this.fly[j++] = f;
     }
     this.fly.length = j; j = 0; if (this.gone) this.gone = Math.min(2, this.gone + (k || 0) * 1.3);
     for (const c of this.lost) { c.vy -= 30 * k; c.x += c.vx * k; c.y += c.vy * k; c.r += k * 9; if (c.y < -40) continue; this.coin.put(c.x, c.y, c.z, c.r, 2.2, 0xffffff, 0, 1, c.r * .7); this.lost[j++] = c; } this.lost.length = j;

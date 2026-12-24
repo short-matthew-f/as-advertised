@@ -20,7 +20,7 @@ const near = (list, d, r, used) => { // the closest in difficulty that has not b
   used.add(b.i); return b;
 };
 // How hard a board should be, for this tier, this stage, plain or marked.
-export const wish = (tier, stage, marked) => clamp(.04 + tier * .025 + stage * (.05 + tier * .007) + (marked ? .3 + tier * .03 : 0), 0, 2.2);
+export const wish = (tier, stage, marked) => clamp(.04 + tier * .016 + stage * (.05 + tier * .004) + (marked ? .4 + tier * .045 : 0), 0, 2.2);
 // What a board is worth to a fair player with this much in the pot already: the gold in it, less what the disasters on the way cost.
 // A bell has a price too: every one that rings brings "caught" nearer, and caught is everything.
 const BELL = 15;
@@ -32,11 +32,11 @@ const fair = (plain, marked, stage) => { const w = worth(marked, 2, POT[stage]) 
 const FIRST = [17, 4, 6];
 // The vaults with something new in them are set by hand, [plain, marked] for each stage: first a clear one, then its uses, then the twist in the tail.
 // ask: how many times the gold of a fair mix of cards the third star wants. Tuned with tools/sim_vault.mjs so that a sharp player gets it about every other time.
-// Every pair is a choice: see worth(). 51, 76, 79 and 80 have a second pocket that is a risk of its own.
+// Every pair is a choice: see worth(). 51, 76, 77 and 80 have a second pocket that is a risk of its own: leave, or stay.
 const SETS = {
   gas: { ask: 2.95, boards: [[49, 48], [47, 7], [51, 43]] },
-  bombs: { ask: 2.85, boards: [[53, 57], [55, 29], [80, 82]] },
-  key: { ask: 2.8, boards: [[64, 74], [79, 72], [71, 86]] },
+  bombs: { ask: 2.85, boards: [[53, 57], [55, 56], [80, 82]] },
+  key: { ask: 2.8, boards: [[64, 74], [77, 29], [71, 86]] },
   slide: { ask: 2.8, boards: [[76, 67], [74, 68], [70, 73]] }, // the last vault has all of it
 };
 export function plan(o) {
@@ -177,7 +177,7 @@ export class HeistSim {
     const calm = (still && b.t - (b.tg || 0) > .75) || (b.t - b.tp > 6 && b.t - (b.tg || 0) > 1), at = b.pulls * 1e4 + b.hero.gold; // a pull or one more coin, and what was seen is old
     if (this.seen !== at) {
       this.choice = 0; this.job = this.sight = null; if (!calm && more) return;
-      this.seen = at; if (more) this.job = foresee(b, this.o.quick ? `${this.at.i}:${this.path}` : ''); else this.sight = { gain: 0 };
+      this.seen = at; if (more) this.job = foresee(b, String(this.at.L.sol), this.o.quick ? `${this.at.i}:${this.path}` : ''); else this.sight = { gain: 0 };
     }
     for (let i = 0; this.job && i < LOOK; i++) { const q = this.job.next(); if (q.done) { this.sight = q.value; this.job = null; } }
     const v = this.sight; if (!v || this.choice) return;
@@ -235,12 +235,12 @@ export class HeistSim {
 }
 
 // ---------- looking ahead ----------
-// What could still happen once the door is open. Tries each pin on a copy, and after a harmless one that brought nothing also the next.
+// What could still happen once the door is open. Tries each pin on a copy, then what is left of the stored answer, then two pins in a row.
 //   gain: the most that one of them brings, best: which pin starts it, harm: whether any of them ends badly.
 // A generator, so that the game can do it in small bites. LOOK is how many steps of a copy fit beside one step of the real thing.
 const LOOK = 24, SEEN = new Map();
 const pinsOf = b => b.pins.filter(p => p.on && !p.lock).map(p => p.i);
-function* foresee(b, key) {
+function* foresee(b, sol, key) {
   if (key && SEEN.has(key)) return SEEN.get(key); // only the benches keep it
   const out = { gain: 0, best: -1, harm: 0 }, g0 = b.hero.gold;
   const go = function* (from, i) {
@@ -254,6 +254,12 @@ function* foresee(b, key) {
     const c = yield* go(b, i), g = c.over < 0 ? 0 : c.hero.gold - g0;
     if (g > out.gain) { out.gain = g; out.best = i; }
     if (!c.over) later.push([i, c]);
+  }
+  // The way to a second pocket can be three pulls long. The stored answer knows it.
+  const rest = [...sol].map(Number).filter(i => b.pins[i].on && !b.pins[i].alt); let c = b;
+  if (out.gain < 3 && rest.length > 1) {
+    for (const i of rest) { if (c.over || !c.pins[i].on || c.pins[i].lock) break; const h = out.harm; c = yield* go(c, i); if (c.over < 0) out.harm = h; }
+    const g = c.over < 0 ? 0 : c.hero.gold - g0; if (g > out.gain) { out.gain = g; out.best = rest[0]; }
   }
   if (out.gain < 3) for (const [i, c] of later) for (const j of pinsOf(c)) {
     const d = yield* go(c, j), g = d.over < 0 ? 0 : d.hero.gold - g0;
