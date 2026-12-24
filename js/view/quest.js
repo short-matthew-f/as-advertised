@@ -217,6 +217,7 @@ export class QuestView extends View {
     const H = this.H, q = this.M.spots[b.at], p = this.at[b.at], x0 = H.x, z0 = H.z, near = q.k === 'foe' ? .62 : .72, half = { x: lerp(x0, p.x, near), z: lerp(z0, p.z, near) };
     const mid = { ...b, h: a.h, m: a.m, hs: b.met ? 0 : b.hs, a: b.a, b: b.b };
     this.keep = b.ate; // still there until he gets to it
+    this.turning = b.turned > 0; // his number stays pink until he has worked it out
     const go = this.path(H, null, half, .3);
     sfx('step_road', { vol: .5 });
     yield [.17, go];
@@ -832,7 +833,7 @@ export class QuestView extends View {
       (E.sign ? this.hunter : this.bare).put(E.x + (run && idle ? Math.sin(t * 44) * .025 : 0), y, E.z, E.r, z * (seated ? .92 : 1), 0xffffff, 0, E.sq, E.lean, E.roll);
       if (!run && this.met) { this.hoop.put(E.x, E.y + .13, E.z, 0, 1.05 + Math.sin(t * 4) * .06, THEIRS); this.hoop.put(E.x, E.y + .13, E.z, 0, .8 + Math.sin(t * 4) * .06, THEIRS); }
       if (run && idle) this.hoop.put(E.x, E.y + .13, E.z, 0, 1.2 + Math.sin(t * 8) * .1, GOLD);
-      L.text(num(this.shownE), E.x, y + (seated ? 3.5 : 1.5 * z + .5), E.z + .1, 1.06 * (1 + E.puff * .15) * fit(num(this.shownE)), c, 1, seated && !E.up ? 2 : 8);
+      L.text(num(this.shownE), E.x, y + (seated ? 3.6 : 1.62 * z + .55), E.z + .1, 1.06 * (1 + E.puff * .15) * fit(num(this.shownE)), c, 1, seated && !E.up ? 2 : 8);
     }
     if (this.sign) { // the board he dropped lies where it fell
       const q = this.sign, floor = this.land.y(q.z) + .1;
