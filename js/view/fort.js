@@ -563,7 +563,8 @@ export class FortView extends View {
   }
   drawFoes() {
     const s = this.s, t = this.time, L = this.labels, X = this.foes, dark = s.lights;
-    for (const q in X) X[q].begin();
+    const thick = this.thick = s.foes.length > (this.thick ? 38 : 48); // a really big crowd goes without shadows; nobody can see the ground anyway
+    for (const q in X) { X[q].begin(); X[q].m.castShadow = !thick && q !== 'thief' && q !== 'bomber'; }
     let B = null, Ro = null;
     const E = dark ? this.lazy('eyes', () => {
       const c = new Crowd(this.scene, new Kit().box(.1, .13, .04, C.white, { x: .1, tint: 1, flat: 1 }).box(.1, .13, .04, C.white, { x: -.1, tint: 1, flat: 1 }).geo(), 90, { cast: false, mat: { glow: 1.5, alpha: .99 } });
