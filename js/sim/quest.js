@@ -24,14 +24,13 @@ export class QuestGame {
   }
   start(M, have = 0) {
     // What practice has earned (data/mastery.js). It only ever helps, so every proof about the map still holds.
-    if (this.un.includes('four')) M = { ...M, memo: null, spots: M.spots.map(q => q.gear ? { ...q, gear: Object.keys(GEAR) } : q) };
-    if (this.un.includes('purse')) M = { ...M, memo: null, purse: 2 };
+    const U = k => this.un.includes(k);
+    if (this.un.length) M = { ...M, memo: null, purse: U('purse') ? 2 : 0, shy: U('shy') ? 1 : 0, spots: U('four') ? M.spots.map(q => q.gear ? { ...q, gear: Object.keys(GEAR) } : q) : M.spots };
+    if (!this.wave) have |= (U('shield') ? HAVE.shield : 0) | (U('two') ? HAVE.two : 0);
     this.M = M;
     this.st = fresh(M, have);
     this.hist = [];
     this.offer = this.planned = null;
-    const bring = Object.keys(GEAR).filter(k => this.un.includes(k));
-    if (bring.length && !this.wave) this.offer = { title: 'What do you bring?', options: [...bring.map(id => ({ id, name: GEAR[id][0], text: GEAR[id][1] })), { id: 'none', name: 'Nothing', text: 'As advertised' }], next: i => ({ ...this.st, g: this.st.g | (HAVE[bring[i]] || 0) }) };
   }
   // The next map of the endless road: the five kinds in turn, and he gets a little bigger every time.
   road() { return bankMap(LAYOUTS[this.wave % 5], this.rng.i(0, 999), Math.min(.25, .03 * this.wave)); }

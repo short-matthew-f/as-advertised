@@ -72,7 +72,7 @@ export class QuestBot {
     const q = M.spots[i], g = hunting(p.after) ? gap(M, p.after) : 9, fear = g < 3 ? (3 - g) * 1.6 : 0;
     if (stroll) return .1 + (g > gap(M, s) ? .5 : 0) - fear;
     if (running(p.after) && !hunting(p.after)) return 3 - (q.k === 'sword' ? 1.2 : 0); // this one turns him round
-    if (p.ask) return (p.ask === 'pay' ? .5 - .12 * s.p : .15) + (hunting(s) ? .2 : 0) - fear; // the cheap bars first, and the shield late
+    if (p.ask) return (p.ask === 'pay' ? .5 - .12 * s.p : -.9) + (hunting(s) ? .2 : 0) - fear; // the cheap bars first, and the shield late
     if (q.k === 'camp') return .8 - fear;
     if (q.k === 'sword') return (hunting(s) ? .8 : -1.5) - fear;
     if (q.k === 'door') return (hunting(s) ? .6 : .2) - fear;

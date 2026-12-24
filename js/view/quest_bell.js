@@ -84,7 +84,7 @@ export const BELL = {
   },
   // Everyone you left alive, one after another, up the road and to his side. His number climbs with every one of them.
   *gather(a, G) {
-    const M = this.M, B = this.B, late = M.foes.filter(i => !done(a, i)).sort((i, j) => value(M, a, i) - value(M, a, j)), all = late.map(i => ({ i, n: value(M, a, i), x: this.at[i].x, z: this.at[i].z }));
+    const M = this.M, B = this.B, late = M.foes.filter(i => !done(a, i)).sort((i, j) => value(M, a, i) - value(M, a, j)).slice(0, M.shy ? -1 : undefined), all = late.map(i => ({ i, n: value(M, a, i), x: this.at[i].x, z: this.at[i].z }));
     for (const E of this.men) if (him(a, E.w).on) { all.push({ w: E.w, n: him(a, E.w).m, x: E.x, z: E.z }); E.gone = true; }
     if (!all.length) { callout('Nobody came', 'You have beaten everyone he had', 'prize'); yield [.8]; return; }
     const n = all.length, gap = Math.min(.26, 1.5 / n), run = .75, len = run + gap * (n - 1);
@@ -190,12 +190,13 @@ export const BELL = {
     sfx('number_big');
     this.words.pop('+' + num(total), G.x, G.y + 3, G.z + 1, COL.good, 1.3 * fit(num(total)), { life: 1.3, jit: 0 });
     const neat = blocked === rounds && !window.__bot;
-    if (neat) this.g.bonus += blocked * BLOCK;
+    const pay = blocked * BLOCK * (this.g.un.includes('steady') ? 2 : 1);
+    if (neat) this.g.bonus += pay;
     this.won = true;
     this.h.ab.style.display = 'none';
     const end = this.o.endless;
     yield [1.15];
-    big(end ? 'And on' : 'The hill is yours', (end ? `Map ${this.g.wave + 2} is next` : star ? `Rang with ${full(own)} · star` : `Rang with ${full(own)}`) + (neat ? `<br>Not a scratch: ${blocked * BLOCK} coins` : ''));
+    big(end ? 'And on' : 'The hill is yours', (end ? `Map ${this.g.wave + 2} is next` : star ? `Rang with ${full(own)} · star` : `Rang with ${full(own)}`) + (neat ? `<br>Not a scratch: ${pay} coins` : ''));
     if (neat) sfx('coin');
     if (star && !end) sfx('star');
     for (let i = 0; i < 5; i++) this.bits.burst(G.x - 3 + i * 1.5, G.y + 5, G.z + 1, [C.gold, C.teal, C.red, C.lilac, C.gold][i], 18, { v: 4, up: 5, life: 1.5 });

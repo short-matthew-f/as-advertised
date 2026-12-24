@@ -57,10 +57,10 @@ const MAPS = {
   },
   // Wide at the bottom, one road at the top, and one of him on either side.
   pair: {
-    area: [[0, 12], [4, 10], [9, 1]], him: [1.2, 1.9], him2: [1.8, 2.8], share: .55, goal: .9,
+    area: [[0, 12], [4, 10], [9, 1]], him: [1.5, 2.4], him2: [2.3, 3.5], share: .55, goal: .9,
     spots: {
       s: [0, 0, 'start'], a: [-1, 1, 'foe', .5], b: [1, 1, 'food', .9], c: [-2, 2, 'foe', 1.4], m: [0, 2, 'foe', 2.3], d: [2, 2, 'foe', 1.8], x: [-1, 3, 'block', 4.4],
-      h: [0, 4, 'hat'], k: [-2, 4, '?'], w: [2, 4, '?'], l: [-1, 5, '?'], n: [1, 5, '?'], e: [-2, 6, '?'], o: [0, 6, '?'], f: [2, 6, '?'], i: [-1, 7, '?'], j: [1, 7, '?'], a2: [3, 5, '?'], b2: [-3, 7, '?'], z: [-2, 8, 'booth'], z2: [2, 8, 'booth2'], t: [0, 8, 'camp'],
+      h: [0, 4, 'hat'], k: [-2, 4, '?'], w: [2, 4, '?'], l: [-1, 5, '?'], n: [1, 5, '?'], e: [-2, 6, '?'], o: [0, 6, 'camp'], f: [2, 6, '?'], i: [-1, 7, '?'], j: [1, 7, '?'], a2: [3, 5, '?'], b2: [-3, 7, '?'], z: [-2, 8, 'booth'], z2: [2, 8, 'booth2'], t: [0, 8, '?'],
       y: [-1, 9, 'block', .6], u: [1, 9, 'door', 'goose'], v: [0, 10, 'foe', .4], d1: [-1, 11, 'door', 'sword', 2], d2: [1, 11, 'door', 'food', 1.6], g: [0, 12, 'gate'],
     },
     roads: 's-a s-b a-c a-m b-m b-d c-x m-x x-h h-l h-n l-k n-w l-e l-o n-o n-f w-a2 a2-f e-b2 b2-z e-i o-i o-j f-j i-z j-z2 i-t j-t t-y t-u y-v u-v v-d1 v-d2 v-g',

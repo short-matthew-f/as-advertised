@@ -80,9 +80,9 @@ export const open = (M, s, i) => clear(M, s, i) || !!paid(M, s, i) && s.n <= val
 
 // Everyone still standing, and him if he is about: when the bell rings they all walk up to the gate.
 export function left(M, s) {
-  let v = (s.hs === 1 ? s.m : 0) + (s.hs2 === 1 ? s.m2 : 0);
-  for (const i of M.foes) if (!done(s, i)) v += value(M, s, i);
-  return v;
+  let v = (s.hs === 1 ? s.m : 0) + (s.hs2 === 1 ? s.m2 : 0), top = 0;
+  for (const i of M.foes) if (!done(s, i)) { const n = value(M, s, i); v += n; top = Math.max(top, n); }
+  return M.shy ? v - top : v; // shy: the biggest of them stays at home (data/mastery.js)
 }
 export const bossNow = (M, s) => M.boss + left(M, s);
 

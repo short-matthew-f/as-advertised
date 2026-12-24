@@ -2,6 +2,8 @@
 import { fresh, clear, open, why, asks, step, pick, peek, near, him, has, done, gone, wanted, REWARD, hunting, running } from './quest_rules.js';
 
 const depth = s => gone(s) + (s.p ? Math.clz32(0) - Math.clz32(s.p) : 0) + (s.hs === 2 ? 1 : 0) + (s.hs2 === 2 ? 1 : 0);
+// Step by step: while somebody hunts you, and while there are two of them, because two who run may still meet, and then one of them is big again.
+const tight = s => hunting(s) || s.hs === 1 && s.hs2 === 1;
 // In a list of taps: a choice at a camp, and catching whoever runs, wherever he is by then.
 export const PICK = i => -2 - i, CATCH = w => -20 - w;
 
@@ -30,7 +32,7 @@ export class Search {
   key(s) {
     let k = `${s.a},${s.b},${s.keys},${s.hs}${s.hs2},${s.g}`;
     if (this.M.toll) k += `,${s.p},${s.coins}`;
-    if (hunting(s)) return `${k},${s.at + 64 * (s.h + 1) + 4096 * s.hk + 16384 * s.hold + 65536 * s.c},${s.m},${s.n}` + (s.hs2 ? `,${s.h2},${s.m2},${s.hk2}` : '');
+    if (tight(s)) return `${k},${s.at + 64 * (s.h + 1) + 4096 * s.hk + 16384 * s.hold + 65536 * s.c},${s.m},${s.n}` + (s.hs2 ? `,${s.h2},${s.m2},${s.hk2}` : '');
     if (running(s)) k += `,${s.m},${s.m2}` + (this.M.snow ? `,${s.h}` : '');
     return this.M.snow ? k + ',' + this.side(s) : k;
   }
@@ -125,7 +127,7 @@ export class Search {
   }
   expand(x) {
     const M = this.M, s = x.s;
-    if (hunting(s)) {
+    if (tight(s)) {
       for (const j of near(M, s, s.at)) this.go(x, s, j);
       return;
     }
