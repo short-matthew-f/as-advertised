@@ -19,14 +19,24 @@ export const g = (n, s = 24) => `<svg class="g" width="${s}" height="${s}" viewB
 let have = {}; export const setMedia = m => have = m; export const hasMedia = n => !!have[n];
 export const img = (n, cls = '') => have[n] ? `<img class="${cls}" src="media/${have[n]}" alt="" draggable="false">` : `<span class="ph ${cls}"></span>`;
 export const stars = (n, of = 3) => `<div class="stars" role="img" aria-label="${n} of ${of} stars">${Array.from({ length: of }, (_, i) => `<span class="${i < n ? 'got' : ''}" style="animation-delay:${.25 + i * .22}s">${g(i < n ? 'star' : 'nostar')}</span>`).join('')}</div>`;
-export function clear() { root.querySelectorAll('.hud,.act,.goal,.hint,.title,.big,.toast,.adbar,.adx,.hand,.mapbox,.live').forEach(e => e.remove()); }
+export function clear() { clearTimeout(next); free = 0; root.querySelectorAll('.hud,.act,.goal,.hint,.title,.big,.toast,.adbar,.adx,.hand,.mapbox,.live').forEach(e => e.remove()); }
 export function closeSheets() { root.querySelectorAll('.veil').forEach(e => e.remove()); }
 export const sheetOpen = () => !!root.querySelector('.veil');
 export function button(label, cls, fn) { const b = el('button', 'btn on ' + (cls || ''), label); b.onclick = () => { sfx('tap'); fn?.(b); }; return b; }
 export function sheet(html, buttons = [], o = {}) { const v = el('div', 'veil on ' + (o.mid ? 'mid' : '')), s = el('div', 'sheet ' + (o.cls || ''), html); v.append(s); if (buttons.length) { const r = el('div', 'row'); if (o.stack) r.style.display = 'grid'; buttons.forEach(([l, c, f, keep]) => r.append(button(l, c, () => { if (!keep) v.remove(); f?.(v); }))); s.append(r); } if (o.dismiss) v.addEventListener('click', e => { if (e.target === v) { v.remove(); sfx('back'); o.dismiss(); } }); root.append(v); return v; }
 export const confirm = (t, p, yes, fn) => sheet(`<h2>${t}</h2><p>${p}</p>`, [['Cancel', 'alt'], [yes, 'bad', fn]], { mid: 1 });
 export function toast(t, ms) { root.querySelectorAll('.toast').forEach(e => e.remove()); const e = el('div', 'toast live', t); root.append(e); setTimeout(() => e.remove(), ms || 3200); return e; }
-export function big(t, sub) { root.querySelectorAll('.big').forEach(e => e.remove()); const e = el('div', 'big live', t + (sub ? `<small>${sub}</small>` : '')); root.append(e); setTimeout(() => e.remove(), 1750); }
+// big() and callout() share the middle of the screen. Each keeps it for a moment, and one that arrives too early waits
+// its turn, so nothing is written on top of anything else. If several arrive at once, only the newest waits.
+let free = 0, next = 0;
+function takeTurn(hold, show) {
+  clearTimeout(next);
+  const now = performance.now(), wait = free - now;
+  const go = () => { root.querySelectorAll('.big,.callout').forEach(e => e.remove()); free = performance.now() + hold; show(); };
+  if (wait > 0) next = setTimeout(go, wait); else go();
+}
+function shout(cls, html, ms) { const e = el('div', cls + ' live', html); root.append(e); setTimeout(() => e.remove(), ms); }
+export function big(t, sub) { takeTurn(900, () => shout('big', t + (sub ? `<small>${sub}</small>` : ''), 1750)); }
 // Pick one of three. Used by every game for the choices that build up a run. options: [{ id, name, text, tag, pic }]
 export function pick(o, done) {
   root.querySelectorAll('.veil.pick').forEach(e => e.remove()); const v = el('div', 'veil on mid pick'), s = el('div', 'picks', `<h2>${o.title}</h2>${o.sub ? `<p class="psub">${o.sub}</p>` : ''}`); let gone = false;
@@ -34,7 +44,7 @@ export function pick(o, done) {
   v.append(s); root.append(v); return v;
 }
 // A short shout for something good you just did. Never blocks play.
-export function callout(t, sub, cls = '') { root.querySelectorAll('.callout').forEach(e => e.remove()); const e = el('div', 'callout live ' + cls, `<b>${t}</b>${sub ? `<small>${sub}</small>` : ''}`); root.append(e); setTimeout(() => e.remove(), 1300); return e; }
+export function callout(t, sub, cls = '') { takeTurn(800, () => shout('callout ' + cls, `<b>${t}</b>${sub ? `<small>${sub}</small>` : ''}`, 1300)); }
 // The big one walks in: letterbox, face, name, one dry line.
 export function bossCard(o) { root.querySelectorAll('.bossin').forEach(e => e.remove()); const e = el('div', 'bossin live', `<i></i><div>${o.img && have[o.img] ? img(o.img) : ''}<span><b>${o.name}</b><small>${o.line || ''}</small></span></div><i></i>`); root.append(e); setTimeout(() => e.classList.add('out'), (o.ms || 2300) - 350); setTimeout(() => e.remove(), o.ms || 2300); return e; }
 export async function fadeTo(fn) { fade.classList.add('show'); await new Promise(r => setTimeout(r, 290)); try { await fn(); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); } finally { fade.classList.remove('show'); } }
