@@ -34,9 +34,9 @@ export class Extras {
     this.twin ||= this.v.bossMesh(); return this.twin; // the Coupon Queen's cut-price copy
   }
   place(p, m, t) {
-    const k = p.k, y = .06; m.position.set(p.x, y + (k === 'ticket' ? .1 + Math.sin(t * 3 + p.id) * .08 : k === 'chest' && p.by ? 1.1 : 0), -p.y);
-    m.rotation.set(0, k === 'ticket' ? t + p.id : 0, Math.sin(t * 30) * .05 * (p.fl || 0));
-    m.scale.setScalar(k === 'chest' ? 1.05 + (p.open || 0) * .3 : k === 'ticket' ? 1.15 : 1);
+    const k = p.k, y = .06; m.position.set(p.x, y + (k === 'chest' && p.by ? 1.1 : 0), -p.y);
+    m.rotation.set(0, 0, Math.sin(t * 30) * .05 * (p.fl || 0));
+    m.scale.setScalar(k === 'chest' ? 1.05 + (p.open || 0) * .3 : 1);
   }
   // over the big one's head: how loud it is, or how long until he finishes what he is doing
   over(u, top, z, L, t) {

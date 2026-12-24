@@ -26,7 +26,7 @@ export class Land {
     this.edge = new Crowd(scene, new Kit().box(4.3, .34, .3, C.white, { y: 0, z: 1.98, r: .1, tint: 1 }).geo(), 260, { recv: true, cast: false });
     this.fill = new Crowd(scene, new Kit().box(1, .02, 1, C.white, { flat: 1, tint: 1 }).geo(), 40, { cast: false, mat: { glow: 1 } });
     this.flag = new Crowd(scene, new Kit().cyl(.045, .055, 1.5, C.woodD, { y: .75, seg: 5 }).box(.62, .38, .05, C.white, { x: .33, y: 1.28, tint: 1, flat: 1 }).geo(), 40, { cast: false });
-    this.deco = this.isle.deco;
+    this.deco = this.isle.deco; for (const d of this.deco) d.m.castShadow = false; // grass and pebbles
     // their squares are stained so that you can tell them apart in every sea, even the plum-coloured one
     const g = R.land, dim = R.land === 0x5b4a56 || R.land === 0x40323f;
     this.col = [[mix(g, 0xffd25e, dim ? .5 : .16, 1.02), mix(g, 0xffd25e, dim ? .36 : .06)], [mix(g, 0x8e2f6a, .62, .92), mix(g, 0x7a2558, .74, .86)]];
@@ -81,7 +81,7 @@ export class Land {
         m.castShadow = lit;
         if (!back && (q.b.t === 'tent' || q.b.t === 'cannon' || q.b.t === 'forge')) flag.put(x - 1.5, y + .05, z - 1.35, Math.sin(time * 3 + q.i) * .16, 1, side ? 0x9c3a72 : 0xffb92e, 0, 1, 0, roll);
       }
-      else if (q.p) I.build(q.i, '@' + q.p, 1, x, y, z, .9).castShadow = lit;
+      else if (q.p) I.build(q.i, '@' + q.p, 1, x, y, z, .9).castShadow = false; // small things: not worth a second draw call each
       if (!fresh) {
         const h = (cellSeed(q) * 2654435761 >>> 0) % 7;
         if (h < 4 && q !== F.f1 && q !== F.f0 && !f) {

@@ -46,14 +46,14 @@ export class RivalView extends View {
   models(sc) {
     this.hero = new Crowd(sc, doll('hero', false), 1); this.mine = new Crowd(sc, doll('crew'), 74); this.bigs = new Crowd(sc, doll('big'), 44);
     const small = { cast: true };
-    this.en = { grunt: new Crowd(sc, husk('grunt'), 80, small), brute: new Crowd(sc, husk('brute'), 40, small), shield: new Crowd(sc, husk('shield'), 24, small), archer: new Crowd(sc, archer(), 24, small), bomber: new Crowd(sc, husk('bomber'), 16, { cast: false }), raider: new Crowd(sc, husk('thief'), 20, { cast: false }) };
+    this.en = { grunt: new Crowd(sc, husk('grunt'), 80, small), brute: new Crowd(sc, husk('brute'), 40, small), shield: new Crowd(sc, husk('shield'), 24, small), archer: new Crowd(sc, archer(), 24, { cast: false }), bomber: new Crowd(sc, husk('bomber'), 16, { cast: false }), raider: new Crowd(sc, husk('thief'), 20, { cast: false }) };
     this.en.idle = this.en.grunt; this.foes = [...new Set(Object.values(this.en))];
     this.arrows = new Crowd(sc, new Kit().box(.08, .08, .8, C.white, { tint: 1, flat: 1 }).geo(), 50, { cast: false, mat: { glow: 1.2 } });
     this.balls = new Crowd(sc, new Kit().ball(.34, C.white, { tint: 1 }).geo(), 30, { cast: false });
     this.guide = new Crowd(sc, new Kit().cone(.5, 1.3, C.white, { rx: Math.PI / 2, tint: 1, seg: 4 }).geo(), 16, { cast: false, mat: { glow: 1.15 } });
     const o = this.o, s = this.s; this.capG = s.isCap ? captainGeo(s.capI) : bossGeo((o.boss ?? o.region ?? 0) % 5); this.capM = this.bossMesh();
     this.spots = new Spots(sc);
-    this.propM = new Map();
+    this.propM = new Map(); this.slips = null;
     this.mark = this.arrow(); sc.add(this.mark);
   }
   // a small gold arrow over your own head. It is drawn over everything, so you never lose yourself behind a captain
@@ -386,7 +386,7 @@ export class RivalView extends View {
     // the button says what letting go would do right now
     const full1 = s.rally >= 1, go = full1 && this.aim, foe = full1 && !go && this.nearest(12);
     this.h.act(s.over ? 'Hold' : go ? 'Let go!' : foe ? 'Face<br>them' : full1 ? 'All<br>here' : s.was ? 'Keep<br>holding' : 'Hold', 0, h.dead > 0);
-    this.coach.draw(h.dead > 0 || s.over ? 0 : s.rally, h.x, -h.y, t);
+    this.coach.draw(h.dead > 0 || s.over ? 0 : s.rally, h.x, -h.y, t, this.covered(s, h));
     if (this.glow !== go) { this.glow = go; this.h.ab.classList.toggle('rvready', go); }
   }
   nearest(R) { // whom you would face
@@ -433,7 +433,7 @@ export class RivalView extends View {
     this.lock ||= this.x.lock();
     this.lock.visible = s.locked && !s.over;
     if (this.lock.visible) {
-      this.lock.position.set(f1x(s), 1.35 + Math.sin(t * 2.2) * .08, -s.flags[1].y - off + .5);
+      this.lock.position.set(s.flags[1].x, 1.35 + Math.sin(t * 2.2) * .08, -s.flags[1].y - off + .5);
       this.lock.rotation.y = Math.sin(t * 1.3) * .5;
     }
   }
@@ -453,14 +453,13 @@ export class RivalView extends View {
     if (this.mark.visible) this.mark.position.set(h.x, 2.75 + Math.sin(t * 4) * .1, -h.y);
     const to = s.was && h.dead <= 0 && !s.over ? s.landing() : null;
     this.lane.draw(to, h.x, h.y, s.rally, s.rally >= 1 && this.aim, dt || .016, t);
-    const M = this.mine, B = this.bigs, E = this.en; M.begin(); B.begin(); for (const c of this.foes) c.begin(); this.capM.visible = false;
+    const M = this.mine, B = this.bigs, E = this.en, shirts = []; M.begin(); B.begin(); for (const c of this.foes) c.begin(); this.capM.visible = false;
     for (const u of s.units) {
       const z = -u.y - (u.side ? off : 0), y0 = this.land.hop(s.f.at(u.x, u.y)), sc = 1.12 * (1 + (u.lv - 1) * .3), y = yaw(u.face), v = Math.hypot(u.kx, u.ky), fly = Math.min(1.5, Math.max(0, v - 2.5) * .2), party = s.over > 0 && !u.side ? Math.abs(Math.sin(t * 8 + u.id)) * .6 : 0, lean = u.ch > 0 ? .5 : u.stun > 0 ? -.35 + Math.sin(t * 9 + u.id) * .12 : u.lun * .5 + (u.mv ? .08 : 0), fl = Math.max(u.fl * .7, u.born * .8);
       if (!u.side) {
         const big = u.lv > 1;
         (big ? B : M).hop(u.x, z, y, sc, u.lv > 3 ? 0xffe27a : 0xffb92e, u.ph * .5, u.mv, fl, y0 + fly + party, party ? 0 : lean);
-        // on his back like a shirt number, so that it hides nobody's face. A double is big enough to see
-        if (u.lv > 2) L.text(2 ** (u.lv - 1), u.x, .52 * sc + y0 + fly + party, z, .3 * sc, 0x5a2a10);
+        if (u.lv > 2) shirts.push([u.lv, u.x, .52 * sc + y0 + fly + party, z, .3 * sc]);
         continue;
       }
       if (u.boss) { this.boss(u, z, y, y0, t, dt, L); continue; }
@@ -476,6 +475,22 @@ export class RivalView extends View {
       if (u.kind === 'raider' && u.tk === 3) L.text('!', u.x, 1.7, z, .7, COL.bad);
     }
     M.end(); B.end(); for (const c of this.foes) c.end();
+    this.shirts(shirts, h, s.flags[1]);
+  }
+  // could something big stand between you and the camera?
+  covered(s, h) {
+    const near = (x, y, w) => Math.abs(x - h.x) < w && h.y - y > -.6 && h.y - y < 4.6;
+    return s.units.some(u => !u.dead && near(u.x, u.y, u.boss ? u.r + 1.4 : 1.3)) || s.f.sq.some(q => q.b && near(q.x * CELL, q.y * CELL, 2.4)) || s.flags.some(f => near(f.x, f.y, 1.6)) || s.props.some(p => near(p.x, p.y, 2.4));
+  }
+  // how many people a big one counts for, on his shirt, where it hides nobody's face. The biggest first, one to a group,
+  // none in front of you and none at their flag: that square has its own number
+  shirts(all, h, f) {
+    const on = []; all.sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+    for (const [lv, x, y, z, k] of all) {
+      if (Math.hypot(x - f.x, z + f.y) < 3 || Math.abs(x - h.x) < 1 && z + h.y > -.8 && z + h.y < 1.8) continue;
+      if (on.some(o => Math.abs(o[0] - x) < 1.8 && Math.abs(o[1] - z) < 2.2)) continue;
+      on.push([x, z]); this.labels.text(2 ** (lv - 1), x, y, z, k, 0x5a2a10);
+    }
   }
   boss(u, z, y, y0, t, dt, L) {
     const m = this.x.bossFor(u), s = this.s, k = (s.isCap ? 2.7 : 2.15) * (u.r / (s.isCap ? .95 : .75)) ** .9; if (!m) return; m.visible = true;
@@ -532,12 +547,18 @@ export class RivalView extends View {
     Q.end();
     // props are single meshes: there are never more than a handful
     for (const [id, m] of this.propM) if (!s.props.some(p => p.id === id)) { this.scene.remove(m); this.propM.delete(id); }
+    this.slips?.begin();
     for (const p of s.props) {
+      if (p.k === 'ticket') { // there can be a dozen of these: one draw call for the lot
+        if (!this.slips) { this.slips = new Crowd(this.scene, this.x.geo(p.k, propGeo), 40, { cast: false }); this.slips.begin(); }
+        this.slips.put(p.x, .16 + Math.sin(t * 3 + p.id) * .08, -p.y, t + p.id, 1.15, 0xffffff); continue;
+      }
       let m = this.propM.get(p.id);
-      if (!m) { m = new T.Mesh(this.x.geo(p.k, propGeo), toy()); m.castShadow = p.k !== 'ticket'; this.scene.add(m); this.propM.set(p.id, m); }
+      if (!m) { m = new T.Mesh(this.x.geo(p.k, propGeo), toy()); m.castShadow = true; this.scene.add(m); this.propM.set(p.id, m); }
       this.x.place(p, m, t);
       if (p.max && p.hp < p.max) bar(this.labels, p.x, p.k === 'paper' ? 3.4 : 2.6, -p.y, p.hp / p.max, .8);
     }
+    this.slips?.end();
     // gold arrow at your feet: the next thing to do, when it is off the screen; red when your own flag needs you
     const G = this.guide, h = s.h; G.begin(); if (!s.over && h.dead <= 0 && s.t > 2) {
       const f0 = s.flags[0], f1 = s.flags[1], own = this.time - (this.warned || -9) < 5;
@@ -565,13 +586,14 @@ export class RivalView extends View {
   }
   // more of them are on the way: how many, over the place where they will turn up, and an arrow if that is off the screen
   soon(s, h, G, t) {
-    for (const w of s.due || []) {
-      const q = s.f.sq[w.i].side ? s.f.sq[w.i] : s.f.f1, x = q.x * CELL, y = q.y * CELL, d = Math.hypot(x - h.x, y - h.y);
-      this.labels.text('+' + w.n, x, 3.4 + Math.sin(t * 9) * .12, -y - 1.7, 1.1 + Math.sin(t * 9) * .1, COL.bad); // behind the square, over nobody's head
+    const at = new Map(); // two lots for one square are one number
+    for (const w of s.due || []) { const q = s.f.sq[w.i].side ? s.f.sq[w.i] : s.f.f1; at.set(q, (at.get(q) || 0) + w.n); }
+    for (const [q, n] of at) {
+      const x = q.x * CELL, y = q.y * CELL, d = Math.hypot(x - h.x, y - h.y);
+      this.labels.text('+' + n, x, 3.4 + Math.sin(t * 9) * .12, -y - 1.7, 1.1 + Math.sin(t * 9) * .1, COL.bad); // behind the square, over nobody's head
       if (d < 8) continue;
       const a = Math.atan2(x - h.x, -(y - h.y));
       G.put(h.x + Math.sin(a) * 2.6, .7, -h.y + Math.cos(a) * 2.6, a, .7, 0xe2557f);
     }
   }
 }
-const f1x = s => s.flags[1].x;
