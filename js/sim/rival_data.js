@@ -37,12 +37,12 @@ export const CAPTAIN = { snooze: 0, coupon: 1, clock: 2, lawyer: 3, reviewer: 4 
 // Star goals for each place: people lost (as a share of the crew you came with) and seconds. Fitted to what a sharp player
 // manages about three times in four with devtools/bench_rival.sh fit=1, so both at once is about half.
 export const GOAL = {
-  asleep: [.4, 30], snooze: [.38, 43], idle: [.2, 33], sale: [.35, 36], coupon: [.42, 55], afk: [.2, 37], one: [1.3, 82],
-  clock: [1, 77], review: [.5, 63], terms: [.78, 55], lawyer: [1.5, 77], loot: [.87, 64], elite: [.55, 66], reviewer: [1.6, 115],
+  asleep: [.4, 30], snooze: [.42, 43], idle: [.14, 29], sale: [.28, 31], coupon: [.36, 50], afk: [.14, 36], one: [1.3, 84],
+  clock: [.6, 68], review: [.45, 50], terms: [.62, 47], lawyer: [1, 66], loot: [.47, 48], elite: [.44, 49], reviewer: [1.7, 95],
 };
 export const EASE = [.9, .95, .86, .88, .93]; // each captain's island, against a plain one of its tier: their powers do the rest
 // the ordinary islands of the last two seas, on top of what their tier gives
-export const LATE = { sale: 1.2, afk: 1.3, one: 1, review: 1.4, terms: 1.26, loot: 1.28, elite: 1.26 };
+export const LATE = { sale: 1.2, afk: 1.3, one: .95, review: 1.4, terms: 1.26, loot: 1.28, elite: 1.26 };
 // How hard each tier is. A real campaign brings about 7 + 3.2 per tier people, each hitting for more every sea.
 export const HARD = {
   hp: d => K.hp * (d < 1 ? 20 : 29) * (1 + .24 * d), dmg: d => K.dmg * (d < 1 ? 4 : 4.7) * (1 + .18 * d),        // one plain foe

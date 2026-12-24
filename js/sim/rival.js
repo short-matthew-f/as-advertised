@@ -192,7 +192,7 @@ export class RivalSim {
     this.rule.step?.(this, dt); this.cap?.step?.(this, dt); if (this.over) return;
     this.stages();
     for (const f of this.flags) f.fl = Math.max(0, f.fl - dt * 5);
-    const own = this.flags[0]; this.give = Math.min(own.max / 30, this.give + own.max / (FALL[this.doomed ? 2 : this.alone ? 1 : 0] * (this.tac.crowbar ? .7 : 1)) * dt);
+    const own = this.flags[0]; this.give = Math.min(own.max / 30, this.give + own.max / (FALL[this.doomed ? 2 : this.alone ? 1 : 0] * (this.tac.crowbar ? .8 : 1)) * dt);
     if (this.units.some(u => u.dead)) this.units = this.units.filter(u => !u.dead);
     if (this.props.some(p => p.dead)) this.props = this.props.filter(p => !p.dead);
     if (this.d > 0 && !this.stood && this.t > RAM && this.left() <= Math.max(1, Math.round(this.n0 * .1))) this.lastStand();
