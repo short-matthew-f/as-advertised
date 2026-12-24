@@ -267,7 +267,7 @@ export const newTower = o => o.endless ? new Climb(o) : new TowerGame(o);
    Out of patience means it puts the phone down, which is what losing a tower is.
    0 drifts: takes whatever looks beatable. 1 competent: sensible habits, listens when told it is stuck.
    2 sharp: usually sees the best line and minds the star. */
-export const PATIENCE = [3, 10, 30], STUBBORN = 3; // and this many more undos for the sake of a star
+export const PATIENCE = [3, 8, 30], STUBBORN = 3; // and this many more undos for the sake of a star
 export class TowerBot {
   constructor(skill, seed = 1) {
     this.skill = Math.max(0, Math.min(2, Math.round(skill)));

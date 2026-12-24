@@ -23,7 +23,7 @@ function recipe(r, size, tier, o, n0) {
 }
 // ---------- one ordinary tower ----------
 // Wrong turns per tower (see traps): at least, at most.
-const TRAPS = (t, tw) => t < 1 ? [0, 3] : t < 3 ? [.4, 1.8] : t < 5 ? [1, 2.4] : t < 7 ? [2.4, 3.8] : t < 9 ? [3.5, 5.2] : tw === 'funnel' ? [1.6, 5] : t < 11 ? [4.6, 6.6] : [5, 7.2];
+const TRAPS = (t, tw) => t < 1 ? [0, 3] : t < 2 ? [.4, 1.8] : t < 3 ? [2, 3.4] : t < 5 ? [3, 4.6] : t < 7 ? [4.8, 6.6] : t < 9 ? [4.2, 6] : tw === 'funnel' ? [1.6, 5] : [4.6, 6.6];
 const LUCK = t => t < 1 ? .6 : t < 3 ? .38 : t < 5 ? .22 : t < 7 ? .12 : t < 9 ? .07 : .04; // aimless play may finish at most this often
 export function makeTower(r, n0, size, tier, o = {}) {
   for (let att = 0; att < 700; att++) {
@@ -132,7 +132,7 @@ export function makeDuel(r, n0, size, tier, o = {}) {
     if (!legal(T)) continue;
     const s0 = fresh(T, n0), { luck, traps, ends } = survey(T, s0);
     if (ends.length < 3) continue;
-    const hi = o.twist === 'duel' ? .3 : tier < 2 ? .5 : tier < 5 ? .36 : tier < 9 ? .24 : .17, want = o.twist === 'duel' ? (size > 7 ? 2.3 : 1.7) : 1.6 + tier * .16, eager = greedy(T, s0, (T, s, i) => KIND[T.rooms[i].k].fight ? -value(T, s, i) : -s.n * .9);
+    const hi = o.twist === 'duel' ? .3 : tier < 2 ? .5 : tier < 5 ? .36 : tier < 9 ? .24 : .17, want = o.twist === 'duel' ? (size > 7 ? 2.45 : 1.6) : 1.6 + tier * .16, eager = greedy(T, s0, (T, s, i) => KIND[T.rooms[i].k].fight ? -value(T, s, i) : -s.n * .9);
     // Best ones: several ways to win, but neither aimless nor plain greedy play is one of them.
     const q = Math.min(ends.length, 8) / 8 - Math.abs(traps - want) * .5 - Math.max(0, luck - hi) * 6 - (tier >= 3 && eager ? .5 : 0);
     if (q > score || !keep) { score = q; keep = T; T.luck = luck; T.traps = traps; T.start = n0; }
@@ -147,31 +147,32 @@ export function build(o) {
   let n = L.start;
   for (let i = 0; i < cnt; i++) {
     const last = i === cnt - 1, size = Math.min(8, 4 + (tier < 1 ? i : Math.floor(tier / 3) + Math.min(2, i)));
-    const T = (last && tier >= DUELS) || o.twist === 'duel' ? makeDuel(r, n, last ? Math.min(8, size + 1) : Math.max(5, size - 1), tier, o) : makeTower(r, n, size, tier + i * .4 | 0, { ...o, tier });
+    const T = (last && tier >= DUELS) || o.twist === 'duel' ? makeDuel(r, n, o.twist === 'duel' ? Math.min(8, 5 + i) : Math.min(8, size + 1), tier, o) : makeTower(r, n, size, tier + i * .4 | 0, { ...o, tier });
     if (!T) return null;
     L.towers.push(T);
     // The next one is priced for a good finish of this one, not only for the very best.
     const all = totals(T, [n], 0, 0);
-    n = all[Math.floor((all.length - 1) * (tier < 2 ? .5 : tier < 6 ? .3 : tier < 9 ? .12 : .05))];
+    n = all[Math.floor((all.length - 1) * (tier < 2 ? .5 : o.twist === 'duel' ? .4 : tier < 6 ? .3 : tier < 9 ? .12 : .05))];
     if (!n || all[0] > (o.twist === 'funnel' ? 4e6 : 5e5)) return null;
   }
   return L;
 }
 // Where everybody starts, and the same level with the relics already chosen.
 const START = L => ({ n: L.start, rel: 0, used: 0 });
-const fixed = (L, picks) => { let k = 0; return { ...L, shelves: L.shelves.map(s => s && [s[picks[k++]]]) }; };
 // How well one choice of relics can end without guessing: an ending that really exists, and with no doorman about the very best one.
 const finest = L => L.towers.some(T => T.picky) ? play(L, [0, 0, 0], 4)[0]?.n || 0 : new Solver(L, true).ahead(0, START(L)).n;
 // Quick estimate, good enough to say which relics are worth about the same.
 const rough = L => { const S = new Solver(L, true); return (S.soft || S).ahead(0, START(L)).n; };
 // Play the level through for one fixed choice of relics: every way it can end, best first. Long lists are sampled evenly.
-export function play(L, picks, cap = 16) {
+export function play(L, picks, cap = 16, seen = new Map()) { // seen: towers already gone through from the same start
   let at = [START(L)], k = 0;
   L.towers.forEach((T, ti) => {
     const id = L.shelves[ti] ? L.shelves[ti][picks[k++]] : null, out = new Map();
     for (const e of at) {
       const g = id ? grab(e, id, L.bargain) : e;
-      for (const q of search(T, fresh(T, g.n, g.rel, g.used), true, true)) out.set((q.s.used & 3) + 4 * q.s.n, q.s);
+      const key = `${ti}:${g.n}:${g.rel}:${g.used}`;
+      if (!seen.has(key)) seen.set(key, search(T, fresh(T, g.n, g.rel, g.used), true, true));
+      for (const q of seen.get(key)) out.set((q.s.used & 3) + 4 * q.s.n, q.s);
     }
     at = [...out.values()].sort((a, b) => b.n - a.n);
     if (at.length > cap && ti < L.towers.length - 1) at = Array.from({ length: cap }, (_, i) => at[Math.round(i * (at.length - 1) / (cap - 1))]);
@@ -205,17 +206,17 @@ function stock(L, r, un) {
 /* The third star. For every choice of relics, list numbers the level can really end on without guessing. The goal is one of
    those numbers: hard enough that only a small share of all endings reach it, but never more than the weakest choice of
    relics can still get to. So it always fits this very level, and no relic on the shelf puts it out of reach. */
-const SHARE = [.5, .36, .26, .22, .18, .15, .12, .1, .09, .08, .07, .07, .06, .06];
+const SHARE = [.5, .32, .2, .18, .15, .11, .1, .08, .08, .1, .11, .13, .12, .08];
 export function judge(L) {
   let combos = [[]];
   for (const s of L.shelves) if (s) combos = combos.flatMap(c => s.map((_, i) => [...c, i]));
-  const picky = L.towers.some(T => T.picky), lists = [];
+  const lists = [], seen = new Map();
   L.ends = [];
   for (const c of combos) {
-    const l = [...new Set(play(L, c, L.tier < 9 ? 10 : 4).map(s => s.n))].sort((a, b) => b - a);
+    const l = [...new Set(play(L, c, L.tier < 9 ? 10 : 4, seen).map(s => s.n))].sort((a, b) => b - a);
     if (!l.length) return false;
     lists.push(l);
-    L.ends.push({ c, n: picky ? l[0] : new Solver(fixed(L, c), true).ahead(0, START(L)).n, l });
+    L.ends.push({ c, n: l[0], l });
   }
   L.ends.sort((a, b) => a.n - b.n);
   const weak = L.ends[0], best = weak.n;

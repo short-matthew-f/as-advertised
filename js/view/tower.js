@@ -210,7 +210,7 @@ export class TowerView extends View {
   // Where you stand when nothing is happening: on top of your own tower.
   stand() { return this.mineN * this.rh + .02; }
   fit() {
-    const k = this.rh / 2.2, left = this.there.length * this.rh + (this.E.on && !this.hall ? 4.6 : .4), mine = this.stand() + 2.7 * k, h = Math.max(left, mine, this.hall ? 10.5 : 8);
+    const left = this.there.length * this.rh + (this.E.on && !this.hall ? 2.2 + 1.6 * this.tall(this.numE) : .4), mine = this.stand() + 1.3 + 1.5 * this.tall(this.num), h = Math.max(left, mine, this.hall ? 10.5 : 8);
     this.wantD = clamp(h / .47, 31, 46); // never so close that a tower is cut off at the side
     this.wantY = h * .5 - this.wantD * .02;
   }
@@ -410,7 +410,6 @@ export class TowerView extends View {
   // His move: off the roof, through the front of the room he told you about, and back up.
   *his(res) {
     const E = this.E, r = this.rooms[res.took], x0 = E.x, y0 = E.y;
-    this.goal1 = -1;
     yield [.08, u => { E.sq = 1 - .25 * u; }];
     yield [.2, u => { const e = ease(u); E.x = lerp(x0, TX + .5, e); E.y = lerp(y0, r.y + .1, e) + Math.sin(u * PI) * .8; E.z = .1 + Math.sin(u * PI * .5) * 1.5; E.sq = 1 + .12 * Math.sin(u * PI); }];
     sfx('boss_step');
@@ -484,7 +483,7 @@ export class TowerView extends View {
     this.shake.add(.9);
     this.hurtFx = 1;
     this.bits.burst(H.x, 1, 1.9, C.gold, 40, { v: 8, up: 6 });
-    yield [.55, u => { H.x = lerp(x0, -3.6, u); H.y = Math.sin(u * PI) * 2.4; H.roll = u * PI * 2.5; }];
+    yield [.55, u => { H.x = lerp(x0, -2.6, u); H.y = Math.sin(u * PI) * 2.4; H.roll = u * PI * 2.5; }];
     H.roll = PI * .5;
     H.y = .3;
     E.laugh = 1;
@@ -701,6 +700,7 @@ export class TowerView extends View {
   }
   // How big somebody looks, by number: you start small in the first tower and end up filling the room.
   size(n) { const a = this.L.start, b = Math.max(a * 4, this.L.best); return clamp(Math.log(Math.max(1, n) / a) / Math.log(b / a), 0, 1.15); }
+  tall(n) { return (.95 + 1.1 * this.size(n)) * clamp(this.rh / 2.2, .88, 1.05); }
   foeSize(r) { return 1.42 * this.rh / 2.2 * (r.look === 'brute' ? .82 : 1); }
   dye(r) { return { grow: 0x4f7a3c, twin: 0x2a8f98, thief: 0x5d5470, veil: 0x5b3f7a }[r.r.k] || 0x8a3463; }
   draw(dt) {
@@ -784,14 +784,14 @@ export class TowerView extends View {
     if (third) txt('counts ×2', GOLD, .5, -.62 * Math.max(.84, k2));
   }
   drawPeople(L, t) {
-    const H = this.H, E = this.E, k2 = this.rh / 2.2, quiet = !this.script;
-    const s0 = (1.0 + .72 * this.size(this.shownN)) * k2 * (1 + H.puff * .28), bob = quiet && !this.g.beaten ? Math.abs(Math.sin(t * 2.4)) * .05 : 0;
+    const H = this.H, E = this.E, quiet = !this.script;
+    const s0 = this.tall(this.shownN) * (1 + H.puff * .28), bob = quiet && !this.g.beaten ? Math.abs(Math.sin(t * 2.4)) * .05 : 0;
     this.hero.put(H.x, H.y + bob, H.z, H.r, s0, 0xffc23d, 0, H.sq, H.lean, H.roll);
     if (this.brolly) this.dress.umbrella.put(H.x + .1, H.y + 1.75 * s0, H.z, t * 6, 1.15, 0xffffff);
     const mid = (H.x + E.x) / 2, apart = (n, side) => mid + side * Math.max(Math.abs(H.x - E.x) / 2, .35 + .3 * String(num(n)).length * fit(num(n))); // two long numbers never overlap
     if (!this.close) L.text(num(this.shownN), this.face ? apart(this.shownN, -1) : H.x, H.y + 1.36 * s0 + .5, 1.2 + H.z, 1.12 * fit(num(this.shownN)), COL.me);
     if (E.on && !E.gone) {
-      const ahead = this.shownE >= this.shownN, s = (this.hall ? 1.9 : 1.2 + .72 * this.size(this.shownE)) * Math.max(.9, k2) * (1 + E.puff * .2), lift = E.laugh ? Math.abs(Math.sin(t * 9)) * .35 : quiet ? Math.abs(Math.sin(t * 2)) * .08 : 0;
+      const ahead = this.shownE >= this.shownN, s = (this.hall ? 1.9 : .25 + this.tall(this.shownE)) * (1 + E.puff * .2), lift = E.laugh ? Math.abs(Math.sin(t * 9)) * .35 : quiet ? Math.abs(Math.sin(t * 2)) * .08 : 0;
       this.boss.put(E.x, E.y + lift, E.z, E.r, s, 0xffffff, E.puff * .3, E.sq, E.lean || 0, E.roll);
       if (E.roll === 0) L.text(num(this.shownE), this.face ? apart(this.shownE, 1) : E.x, E.y + lift + 1.5 * s + .5, 1.2 + E.z, 1.12 * fit(num(this.shownE)), ahead ? COL.bad : OK);
     }

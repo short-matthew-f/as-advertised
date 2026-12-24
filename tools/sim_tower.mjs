@@ -1,4 +1,4 @@
-// Bots on the real towers and beyond. node tools/sim_tower.mjs [places | seeds | relics | climb | speed] [runs]
+// Bots on the real towers and beyond. node tools/sim_tower.mjs [places | seeds | relics | climb | speed] [runs]   (TIER=5,7 only those, SKILL=1 only that bot)
 globalThis.localStorage ??= { getItem: () => null, setItem() { }, removeItem() { } };
 import { newTower, TowerBot, playStep, makeLevel, levelOf, RELIC } from '../js/sim/tower.js';
 globalThis.addEventListener ??= () => { };
@@ -13,6 +13,7 @@ export function run(o, skill, seed, force) {
   while (!g.over && acts < 900 && playStep(g, b)) acts++;
   return { g, r: g.result(), acts };
 }
+const skills = process.env.SKILL ? process.env.SKILL.split(',').map(Number) : [0, 1, 2], wanted = t => !process.env.TIER || process.env.TIER.split(',').includes(String(t));
 const pc = (a, b) => (b ? Math.round(a / b * 100) : 0).toString().padStart(3) + '%';
 function row(o, skill, seeds) {
   let w = 0, st = [0, 0, 0, 0], star = 0, clean = 0, acts = 0, ph = 0, co = 0, chain = 0, un = 0;
@@ -24,12 +25,13 @@ function row(o, skill, seeds) {
   return `skill ${skill}: win ${pc(w, N)}  number star ${pc(star, w)}  no falls ${pc(clean, w)}  all three ${pc(st[3], w)}  taps ${(acts / (w || 1)).toFixed(0).padStart(2)}, undos ${(un / (w || 1)).toFixed(0)}  photos ${(ph / (w || 1)).toFixed(1)} (chain ${chain})  coins ${(co / (w || 1)).toFixed(0)}`;
 }
 if (what === 'places') for (const p of real) for (const un of [[], undefined]) {
+  if (!wanted(p.tier)) continue;
   const t0 = performance.now(), L = makeLevel({ ...p, un }), ms = performance.now() - t0;
   console.log(`\nt${p.tier} ${p.name} [${p.twist || 'no rule'}] ${un ? 'nothing unlocked' : 'all unlocked'}: ${ms.toFixed(0)} ms, rooms ${L.towers.map(T => T.rooms.length + (T.duel ? '+him' : '')).join(' ')}, start ${L.start}, goal ${L.goal}, best ${L.best}, relics ${L.ends[0].n}-${L.ends.at(-1).n}, shelves ${L.shelves.filter(Boolean).map(s => s.join('/')).join(' | ')}${L.towers.some(T => T.fallback) ? ' FALLBACK' : ''}`);
-  for (const k of [0, 1, 2]) console.log('   ' + row({ ...p, un }, k));
+  for (const k of skills) console.log('   ' + row({ ...p, un }, k));
 }
 // The same tiers and rules with many other seeds: is it the seed or the design?
-if (what === 'seeds') for (const [tier, twist] of [[0], [1, 'chests'], [2, 'thief'], [3, 'three'], [5, 'shrink'], [7, 'veil'], [9, 'doorman'], [10], [11], [11, 'funnel'], [13, 'duel']]) { console.log(`t${tier} ${twist || 'no rule'}`); for (const k of [0, 1, 2]) console.log('   ' + row({ tier, twist, seed: 5000 }, k, true)); }
+if (what === 'seeds') for (const [tier, twist] of [[0], [1, 'chests'], [2, 'thief'], [3, 'three'], [5, 'shrink'], [7, 'veil'], [9, 'doorman'], [10], [11], [11, 'funnel'], [13, 'duel']]) { if (!wanted(tier)) continue; console.log(`t${tier} ${twist || 'no rule'}`); for (const k of skills) console.log('   ' + row({ tier, twist, seed: 5000 }, k, true)); }
 // No relic may be a trap: what happens to a bot that always takes the first, second or third card, and to each relic by name.
 if (what === 'relics') {
   const by = {};
@@ -42,4 +44,4 @@ if (what === 'relics') {
   for (const [k, q] of Object.entries(by)) if (q.n) console.log(RELIC[k][0].padEnd(14), 'taken', String(q.n).padStart(4), ' win', pc(q.w, q.n), ' star when won', pc(q.s, q.w));
 }
 if (what === 'climb') for (const k of [0, 1, 2]) { const w = []; let acts = 0; for (let i = 0; i < N; i++) { const { g, acts: a } = run({ endless: true, seed: 300 + i * 17, tier: 0, un: i % 2 ? [] : undefined }, k, i + 1); w.push(g.wave); acts += a; } w.sort((a, b) => a - b); console.log(`skill ${k}: towers climbed, middle ${w[N >> 1]}, from ${w[0]} to ${w.at(-1)}, taps ${(acts / N).toFixed(0)}`); }
-if (what === 'speed') for (const [tier, twist] of [[0], [1, 'chests'], [2, 'thief'], [3, 'three'], [5, 'shrink'], [7, 'veil'], [9, 'doorman'], [10], [11], [11, 'funnel'], [13, 'duel'], [13]]) { const ms = []; let fb = 0, none = 0, big = 0; for (let i = 0; i < N; i++) { const t0 = performance.now(), L = makeLevel({ tier, twist, seed: 100 + i * 13 }); ms.push(performance.now() - t0); if (!L) none++; else { fb += L.towers.filter(T => T.fallback).length; big = Math.max(big, L.best); } } ms.sort((a, b) => a - b); console.log(`t${tier} ${twist || '-'}: middle ${ms[N >> 1].toFixed(0)} ms, worst ${ms.at(-1).toFixed(0)} ms, plain towers ${fb}, no level ${none}, biggest number ${big}`); }
+if (what === 'speed') for (const [tier, twist] of [[0], [1, 'chests'], [2, 'thief'], [3, 'three'], [5, 'shrink'], [7, 'veil'], [9, 'doorman'], [10], [11], [11, 'funnel'], [13, 'duel'], [13]]) { const ms = []; let fb = 0, none = 0, big = 0; for (let i = 0; i < N; i++) { const t0 = process.cpuUsage().user, L = makeLevel({ tier, twist, seed: 100 + i * 13 }); ms.push((process.cpuUsage().user - t0) / 1000); /* time worked, so a busy computer does not count */ if (!L) none++; else { fb += L.towers.filter(T => T.fallback).length; big = Math.max(big, L.best); } } ms.sort((a, b) => a - b); console.log(`t${tier} ${twist || '-'}: middle ${ms[N >> 1].toFixed(0)} ms, worst ${ms.at(-1).toFixed(0)} ms, plain towers ${fb}, no level ${none}, biggest number ${big}`); }
