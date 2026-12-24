@@ -49,9 +49,11 @@ export class Teach {
     const a = v.centre(p, .9);
     v.labels.pop('+' + (Math.round((now - was) * 10) / 10), a.x, a.y, a.z, 0xffcf4d, .7, { life: 1, up: .6 });
   }
-  full() { this.last = null; }
+  full() { this.helping = false; }
   empty() { }
-  stomped(e) { this.once(e.first ? '' : 'refill', e.first ? '' : 'Hold Rush. It fills the belt twice as fast', 5); }
+  stomped(e) {
+    if (e.first) this.helping = false; // everybody gets a fair go at the last one before the hand shows it
+    this.idle = 0; this.once(e.first ? '' : 'refill', e.first ? '' : 'Hold Rush. It fills the belt twice as fast', 5); }
   rushed(e) {
     S.seen.mill_rush = 1;
     if (!e.gold && !this.soon) {
@@ -74,7 +76,7 @@ export class Teach {
       const q = loose[loose.length - 1], M = MACHINES[q.k];
       return `<b>${M.n}.</b> ${M.t}`;
     }
-    const alone = this.first && f.on().find(q => helps(q.k) && !s.st.per.get(q.id)?.by);
+    const alone = this.first && !s.boss && !s.st.full && f.on().find(q => helps(q.k) && !s.st.per.get(q.id)?.by);
     if (alone && f.on().some(q => makes(q.k))) return `Put the <b>${MACHINES[alone.k].n}</b> right next to a Press`;
     if (s.rushOn() && !S.seen.mill_rush && s.foes.some(q => q.y < 9)) return 'Hold <b>Rush</b> to go faster. Let go in the gold';
     return '';
@@ -87,11 +89,12 @@ export class Teach {
       const p = f.inTray()[0];
       return p && this.t > 1.7 && { p, c: cellsOf(p), x: 1, y: 1, r: p.r };
     }
-    if (f.inTray().length && this.idle > (s.last ? 6 : 8)) {
+    if (f.inTray().length && this.idle > (this.helping ? .8 : s.last ? 6 : 8)) {
       // stuck: show the first move of the shortest way to get it in
       const sig = f.p.map(p => [p.id, p.at, p.x, p.y].join()).join(';');
       if (sig !== this.sig) { this.sig = sig; this.way = solve(f, new Rng(7)); }
       const q = this.way?.[0], p = q && f.get(q.id);
+      this.helping = true; // whoever has waited once does not have to wait again for the next step
       if (p) return { p, c: turns(p.c)[q.r], x: q.x, y: q.y, r: q.r, turn: q.r !== p.r };
     }
     if (this.told || s.wave > 1) return null;

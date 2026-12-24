@@ -64,7 +64,7 @@ export class MillView extends View {
     this.scaleG = scale;
     px.cellY = Math.abs(this.toPx(0, f.h).y - this.toPx(0, 0).y) / f.h;
     const q = this.toGrid(W / 2, px.tray + 52); px.trayZ = q[1];
-    px.slots = [0, 1, 2].map(i => this.toGrid(52 + i * 88, px.tray + 50));
+    px.slots = [0, 1, 2].map(i => this.toGrid(S.set.left ? W - 52 - i * 88 : 52 + i * 88, px.tray + 50));
     px.bottom = this.toPx(0, f.h).y;
     this.camera.position.copy(e.position); this.camera.rotation.copy(e.rotation);
     this.rig.follow(0, 0, -1); this.dressFloor();
@@ -401,8 +401,8 @@ export class MillView extends View {
     if (e.w > 1 && !e.last) { big('Wave ' + e.w, 'of ' + e.of); sfx('horn', { vol: .6 }); }
     drive(Math.min(.5, e.w * .1));
   }
-  on_clear() {
-    callout('Clear!', '', 'prize'); sfx('confirm');
+  on_clear(e) {
+    if (!e.grow) callout('Clear!', '', 'prize'); sfx('confirm');
     drive(0);
   }
 
@@ -482,7 +482,7 @@ export class MillView extends View {
   }
   on_grow() {
     this.layout(); sfx('build');
-    callout('Bigger floor', '', 'prize');
+    callout('Bigger floor!', '', 'prize');
   }
   on_win() {
     drive(0); this.party = 1;
@@ -686,7 +686,8 @@ export class MillView extends View {
         this.labels.text('×' + fmt1(k), a.x, a.y, a.z, .4, k > 3.9 ? GOLD : COL.me);
       }
     }
-    const m = this.world(S.set.left ? f.w + .1 : -.1, .1, f.h + EDGE + .02), used = this.usedWas ?? 0;
+    const px = this.toPx(-.1, f.h + EDGE).x, in0 = Math.max(38, px), at = this.toGrid(S.set.left ? view.w - in0 : in0, this.toPx(0, f.h + EDGE).y, .1);
+    const m = this.world(at[0], .1, f.h + EDGE + .02), used = this.usedWas ?? 0; // never closer to the edge than the number is wide
     this.labels.text(used + '/' + f.w * f.h, m.x, m.y, m.z, .3 + this.usedT * .25, s.st.full ? GOLD : COL.me, .95);
   }
   people(dt) {

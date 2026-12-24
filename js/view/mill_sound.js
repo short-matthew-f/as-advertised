@@ -1,13 +1,13 @@
 // The factory is the band. Every kind of machine has its own instrument and plays when it really makes something, so the music
 // is exactly as good as the floor: one press is a lonely thump, a floor without a gap has a bass line. All of it is made here
-// from a few oscillators and a little noise; recorded ones named sfx_mill_<name> take over as soon as they exist.
+// from a few oscillators and a little noise, as stand-ins until recorded ones exist (they still have to be wired in then).
 import { instrument, sfx } from '../core/audio.js';
 import { TPS } from '../sim/mill_data.js';
 
 const AHEAD = .04; // seconds between a tick and its sound, so that frames of uneven length do not make the beat limp
 const A = 220, S = n => A * 2 ** (n / 12); // a friendly pentatonic: whatever plays together sounds meant
 const PENTA = [0, 3, 5, 7, 10, 12, 15, 17, 19, 22], BASS = [0, 0, 3, 5, 0, 0, 7, 5];
-let noise = null;
+let noise = null, bus = null; // bus: the whole band a little down, so that the loud end still has somewhere to go
 
 export class Band {
   constructor(s) {
@@ -17,8 +17,9 @@ export class Band {
   // when did tick i really happen? A little later than that, on the audio clock
   at(i) {
     const X = instrument(); if (!X) return null;
+    if (bus?.context !== X.ac) { bus = X.ac.createGain(); bus.gain.value = .6; bus.connect(X.out); }
     const s = this.s, late = i == null ? 0 : (s.clock - i) / (TPS * s.tempo());
-    return { ...X, t: X.ac.currentTime + Math.max(.002, AHEAD - late) };
+    return { ac: X.ac, out: bus, t: X.ac.currentTime + Math.max(.002, AHEAD - late) };
   }
   tone(X, f, d, type, v, o = {}) {
     const { ac, out, t } = X, q = ac.createOscillator(), g = ac.createGain();
