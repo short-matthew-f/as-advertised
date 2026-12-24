@@ -23,10 +23,10 @@ export const wish = (tier, stage, marked) => clamp(.04 + tier * .045 + stage * (
 // The vaults with something new in them are set by hand, [plain, marked] for each stage: first a clear one, then its uses, then the twist in the tail.
 // ask: how many times the gold of a fair mix of cards the third star wants. Tuned with tools/sim_vault.mjs so that a sharp player gets it about every other time.
 const SETS = {
-  gas: { ask: 2.75, boards: [[49, 50], [51, 47], [19, 48]] }, // the last plain one is an old friend: three lessons in a row are enough
-  bombs: { ask: 2.95, boards: [[54, 56], [55, 57], [58, 59]] }, // the last two look the same and are not
-  key: { ask: 2.8, boards: [[64, 72], [62, 63], [74, 60]] },
-  slide: { ask: 2.5, boards: [[69, 75], [74, 71], [70, 76]] }, // the last vault has all of it
+  gas: { ask: 2.85, boards: [[49, 50], [51, 47], [19, 48]] }, // the last plain one is an old friend: three lessons in a row are enough
+  bombs: { ask: 3.2, boards: [[54, 56], [57, 55], [58, 45]] },
+  key: { ask: 3.1, boards: [[64, 72], [34, 24], [74, 16]] },
+  slide: { ask: 2.8, boards: [[69, 68], [71, 74], [70, 76]] }, // the last vault has all of it
 };
 export function plan(o) {
   if (o.boards) return Array.from({ length: STAGES }, (_, k) => ({ plain: o.boards[k % o.boards.length], marked: o.boards[(k + 1) % o.boards.length] })); // tools: exactly these
