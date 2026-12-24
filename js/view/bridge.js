@@ -52,7 +52,7 @@ const TIPS = [
   ['tw_renew', s => s.foes.some(f => f.down > 0), 'They get up once. Rush or fire finishes them.'],
   ['tw_edge', s => s.edgeT > 7.8, 'The edges are about to fall. Get to the middle.'],
   ['tw_ice', s => s.twist === 'ice' && s.t > 2, 'You slide. Stop early.'],
-  ['slide', s => s.t > 1 && s.t < 7, 'Slide your thumb anywhere to move'],
+  ['slide', s => !S.seen.bridge && s.t > 1 && s.t < 7, 'Slide your thumb anywhere to move'], // only for someone who skipped the first bridge
 ];
 
 export class BridgeView extends View {

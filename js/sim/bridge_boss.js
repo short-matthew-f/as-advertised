@@ -37,7 +37,8 @@ function stagger(s, b) {
   b.wait = 1; b.atk = 1;
   s.zones = s.zones.filter(z => z.hit || z.owed); s.bolts.length = 0;
   // Five short tiers and a strong crew: the Pass could die without lifting a hand. A tier that did not get its turn drops its stamp as it breaks.
-  if (pass) { if (!b.swung && b.mark < 4) { slam(s, b); s.zones.at(-1).owed = 1; } b.swung = 0; }
+  // Never two of those in the air at once: there must always be ground to run to.
+  if (pass) { if (!b.swung && b.mark < 4 && !s.zones.some(z => !z.hit)) { slam(s, b); s.zones.at(-1).owed = 1; } b.swung = 0; }
   s.frost.length = 0; s.ev.push({ e: 'stagger', stage: b.stage, x: b.x, y: b.y, pass, mark: b.mark });
   if (pass) { // a tier unlocked: one is a reward, one is a bill. Both are readable in time.
     const g = s.rng.chance(.5) ? 1 : -1, free = s.rng.chance(.5);
