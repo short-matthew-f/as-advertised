@@ -22,6 +22,15 @@ export function millBot(s, skill = 1, dt = 1 / 60) {
     }
     return;
   }
+  // he pulls at a machine: put a thumb on it and hold
+  const line = s.boss?.line;
+  if (line && skill >= 0) {
+    if (b.line !== line.id) { b.line = line.id; b.busy = [2.8, 1.2, .5][lv]; return; }
+    if (!s.floor.get(line.id)) return;
+    s.holding = line.id; b.busy = .1; return;
+  }
+  if (b.line) { b.line = 0; s.holding = null; }
+  if (b.slid !== s.slides) { b.slid = s.slides; b.todo.length = 0; b.sig = ''; } // everything lies somewhere else now
   const iced = s.floor.on().find(p => p.ice > 0);
   if (iced) {
     // see it first, then tap until it breaks
@@ -74,6 +83,15 @@ export function millBot(s, skill = 1, dt = 1 / 60) {
       }
     }
     b.busy = 1.2; return;
+  }
+  // spare parts: whoever looks sees which hole they were cut for
+  const spare = loose.find(p => p.home);
+  if (spare && !b.todo.length && r.n() < [0, .75, 1][lv]) {
+    const h = spare.home, T = turns(spare.c);
+    if (h.x + T[0].w <= s.floor.w && s.floor.clear(s.floor.map(spare), T[0], h.x, h.y)) {
+      if (b.saw !== spare.id) { b.saw = spare.id; b.busy = [0, 1.1, .5][lv]; return; }
+      return take(spare, h.x, h.y, 0);
+    }
   }
   // The rest: is there a plan to carry out?
   if (b.todo.length) {

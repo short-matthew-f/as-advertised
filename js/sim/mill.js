@@ -7,6 +7,7 @@ import { Belt, SPEED, EDGE } from './mill_belt.js';
 import { planWaves, makeOffer, applyOption, growFloor, flood, untaught } from './mill_waves.js';
 import { LEVELS, OPEN } from './mill_levels.js';
 import { TRICKS, creep, thaw } from './mill_boss.js';
+import { nightfall, nightStep } from './mill_night.js';
 export { DT, TPS, FULL_TEMPO, MACHINES, CREW, FOES, BOSSES, FIELD } from './mill_data.js';
 export { millBot } from './mill_bot.js';
 
@@ -84,7 +85,7 @@ export class MillSim {
       if (go) {
         this.surgeAt = this.t + 20; this.surge = 3;
         for (const p of f.on()) if (p.rate) { p.rate *= 3; p.n = Math.floor(this.clock * p.rate + p.phase); }
-        if (this.foes.some(q => !q.idle)) this.volley = 2.6;
+        if (this.night) this.night.blast = 1.1; else if (this.foes.some(q => !q.idle)) this.volley = 2.6;
       }
     } else if (was?.full && !st.full) this.ev.push({ e: 'unfull' });
   }
@@ -138,7 +139,9 @@ export class MillSim {
   }
   back() {
     const p = this.hand; if (!p) return null;
-    this.hand = null; Object.assign(p, p.from);
+    this.hand = null;
+    if (p.from.at === 'gone') { this.lose(p); this.give(p); this.ev.push({ e: 'back', p }); return p; } // its place has slid off the floor
+    Object.assign(p, p.from);
     if (p.at === 'tray') p.slot = p.from.slot; this.changed();
     this.ev.push({ e: 'back', p }); return p;
   }
@@ -187,7 +190,7 @@ export class MillSim {
     }
     this.rushing = false; const h = this.heat;
     this.heat = 0; if (h < .2) return this.ev.push({ e: 'puff' });
-    const gold = h >= RUSH.gold; this.cool = gold ? RUSH.quick : RUSH.cool;
+    const gold = h >= RUSH.gold; this.cool = (gold ? RUSH.quick : RUSH.cool) * (this.night ? .4 : 1);
     if (gold) { this.golds++; this.boss && thaw(this); }
     const load = this.volley > 0 ? 0 : this.swallow(gold ? 1 : .4);
     const pow = Math.max(3, this.st.base) * (gold ? 1 : .55) * h + load * .35;
@@ -248,7 +251,7 @@ export class MillSim {
   hands(k = 'shot') { return this.crew.reduce((a, c) => a + (CREW[c.k].wants === k ? 2 * TPS / CREW[c.k].every : 0), 0); }
   reach(c, dt) {
     // take what you can use as it goes past
-    const w = CREW[c.k]; if (!w.wants || (c.wait -= dt) > 0) return;
+    const w = CREW[c.k]; if (!w.wants || this.night || (c.wait -= dt) > 0) return; // at night the belt feeds the big gun
     if (this.crew.some(q => q.k === c.k && q.side === c.side && q.bag.length < c.bag.length - 1)) return; // after you: nobody stands there empty while a neighbour hoards
     const B = this.belt, i = B.index(B.H + c.u * B.W);
     for (const k of [0, -1, 1]) {
@@ -417,7 +420,12 @@ need(L = this.phase === 'wave' ? this.queue : this.next || [], foes = this.foes)
       }
     }
     if (this.L.halves && (this.leanT = (this.leanT || 0) - dt) <= 0) { this.leanT = .5; this.leaning(); }
-    if (this.boss) creep(this, dt);
+    if (this.boss) creep(this, dt); if (this.night) nightStep(this, dt);
+    if (this.L.scroll && this.phase === 'wave' && !this.night) {
+      const was = this.slideT ??= this.L.scroll; this.slideT -= dt;
+      if (was > 4 && this.slideT <= 4) this.ev.push({ e: 'slidesoon' });
+      if (this.slideT <= 0) { this.slideT = this.L.scroll; this.slide(); }
+    }
     this.fight(dt, idle / Math.max(1, want)); this.fly(dt);
     this.waveStep(dt);
   }
@@ -474,13 +482,8 @@ need(L = this.phase === 'wave' ? this.queue : this.next || [], foes = this.foes)
         f.at0 = true; f.mv = false;
         near++;
         if ((f.at -= dt) <= 0) {
-          f.at = f.k === 'boss' ? 2.2 : 1.15; this.wall = Math.max(0, this.wall - f.hit);
-          this.low = Math.min(this.low, this.wall);
-          this.ev.push({ e: 'knock', f, d: f.hit });
-          if (this.wall <= 0 && !this.god) {
-            this.over = -1; this.ev.push({ e: 'breach' });
-            return;
-          }
+          f.at = f.k === 'boss' ? 2.2 : 1.15;
+          if (this.knock(f, f.hit)) return;
         }
       }
     }
@@ -492,7 +495,34 @@ need(L = this.phase === 'wave' ? this.queue : this.next || [], foes = this.foes)
     if (this.L.halves && this.st.base > this.need() * 1.1 && this.st.total < this.need() * .8) S.side += dt;
     if (this.floor.on().some(p => helps(p.k) && !this.st.per.get(p.id)?.by)) S.alone += dt;
   }
+  // Something hits the wall (or, in the night shift, the door). True if that was the end of it.
+  knock(f, d) {
+    this.wall = Math.max(0, this.wall - d); if (!this.night) this.low = Math.min(this.low, this.wall);
+    this.ev.push({ e: 'knock', f, d });
+    if (this.wall > 0 || this.god) return false;
+    this.over = -1; this.ev.push({ e: 'breach' }); return true;
+  }
+  // A machine leaves the floor for a while, or comes back by way of the tray.
+  lose(p) {
+    if (this.hand === p) this.hand = null;
+    this.floor.p.splice(this.floor.p.indexOf(p), 1); p.held = null;
+    this.changed(); this.unpack();
+  }
+  give(p) { p.at = 'tray'; p.slot = -1; p.r = 0; this.parcels.push(p); this.unpack(); }
+  // Infinite Scroll: one row down. Whatever sticks out at the bottom goes into the tray, or waits on the hook if that is full.
+  slide() {
+    const f = this.floor, out = [];
+    for (const p of f.on()) if (++p.y + cellsOf(p).h > f.h) out.push(p);
+    const h = this.hand; // a machine in the hand would go back to where its place is now
+    if (h?.from.at === 'floor' && ++h.from.y + turns(h.c)[h.from.r % turns(h.c).length].h > f.h) h.from = { ...h.from, at: 'gone' };
+    for (const p of out) { f.p.splice(f.p.indexOf(p), 1); this.parcels.push(p); }
+    this.slides = (this.slides || 0) + 1; this.changed();
+    this.ev.push({ e: 'slide', out }); this.unpack();
+  }
+  // Who would fall next time.
+  sliding() { return this.floor.on().filter(p => p.y + cellsOf(p).h >= this.floor.h); }
   bossStep(f, dt) {
+    if (this.L.night && !this.night && f.hp < f.max * this.L.night && !(f.act > 0)) nightfall(this, f);
     if (this.L.finale && !this.soon && !this.last && f.hp < f.max * this.L.finale && f.did) this.soon = .8;
     return TRICKS[f.B.does]?.(this, f, dt);
   }
@@ -607,7 +637,7 @@ need(L = this.phase === 'wave' ? this.queue : this.next || [], foes = this.foes)
     // the one thing that cost the most, from what was counted during the fights
     const S = this.seen, n = Math.max(1, S.fight), P = this.floor.p.filter(p => !p.junk);
     if (P.some(p => p.ice > 0) || S.ice / n > .2) return 'ice'; if (S.lock / n > .2) return 'lock';
-    if (S.side / n > .35) return 'side'; if (P.some(p => p.jam > 0)) return 'jam'; if (S.loose / n > .3) return 'loose';
+    if (S.side / n > .35) return 'side'; if (this.boss?.mine) return 'stolen'; if (P.some(p => p.jam > 0)) return 'jam'; if (S.loose / n > .3) return 'loose';
     if (S.alone / n > .3) return 'alone'; if (S.packed / n > .35) return 'packed';
     if (!this.golds && this.rushOn()) return 'rush'; return 'slow';
   }

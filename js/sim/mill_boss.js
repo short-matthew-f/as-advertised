@@ -5,6 +5,7 @@ import { cellsOf } from './mill_floor.js';
 
 const best = (s, skip = () => false) => s.floor.on().filter(p => makes(p.k) && !skip(p)).sort((a, b) => (s.st.per.get(b.id)?.rate || 0) - (s.st.per.get(a.id)?.rate || 0));
 const NEAR = 5.6; // he comes well into the picture before he does anything
+export const REEL = 6; // seconds until he has it, if nobody holds on
 export const TRICKS = {
   // Mister Install: one stamp of his foot and the belt is bare. Once when he arrives, once more at half health.
   stomp(s, f, dt) {
@@ -63,6 +64,42 @@ export const TRICKS = {
     f.tier = tier; f.did++;
     f.act = 1.6; f.done = 0; f.cells = [...cells];
     s.ev.push({ e: 'windup', f, cells: f.cells }); return true;
+  },
+  // The Algorithm: he has seen your best machine and reels it in. A thumb on it holds it back until the line snaps. If he gets it he
+  // shoots with it, and drops it when he has been hurt enough.
+  pull(s, f, dt) {
+    if (f.act > 0) {
+      f.act -= dt;
+      if (f.act <= .5 && !f.done) {
+        f.done = 1; const p = s.floor.get(f.want);
+        if (p && (p.at === 'floor' || p.at === 'hand')) { f.line = { id: p.id, t: 1.4 }; s.ev.push({ e: 'hook', f, p }); }
+      }
+      return true;
+    }
+    if (f.line) {
+      const l = f.line, p = s.floor.get(l.id), held = s.hand === p || s.holding === l.id;
+      if (!p || (p.at !== 'floor' && p.at !== 'hand')) { f.line = null; return false; }
+      l.t += held ? -dt * 1.5 : dt; l.held = held;
+      if (l.t <= 0) {
+        f.line = null; f.wait = 8;
+        s.hurt(f, f.max * .035); s.ev.push({ e: 'snap', f, p });
+      } else if (l.t > REEL) {
+        f.line = null; s.lose(p); f.mine = p;
+        f.owed = f.hp - f.max * .1; f.shot = 1.2; s.ev.push({ e: 'stolen', f, p });
+      }
+      return false;
+    }
+    if (f.mine) {
+      if (f.hp <= f.owed) { const p = f.mine; f.mine = null; f.wait = 7; s.ev.push({ e: 'dropped', f, p }); s.give(p); }
+      else if ((f.shot -= dt) <= 0) { f.shot = 1.1; s.knock(f, 2); s.ev.push({ e: 'theirs', f }); }
+      return false;
+    }
+    if (f.y > NEAR || s.night) return false;
+    f.wait = (f.wait ?? 0) - dt; if (f.wait > 0) return false;
+    const p = best(s)[0]; if (!p) return false;
+    f.did++; f.act = 1.5; f.done = 0;
+    f.want = p.id; s.ev.push({ e: 'windup', f, aim: [p] });
+    return true;
   },
 };
 export function ice(s, p, n, f) {

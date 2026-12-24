@@ -41,6 +41,20 @@ export const LEVELS = {
       { h: 9, L: [BOSS(240), G(1.2, 60, 1), R(2.4, 14, 8, { side: 1, cols: 3, gap: 1.2 }), R(2.4, 14, 26, { side: -1, cols: 3, gap: 1.2 }), R(2.4, 14, 44, { side: 1, cols: 3, gap: 1.2 })] },
     ],
   },
+  // Infinite Scroll: every so often the whole floor slides down one row. What sticks out at the bottom lands in the tray.
+  scroll: {
+    w: 5, h: 5, merge: 1, scroll: 15, start: ['press', 'press', 'bellows'], crew: { gunner: 4 },
+    makes: ['press', 'oven'], helps: ['bellows', 'stamp', 'grease'], team: ['baker'], night: .55, keep: 90, dark: [R(5, 40), S(2, 36, 3), B(6, 5, 6)],
+    gifts: { 1: [9, 'bellows'], 2: [9, 'press'], 3: [9, 'stamp'], 4: [9, 'grease'], 5: [9, 'press'] },
+    waves: [
+      { h: 3.4, L: [G(2, 30)] },
+      { h: 6.5, L: [G(2, 30), R(1.4, 18, 8)] },
+      { h: 9.5, L: [G(2.2, 30), S(.8, 20, 6)] },
+      { h: 12, L: [R(4, 28), G(1.4, 30), B(3, 6, 8)] },
+      { h: 17, L: [G(2.8, 32), S(1.1, 22, 5), B(5, 5, 5)] },
+      { h: 16.5, L: [BOSS(480), G(2.2, 100, 1), R(2.4, 80, 14)] },
+    ],
+  },
 };
 // Without a twist and past the first sea (endless, daily, the finale): everything is on.
 export const OPEN = { w: 4, h: 4, merge: 1, grow: 1, start: ['press', 'press', 'bellows'], crew: { gunner: 3 }, makes: ['press', 'fletcher', 'oven'], helps: ['bellows', 'stamp', 'furnace', 'grease'], team: ['archer', 'baker'], drum: 1 };

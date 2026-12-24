@@ -18,7 +18,7 @@ function stream(s, k, least, secs, more) {
   return [...block(s.rng, 'grunt', cols * Math.round(secs / gap), 0, { cols, gap, hp: 1, wide: Math.min(.92, 5.2 / cols) }), ...more];
 }
 // A wave out of the table. The others take as much more than a small one as they always do.
-function written(s, w) {
+export function written(s, w) {
   const L = [];
   for (const [k, n, at, o] of w.L) {
     if (k === 'boss') L.push({ k, x: 0, at, w: .5, hp: o.hp * w.h });
