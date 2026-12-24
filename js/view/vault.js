@@ -113,13 +113,13 @@ export class VaultView extends View {
     if (e.marked && Math.random() < .25) voice('ann_26');
   }
   on_retry() { this.newBoard(false); this.pop = .3; }
-  on_pull(e) { sfx('pin_pull'); this.shake.add(.08); if (!S.seen.vault) { S.seen.vault = 1; this.h.hint(''); } }
+  on_pull(e) { sfx('pin_pull'); if (this.s.b.g.some(p => p.t === 'P')) sfx('gas', { vol: .35 }); this.shake.add(.08); if (!S.seen.vault) { S.seen.vault = 1; this.h.hint(''); } }
   on_slide() { sfx('pin_pull', { rate: .7 }); sfx('snap', { vol: .3 }); }
   on_locked(e) { this.pinShake[e.i] = .4; sfx('snap', { rate: 1.6, vol: .5 }); if (!this.toldLock) { this.toldLock = 1; toast('That one needs the key.'); } }
   on_hiss(e) { sfx('lava_hiss', { gap: .12, vol: .7 }); if (Math.random() < .5) this.puff(e.x, e.y, 0xf4f0ea); }
   puff(x, y, c, n = 2) { this.bits.burst(x, y + this.oy, .8, c, n, { v: 1, up: 2, g: -2, floor: -99, life: .8 }); }
   on_pop(e) { this.bits.burst(e.x, e.y + this.oy, .5, C.plum, 26, { v: 5, floor: -99 }); sfx('husk_pop'); this.shake.add(.3); }
-  on_burn(e) { sfx('fire', { gap: .06, rate: 1.2, vol: .8 }); this.shake.add(.1 + e.n * .015); this.bits.burst(e.x, e.y + this.oy, .8, 0xffd36a, 3 + e.n, { v: 5, up: 3, g: 4, floor: -99, glow: 1, life: .5 }); look.flash = Math.max(look.flash, .12); }
+  on_burn(e) { sfx('fire', { gap: .06, rate: 1.2, vol: .8 }); if (e.n > 5) sfx('boom_small', { gap: .12, rate: 1.3, vol: .7 }); this.shake.add(.1 + e.n * .015); this.bits.burst(e.x, e.y + this.oy, .8, 0xffd36a, 3 + e.n, { v: 5, up: 3, g: 4, floor: -99, glow: 1, life: .5 }); look.flash = Math.max(look.flash, .12); }
   on_boom(e) { sfx('boom_small'); sfx('jar_burst', { rate: .5, vol: .5 }); this.shake.add(.8); this.stop(.07); this.punch(.6); look.flash = .4; this.bits.burst(e.x, e.y + this.oy, .8, 0xffb03a, 40, { v: 11, up: 8, floor: -99, glow: 1, s: 1.4 }); this.bits.burst(e.x, e.y + this.oy, .8, 0x2c2833, 16, { v: 8, up: 9, floor: -99, s: 1.3 }); }
   on_crack(e) { sfx('door_burst', { vol: .7 }); const w = this.s.at.L.walls[e.i], m = this.bd.cracks[e.i]; if (m) m.visible = false; for (let q = .1; q < 1; q += .2) this.bits.burst(w[0] + (w[2] - w[0]) * q, w[1] + (w[3] - w[1]) * q + this.oy, .6, 0xe9dcc0, 7, { v: 5, up: 4, floor: -99, s: 1.5 }); }
   on_unlock(e) { sfx('room_lit'); sfx('snap'); callout('Unlocked', '', 'prize'); this.bits.burst(e.x, e.y + this.oy, .8, C.prize, 26, { v: 6, up: 5, floor: -99, glow: .6 }); }

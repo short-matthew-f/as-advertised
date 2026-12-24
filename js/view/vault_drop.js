@@ -3,9 +3,15 @@ import { T, Kit, C, Crowd, S, sfx, look, callout, voice } from './base.js';
 import { X0, X1, PEG, RAIL, RIM, CUP, COIN, LOW } from '../sim/vault_drop.js';
 import { COL } from '../core/fx.js';
 import { clamp } from '../core/rng.js';
-import { note, chestMesh } from './vault_parts.js';
+import { chestMesh } from './vault_parts.js';
 const CHEST = -11.6; // the chest stands this far under the belt
 const FACE = [0x565a66, 0xb98350, 0x2f8f8a, 0x2f8f8a, 0x25b5aa, 0xffb92e], WORD = [0xb9bcc6, 0xffffff, 0xe8fffb, 0xe8fffb, 0xffffff, 0xfff3c0];
+
+// The recorded pegs are F, G, A and C, so a tune on the scale of the music needs the right one each time, not any one of them.
+// step 0 is the F an octave below the recording; every fifth step is an octave up.
+const PEGS = [['peg_1', 1], ['peg_2', 1], ['peg_3', 1], ['peg_4', 1], ['peg_4', 2 ** (2 / 12)]];
+const ring = (step, vol) => { const [n, r] = PEGS[step % 5]; sfx(n, { rate: r * 2 ** (Math.floor(step / 5) - 1), vary: 0, vol, gap: .02 }); };
+const RUN = [0, 2, 1, 3]; // small steps up and down on the way up
 
 export class DropView {
   constructor(v, d) {
@@ -50,13 +56,16 @@ export class DropView {
   event(e) {
     const v = this.v, L = v.labels, y = v.oy;
     if (e.e === 'pour') { sfx('spill', { vol: .5, rate: 1.2 }); this.pour = .7; v.h.hint(''); if (e.free) callout('One on the house', '', 'prize'); this.x5 = 0; }
-    if (e.e === 'peg') { sfx('peg', { gap: .028, rate: note(e.n / 17) * (.92 + e.k * .02), vary: .01, vol: .55 }); if (e.gilt) { sfx('coin', { gap: .05, rate: 1.4, vol: .35 }); v.bits.burst(e.x, e.y + y, .5, C.gold, 4, { v: 3, up: 3, floor: -99, life: .5 }); } }
+    if (e.e === 'peg') {
+      // it climbs as the handful goes down: two octaves over about two hundred rings
+      if (v.time - (this.rang || 0) > .026) { this.rang = v.time; this.beatN = (this.beatN || 0) + 1; ring(Math.min(9, Math.floor(e.n / 20)) + RUN[this.beatN % 4], .5); }
+      if (e.gilt) { sfx('coin', { gap: .05, rate: 1.4, vol: .35 }); v.bits.burst(e.x, e.y + y, .5, C.gold, 4, { v: 3, up: 3, floor: -99, life: .5 }); } }
     if (e.e === 'rim') sfx('hit_wood', { rate: 1.5, vol: .5, gap: .05 });
     if (e.e === 'beat') { this.jolt = 1; sfx('snap', { rate: .55, vol: .4 }); }
     if (e.e === 'cup') {
       const c = this.cups.find(c => c.q === e.q); c.hot = 1; this.jump = 1;
       for (let i = 0; i < (e.pay > 0 ? Math.max(1, e.v) : 0); i++) this.rain.push({ x: e.x + (Math.random() - .5) * 1.4, y: -1.2 - i * .75, vy: -3, vx: (10 - e.x) * .16 + (Math.random() - .5) * 1.5, r: Math.random() * 6 });
-      if (e.v) { sfx('cup', { gap: .03, rate: [0, .7, .8, .95, 1.1, 1.3][e.v] * (e.v === 5 ? note(this.x5 / 3) : 1), vary: .01, vol: .45 + e.v * .08 }); } else sfx('hit_wood', { rate: .7, vol: .35, gap: .04 });
+      if (e.v) { sfx('cup', { gap: .03, rate: [0, .5, 2 ** (-7 / 12), 2 ** (-5 / 12), 2 ** (-5 / 12), 1][e.v], vary: 0, vol: .45 + e.v * .08 }); } else sfx('hit_wood', { rate: .7, vol: .35, gap: .04 });
       if (e.v === 5) { this.x5++; v.bits.burst(e.x, RIM + y, .8, C.gold, 7, { v: 4, up: 8, floor: -99, glow: .5 }); if (this.x5 === 8 || this.x5 === 14) { callout(this.x5 > 8 ? 'Straight in!' : 'Nice pour', `${this.x5} in the five`, 'prize'); v.punch(.4); } }
       if (e.pay) L.pop('+' + Math.max(1, Math.round(e.pay)), e.x, RIM + .8 + y, 2, e.v === 5 ? COL.coin : e.v > 2 ? COL.prize : COL.white, e.v === 5 ? 1.2 : .8, { life: .8, up: 2.4, jit: 1 });
     }
