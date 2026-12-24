@@ -355,6 +355,12 @@ export class RivalSim {
     return !this.locked && hit(this.flags[1]) || this.units.some(u => u.side && !u.dead && hit(u)) || this.props.some(p => p.foe && !p.dead && hit(p));
   }
   get chargeLen() { return (3.6 + 5 * this.rally) * (this.tac.drum ? 1.3 : 1); }
+  // where a full Charge would leave you: the same steps the Charge takes, along the edge of the island where there is one
+  landing() {
+    const h = this.h, a = this.aimDir(), s = 11.5 * STEP, p = { x: h.x, y: h.y };
+    for (let t = 8.6 * (this.tac.drum ? 1.3 : 1) / 11.5; t > 0; t -= STEP) { p.x += Math.cos(a) * s; p.y += Math.sin(a) * s; this.f.keep(p); }
+    return p;
+  }
   charge() {
     const h = this.h, g = this.rally, a = this.aimDir(), cx = Math.cos(a), cy = Math.sin(a), id = ++this.chId, T = this.chargeLen / 11.5, us = this.near(REACH);
     for (const u of us) { u.ch = T + .04; u.cx = cx; u.cy = cy; u.cg = g; u.cid = id; u.hb = 0; u.stun = 0; u.tk = 0; }

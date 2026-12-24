@@ -37,7 +37,6 @@ export class Extras {
     const k = p.k, y = .06; m.position.set(p.x, y + (k === 'ticket' ? .1 + Math.sin(t * 3 + p.id) * .08 : k === 'chest' && p.by ? 1.1 : 0), -p.y);
     m.rotation.set(0, k === 'ticket' ? t + p.id : 0, Math.sin(t * 30) * .05 * (p.fl || 0));
     m.scale.setScalar(k === 'chest' ? 1.05 + (p.open || 0) * .3 : k === 'ticket' ? 1.15 : 1);
-    if (k === 'chair') this.v.labels.text(clock(this.s.gone), p.x, 2.7, -p.y, .95, COL.bad);
   }
   // over the big one's head: how loud it is, or how long until he finishes what he is doing
   over(u, top, z, L, t) {
@@ -59,7 +58,6 @@ export class Extras {
     switch (this.id) {
       case 'idle': return s.asleep ? `${s.asleep} still idle` : '';
       case 'sale': return s.st.earned ? `Earned here: ${s.st.earned} coins` : '';
-      case 'afk': return s.gone > 0 ? `Owner back in ${clock(s.gone)}` : '';
       case 'terms':
         { const [a, b] = s.rule.tally(s); return `Help for the leader in ${clock(s.termT)}: ${a} to ${b}`; }
       case 'one': return B && s.angry ? 'He is losing his temper. Charge him over!' : B && s.taken < s.need ? 'He shrinks with every square' : '';
@@ -71,8 +69,9 @@ export class Extras {
     }
     return '';
   }
-  say(id, title, text) { if (once('rv_' + id)) this.v.note(title, text); }
-  // a captain who cannot be hurt yet stands under glass, with a lock and the number of squares that opens it
+  clock() { return this.id === 'afk' && this.s.gone > 0 ? 'Owner ' + clock(this.s.gone) : ''; } // third in the row of goals
+  say(id, title, text) { this.v.note('rv_' + id, title, text); }
+  // a captain who cannot be hurt yet stands under glass, with a lock. The bar says how many squares open it
   glass(u, top, z, L, t) {
     const s = this.s, stone = s.stone(u), on = stone || !!u.guard, m = this.dome ||= this.bell(), lock = this.lock2 ||= this.lock();
     m.k = damp(m.k || 0, on ? 1 : 0, 9, .016);
@@ -88,7 +87,6 @@ export class Extras {
     if (!stone) return;
     lock.position.set(u.x, top + .55 + Math.sin(t * 2.2) * .06, z);
     lock.rotation.y = Math.sin(t * 1.3) * .4;
-    L.text(s.toShake(), u.x, top + .5, z + .4, .62, COL.white);
   }
   bell() {
     const m = new T.Mesh(new T.SphereGeometry(1, 22, 9, 0, 6.283, 0, 1.571), new T.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));

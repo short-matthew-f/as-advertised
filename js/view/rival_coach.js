@@ -27,11 +27,11 @@ export class Coach {
     this.ghost.renderOrder = 5; this.ghost.frustumCulled = false; this.ghost.matrixAutoUpdate = false; this.ghost.visible = false; scene.add(this.ghost);
     this.hero = hero;
   }
-  // step and why come from the rules (lesson() in sim/rival.js)
+  // one short line beside the button: what to do this very second. step and why come from the rules (lesson() in sim/rival.js)
   tell(step, why) {
     const key = step && step + why; if (key === this.key) return; this.key = key; this.e.hidden = !key; if (!key) return;
-    const at = { hold: 0, keep: 0, face: 1, go: 2 }[step], L = why === 'call' ? ['Hold until it is full', 'More people come'] : ['Hold until it is full', FACE[why], 'Let go'];
-    this.e.innerHTML = L.map((t, i) => `<span class="${i === at ? 'on' : i < at ? 'done' : ''}"><i>${i < at ? '✓' : i + 1}</i>${t}</span>`).join('');
+    const at = { hold: 1, keep: 1, face: 2, go: 3 }[step], text = at === 1 ? why === 'call' ? 'Hold: more people come' : 'Hold until it is full' : at === 2 ? FACE[why] : 'Let go';
+    this.e.innerHTML = `<i>${at}</i>${text}`;
   }
   draw(k, x, z, t) {
     if (this.m !== k) { this.m = k; this.b.style.setProperty('--m', k.toFixed(3)); }

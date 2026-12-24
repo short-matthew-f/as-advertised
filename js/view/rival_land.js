@@ -42,7 +42,8 @@ export class Land {
       q.em = m;
     }
   }
-  flip(i, side) { this.turn.set(i, { t: 0, side }); this.edges(); }
+  // the square a flag stands on only changes colour: the pole would go round with it
+  flip(i, side) { if (i !== this.F.f1.i && i !== this.F.f0.i) this.turn.set(i, { t: 0, side }); this.edges(); }
   // how high something standing here is thrown while the square turns over
   hop(q) { const f = q && this.turn.get(q.i); return f ? Math.sin(Math.min(1, f.t / FLIP) * Math.PI) * 1.5 : 0; }
   // cam: where we look, so that squares a long way off are never sent; off: how far their island still is from ours
@@ -94,21 +95,48 @@ export class Land {
   end() { this.isle.end(); }
 }
 
-// Where the Charge will go: a gold lane on the ground that grows while you hold.
+// Where the Charge will go: the ring on the ground is where you will stop, and the gold runs up to it while you hold.
 export class Lane {
   constructor(scene) {
-    const g = new T.BufferGeometry(), P = [-1, 0, 0, 1, 0, 0, 1, 0, 1, -1, 0, 1, -1.5, 0, 1, 1.5, 0, 1, 0, 0, 1.24], A = [.05, .05, .6, .6, .75, .75, .9];
-    g.setAttribute('position', new T.Float32BufferAttribute(P, 3));
-    g.setAttribute('a', new T.Float32BufferAttribute(A, 1));
-    g.setIndex([0, 2, 1, 0, 3, 2, 4, 6, 5]);
-    this.mat = new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { c: { value: new T.Color(0xffc23d) }, o: { value: 0 }, t: { value: 0 } }, vertexShader: 'attribute float a;varying float v,z;void main(){v=a;z=position.z;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying float v,z;uniform vec3 c;uniform float o,t;void main(){float s=.65+.35*step(.5,fract(z*5.-t*2.4));gl_FragColor=vec4(c*1.15,v*o*(z>1.?1.:s));}' });
+    const N = this.N = 28, n = 4 + 1 + N * 3, g = this.g = new T.BufferGeometry(), I = [0, 2, 1, 1, 2, 3], ring = (a, b) => { for (let i = 0; i < N; i++) { const j = (i + 1) % N; I.push(a + i, b + i, a + j, a + j, b + i, b + j); } };
+    for (let i = 0; i < N; i++) I.push(4, 5 + i, 5 + (i + 1) % N); // the floor of the ring, then its rim
+    ring(5 + N, 5 + N * 2);
+    this.p = new T.BufferAttribute(new Float32Array(n * 3), 3); this.a = new T.BufferAttribute(new Float32Array(n * 2), 2); g.setIndex(I);
+    g.setAttribute('position', this.p.setUsage(T.DynamicDrawUsage)); g.setAttribute('a', this.a.setUsage(T.DynamicDrawUsage));
+    this.mat = new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { c: { value: new T.Color(0xffc23d) }, o: { value: 0 }, t: { value: 0 } }, vertexShader: 'attribute vec2 a;varying vec2 v;void main(){v=a;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 v;uniform vec3 c;uniform float o,t;void main(){float s=v.y<0.?1.:.6+.4*step(.5,fract(v.y*.6-t*2.4));gl_FragColor=vec4(c*1.15,v.x*o*s);}' });
     this.m = new T.Mesh(g, this.mat); this.m.renderOrder = 2; this.m.visible = false; this.m.frustumCulled = false; scene.add(this.m); this.k = 0;
   }
-  draw(on, x, z, yaw, len, full, dt, time) {
-    this.k += ((on ? 1 : 0) - this.k) * Math.min(1, dt * 12); this.m.visible = this.k > .02; if (!this.m.visible) return;
-    if (on) { this.m.position.set(x, .16, z); this.m.rotation.y = yaw; this.m.scale.set(1.25, 1, len); }
-    this.mat.uniforms.o.value = this.k * (full ? .8 : .45);
-    this.mat.uniforms.t.value = time;
-    this.mat.uniforms.c.value.set(full ? 0xffd95a : 0xfff1d6);
+  // to: where the Charge ends (from the rules), m: how full the gather is, ready: letting go would do something
+  draw(to, x, y, m, ready, dt, time) {
+    this.k += ((to ? 1 : 0) - this.k) * Math.min(1, dt * 14); this.m.visible = this.k > .02; if (!this.m.visible) return;
+    if (to) {
+      const P = this.p.array, A = this.a.array, N = this.N, Y = .17, dx = to.x - x, dy = to.y - y, l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l, R = 1.15, w = .95, end = Math.max(0, l - R) * m;
+      const put = (i, px, py, a, s) => { P.set([px, Y, -py], i * 3); A.set([a, s], i * 2); };
+      put(0, x - uy * w, y + ux * w, .12, 0); put(1, x + uy * w, y - ux * w, .12, 0);
+      put(2, x + ux * end - uy * w, y + uy * end + ux * w, .75, end); put(3, x + ux * end + uy * w, y + uy * end - ux * w, .75, end);
+      put(4, to.x, to.y, ready ? .5 : .16, -1);
+      for (let i = 0; i < N; i++) {
+        const a = i / N * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+        put(5 + i, to.x + c * R, to.y + s * R, ready ? .5 : .16, -1); put(5 + N + i, to.x + c * R, to.y + s * R, 1, -1); put(5 + N * 2 + i, to.x + c * (R + .2), to.y + s * (R + .2), 1, -1);
+      }
+      this.p.needsUpdate = this.a.needsUpdate = true;
+    }
+    this.mat.uniforms.o.value = this.k * (ready ? .85 : .6); this.mat.uniforms.t.value = time; this.mat.uniforms.c.value.set(ready ? 0xffd95a : 0xfff1d6);
   }
+}
+
+// Marks on the ground: red where something is about to land. All of them in one draw call.
+export class Spots {
+  constructor(scene, max = 24) {
+    const g = new T.CircleGeometry(1, 32).rotateX(-Math.PI / 2); this.max = max; this.col = new T.InstancedBufferAttribute(new Float32Array(max * 4), 4).setUsage(T.DynamicDrawUsage); g.setAttribute('ic', this.col);
+    const mat = new T.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: 'attribute vec4 ic;varying vec4 c;void main(){c=ic;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}', fragmentShader: 'varying vec4 c;void main(){gl_FragColor=c;\n#include <colorspace_fragment>\n}' });
+    this.m = new T.InstancedMesh(g, mat, max); this.m.renderOrder = 2; this.m.frustumCulled = false; this.m.visible = false; scene.add(this.m); this.tmp = new T.Color(); this.n = 0;
+  }
+  begin() { this.n = 0; }
+  put(x, z, r, color, alpha) {
+    const i = this.n; if (i >= this.max) return; this.n++; const a = this.m.instanceMatrix.array, o = i * 16, c = this.tmp.set(color);
+    a.fill(0, o, o + 16); a[o] = a[o + 10] = r; a[o + 5] = a[o + 15] = 1; a[o + 12] = x; a[o + 13] = .17 + i * .004; a[o + 14] = z;
+    this.col.array.set([c.r, c.g, c.b, alpha], i * 4);
+  }
+  end() { this.m.count = this.n; this.m.visible = this.n > 0; this.m.instanceMatrix.needsUpdate = this.col.needsUpdate = true; }
 }
