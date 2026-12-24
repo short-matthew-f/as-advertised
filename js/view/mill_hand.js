@@ -4,42 +4,101 @@
 import { cellsOf } from '../sim/mill_floor.js';
 import { view } from '../core/engine.js';
 
-const PULL = 9, SLOW = .26, TAP = 14, TAPT = .45; // px before a press is a drag; seconds after which holding still lifts it; a tap may wander this far and last this long
-const CLEAR = 42;                                   // px between the thumb and the lowest edge of what it holds
+// px before a press is a drag; seconds after which holding still lifts it; a tap may wander this far and last this long
+const PULL = 9, SLOW = .26, TAP = 14, TAPT = .45;
+const CLEAR = 42; // px between the thumb and the lowest edge of what it holds
 
 export class Hand {
   constructor(v) {
-    this.v = v; this.id = null; this.p = null; this.up = false; this.x = this.y = 0; this.cv = document.getElementById('gl'); this.off = [];
+    this.v = v; this.id = null;
+    this.p = null; this.up = false;
+    this.x = this.y = 0; this.cv = document.getElementById('gl');
+    this.off = [];
     const on = (t, k, f) => { t.addEventListener(k, f); this.off.push(() => t.removeEventListener(k, f)); };
-    on(this.cv, 'pointerdown', e => this.down(e)); on(this.cv, 'pointermove', e => this.move(e)); on(this.cv, 'pointerup', e => this.lift(e));
-    for (const k of ['pointercancel', 'lostpointercapture']) on(this.cv, k, e => e.pointerId === this.id && this.drop()); on(window, 'blur', () => this.drop()); on(document, 'visibilitychange', () => document.hidden && this.drop());
+    on(this.cv, 'pointerdown', e => this.down(e));
+    on(this.cv, 'pointermove', e => this.move(e));
+    on(this.cv, 'pointerup', e => this.lift(e));
+    for (const k of ['pointercancel', 'lostpointercapture']) on(this.cv, k, e => e.pointerId === this.id && this.drop());
+    on(window, 'blur', () => this.drop());
+    on(document, 'visibilitychange', () => document.hidden && this.drop());
   }
   dispose() { for (const f of this.off) f(); }
   shape() { return cellsOf(this.p); }
   get held() { return this.up ? this.p : null; }
-  pos(e) { const r = this.cv.getBoundingClientRect(); this.x = e.clientX - r.left; this.y = e.clientY - r.top; }
+  pos(e) {
+    const r = this.cv.getBoundingClientRect(); this.x = e.clientX - r.left;
+    this.y = e.clientY - r.top;
+  }
   down(e) {
-    const v = this.v; if (v.blocked()) return; if (this.id !== null) { if (this.up) v.turnHeld(); return; } // a second finger anywhere turns what the first one holds
-    this.pos(e); const p = v.under(this.x, this.y); if (!p) return; this.id = e.pointerId; this.p = p; this.up = false; this.x0 = this.x; this.y0 = this.y; this.t = 0; this.far = 0; const q = v.onScreen(p); this.gx = q.x - this.x; this.gy = q.y - this.y; this.plan = null; v.pressed(p);
+    const v = this.v; if (v.blocked()) return;
+    if (this.id !== null) { if (this.up) v.turnHeld(); return; } // a second finger anywhere turns what the first one holds
+    this.pos(e); const p = v.under(this.x, this.y);
+    if (!p) return; this.id = e.pointerId;
+    this.p = p; this.up = false;
+    this.x0 = this.x; this.y0 = this.y;
+    this.t = 0; this.far = 0;
+    const q = v.onScreen(p); this.gx = q.x - this.x;
+    this.gy = q.y - this.y; this.plan = null;
+    v.pressed(p);
   }
-  move(e) { if (e.pointerId !== this.id) return; this.pos(e); this.far = Math.max(this.far, Math.hypot(this.x - this.x0, this.y - this.y0)); if (!this.up && this.far > PULL) this.take(); if (this.up) this.aim(0); }
-  take() { if (this.up || !this.p) return; if (this.v.s.grab(this.p.id)) { this.up = true; this.ease = 0; this.v.lifted(this.p); } else this.clear(); }
+  move(e) {
+    if (e.pointerId !== this.id) return; this.pos(e);
+    this.far = Math.max(this.far, Math.hypot(this.x - this.x0, this.y - this.y0));
+    if (!this.up && this.far > PULL) this.take(); if (this.up) this.aim(0);
+  }
+  take() {
+    if (this.up || !this.p) return;
+    if (this.v.s.grab(this.p.id)) {
+      this.up = true; this.ease = 0;
+      this.v.lifted(this.p);
+    } else this.clear();
+  }
   lift(e) {
-    if (e.pointerId !== this.id) return; this.pos(e); const v = this.v, p = this.p, quick = this.far < TAP && this.t < TAPT;
-    if (!this.up) { this.clear(); if (quick) v.tapped(p); return; }
-    if (quick) { v.s.back(); this.clear(); v.tapped(p); return; } // lifted a hair by accident: that was a tap
-    this.aim(0); const q = this.plan, tray = this.overTray(); this.clear(); if (p.junk && !q) v.s.fling(); else if (tray) v.s.stow(); else if (q) v.s.put(q); else v.s.back();
+    if (e.pointerId !== this.id) return; this.pos(e);
+    const v = this.v, p = this.p, quick = this.far < TAP && this.t < TAPT;
+    if (!this.up) {
+      this.clear(); if (quick) v.tapped(p);
+      return;
+    }
+    // lifted a hair by accident: that was a tap
+    if (quick) {
+      v.s.back(); this.clear();
+      v.tapped(p); return;
+    }
+    this.aim(0); const q = this.plan, tray = this.overTray();
+    this.clear();
+    if (p.junk && !q) v.s.fling(); else if (tray) v.s.stow(); else if (q) v.s.put(q); else v.s.back();
   }
-  drop() { if (this.id === null) return; if (this.up) this.v.s.back(); this.clear(); }
-  clear() { this.id = null; this.p = null; this.up = false; this.plan = null; this.v.released(); }
+  drop() {
+    if (this.id === null) return; if (this.up) this.v.s.back();
+    this.clear();
+  }
+  clear() {
+    this.id = null; this.p = null;
+    this.up = false; this.plan = null;
+    this.v.released();
+  }
   overTray() { return !this.plan && this.cy > this.v.px.tray - 30; }
   // Called every frame and on every move: where the machine floats and where it would land.
-  update(dt) { if (this.id === null) return; if (this.v.blocked()) return this.drop(); this.t += dt; if (!this.up) { if (this.t > SLOW) this.take(); return; } this.aim(dt); }
+  update(dt) {
+    if (this.id === null) return; if (this.v.blocked()) return this.drop();
+    this.t += dt;
+    if (!this.up) { if (this.t > SLOW) this.take(); return; }
+    this.aim(dt);
+  }
   aim(dt) {
-    const v = this.v, P = v.px, c = cellsOf(this.p); this.ease = Math.min(1, this.ease + dt / .13); const e = 1 - (1 - this.ease) ** 3;
-    const hh = c.h / 2 * P.cellY, hw = Math.max(0, (c.w - 1) / 2 * P.cell), low = Math.min(1, Math.max(0, (this.y - P.tray - 24) / 38)); // near the bottom edge the machine comes down to the thumb, so that the tray can be reached
-    const wantY = -(hh + CLEAR) * (1 - low * .9), wantX = Math.max(-hw, Math.min(hw, this.gx)); this.cx = this.x + this.gx + (wantX - this.gx) * e; this.cy = this.y + this.gy + (wantY - this.gy) * e;
-    this.cx = Math.max(16, Math.min(view.w - 16, this.cx)); const q = v.toGrid(this.cx, this.cy); this.gridX = q[0]; this.gridY = q[1]; const was = this.plan, n = v.s.plan(q[0] - c.w / 2, q[1] - c.h / 2, was);
-    this.plan = n; if (n && (!was || was.x !== n.x || was.y !== n.y || was.type !== n.type || was.r !== n.r)) v.aimed(n, was); else if (!n && was) v.aimed(null, was);
+    const v = this.v, P = v.px, c = cellsOf(this.p);
+    this.ease = Math.min(1, this.ease + dt / .13); const e = 1 - (1 - this.ease) ** 3;
+    // near the bottom edge the machine comes down to the thumb, so that the tray can be reached
+    const hh = c.h / 2 * P.cellY, hw = Math.max(0, (c.w - 1) / 2 * P.cell), low = Math.min(1, Math.max(0, (this.y - P.tray - 24) / 38));
+    const wantY = -(hh + CLEAR) * (1 - low * .9), wantX = Math.max(-hw, Math.min(hw, this.gx));
+    this.cx = this.x + this.gx + (wantX - this.gx) * e;
+    this.cy = this.y + this.gy + (wantY - this.gy) * e;
+    this.cx = Math.max(16, Math.min(view.w - 16, this.cx));
+    const q = v.toGrid(this.cx, this.cy); this.gridX = q[0];
+    this.gridY = q[1];
+    const was = this.plan, n = v.s.plan(q[0] - c.w / 2, q[1] - c.h / 2, was);
+    this.plan = n;
+    if (n && (!was || was.x !== n.x || was.y !== n.y || was.type !== n.type || was.r !== n.r)) v.aimed(n, was); else if (!n && was) v.aimed(null, was);
   }
 }
