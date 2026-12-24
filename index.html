@@ -5,7 +5,7 @@
 <title>As Advertised</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="description" content="The game the ads promised. All of it. No purchases.">
-<meta name="theme-color" content="#0f5f6e">
+<meta name="theme-color" content="#0b3640">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="As Advertised">
@@ -18,33 +18,33 @@
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 </head>
 <body>
-<div id="cap"></div>
-<div id="app">
+<header id="head"></header>
+<main id="app">
   <canvas id="gl"></canvas>
-  <div id="capfade"></div>
   <div id="stick"><i></i></div>
   <div id="ui"></div>
   <div id="fade"></div>
   <div id="turn">Turn me upright.<br>The advert was portrait too.</div>
   <div id="boot"><div class="bootdoll"></div><p id="bootmsg">Setting up the toys</p><div class="bootbar"><i id="bootbar"></i></div></div>
-</div>
+</main>
 <script>
 // Plain script on purpose: it still runs if a module fails to load.
-// Lay the game out in the height iOS is really showing, and follow it as it grows after launch.
+// Normally the page is pinned to the screen (app.css). An icon added before 0.14 draws under the clock and iOS opens it one
+// status bar short: only there, 'grow' puts the page back in normal flow, which makes iOS stretch it to the real bottom edge.
 (function(){
-  var root=document.documentElement, cap=document.getElementById('cap'), last=0;
-  if(navigator.standalone===true) root.classList.add('app'); // on an iPhone home screen: draw the bar behind the clock
+  var root=document.documentElement, last=0, n=0, id;
   window.__fit=function(){
     var h=window.innerHeight, alone=navigator.standalone===true||matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches;
+    var top=parseFloat(getComputedStyle(document.body).paddingTop)||0, missing=Math.max(screen.width,screen.height)-h;
     if(h!==last){ last=h; root.style.setProperty('--vh',h+'px'); }
-    var missing=Math.max(screen.width,screen.height)-h; // portrait only: a strip is about one status bar tall
-    var under=(parseFloat(getComputedStyle(cap).paddingTop)||0)>=20; if(!under) missing=0; // we start below the clock, so nothing is missing at the bottom
-    root.classList.toggle('below',alone&&!under);
-    window.__short=alone&&innerWidth<h&&missing>20&&missing<120?missing:0; root.classList.toggle('short',!!window.__short);
+    window.__under=alone&&top>=20;
+    window.__short=window.__under&&innerWidth<h&&missing>20&&missing<120?missing:0;
+    if(window.__short) root.classList.add('grow');
+    root.classList.toggle('short',!!window.__short);
   };
   __fit(); addEventListener('resize',__fit); addEventListener('orientationchange',function(){setTimeout(__fit,300)});
   if(window.visualViewport) visualViewport.addEventListener('resize',__fit);
-  var n=0, id=setInterval(function(){ __fit(); if(++n>40) clearInterval(id); },150);
+  id=setInterval(function(){ __fit(); if(++n>40) clearInterval(id); },150);
 })();
 (function(){
   var shown=false;
