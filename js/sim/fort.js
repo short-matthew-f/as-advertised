@@ -761,6 +761,7 @@ export class FortSim {
       c.mv = 0;
       if (this.pairs.union) c.hp = Math.min(c.max, c.hp + c.max * .05 * dt);
       if (c.hp <= 0) { c.dead = 1; this.ev.push({ e: 'crewdown', x: c.x, y: c.y }); return; }
+      if (c.thrown > 0) { c.thrown -= dt; const k = Math.max(0, c.thrown - .5) * 2.5; c.x += c.vx * k * dt; c.y += c.vy * k * dt; return; }
       let b = null, bd = push ? 60 : c.fork === 'wild' ? 70 : c.fork === 'shields' ? 16 : 34;
       for (const f of this.foes) {
         if (f.dead || !this.seen(f)) continue;

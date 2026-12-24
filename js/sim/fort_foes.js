@@ -143,9 +143,12 @@ function stamp(s, f, dt) {
 // Hits about as hard as the seconds he spent on it would have, so it changes how a fight looks and not who wins it.
 export function slam(s, l) {
   const f = l.by, K = FK[f.k], h = s.h, boss = f.k === 'boss', in2 = (q, r = l.r) => d2(q.x, q.y, l.x, l.y) < r * r, near = s.crew.filter(c => in2(c));
-  f.leap = null; f.z = 0; f.did = 1; f.stun = Math.max(f.stun, boss ? .25 : .5);
+  f.leap = null; f.z = 0; f.did = 1; if (!boss) f.stun = Math.max(f.stun, .5);
   const hero = h.dead <= 0 && h.inv <= 0 && in2(h); if (hero) s.hurtHero(K.dps * (boss ? .5 : .7) * (1 + s.d * .05));
-  for (const c of near) s.hurtCrew(c, K.dps * l.T * (1 + s.d * .03) / near.length);
+  for (const c of near) {
+    s.hurtCrew(c, K.dps * l.T * (1 + s.d * .03) / near.length);
+    if (boss) { const q = Math.hypot(c.x - f.x, c.y - f.y) || 1; c.vx = (c.x - f.x) / q * 5; c.vy = (c.y - f.y) / q * 5; c.thrown = .9; } // out of his way: he walks on while they get up
+  }
   if (l.wall?.lv) s.hurtWall(l.wall, K.dps * l.T * (1 + s.d * .035));
   for (const c of s.coins) if (c.z <= .05 && in2(c, l.r + 1.2)) c.vz = 4.5; // loose change hops
   s.ev.push({ e: 'slam', x: l.x, y: l.y, r: l.r, big: boss ? 1 : 0, hero });

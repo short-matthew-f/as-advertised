@@ -621,7 +621,7 @@ export class FortView extends View {
     this.fly = this.fly.filter(f => f.t < 1); C1.end();
     K.begin();
     for (const c of s.crew) {
-      K.hop(c.x, -c.y, yaw(c.face), 1.05 + Math.min(2, c.lv) * .07 + (c.fork === 'shields' ? .16 : c.fork ? -.06 : 0), c.rage ? 0xffdf6e : CREW[c.fork] || (c.home === -2 ? 0xb9c2c6 : 0xffb92e), c.ph + t * (c.mv ? 2.4 : 0), c.mv, c.fl * .7, 0, (c.lun || 0) * .5 + (c.fork === 'wild' && c.mv ? .25 : 0));
+      K.hop(c.x, -c.y, yaw(c.face), 1.05 + Math.min(2, c.lv) * .07 + (c.fork === 'shields' ? .16 : c.fork ? -.06 : 0), c.rage ? 0xffdf6e : CREW[c.fork] || (c.home === -2 ? 0xb9c2c6 : 0xffb92e), c.ph + t * (c.mv ? 2.4 : 0), c.mv, c.fl * .7, c.thrown > .5 ? Math.sin((c.thrown - .5) * 7.8) * .9 : 0, c.thrown > 0 ? -.7 : (c.lun || 0) * .5 + (c.fork === 'wild' && c.mv ? .25 : 0));
       if (c.hp < c.max) bar(L, c.x, 1.7, -c.y, c.hp / c.max, .5);
     }
     K.end();
@@ -822,7 +822,9 @@ export class FortView extends View {
     if (this.won) return;
     const T0 = G.hp > 0 ? [G] : c.stage === 1 ? s.tents.filter(q => q.hp > 0) : [c];
     for (const q of T0) {
-      L.text(fmt(Math.ceil(q.hp)), q.x, q === c ? 3.6 : 3.2, -q.y, q === c ? 1.4 : 1, COL.bad);
+      const held = q === c && c.held; // his number waits for the red circles: grey, and it says why
+      L.text(fmt(Math.ceil(q.hp)), q.x, q === c ? 3.6 : 3.2, -q.y, q === c ? 1.4 : 1, held ? 0xb9c2c6 : COL.bad);
+      if (held) L.text('READ THE RED', q.x, 4.7, -q.y, .5, COL.white);
       if (q.fl > .8) this.bits.burst(q.x + (Math.random() - .5) * 1.6, 1.2, -q.y + 1, q === c ? C.gold : 0x7a4a68, 2, { v: 3, up: 4 });
       this.hoop.put(q.x, .09, -q.y, 0, (q === c ? 2.7 : 2) + Math.sin(t * 5) * .1, 0xffd45e);
     }
