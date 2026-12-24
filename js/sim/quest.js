@@ -27,13 +27,15 @@ export class QuestGame {
     const U = k => this.un.includes(k);
     if (this.un.length) M = { ...M, memo: null, purse: U('purse') ? 2 : 0, shy: U('shy') ? 1 : 0, spots: U('four') ? M.spots.map(q => q.gear ? { ...q, gear: Object.keys(GEAR) } : q) : M.spots };
     if (!this.wave) have |= (U('shield') ? HAVE.shield : 0) | (U('two') ? HAVE.two : 0);
+    if (this.o.endless) M = { ...M, memo: null }; // what is remembered there is any way that wins, not the best one
     this.M = M;
-    this.st = fresh(M, have);
+    this.st = this.first = fresh(M, have);
+    this.more = !!(have || this.un.length);
     this.hist = [];
     this.offer = this.planned = null;
   }
   // The next map of the endless road: the five kinds in turn, and he gets a little bigger every time.
-  road() { return bankMap(LAYOUTS[this.wave % 5], this.rng.i(0, 999), Math.min(.25, .03 * this.wave)); }
+  road() { return bankMap(LAYOUTS[this.wave % 5], this.rng.i(0, 999), Math.min(.6, .02 * this.wave + .004 * this.wave ** 2)); }
   // One more map done: what do you take along? What you still carry comes too.
   onward() {
     const left = Object.keys(GEAR).filter(k => !(this.st.g & HAVE[k])), ids = this.rng.shuffle(left).slice(0, 3), bag = Object.keys(GEAR).reduce((a, k) => a | this.st.g & HAVE[k], 0);
@@ -83,10 +85,12 @@ export class QuestGame {
     this.undos++;
     return true;
   }
+  // On the endless road there is no star, so there any way that wins is good enough.
+  searchFrom() { return new Search(this.M, this.st, this.o.endless ? { enough: 1 } : {}); }
   // The best way on from here: { n: what you would ring with, 0 if nothing works any more; route: the taps }.
   plan() {
     if (this.planned?.st !== this.st && !this.known()) {
-      const q = new Search(this.M, this.st);
+      const q = this.searchFrom();
       q.run();
       this.keep(q);
     }
@@ -95,19 +99,21 @@ export class QuestGame {
   // The same, a few milliseconds at a time, so that the picture never waits. Returns null until it is worked out.
   think(ms = 5) {
     if (this.planned?.st === this.st || this.known()) return this.planned;
-    if (this.search?.st !== this.st) this.search = { st: this.st, q: new Search(this.M, this.st) };
+    if (this.search?.st !== this.st) this.search = { st: this.st, q: this.searchFrom() };
     const q = this.search.q, t0 = performance.now();
     while (!q.run(12)) if (performance.now() - t0 > ms) return null;
     return this.keep(q);
   }
   // What was worked out about a map once is kept with the map: after an undo the answer is there at once.
-  get at() { const s = this.st; return [s.n, s.at, s.a, s.b, s.keys, s.coins, s.g, s.p, s.pend, s.camp, s.hs, s.h, s.m, s.hk, s.hs2, s.h2, s.m2, s.hk2, s.hold, s.c].join(); }
-  known() { const p = this.M.memo?.get(this.at); return p ? this.planned = { ...p, st: this.st } : null; }
+  key(s) { return [s.n, s.at, s.a, s.b, s.keys, s.coins, s.g, s.p, s.pend, s.camp, s.hs, s.h, s.m, s.hk, s.hs2, s.h2, s.m2, s.hk2, s.hold, s.c].join(); }
+  known() { const p = this.M.memo?.get(this.key(this.st)); return p ? this.planned = { ...p, st: this.st } : null; }
   keep(q) {
     this.planned = { st: this.st, n: q.best, route: q.route(), work: q.count };
-    (this.M.memo ||= new Map()).set(this.at, this.planned);
+    (this.M.memo ||= new Map()).set(this.key(this.st), this.planned);
     return this.planned;
   }
+  // The most anybody can ring with here. With things from practice, or brought along, it is more than the map says: 0 until that is worked out.
+  get most() { return !this.more ? Math.max(this.M.best, this.st.n) : this.o.endless ? 0 : this.M.memo?.get(this.key(this.first))?.n || 0; }
   stuck() { return !this.over && !this.plan().n; }
   why() { return reason(this.M, this.st); }
   hint() {
@@ -127,7 +133,7 @@ export class QuestGame {
     if (this.o.endless) return { wave: this.wave, win: false, stars: 0, bonus: 0, facts: [{ k: 'maps', t: 'Maps in a row', v: this.wave }] };
     return {
       win, n: s.n, clean, stars: win ? 1 + (clean ? 1 : 0) + (near ? 1 : 0) : 0, bonus: s.coins + (this.bonus || 0),
-      crit: [['Beat him', win], ['No falls and no hints', clean], [`Get to ${M.goal.toLocaleString('en')} or more (you ${win ? 'had' : 'have'} ${s.n.toLocaleString('en')}, best possible ${Math.max(M.best, s.n).toLocaleString('en')})`, near]],
+      crit: [['Beat him', win], ['No falls and no hints', clean], [`Get to ${M.goal.toLocaleString('en')} or more (you ${win ? 'had' : 'have'} ${s.n.toLocaleString('en')}${this.most ? ', best possible ' + this.most.toLocaleString('en') : ''})`, near]],
       facts: [{ k: 'number', t: 'Biggest number', v: win ? s.n + bossNow(M, s) : null }, { k: 'catch', t: 'Biggest catch', v: Math.max(s.cat, win ? bossNow(M, s) : 0) || null }],
     };
   }

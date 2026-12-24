@@ -39,7 +39,7 @@ export class QuestBot {
     if (g.offer) return { do: 'take', i: this.choose(g) };
     const M = g.M, s = g.st, no = this.bad.get(this.where(s)) || [];
     if (this.skill > 0 && g.stuck()) return this.back(g);
-    if (this.skill === 2 && this.star > 0 && g.hist.length && g.plan().n < M.goal) { this.star--; return this.back(g); }
+    if (this.skill === 2 && !g.o.endless && this.star > 0 && g.hist.length && g.plan().n < M.goal) { this.star--; return this.back(g); }
     const all = options(M, s).filter(q => !q.p.why && !no.includes(q.i)), can = all.filter(q => !q.p.caught && (q.i !== M.gate || this.ready(M, s)));
     if (this.skill === 0) return this.drift(g, all);
     if (hunting(s)) for (const q of strolls(M, s)) if (!q.p.why && !q.p.caught && !no.includes(q.i)) can.push({ ...q, stroll: 1 });

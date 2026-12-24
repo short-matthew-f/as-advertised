@@ -59,7 +59,8 @@ export class QuestView extends View {
     this.ending = this.won = this.met = this.turned = this.fallen = this.stuckShown = this.starLost = this.ended = false;
     this.dares = this.taps = 0;
     this.cleanWas = undefined;
-    this.planFor = null;
+    this.planFor = { st: this.g.st }; // so that the most there is to get is known from the start
+    this.wantHint = null;
     this.head();
     this.ready();
     this.script = this.intro();
@@ -135,7 +136,7 @@ export class QuestView extends View {
     this.rule = box.querySelector('.qrule');
     this.sg.innerHTML = end ? `${g('map', 18)}<span>Map <b>${this.g.wave + 1}</b></span>` : `${g('star', 18)}<span>Get to <b>${full(this.M.goal)}</b></span>`;
     this.cl.innerHTML = end ? `${g('heart', 18)}<span>Three falls and out</span>` : `${g('star', 18)}<span>No falls, no hints</span>`;
-    this.sg.onclick = () => { sfx('tap'); this.tell(end ? 'Beat him, take one thing along, and on to the next map.' : `A star for ${full(this.M.goal)} or more before you ring his bell. Nobody can get to more than ${full(this.M.best)} here without a fall.`, 4600); };
+    this.sg.onclick = () => { sfx('tap'); this.tell(end ? 'Beat him, take one thing along, and on to the next map.' : `A star for ${full(this.M.goal)} or more before you ring his bell.${this.g.most ? ` ${full(this.g.most)} is the most there is to get here without a fall.` : ''}`, 4600); };
     this.cl.onclick = () => { sfx('tap'); this.tell(end ? 'He may catch you three times on the whole road. Undo is free.' : 'A star for no falls and no hints. Undo is free and costs nothing.', 4600); };
     h.action('Hold:<br>map', input).addEventListener('pointerdown', e => { const r = root.getBoundingClientRect(); this.actAt = [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; });
     this.measure();
@@ -323,6 +324,7 @@ export class QuestView extends View {
   hint() {
     if (this.script || this.ended || this.g.offer) return;
     const G = this.g, end = this.o.endless;
+    if (!G.think(8)) { this.wantHint = G.st; return; } // the answer comes a few frames later
     if (G.stuck()) { this.tell('No way through from here. Undo a step or two: it is free.'); return; }
     if (!end && G.clean && !(G.un.includes('tip') && !G.hints) && !(this.time - this.warned > .6)) { this.warned ??= this.time; this.tell('A hint costs the star for no hints. Tap again if you want it.'); return; }
     this.tip = { i: G.hint(), t: 4 };
@@ -417,6 +419,8 @@ export class QuestView extends View {
       this.cards();
       if (this.want && !this.script && !G.offer) { const q = this.want; this.want = null; if (this.time - q.t < .8) this.tap(q.i); }
       if (window.__bot && !this.script) this.botTurn(k);
+      if (this.wantHint && (this.script || this.wantHint !== G.st)) this.wantHint = null;
+      if (this.wantHint && G.think(12)) { this.wantHint = null; this.hint(); }
       if (this.planFor && !this.script && !G.offer) {
         if (this.planFor.st !== G.st) this.planFor = null;
         else if (G.think(5)) { const q = this.planFor; this.planFor = null; this.mark(q.aloud); this.teach(); }
@@ -501,10 +505,11 @@ export class QuestView extends View {
       const lo = Math.min(H.z, E.z), hi = Math.max(H.z, E.z), a = Math.min(H.x, E.x), b = Math.max(H.x, E.x);
       const need = Math.max(NEAR, (hi - lo) / .3, (b - a + 3) / this.wide);
       if (need < NEAR * 1.42) {
-        d = Math.min(need, NEAR * 1.32);
-        const side = this.wide * d / 2 - 1.5;
-        x = b - side > a + side ? (a + b) / 2 : clamp(x, b - side, a + side);
+        d = Math.min(need, NEAR * 1.42);
         z = hi - .145 * d > lo + .155 * d ? (lo + hi) / 2 : clamp(z, hi - .145 * d, lo + .155 * d);
+        // Whoever stands nearer to us has less room beside him. If only one of the two fits, it is you.
+        const room = q => this.wide / 2 * (d - (q.z - z) * Math.cos(TILT)) - 1.5, [l, r] = H.x < E.x ? [H, E] : [E, H], most = l.x + room(l), least = r.x - room(r);
+        x = least > most ? clamp((a + b) / 2, H.x - room(H), H.x + room(H)) : clamp(x, least, most);
       }
     }
     if (this.shotAt) ({ x, y, z, d } = this.shotAt);
