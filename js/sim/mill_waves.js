@@ -62,7 +62,7 @@ export function makeOffer(s) {
   if (s.first) {
     // lone: one Press with two helpers already; a third helper would be a trap, so it is not offered
     // leave a gap for the last machine: that is what this level is about
-    const room = 13 - cells(s), has = k => f.p.some(p => p.k === k), lone = f.p.filter(p => makes(p.k)).length < 2 && f.p.filter(p => helps(p.k)).length > 1;
+    const room = s.floor.w * s.floor.h - cells(s) - [0, 3, 5, 3][s.wave], has = k => f.p.some(p => p.k === k), lone = f.p.filter(p => makes(p.k)).length < 2 && f.p.filter(p => helps(p.k)).length > 1;
     const pool = (s.wave === 1 ? ['press', 'stamp'] : has('stamp') ? ['press', 'bellows'] : ['stamp', 'press', 'bellows']).filter(k => base(k).length <= room && canFit(s, k) && !(lone && helps(k)));
     for (const k of pool) add(card.machine(s, k));
     const busy = s.st.total > s.hands() * .75; // more hands are only a fair offer when there is something for them to take
@@ -90,13 +90,14 @@ export function makeOffer(s) {
   }
   return { title, options: out };
 }
+export function growFloor(s) {
+  const f = s.floor; if (f.w <= f.h && f.w < 6) f.w++; else f.h++;
+  s.belt.size(f.w, f.h); s.changed();
+  s.ev.push({ e: 'grow' });
+}
 export function applyOption(s, o) {
   const d = o.do; if (d.crew) s.hire(d.crew, d.n || 1, true);
-  if (d.grow) {
-    const f = s.floor; if (f.w <= f.h && f.w < 6) f.w++; else f.h++;
-    s.belt.size(f.w, f.h); s.changed();
-    s.ev.push({ e: 'grow' });
-  }
+  if (d.grow) growFloor(s);
   if (d.machine) s.deliver(d.machine);
 }
 // Everybody he has left, all at once. They are paper: one hit each. They are there to be melted.

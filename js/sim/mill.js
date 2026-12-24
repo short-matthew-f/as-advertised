@@ -2,9 +2,9 @@
 // Rules only. What happened goes into s.ev; the view turns that into noise and sparks.
 import { Rng, clamp } from '../core/rng.js';
 import { DT, TPS, BEAT, FULL_TEMPO, RUSH_TEMPO, TRAY, MACHINES, CREW, FOES, BOSSES, FIELD, makes, helps } from './mill_data.js';
-import { Floor, base, cellsOf, turns, lastPiece, pack } from './mill_floor.js';
+import { Floor, base, cellsOf, turns, lastPiece, solve } from './mill_floor.js';
 import { Belt, SPEED, EDGE } from './mill_belt.js';
-import { planWaves, makeOffer, applyOption, flood } from './mill_waves.js';
+import { planWaves, makeOffer, applyOption, growFloor, flood } from './mill_waves.js';
 export { DT, TPS, MACHINES, CREW, FOES, BOSSES, FIELD } from './mill_data.js';
 export { millBot } from './mill_bot.js';
 
@@ -13,6 +13,8 @@ export const RUSH = { up: 2.3, gold: .72, blow: 1.13, cool: 3.6, quick: 2.2 };
 const PHASE = [0, .5, .25, .75, .125, .625, .375, .875]; // so that machines take turns instead of all going at once
 
 // seconds until it is at the wall
+// First level: something comes down the hook in the middle of every wave, so that the hands are never idle for long. [seconds, machine]
+const GIFTS = { 1: [3.2, 'bellows'], 2: [11, 'grease'], 3: [10, s => s.floor.p.filter(p => makes(p.k)).length < 2 ? 'press' : 'bellows'] };
 const far = (y, sp) => Math.max(0, y - FIELD.range) / (sp * 1.9) + Math.max(0, Math.min(y, FIELD.range) - FIELD.wall) / sp;
 
 export class MillSim {
@@ -178,7 +180,8 @@ export class MillSim {
     this.balls.push({ x: this.thick(), y: .3, r: .8 + .5 * h, gold, pow: Math.max(3, this.st.base) * (gold ? 1.1 : .6) * h * this.power, hit: new Set() });
     this.ev.push({ e: 'big', gold, h });
   }
-  rushOn() { return !this.first || this.wave > 1; }
+  // In the first level it comes when the bellows have been running for a moment, so that the first wave has something to hold on to.
+  rushOn() { return !this.first || this.wave > 1 || (this.wave === 1 && this.wt > 8.5); }
   burst() {
     this.rushing = false; this.heat = 0;
     this.cool = 2.5; this.jams++;
@@ -470,19 +473,33 @@ export class MillSim {
     for (const g of flood(this, n)) this.queue.push({ ...g, at: this.wt + g.at });
     this.queue.sort((a, b) => a.at - b.at); this.ev.push({ e: 'flood', n });
   }
+  // Whatever has been built, what comes now closes the floor for good: one machine cut to the gap if a move or two will do,
+  // otherwise one for every gap. Machines still waiting in the tray are counted as if they were laid the easiest way.
   lastOne() {
-    const f = this.floor, q = lastPiece(f, this.rng);
-    if (q && q.moves < (this.shifts > 1 ? 3 : 2)) return this.bigPress(q.c, q.moves);
-    const G = f.gaps().sort((a, b) => a.length - b.length); // too scattered for one shape: every gap gets a machine of its own size, the largest last
-    if (f.inTray().length) return this.bigPress(base('press', 2), 0);
-    G.forEach((g, i) => {
-      if (i === G.length - 1 && g.length > 2) this.bigPress(g, 0); else if (g.length < 3) this.last = this.deliver(g.length > 1 ? 'bellows' : 'grease'); else this.deliver('press', 1, { c: g });
+    const f = this.floor.clone(); // one that is being held just now counts as lying where it came from
+    if (this.hand) Object.assign(f.get(this.hand.id), this.hand.from);
+    const q = lastPiece(f, this.rng);
+    if (q && q.moves < 4) return this.bigPress(q.c, q.moves);
+    const g = f.clone(), loose = g.inTray().filter(p => !p.junk);
+    if (loose.length) {
+      const way = solve(g, this.rng);
+      if (!way) { this.last = this.floor.get(loose[0].id); return this.last; } // no room even for what there is: then that is the last one
+      for (const w of way) Object.assign(g.get(w.id), { at: 'floor', x: w.x, y: w.y, r: w.r });
+    }
+    const gaps = g.gaps().sort((a, b) => a.length - b.length);
+    if (!gaps.length) { this.last = this.floor.get(loose[0]?.id); return this.last; }
+    gaps.forEach((c, i) => {
+      const end = i === gaps.length - 1;
+      if (c.length < 3) this.last = this.deliver(c.length > 1 ? 'bellows' : 'grease');
+      else if (end) this.bigPress(c, loose.length);
+      else this.last = this.deliver('press', 1, { c });
     });
   }
   bigPress(c, moves) {
     // it never lies the right way round already: turning it is half the fun
     const T = turns(c), n = T[0].length, was = this.floor.clone();
-    this.last = this.deliver('press', 2, { c: T[0], hit: [0, 1, 1, 2, 3, 4, 5][n] || 3, name: 'The Big Press' });
+    if (this.hand) Object.assign(was.get(this.hand.id), this.hand.from);
+    this.last = this.deliver('press', 2, { c: T[0], hit: Math.max(1, Math.min(6, n - 1)), name: 'The Big Press' });
     const m = was.map(), lies = r => {
       const t = turns(this.last.c)[r];
       for (let y = 0; y + t.h <= was.h; y++) for (let x = 0; x + t.w <= was.w; x++) if (was.clear(m, t, x, y)) return true;
@@ -516,13 +533,17 @@ export class MillSim {
     if (this.phase === 'wave') {
       this.wt += dt;
       while (this.queue.length && this.queue[0].at <= this.wt) this.spawn(this.queue.shift());
-      if (this.first && this.wave === 1 && !this.sent && this.wt > 3.2 && !this.hand) {
-        this.sent = 1; this.deliver('bellows');
+      const gift = this.first && GIFTS[this.wave];
+      if (gift && this.sent !== this.wave && this.wt > gift[0] && !this.hand) {
+        this.sent = this.wave; this.deliver(typeof gift[1] === 'function' ? gift[1](this) : gift[1]);
       }
       if (this.last && !this.flooded && this.t - this.last.born > 17) this.sendFlood(22); // he does not wait for ever
       if (!this.queue.length && !this.foes.length) {
         this.phase = 'rest'; this.rest = 1.1;
-        this.next = this.ahead(); this.ev.push({ e: 'clear', w: this.wave });
+        this.next = this.ahead();
+        const grow = this.first && this.wave === 2; // the floor gets a fifth column, and there is room to breathe again
+        this.ev.push({ e: 'clear', w: this.wave, grow });
+        if (grow) growFloor(this);
       }
     } else if (this.phase === 'rest' && !this.hand && (this.rest -= dt) <= 0) {
       if (this.wave >= this.waves.length) return this.won();
@@ -546,6 +567,6 @@ export class MillSim {
   }
   result() {
     const win = this.over > 0, a = win && this.low >= 50, b = win && this.fulls > 0;
-    return { win, stars: win ? 1 + a + b : 0, crit: [['Hold the wall', win], ['Keep the wall above half', a], ['Fill every square', b]], why: win ? '' : this.why(), pops: this.pops, coins: Math.round(this.pops * .55 + this.wave * 4), bonus: win ? 4 + this.golds + (b ? 5 : 0) : 0, wave: this.wave, facts: [{ k: 'floor', t: 'Best floor', v: Math.round(this.best * 10) / 10, s: this.best.toFixed(1) + ' a second' }, { k: 'golds', t: 'Perfect rushes', v: this.golds }] };
+    return { win, stars: win ? 1 + a + b : 0, crit: [['Hold the wall', win], ['Keep the wall above half', a], ['Fill every square', b]], why: win ? '' : this.why(), pops: this.pops, coins: Math.round(this.pops * .16 + this.wave * 4), bonus: win ? 4 + this.golds + (b ? 5 : 0) : 0, wave: this.wave, facts: [{ k: 'floor', t: 'Best floor', v: Math.round(this.best * 10) / 10, s: this.best.toFixed(1) + ' a second' }, { k: 'golds', t: 'Perfect rushes', v: this.golds }] };
   }
 }
