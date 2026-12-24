@@ -18,7 +18,7 @@ export class Field {
   constructor(board) {
     this.t = 0; this.balls = []; this.ids = 0;
     this.gates = []; this.springs = []; this.solids = []; this.signs = [];
-    this.lean = 0; // sideways pull, for a boss who tilts the board
+    this.pegs = board.pegs || []; this.lean = 0; // sideways pull, for a boss who tilts the board
     this.on = { catch() { }, lose() { }, gate() { }, spring() { }, knock() { }, sign() { } };
     this.sockets = board.sockets.map(([x, y], i) => ({ i, x, y, id: null, n: 0 }));
     this.rails = board.rails.map(r => ({ ...r }));
@@ -53,13 +53,15 @@ export class Field {
       }
     }
   }
+  // The same field without its balls, for trying things out.
+  twin() { const f = new Field({ sockets: this.sockets.map(q => [q.x, q.y]), rails: this.rails, pegs: this.pegs }); f.t = this.t; f.sockets.forEach((q, i) => { q.id = this.sockets[i].id; q.n = this.sockets[i].n; }); f.build(); return f; }
   gx(g, t = this.t) { return g.far ? g.x + g.far * Math.sin(t * 6.2832 / g.beat) : g.x; }
   get live() { return this.balls.length; }
 
   // One ball leaves the cup. i: how many left before it in this pour.
   drop(x, i, o = {}) {
     if (this.balls.length >= HARD) return false;
-    const b = this.ball(x + LIP[i % 16] * .3, TOP, WOBBLE[i % 9] * .5, -3.2);
+    const b = this.ball(x + LIP[i % 16] * (o.wide || .3), TOP, WOBBLE[i % 9] * .5, -3.2);
     b.v = o.v || 1; b.k = o.k || 0; b.pour = o.pour || 0;
     this.balls.push(b); return true;
   }

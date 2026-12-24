@@ -276,3 +276,17 @@ input[type=range]{width:46%;accent-color:var(--teal);height:28px;touch-action:pa
 .rvbar.flag span{color:#ffe27a}.rvbar small{display:block;white-space:nowrap;min-height:18px;margin-top:5px;font-size:14px}
 .pill.alarm{background:#a8324fee;animation:rvalarm .4s infinite alternate}@keyframes rvalarm{to{background:#d8496bee}}
 .act.rvready{animation:rvready .36s infinite alternate;background:#ffe27a}@keyframes rvready{to{transform:scale(1.08)}}
+/*@pour*/
+/* the fight is at the top and the count at the bottom, so words go on the garden behind them and under the tray */
+#ui:has(.hud.pr) .callout,#ui:has(.hud.pr) .big{top:calc(var(--st) + 88px)}
+#ui:has(.hud.pr) .big{font-size:40px}#ui:has(.hud.pr) .callout b{font-size:32px}#ui:has(.hud.pr) .callout.huge b{font-size:42px}
+#ui:has(.hud.pr) .hint.low{bottom:calc(var(--sb) + 8px);width:94vw;font-size:15.5px;line-height:1.15}
+#ui:has(.hud.pr) .say{bottom:calc(var(--sb) + 5px);max-width:97vw;font-size:13px;padding:5px 9px}#ui:has(.hud.pr):has(.say) .hint{visibility:hidden}
+#ui:has(.prput) .say{display:none}
+.pill.bad{background:#a8324fee}.pill.prgoal.got{background:linear-gradient(#ffe88f,#ffb92e);color:var(--ink)}
+.prput{position:absolute;left:0;right:0;top:calc(var(--st) + 92px);text-align:center;pointer-events:none;padding:0 24px;animation:deal .3s both}
+.prput b{display:block;font-size:31px;font-weight:900;line-height:1.05;text-shadow:0 3px 0 #0006,0 0 18px #0008}.prput span{display:block;font-size:16px;margin-top:5px;text-shadow:0 1px 4px #000c;text-wrap:balance}
+.btn.prgo{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--sb) + 14px);min-width:220px;font-size:20px;animation:hornready .7s infinite alternate}
+.btn.prgo:active{transform:translateX(-50%) translateY(2px)}
+.prthumb{position:absolute;left:50%;bottom:27%;width:74px;height:74px;margin-left:-37px;pointer-events:none;animation:prslide 3.2s infinite ease-in-out}.prthumb i{position:absolute;inset:0;border-radius:50%;border:4px solid #fff;background:#fff5;animation:prpress 3.2s infinite}.prthumb i+i{background:none;animation-name:prwave}
+@keyframes prslide{0%,45%{transform:none}65%{transform:translateX(78px)}90%,100%{transform:translateX(-60px)}}@keyframes prpress{0%{transform:scale(1.5);opacity:0}12%,92%{transform:none;opacity:1}100%{transform:scale(1.5);opacity:0}}@keyframes prwave{0%,12%{transform:none;opacity:0}14%{opacity:.9}40%,100%{transform:scale(2);opacity:0}}

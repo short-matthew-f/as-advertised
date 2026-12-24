@@ -42,6 +42,6 @@ function pickOne(s, skill, r) {
   let bi = 0, bv = -1; O.forEach((q, i) => { const v = (PIECES[q.id].kind === 'cup' ? s.value * 1.35 : best(s, q.id).v) * r.r(.8, 1.25); if (v > bv) { bv = v; bi = i; } }); return bi;
 }
 function where(s, skill, r) {
-  const P = s.place.spots; if (skill < 1) return r.pick(P); if (skill > 1) return best(s, s.place.id).i;
+  s.lift(); const P = s.place.spots; if (skill < 1) return r.pick(P); if (skill > 1) return best(s, s.place.id).i;
   const a = r.pick(P), b = r.pick(P); return tryOut(s, s.place.id, a) > tryOut(s, s.place.id, b) ? a : b; // looks at two places and takes the better
 }
