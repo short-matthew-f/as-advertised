@@ -42,7 +42,7 @@ export const GOAL = {
 };
 export const EASE = [.9, .95, 1, .99, .93]; // each captain's island, against a plain one of its tier: their powers do the rest
 // the ordinary islands of the last two seas, on top of what their tier gives
-export const LATE = { sale: 1.2, afk: 1.3, one: 1, review: 1.46, terms: 1.52, loot: 1.52, elite: 1.26 };
+export const LATE = { sale: 1.2, afk: 1.3, one: 1, review: 1.46, terms: 1.52, loot: 1.48, elite: 1.26 };
 // How hard each tier is. A real campaign brings about 7 + 3.2 per tier people, each hitting for more every sea.
 export const HARD = {
   hp: d => K.hp * (d < 1 ? 20 : 29) * (1 + .24 * d), dmg: d => K.dmg * (d < 1 ? 4 : 4.7) * (1 + .18 * d),        // one plain foe
@@ -54,8 +54,9 @@ export const HARD = {
 // each can give and take; USUAL is about what a typical campaign brings to each tier. Below that they come with fewer
 // people and a little less in each arm. Both shrink more slowly than you do, so being small never pays.
 const USUAL = [13, 15, 32, 35, 38, 56, 58, 59, 99, 101, 106, 128, 136, 154];
-// how strongly numbers, strength (a little more so in the last seas) and the health of the big ones follow
-export const FEWER = { n: .55, foe: d => d < 10 ? .33 : .43, big: .5 };
+// how strongly numbers, strength (more so in the last seas, but less in the loot battle, where
+// a tiny crew then won more often than a small one) and the health of the big ones follow
+export const FEWER = { n: .55, foe: (d, twist) => d < 10 ? .33 : twist === 'loot' ? .37 : .43, big: .5 };
 export function helpers(cells) { // what your buildings add in people: veterans at the start, tents every quarter of a minute
   const k = t => Math.sqrt(cells.reduce((s, c) => s + (c.b?.t === t ? E[c.b.l || 1] : 0), 0));
   return { vets: Math.min(5, Math.round(k('dojo') * 1.5)), tents: Math.min(3, Math.ceil(k('tent') * .45)) };
