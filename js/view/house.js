@@ -1,52 +1,348 @@
-import { View, T, Kit, C, toy, Crowd, input, S, sfx, big, toast, damp, look } from './base.js';
-import { HouseSim, ROOMS, ITEMS, houseBot, FACE } from '../sim/house.js'; import { doll, husk, bossGeo } from './models.js'; import { dampAng } from './fort.js'; import { COL } from '../core/fx.js'; import { rooms, rim } from '../core/kit.js'; import { el, root, img, hasMedia, g as glyph } from '../ui/ui.js'; import { clamp, fmt } from '../core/rng.js'; import { blend } from '../core/audio.js'; import { tier } from '../core/engine.js';
-const WALL = .74, HM = { rooms: 1 }; const FLOOR = { hall: 0x9a6b45, kitchen: 0xc9c2ae, bedroom: 0x8a6f9e, bath: 0x8fc0c4, workshop: 0x8b7560, study: 0x7a5a44, greenhouse: 0x7fa566, nursery: 0xd9a6b0, boiler: 0x7b7f86, pantry: 0xb99a68, music: 0xa05d5d }, PAPER = { hall: 0xc9a27a, kitchen: 0xe8d9b0, bedroom: 0xa89ac9, bath: 0xbfe0dc, workshop: 0xb9a28a, study: 0x8fa38a, greenhouse: 0xcfe0a8, nursery: 0xf0c8c0, boiler: 0xa8aab0, pantry: 0xe0c08a, music: 0xd08a7a };
-const ICOL = { bulb: 0xffe27a, fuse: 0xff8f5c, wood: 0xc98f55, bucket: 0x7fd6e8 };
-const itemGeo = { bulb: k => { k.ball(.2, 0xfff0b0, { y: .3 }); k.cyl(.09, .11, .16, C.stoneD, { y: .09 }); }, fuse: k => { k.cyl(.1, .1, .42, 0xffd2a0, { rz: 1.2, y: .16 }); k.cyl(.12, .12, .1, C.brass, { x: .2, y: .09, rz: 1.2 }); k.cyl(.12, .12, .1, C.brass, { x: -.2, y: .23, rz: 1.2 }); }, wood: k => { for (let i = 0; i < 3; i++) k.cyl(.08, .08, .5, i % 2 ? C.wood : C.woodD, { x: (i - 1) * .14, y: .1 + (i === 1 ? .13 : 0), rx: 1.571, seg: 7 }); }, bucket: k => { k.cyl(.2, .15, .28, C.stone, { y: .15 }); k.cyl(.17, .17, .03, 0x7fd6e8, { y: .29 }); k.tor(.18, .02, C.dark, { y: .3, arc: Math.PI, tseg: 4 }); } };
-const STUFF = { // furniture, built facing +z
-  drawer: (k, c) => { k.box(.82, .74, .55, c, { y: .39, z: -.14, r: .05 }); for (let i = 0; i < 2; i++) { k.box(.68, .26, .06, C.woodL, { y: .24 + i * .32, z: .15, r: .02 }); k.ball(.045, C.brass, { y: .24 + i * .32, z: .2, seg: 6, rows: 4 }); } }, open: (k, c) => { k.box(.82, .74, .55, c, { y: .39, z: -.14, r: .05 }); k.box(.68, .26, .06, C.woodL, { y: .24, z: .15, r: .02 }); k.box(.68, .24, .34, C.woodL, { y: .56, z: .22, r: .02 }); k.box(.56, .05, .26, C.dark, { y: .67, z: .22, flat: 1 }); }, wardrobe: (k, c) => { k.box(.92, 1.5, .62, C.woodD, { y: .76, z: -.12, r: .06 }); k.box(.38, 1.26, .05, C.wood, { x: -.21, y: .76, z: .21, r: .03 }); k.box(.38, 1.26, .05, C.wood, { x: .21, y: .76, z: .21, r: .03 }); k.ball(.045, C.brass, { x: -.06, y: .76, z: .26, seg: 6 }); k.ball(.045, C.brass, { x: .06, y: .76, z: .26, seg: 6 }); }, shelf: k => { k.box(.86, 1.1, .3, C.woodD, { y: .55, z: -.28, r: .03 }); for (let i = 0; i < 3; i++) for (let j = 0; j < 4; j++) k.box(.13, .22, .16, [C.red, C.teal, C.gold, C.lilac][(i + j) % 4], { x: -.28 + j * .18, y: .22 + i * .33, z: -.14, r: .02 }); }, plant: k => { k.cyl(.24, .18, .34, 0xb8623c, { y: .17 }); for (let i = 0; i < 5; i++) k.ball(.2, C.leaf, { x: Math.cos(i * 1.26) * .18, y: .55 + (i % 2) * .16, z: Math.sin(i * 1.26) * .18, seg: 7, rows: 5 }); }, chair: k => { k.box(.5, .09, .5, C.wood, { y: .4, r: .03 }); k.box(.5, .55, .08, C.wood, { y: .7, z: -.22, r: .03 }); for (const x of [-.2, .2]) for (const z of [-.2, .2]) k.box(.07, .4, .07, C.woodD, { x, y: .2, z }); }, crate: k => { k.box(.7, .6, .7, C.wood, { y: .3, r: .04 }); k.box(.74, .08, .74, C.woodD, { y: .12, r: .02 }); k.box(.74, .08, .74, C.woodD, { y: .5, r: .02 }); }, table: k => { k.box(1.7, .12, 1.5, C.wood, { y: .62, r: .05 }); for (const x of [-.7, .7]) for (const z of [-.6, .6]) k.box(.13, .6, .13, C.woodD, { x, y: .3, z }); k.cyl(.16, .14, .22, C.cream, { x: .3, y: .79, z: .1 }); k.cyl(.26, .2, .06, C.cream, { x: -.3, y: .71 }); }, };
+// The Dark House on screen. The rules are in sim/house.js; this turns what happens there into light, noise and dread.
+import { View, T, Kit, C, toy, Crowd, input, S, sfx, big, toast, damp, look, callout, bossCard, theme, drive, voice } from './base.js';
+import { HouseSim, ROOMS, houseBot, FACE } from '../sim/house.js';
+import { doll, husk } from './models.js';
+import { HM, yawOf, pieceGeo, bulbGeo, lampGeo, leafGeo, wedgeGeo, boxGeo, leverGeo, listenerGeo, landlordGeo, shell } from './house_parts.js';
+import { HouseHud } from './house_hud.js';
+import { toyItem } from './models.js';
+import { COL } from '../core/fx.js';
+import { rooms, rim } from '../core/kit.js';
+import { img, hasMedia, g as glyph } from '../ui/ui.js';
+import { clamp, angDiff, ease } from '../core/rng.js';
+import { blend } from '../core/audio.js';
+import { tier } from '../core/engine.js';
+
+const PI = Math.PI, DIST = 18.7, ZOOM = 1.14, OPEN = 1.7;
+const turn = (a, b, k, dt) => a + angDiff(a, b) * (1 - Math.exp(-k * dt));
+const HELP = 'Find bulbs in the drawers and put them in the lamps: a lit room is safe. They cannot move in your torchlight, and doors you shut have to be beaten down. When the last lamp is lit, be ready to run.';
+const TIP = {
+  walker: ['A husk', 'It cannot move in your light. Hold it there.'],
+  sleeper: ['Asleep', 'A gentle push on the stick is a quiet step.'],
+  listener: ['No eyes', 'Your torch does nothing. It hears you. Lure it into a lit room.'],
+  mimic: ['Not a drawer', 'Hold your light on it until it bursts.']
+};
+
 export class HouseView extends View {
   constructor(o) {
-    super(o, { fov: 42, fog: 0x0c1020, near: 26, far: 48, bits: 240 }); this.s = new HouseSim({ ...o }); const s = this.s, sc = this.scene; this.mat = toy(HM); rooms.clear(); s.rooms.forEach((q, i) => { rooms.rect.value[i].set(q.x + q.w / 2, q.y + q.h / 2, q.w / 2 - .02, q.h / 2 - .02); rooms.lit.value[i] = q.glow; }); this.rim0 = rim.value.clone(); rim.value.setRGB(.05, .07, .14); sc.background = new T.Color(0x0a0f1e); this.help = 'Search drawers. Carry what each lamp needs and hold the button to fix it. Lit rooms are safe and heal your battery. They cannot move while your light is on them, and after two seconds they fall over. That uses battery. The ones with no eyes ignore the torch, but will blunder into a lit room and burn. A small push on the stick is a quiet step.';
-    this.amb = new T.HemisphereLight(0x4a5f9c, 0x1a1828, .62); sc.add(this.amb); this.moon = new T.DirectionalLight(0x6d86d6, .5); this.moon.position.set(-6, 12, -4); sc.add(this.moon); const sp = this.spot = new T.SpotLight(0xffe6b0, 52, 11, .52, .5, 1.05); sp.castShadow = true; sp.userData.fixedShadow = 1; sp.shadow.mapSize.set(tier().shadow, tier().shadow); sp.shadow.bias = -.002; sp.shadow.normalBias = .02; sp.shadow.camera.near = .12; sp.shadow.camera.far = 12; sc.add(sp, sp.target); this.pool = new T.PointLight(0xffcf90, 4, 3.4, 1.6); sc.add(this.pool);
-    // shell
-    const F = new Kit(); F.box(s.W + 5, .5, s.H + 5, 0x2b3a35, { x: s.W / 2, y: -.42, z: s.H / 2, r: .2 }); F.box(s.W + .5, .3, s.H + .5, C.woodD, { x: s.W / 2, y: -.2, z: s.H / 2, r: .05 }); for (const q of s.rooms) { F.box(q.w - .04, .1, q.h - .04, FLOOR[q.type], { x: q.x + q.w / 2, y: -.04, z: q.y + q.h / 2, r: .02 }); const c2 = new T.Color(FLOOR[q.type]).multiplyScalar(.82).getHex(); if (['kitchen', 'bath', 'boiler'].includes(q.type)) { for (let y = 0; y < q.h; y++) for (let x = 0; x < q.w; x++) if ((x + y) % 2) F.box(.96, .02, .96, c2, { x: q.x + x + .5, y: .012, z: q.y + y + .5, flat: 1 }); } else for (let y = 1; y < q.h; y++) F.box(q.w - .1, .02, .035, c2, { x: q.x + q.w / 2, y: .01, z: q.y + y, flat: 1 }); if (['bedroom', 'nursery', 'study', 'hall', 'music'].includes(q.type)) { F.box(Math.min(3.2, q.w - 1.6), .03, Math.min(2.6, q.h - 1.6), PAPER[q.type], { x: q.fx.x, y: .02, z: q.fx.y, r: .01 }); F.box(Math.min(2.7, q.w - 2.1), .035, Math.min(2.1, q.h - 2.1), c2, { x: q.fx.x, y: .025, z: q.fx.y, r: .01 }); } } const fl = F.mesh(this.mat, { cast: false }); sc.add(fl);
-    const Wk = new Kit(), roomOf = (x, y) => { const q = s.rooms[s.room(x, y)]; return q ? PAPER[q.type] : 0x5a4a44; }; for (const w of s.walls) { const L = w.b - w.a, m = (w.a + w.b) / 2; const low = w.out && ((!w.v && w.c === s.H)) ? .4 : 1; const hh = WALL * low; if (w.v) { const a = roomOf(w.c - .5, m), b = roomOf(w.c + .5, m); Wk.box(.09, hh, L + .2, a, { x: w.c - .05, y: hh / 2, z: m, r: .02 }); Wk.box(.09, hh, L + .2, b, { x: w.c + .05, y: hh / 2, z: m, r: .02 }); Wk.box(.24, .1, L + .24, C.cream, { x: w.c, y: hh, z: m, r: .03 }); } else { const a = roomOf(m, w.c - .5), b = roomOf(m, w.c + .5); Wk.box(L + .2, hh, .09, a, { z: w.c - .05, y: hh / 2, x: m, r: .02 }); Wk.box(L + .2, hh, .09, b, { z: w.c + .05, y: hh / 2, x: m, r: .02 }); Wk.box(L + .24, .1, .24, C.cream, { x: m, y: hh, z: w.c, r: .03 }); } } const th = new Kit(); for (const D of s.doors) { const m = (D.a + D.b) / 2; for (const e of [D.a, D.b]) D.v ? Wk.box(.36, WALL + .22, .24, C.cream, { x: D.c, y: (WALL + .22) / 2, z: e, r: .05 }) : Wk.box(.24, WALL + .22, .36, C.cream, { x: e, y: (WALL + .22) / 2, z: D.c, r: .05 }); D.v ? th.box(.5, .03, 1.7, 0x5e6fb8, { x: D.c, y: .035, z: m, r: .01 }) : th.box(1.7, .03, .5, 0x5e6fb8, { x: m, y: .035, z: D.c, r: .01 }); } const thm = th.mesh(toy({ glow: .5 }), { cast: false, recv: false }); sc.add(thm); const dx = s.rooms[0].x + s.rooms[0].w / 2; Wk.box(1.3, .62, .12, C.red, { x: dx, y: .3, z: s.H + .06, r: .04 }); Wk.box(1.7, .16, .8, C.stone, { x: dx, y: -.05, z: s.H + .6, r: .05 }); sc.add(Wk.mesh(this.mat));
-    // furniture
-    this.fmesh = new Map(); const st = new Kit(); for (const f of s.stuff) { if (f.k === 'drawer') { const m = new T.Mesh(sg('drawer', f.room), this.mat); m.castShadow = m.receiveShadow = true; m.position.set(f.x, 0, f.y); m.rotation.y = Math.atan2(FACE[f.f][0], FACE[f.f][1]); sc.add(m); this.fmesh.set(f, m); } else { const k = new Kit(); STUFF[f.k](k, C.wood); const geo = k.geo(); const M = new T.Matrix4().makeRotationY(f.big ? 0 : Math.atan2(FACE[f.f][0], FACE[f.f][1])).setPosition(f.x, 0, f.y); geo.applyMatrix4(M); const m = new T.Mesh(geo, this.mat); m.castShadow = m.receiveShadow = true; sc.add(m); f.m = m; } }
-    this.lamps = s.rooms.map(q => { const k = new Kit(); k.cyl(.26, .3, .08, C.dark, { y: .04 }); k.cyl(.04, .04, 1.25, C.brass, { y: .65, seg: 6 }); k.lathe([[.34, 0], [.2, .34], [0, .35]], 0xf0d9a8, { y: 1.18, seg: 12 }); const m = new T.Mesh(k.geo(), this.mat); m.position.set(q.fx.x, 0, q.fx.y); m.castShadow = true; sc.add(m); const gl = new T.Mesh(new T.SphereGeometry(.15, 10, 8), new T.MeshBasicMaterial({ color: 0xffe9a8 })); gl.position.set(q.fx.x, 1.2, q.fx.y); gl.visible = false; sc.add(gl); return { m, gl }; });
-    this.hero = new Crowd(sc, doll('hero', false), 1, { mat: HM }); this.hk = {}; const mk = k => new Crowd(sc, husk(k, false), 14, { mat: HM }); this.hk.walker = mk('grunt'); this.hk.listener = new Crowd(sc, (() => { const g = new Kit(); g.lathe([[0, 0], [.27, .01], [.3, .06], [.285, .2], [.2, .5], [.13, .6], [0, .62]], C.white, { seg: 14, tint: 1, shade: .35 }); g.ball(.235, 0xcbb5ae, { y: .76, seg: 14 }); g.box(.44, .13, .44, C.cream, { y: .8, r: .05 }); g.cone(.17, .34, 0xcbb5ae, { x: .34, y: .84, rz: -1.35, seg: 10 }); g.cone(.17, .34, 0xcbb5ae, { x: -.34, y: .84, rz: 1.35, seg: 10 }); return g.geo(); })(), 10, { mat: HM }); this.hk.sleeper = mk('grunt'); this.lord = new T.Mesh(bossGeo(4), this.mat); this.lord.castShadow = true; this.lord.visible = false; sc.add(this.lord); this.items = {}; for (const i in itemGeo) { const k = new Kit(); itemGeo[i](k); this.items[i] = new Crowd(sc, k.geo(), 24, { mat: HM }); } this.bed = new Crowd(sc, doll('crew'), 24, { mat: HM }); this.guests = [];
-    const vis = new T.Mesh(new T.CircleGeometry(1, 40).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false })); this.vis = vis; this.cam = { x: s.h.x, z: s.h.y }; this.zoom = 1; this.look = { focus: .5, band: .34, soft: .34, blur: .8, bloom: .8, vig: .75, sat: 1.05 };
-    const h = this.hud(); h.pill('l', 'lamp', '0'); this.brief(o.name || 'The Dark House', `Light all ${s.toLight} rooms. Something lives here.`); h.gap(); this.pauseBtn(); h.goal(''); this.gl = h.gl; h.action('', input); this.carry = el('div', 'carry live' + (S.set.left ? ' right' : '')); root.append(this.carry); this.guide = new Crowd(sc, new Kit().cone(.24, .62, C.white, { rx: Math.PI / 2, tint: 1, seg: 4 }).geo(), 3, { cast: false, mat: { glow: 1.1 } }); this.map = el('canvas', 'mapbox live'); this.map.width = s.W * 6 + 8; this.map.height = s.H * 6 + 8; this.map.style.cssText = `position:absolute;left:auto;bottom:auto;right:calc(12px + var(--sr));top:calc(var(--st) + 60px);width:${s.W * 4.6}px;height:${s.H * 4.6}px;opacity:.92;pointer-events:none`; root.append(this.map); this.mt = 0; this.beat = 0;
+    super(o, { fov: 42, fog: 0x141c38, near: 26, far: 48, bits: 280 });
+    this.s = new HouseSim({ ...o });
+    const s = this.s, sc = this.scene, d = s.d;
+    this.mat = toy(HM); this.help = HELP; this.queue = [];
+    rooms.clear(); s.rooms.forEach((q, i) => { rooms.rect.value[i].set(q.x + q.w / 2, q.y + q.h / 2, q.w / 2 - .02, q.h / 2 - .02); rooms.lit.value[i] = q.glow; });
+    this.rim0 = rim.value.clone(); rim.value.setRGB(.1, .13, .24); sc.background = new T.Color(0x0e1530);
+    this.look = { focus: .5, band: .36, soft: .34, blur: .7, bloom: .8, vig: .5, sat: 1.05 };
+
+    // ---------- light: enough moon to read the rooms by, a torch, a glow around you, one for flares, one for his lantern ----------
+    this.amb = new T.HemisphereLight(0x7a92e0, 0x2c2a4c, 1.05); sc.add(this.amb);
+    this.moon = new T.DirectionalLight(0x8ea6f4, .8); this.moon.position.set(-6, 12, -4); sc.add(this.moon);
+    const sp = this.spot = new T.SpotLight(0xffe6b0, 52, 11, .52, .5, 1.05);
+    sp.castShadow = true; sp.userData.fixedShadow = 1; sp.shadow.mapSize.set(tier().shadow, tier().shadow); sp.shadow.bias = -.002; sp.shadow.normalBias = .02; sp.shadow.camera.near = .12; sp.shadow.camera.far = 12; sc.add(sp, sp.target);
+    this.pool = new T.PointLight(0xffcf90, 4, 3.4, 1.6); this.flare = new T.PointLight(0xffa05a, 0, 8, 1.3); this.lamp = new T.PointLight(0xff9a3c, 0, 6.5, 1.3); sc.add(this.pool, this.flare, this.lamp);
+
+    // ---------- things ----------
+    for (const m of shell(s, this.mat)) sc.add(m);
+    const many = (geo, n, o = {}) => new Crowd(sc, geo, n, { mat: HM, ...o });
+    this.C = {
+      drawer: many(pieceGeo('drawer'), 44), open: many(pieceGeo('open'), 44), ward: many(pieceGeo('wardrobe'), 14), wardopen: many(pieceGeo('wardopen'), 14), lamp: many(lampGeo(), 14), bulb: many(bulbGeo(), 40),
+      head: new Crowd(sc, new Kit().ball(.16, C.white, { tint: 1, seg: 10 }).geo(), 14, { cast: false, mat: { glow: 1.1 } }),
+      leaf: many(leafGeo(), 40), split: many(leafGeo(1), 40), hero: many(doll('hero', false), 1), walker: many(husk('grunt', false), 26), bed: many(doll('crew'), 8),
+      guide: new Crowd(sc, new Kit().cone(.24, .62, C.white, { rx: PI / 2, tint: 1, seg: 4 }).geo(), 10, { cast: false, mat: { glow: 1.1 } })
+    };
+    if (d >= 7) this.C.listener = many(listenerGeo(), 14);
+    if (s.twist === 'mimic') this.C.mimic = many(pieceGeo('mimic'), 6);
+    if (s.phone) { this.phone = new T.Mesh(pieceGeo('phone'), this.mat); this.phone.position.set(s.phone.x, 0, s.phone.y); this.phone.rotation.y = yawOf(s.phone.f); this.phone.castShadow = true; sc.add(this.phone); }
+    if (d) { this.C.flare = many(toyItem('flare'), 3, { cast: false }); this.C.radio = many(toyItem('radio'), 1); this.C.night = many(toyItem('night'), 3, { cast: false }); this.C.wedge = many(wedgeGeo(), 4); }
+    this.lord = new T.Mesh(landlordGeo(), this.mat); this.lord.castShadow = true; this.lord.visible = false; sc.add(this.lord);
+    this.box = new T.Mesh(boxGeo(), this.mat); this.box.visible = false; sc.add(this.box); this.C.lever = new Crowd(sc, leverGeo(), 6, { cast: false, mat: { glow: 1 } });
+    // round pools of light on the floor: safe circles, the fuse box, his lantern
+    const cv = document.createElement('canvas'); cv.width = cv.height = 128; const x = cv.getContext('2d'), gr = x.createRadialGradient(64, 64, 4, 64, 64, 63); gr.addColorStop(0, '#fff'); gr.addColorStop(.86, '#666'); gr.addColorStop(.9, '#ddd'); gr.addColorStop(.97, '#aaa'); gr.addColorStop(1, '#000'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128);
+    const tx = this.glowTex = new T.CanvasTexture(cv), pg = new T.PlaneGeometry(2, 2).rotateX(-PI / 2);
+    this.pools = Array.from({ length: 5 }, () => { const m = new T.Mesh(pg, new T.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false })); m.visible = false; m.renderOrder = 2; sc.add(m); return m; });
+    this.dv = s.doors.map(D => ({ a: D.st ? 0 : OPEN, side: 1, sh: 0 })); // how far each door hangs open
+    this.rap = new Map();
+
+    this.cam = { x: s.h.x, z: s.h.y }; this.zoom = ZOOM; this.flash = 0; this.beat = 0; this.mt = 0; this.yaw = PI;
+    // ---------- on the glass ----------
+    const h = this.hud(); h.pill('l', 'lamp', '0'); this.hearts = document.createElement('div'); this.hearts.className = 'hearts hzhearts'; h.box.append(this.hearts); h.gap(); this.pauseBtn(); h.action('', input);
+    this.hz = new HouseHud(s, () => { s.h.tool = true; });
+    if (!s.offer) this.title();
   }
+  title() { this.brief(this.o.name || 'The Dark House', `Light all ${this.s.toLight} rooms. Something lives here.`); }
+  onPick() { if (!this.s.offer) this.title(); }
+  later(sec, f) { this.queue.push({ t: sec, f }); }
+  first(k) { if (S.seen['hz_' + k]) return false; S.seen['hz_' + k] = 1; return true; } // things worth saying exactly once, ever
+
   update(dt) {
-    const k = this.tick(dt), s = this.s, h = s.h; if (k > 0 && !s.over) { input.mode = 'stick'; h.mx = input.x; h.my = input.y; h.held = input.act; if (input.actHit) h.hit = true; if (window.__bot) houseBot(s, window.__bot); s.update(k); } for (const e of s.ev) this.event(e); s.ev.length = 0; this.draw(dt); this.fx(dt); if (h.sent == null) h.sent = 0;
+    const s = this.s, h = s.h;
+    if (window.__bot && s.offer) houseBot(s, window.__bot);
+    this.ask(s);
+    const k = this.tick(dt);
+    if (k > 0 && !s.over) {
+      input.mode = 'stick'; h.mx = input.x; h.my = input.y; h.held = input.act;
+      if (input.actHit) h.hit = true;
+      if (input.keys.KeyE && !this.ke) h.tool = true; this.ke = input.keys.KeyE;
+      if (window.__bot) houseBot(s, window.__bot);
+      s.update(k);
+    }
+    for (const q of this.queue) if ((q.t -= k) <= 0) q.f();
+    this.queue = this.queue.filter(q => q.t > 0);
+    for (const e of s.ev) this.event(e);
+    s.ev.length = 0;
+    this.draw(k ? dt : Math.min(dt, .02), k);
+    this.fx(dt);
   }
+
+  // ---------- what just happened ----------
   event(e) {
-    const b = this.bits, L = this.labels, s = this.s, h = s.h; const pan = e.x != null ? (e.x - h.x) / 9 : 0, vol = e.x != null ? clamp(1.1 - Math.hypot(e.x - h.x, e.y - h.y) / 13, .05, 1) : 1; switch (e.e) {
-      case 'step': sfx('floorboard', { vol: .3, vary: .2 }); break; case 'noise': if (e.r > 3.4) this.rings.add(e.x, e.y, e.r * .5, 0x9fb4ff, .7, .05, .22); break; case 'hammer': sfx('hit_wood', { vol: .8 }); b.burst(h.x + Math.cos(h.a) * .5, .8, h.y + Math.sin(h.a) * .5, 0xffd98a, 4, { v: 2, glow: 1 }); break; case 'freeze': sfx('jar_crack', { vol: .3 * vol, gap: .3, pan }); break; case 'topple': sfx('hit_wood', { vol: vol, rate: .6, pan }); b.burst(e.x, .4, e.y, 0x8a3463, 8, { v: 2 }); L.pop('ZZZ', e.x, 1.6, e.y, COL.prize, .7, { life: 1.4 }); break; case 'spot': sfx('husk_groan', { vol: .9 * vol, pan }); L.pop('!', e.x, 1.9, e.y, COL.bad, 1.3, { jit: 0 }); break; case 'comes': setTimeout(() => { if (!this.dead) { sfx('door_creak', { vol: .9, rate: .7, pan }); toast('Something heard that.'); } }, 1500); break; case 'wake': sfx('husk_groan', { vol: .8 * vol, pan, rate: 1.2 }); L.pop('?', e.x, 1.7, e.y, COL.bad, 1, { jit: 0 }); break;
-      case 'torch': sfx('torch_click'); break; case 'flat': toast('Battery flat. It recharges while it is off, faster in a lit room.'); sfx('gate_bad', { vol: .5 }); break; case 'door': sfx('door_creak', { vol: .7 }); break; case 'hidden': big('Hidden', 'Push the stick to step out'); break; case 'dragged': toast('It saw you go in.'); break; case 'open': sfx('door_creak', { vol: .5, rate: 1.3 }); { const m = this.fmesh.get(e.s); if (m) m.geometry = sg('open', e.s.room); } break; case 'empty': L.pop('empty', e.s.x, 1.5, e.s.y, COL.white, .5, { jit: 0 }); break; case 'full': toast('Hands full. Fix something first.'); break; case 'keep': toast('A bandage. You are not hurt, so it stays here.'); break; case 'item': sfx(ITEMS[e.it] ? 'confirm' : 'gate_good', { vol: .7 }); L.pop(ITEMS[e.it] ? ITEMS[e.it] : '+', e.s.x, 1.6, e.s.y, COL.good, .6, { jit: 0, life: 1.1 }); if (!ITEMS[e.it]) toast({ bandage: 'Bandage. One heart back.', battery: 'Fresh battery.', coins: 'Five coins for your island.' }[e.it]); break; case 'photo': big('The photograph', 'Everyone in it is smiling. That is a star.'); sfx('star'); this.shot = 1; break;
-      case 'cant': { const q = e.q, miss = [...new Set(q.need.filter((_, i) => !q.put[i]))].map(n => ITEMS[n].toLowerCase()).join(' and '); toast('This lamp needs: ' + miss + '.'); break; } case 'put': sfx('hit_wood'); break; case 'lit': this.onLit(e.q); break; case 'pop': b.burst(e.x, .6, e.y, 0x8a3463, 18, { v: 5 }); sfx('husk_pop', { pan }); break; case 'hurt': L.pop('-1', h.x, 1.9, h.y, COL.bad, 1.4, { life: 1, jit: 0 }); if (!S.seen.hurt1) { S.seen.hurt1 = 1; toast('One of them touched you. Turn and shine your light at it.', 5000); } sfx('hurt', { vol: 1 }); sfx('boss_step', { vol: .8 }); this.shake.add(.7); this.hurtFx = 1; look.flash = .15; break; case 'enter': break;
-      case 'lordwarn': toast('Something heavy is coming up the path.'); sfx('boss_step', { vol: .5 }); break; case 'lord': big('The Landlord', 'Hide, or stand in the light'); sfx('boss_roar', { vol: .8 }); break; case 'lordstep': { const v = clamp(1.2 - e.d / 15, .08, 1); sfx('boss_step', { vol: v, gap: .1 }); this.shake.add(v * .16); break; } case 'lordsee': sfx('boss_roar', { vol: 1 }); break; case 'lordgone': toast('The footsteps stop.'); break;
-      case 'end': if (e.win) { this.won = 1; sfx('number_big'); big('Home', 'Every light is on'); } else { big('Lights out'); sfx('die'); } if (e.win) S.seen.house = (S.seen.house || 0) + 1; this.finish(s.result(), e.win ? 3.6 : 1.8); break; }
+    const { bits: b, labels: L, s, rings: R } = this, h = s.h, once = k => this.first(k);
+    const l = e.x != null ? Math.hypot(e.x - h.x, e.y - h.y) : 0, pan = e.x != null ? clamp((e.x - h.x) / 8, -1, 1) : 0, vol = clamp(1.1 - l / 14, .06, 1);
+    const snd = (n, v = 1, o = {}) => sfx(n, { vol: v * vol, pan, ...o }), note = (ico, name, text) => toast(`${hasMedia(ico) ? img(ico, 'hzico') : ''}<b>${name}</b> ${text}`, 3800);
+    switch (e.e) {
+      // walking about
+      case 'step': sfx('floorboard', { vol: .3, vary: .2 }); break;
+      case 'noise': if (e.r > 3.4) R.add(e.x, e.y, e.r * .5, 0x9fb4ff, .7, .05, .2); break;
+      case 'door': this.dv[e.D.n].side = e.me ? Math.sign(e.D.v ? h.mx : h.my) || 1 : e.D.v ? Math.sign(e.x - (s.lord?.x ?? 0)) || 1 : Math.sign(e.y - (s.lord?.y ?? 0)) || 1; snd('door_creak', .8, { rate: e.me ? 1 : .7 }); break;
+      case 'shut': this.dv[e.D.n].slam = 1; sfx('door_shut', { vol: 1 }); this.shake.add(.22); b.burst(e.x, .5, e.y, 0xe8dcc0, 7, { v: 2.2, up: 2 }); if (e.chased) this.punch(.35); if (e.slam) { L.pop('SLAM', e.x, 1.8, e.y, COL.prize, 1.1, { jit: 0, life: 1 }); sfx('husk_groan', { vol: .8, rate: 1.4 }); this.stop(.06); } break;
+      case 'bang': { const v = this.dv[e.D.n]; v.sh = 1; snd('door_bang', e.heavy ? 1.2 : .8, { rate: e.heavy ? .75 : 1.1, gap: .05 }); this.shake.add((e.heavy ? .26 : .12) * vol); b.burst(e.D.v ? e.D.c : e.x, .6, e.D.v ? e.y : e.D.c, C.woodL, e.heavy ? 6 : 3, { v: 2.4, up: 2.5 }); if (e.hp < .4) snd('hit_wood', .6, { rate: 1.5 }); break; }
+      case 'burst': snd('door_burst', 1.2); this.shake.add(.5 * vol + .1); b.burst(e.x, .6, e.y, C.wood, 22, { v: 5, up: 5, s: 1.3 }); b.burst(e.x, .5, e.y, C.woodD, 10, { v: 4 }); if (l < 8) this.punch(.4); break;
+      case 'nodoor': toast('The wedge needs a doorway. Stand in one.'); sfx('back'); break;
+      case 'flat': toast('Battery flat. It comes back by itself, faster in a lit room.'); sfx('gate_bad', { vol: .5 }); break;
+      case 'torch': sfx('torch_click'); break;
+      // drawers and lamps
+      case 'open': sfx('door_creak', { vol: .5, rate: 1.3 }); break;
+      case 'empty': L.pop('empty', e.s.x, 1.5, e.s.y, COL.white, .55, { jit: 0 }); break;
+      case 'full': L.pop('hands full', e.s.x, 1.6, e.s.y, COL.white, .55, { jit: 0, life: 1.2 }); break;
+      case 'keep': L.pop('bandage', e.s.x, 1.6, e.s.y, COL.white, .55, { jit: 0, life: 1.2 }); break;
+      case 'nobulb': L.pop('no bulb', h.x, 1.9, h.y, COL.white, .6, { jit: 0, life: 1 }); sfx('back'); break;
+      case 'item': { const it = e.it; sfx(it === 'bulb' ? 'confirm' : it === 'coins' ? 'coin' : 'gate_good', { vol: .8 }); L.pop({ bulb: 'Bulb', bandage: '+1 ♥', battery: 'Battery', coins: '+5' }[it], e.s.x, 1.6, e.s.y, it === 'coins' ? COL.coin : COL.good, it === 'bulb' ? .85 : .7, { jit: 0, life: 1.1 }); if (it === 'bulb') { b.burst(e.s.x, .9, e.s.y, 0xffe9a8, 9, { v: 2.4, glow: 1 }); R.add(e.s.x, e.s.y, 1.5, 0xffe27a, .5); } break; }
+      case 'photo': callout('The photograph', 'Everyone in it is smiling', 'prize'); sfx('star'); b.burst(e.s.x, 1, e.s.y, 0x9ff5ec, 16, { v: 3, glow: 1 }); break;
+      case 'hammer': sfx('hit_wood', { vol: .8 }); b.burst(s.doing ? s.doing.x : h.x, .9, s.doing ? s.doing.y : h.y, 0xffd98a, 4, { v: 2, glow: 1 }); break;
+      case 'put': if (e.q.put < e.q.need) { sfx('gate_good'); L.pop('one more', e.q.fx.x, 2.1, e.q.fx.y, COL.good, .8, { jit: 0, life: 1.2 }); } break;
+      case 'lit': this.litUp(e.q, 1); callout(ROOMS[e.q.type].name, '', 'prize'); if (e.q.type !== 'boiler' || s.twist !== 'flicker') note('ico_' + e.q.type, ROOMS[e.q.type].name + '.', ROOMS[e.q.type].perk); break;
+      case 'relit': this.litUp(e.q, .6); break;
+      // bad wiring
+      case 'buzz': sfx('popup', { vol: .5, rate: .5 }); L.pop('bzzt', e.q.fx.x, 2, e.q.fx.y, COL.coin, .9, { jit: 0, life: 1.6 }); if (once('buzz')) { callout('Bad wiring', 'That lamp is about to go', 'bad'); toast('Lamps fail until the <b>boiler room</b> is lit. It is marked ! on your map.', 5500); } break;
+      case 'out': sfx('breaker_trip', { vol: .6 }); toast(`The ${ROOMS[e.q.type].name.toLowerCase()} went dark. The boiler would fix that.`); break;
+      case 'steady': callout('Heat', 'The wiring holds now', 'huge'); sfx('breaker_on', { vol: .8 }); this.shake.add(.3); break;
+      // the house does things
+      case 'lightning': this.flash = 1; this.hz.reveal = 1.6; this.later(.12, () => { this.flash = 1; }); this.later(.45 + Math.random() * .4, () => { sfx('thunder', { vol: .8 }); this.shake.add(.16); }); break;
+      case 'phone': if (once('phone')) callout('The phone', 'It will not stop until you answer', ''); break;
+      case 'ring': snd('phone', 1); this.ringT = .9; L.pop('Ring', e.x, 1.7, e.y, COL.bad, .9, { life: 1 }); break;
+      case 'answer': sfx('confirm'); toast(e.n ? `“Try the <b>${ROOMS[e.room].name.toLowerCase()}</b>,” says somebody. “Not the first drawer.”` : '“You are doing very well,” says somebody. It helps.', 5000); break;
+      case 'upstairs': this.above(e, 9, .42); if (once('up')) toast('Somebody is walking about upstairs.'); break;
+      case 'knock': { this.rap.set(e.f, .6); snd('knock', 1.1); this.later(.16, () => snd('knock', 1)); L.pop('knock', e.x, 1.9, e.y, COL.prize, .55, { life: 1.1 }); if (l < 7 && once('knock')) { voice('ann_34'); toast('Knocking. Somebody is hiding in that wardrobe.', 4500); } break; }
+      case 'lodger': sfx('gate_good'); callout(e.n > 1 ? e.n + ' in a row' : 'A lodger', e.n > 1 ? 'Everybody hold on' : 'Holding on to your scarf', 'prize'); b.burst(e.x, .8, e.y, 0xffb92e, 10, { v: 2.6 }); break;
+      case 'scared': snd('hurt', .7, { rate: 1.5 }); L.pop('eek', e.x, 1.6, e.y, COL.bad, .9, { life: 1.1 }); if (once('scared')) toast('A lodger let go and hid again. Listen for the knocking.'); break;
+      case 'saved': sfx('star', { rate: 1 + e.n * .08 }); sfx('coin'); L.pop('+4', e.x, 1.7, e.y, COL.coin, .8); b.burst(e.x, .8, e.y, 0xffd98a, 12, { v: 3, glow: 1 }); this.later(.1, () => callout(e.n === e.of ? 'Everybody is in' : e.n > 1 ? e.n + ' lodgers in' : 'Safe inside', 'They bandage you up', 'prize')); break;
+      // them
+      case 'comes': snd('husk_groan', .9, { rate: .75 }); if (s.d < 2 && once('comes')) toast('Something heard that.'); break;
+      case 'freeze': snd('jar_crack', .3, { gap: .3 }); break;
+      case 'topple': snd('hit_wood', 1, { rate: .6 }); b.burst(e.x, .4, e.y, 0x8a3463, 9, { v: 2 }); L.pop('ZZZ', e.x, 1.6, e.y, COL.prize, .7, { life: 1.4 }); break;
+      case 'spot': snd('husk_groan', .9); L.pop('!', e.x, 1.9, e.y, COL.bad, 1.4, { jit: 0 }); break;
+      case 'wake': snd('husk_groan', .8, { rate: 1.2 }); L.pop('?', e.x, 1.7, e.y, COL.bad, 1, { jit: 0 }); break;
+      case 'pop': b.burst(e.x, .6, e.y, e.k === 'mimic' ? C.wood : 0x8a3463, e.chain ? 12 : 18, { v: 5 }); sfx('husk_pop', { pan, gap: .04, rate: e.chain ? 1.2 : 1 }); if (e.k === 'mimic') { L.pop('+3', e.x, 1.6, e.y, COL.coin, .8); snd('coin', 1); } break;
+      case 'bite': callout('Not a drawer', 'If it breathes, do not open it', 'bad'); S.seen.hz_mimic = 1; sfx('gate_bad'); break;
+      case 'hurt': L.pop('-1', h.x, 1.9, h.y, COL.bad, 1.5, { life: 1, jit: 0 }); sfx('hurt'); sfx('boss_step', { vol: .8 }); this.shake.add(e.lord ? 1 : .7); this.hurtFx = 1; look.flash = .15; this.stop(e.lord ? .12 : .07); if (!e.lord && s.phase === 'search' && once('hurt')) toast('One of them touched you. Turn round and shine your light at it.', 5000); break;
+      case 'helped': callout('Get up!', 'A lodger pulls you to your feet', 'huge'); sfx('star'); sfx('rush'); this.slow = .7; b.burst(e.x, 1, e.y, 0xffe27a, 30, { v: 6, glow: 1 }); R.add(e.x, e.y, 5, 0xffe27a, .8); break;
+      // tools
+      case 'tool': this.toolFx(e); break;
+      case 'glowout': case 'radioout': snd('spill', .4); b.burst(e.x, .3, e.y, 0x9a9a9a, 8, { v: 1.4 }); break;
+      case 'unplug': snd('torch_click', 1); L.pop('click', e.x, 1.4, e.y, COL.bad, .8, { life: 1.2 }); if (once('unplug')) toast('He unplugged it. He pays for that electricity.'); break;
+      case 'lordstun': snd('stagger', 1); L.pop('!?', e.x, 3, e.y, COL.prize, 1.2, { life: 1.4 }); break;
+      // him
+      case 'lordwarn': this.above(e, 12, .5); if (once('warn')) toast('Heavy steps overhead. They stop where he will come down.', 4600); break;
+      case 'lord': snd('boss_roar', .8); if (once('lord')) bossCard({ img: 'por_boss_4', name: 'The Landlord', line: 'He does not mind your torch. He cannot stand a lit room.', ms: 2900 }); else callout('The Landlord', 'Steps mark him on your map', 'bad'); break;
+      case 'lordstep': { const v = clamp(1.2 - e.d / 16, .08, 1); sfx('boss_step', { vol: v, pan, gap: .1 }); this.shake.add(v * (s.phase === 'run' ? .2 : .14)); if (e.d < 16) this.hz.step(e.x, e.y); R.add(e.x, e.y, 1.2, 0xff5a6a, .5, .06, .5 * v); break; }
+      case 'lordsee': sfx('boss_roar'); callout('He sees you', s.lodgers.length ? '' : 'Run', 'bad'); this.punch(.5); break;
+      case 'lordgone': if (s.phase === 'search') toast(e.lit ? 'He will not stand in a lit room. The steps go away.' : 'The steps go quiet. He has gone back up.'); break;
+      // the finish
+      case 'allon': this.phase('glow'); break;
+      case 'trip': this.phase('dark', e); break;
+      case 'run': this.phase('run', e); break;
+      case 'rise': b.burst(e.x, .2, e.y, 0x3b1d44, 10, { v: 2, up: 5 }); snd('husk_groan', .7, { rate: .8 }); break;
+      case 'switch': sfx('stair_' + Math.min(5, e.n)); sfx('door_bang', { vol: .7, rate: 1.4 }); this.shake.add(.3); this.punch(.3); b.burst(s.box.x, 1.2, s.box.y, 0xffe27a, 16, { v: 4, glow: 1 }); L.pop(e.n + '/' + e.of, s.box.x, 2.4, s.box.y, COL.prize, 1.4, { jit: 0, life: .9 }); break;
+      case 'power': sfx('breaker_on'); this.stop(.1); this.shake.add(.6); this.punch(.9); look.flash = .35; b.burst(s.box.x, 1.1, s.box.y, 0xffe27a, 40, { v: 7, glow: 1 }); this.crowdN = 0; break;
+      case 'dawn': this.litUp(e.q, .8); sfx('stair_' + Math.min(5, 1 + Math.floor(e.n / e.of * 5)), { gap: .02 }); this.shake.add(.12 + e.got * .06); this.crowdN = (this.crowdN || 0) + e.got; if (e.got) L.pop('x' + this.crowdN, e.q.fx.x, 3, e.q.fx.y, COL.prize, 2.6, { jit: 0, life: 1 }); break;
+      case 'lordpop': this.slow = 1; this.stop(.14); this.shake.add(1); this.punch(.8); sfx('boss_roar', { rate: 1.5 }); sfx('boom_small'); sfx('jackpot'); b.burst(e.x, 1.4, e.y, C.cream, 46, { v: 8, up: 8, s: 1.6, life: 1.3 }); b.burst(e.x, 1.2, e.y, C.gold, 34, { v: 6, up: 9, life: 1.3 }); R.add(e.x, e.y, 9, 0xffe27a, 1.1); callout('Evicted', 'and every light is on', 'huge'); break;
+      case 'end':
+        if (e.win) { this.won = 1; sfx('number_big'); this.later(.3, () => big('Home', s.saved ? `${s.saved} ${s.saved > 1 ? 'lodgers are' : 'lodger is'} coming with you` : 'Nobody is afraid of the dark any more')); S.seen.house = (S.seen.house || 0) + 1; } else { big('Lights out', { lord: 'The Landlord got you', mimic: 'The furniture got you', listener: 'It heard you' }[e.why] || (e.fin ? 'So close to the switch' : 'They got you in the dark')); sfx('die'); }
+        this.finish(s.result(), e.win ? 3.4 : 2); break;
+    }
   }
-  onLit(q) { sfx('lamp_on'); setTimeout(() => sfx('room_lit'), 180); this.shake.add(.15); this.rings.add(q.fx.x, q.fx.y, 5, 0xffd98a, .8); this.bits.burst(q.fx.x, 1, q.fx.y, 0xffe9a8, 24, { v: 5, glow: 1 }); big((hasMedia('ico_' + q.type) ? img('ico_' + q.type, 'bigico') : '') + ROOMS[q.type].name, ROOMS[q.type].perk); this.lamps[q.i].gl.visible = true; const n = Math.min(4, 1 + Math.floor(q.w * q.h / 12)); for (let i = 0; i < n; i++) this.guests.push({ x: q.x + .8 + Math.random() * (q.w - 1.6), y: q.y + .8 + Math.random() * (q.h - 1.6), a: Math.random() * 6, ph: Math.random() * 9 }); }
-  draw(dt) {
-    const s = this.s, L = this.labels, t = this.time, h = s.h, cam = this.camera; L.begin(); const W = this.won; this.zoom = damp(this.zoom, W ? 1.75 : h.hide ? .82 : 1, W ? 1.1 : 3, dt); const ax = W ? s.W / 2 : h.x + (h.hide ? 0 : Math.cos(h.a) * 1.1), az = W ? s.H / 2 : h.y + (h.hide ? 0 : Math.sin(h.a) * 1.1); this.cam.x = damp(this.cam.x, ax, 3.6, dt); this.cam.z = damp(this.cam.z, az, 3.6, dt); const z = this.zoom; cam.position.set(this.cam.x, 16.4 * z, this.cam.z + 9 * z); cam.lookAt(this.cam.x, 0, this.cam.z + .2);
-    s.rooms.forEach((q, i) => { rooms.lit.value[i] = q.glow * (.88 + (q.i ? .05 * Math.sin(t * 9 + i * 3) * (q.glow < .95 ? 3 : .4) : 0)); }); this.amb.intensity = .62 + (W ? .5 : 0); const on = s.beam || (h.torch && h.safe && !h.hide), fl = h.bat < .2 ? (Math.sin(t * 40) * Math.sin(t * 13) > .3 ? .25 : 1) : 1; const sp = this.spot; sp.intensity = damp(sp.intensity, on && !W ? 52 * fl * (h.safe ? .7 : 1) : 0, 22, dt); const ca = Math.cos(h.a), sa = Math.sin(h.a); sp.position.set(h.x + ca * .58, .62, h.y + sa * .58); sp.target.position.set(h.x + ca * 5, .12, h.y + sa * 5); sp.castShadow = sp.intensity > 1; this.pool.position.set(h.x - ca * .5, 2.1, h.y - sa * .5 + .4); this.pool.intensity = h.hide ? .6 : 3.4;
-    const H = this.hero; H.begin(); if (!h.hide) H.hop(h.x, h.y, this.yw = dampAng(this.yw || 0, Math.PI / 2 - h.a, 18, dt), 1.05, 0xffc23d, h.walk * .6, h.mv > .08, h.inv > 0 && Math.sin(t * 30) > 0 ? .5 : 0); H.end(); if (h.hide?.m) h.hide.m.rotation.z = Math.sin(t * 9) * .012;
-    for (const q in this.hk) this.hk[q].begin(); for (const k of s.husks) { const c = this.hk[k.k], d = Math.hypot(k.x - h.x, k.y - h.y), y = Math.PI / 2 - k.a; const seen = this.won || k.frozen || d < 3.3 || (s.beam && s.lightOn(k)) || h.safe && d < 6; const col = seen ? (k.frozen ? 0xd9c7f0 : 0x8a3463) : 0x2a2038; if (k.st === 'down' || k.st === 'sleep') c.put(k.x, .16, k.y, y, 1.05, col, 0, 1, k.st === 'down' ? 1.45 : -1.45); else if (k.frozen) c.put(k.x + Math.sin(t * 70) * .025 * (k.burn || 0), 0, k.y, y, 1.05, col, (k.burn || 0) * .55, 1, .16); else c.hop(k.x, k.y, y, 1.05, col, k.ph * .5, k.mv, 0, 0, k.st === 'chase' ? .32 : .08); if (k.frozen && k.burn > .05) L.text('-'.repeat(Math.ceil(k.burn * 6)), k.x, 1.7, k.y, .6, COL.prize); if (k.st === 'sleep' && d < 7 && s.see(h.x, h.y, k.x, k.y)) L.text('Z', k.x + .3, .9 + (t * .5 + k.ph) % 1 * .6, k.y, .45, COL.white, 1 - (t * .5 + k.ph) % 1); if (!seen && k.st !== 'sleep' && k.st !== 'down' && d < 9 && s.see(h.x, h.y, k.x, k.y)) { L.text('.', k.x - .1, 1.02, k.y, .7, COL.bad, .8); L.text('.', k.x + .1, 1.02, k.y, .7, COL.bad, .8); } } for (const q in this.hk) this.hk[q].end();
-    this.lord.visible = !!s.lord; if (s.lord) { const l = s.lord; this.lord.position.set(l.x, Math.abs(Math.sin(l.ph * 1.4)) * .12, l.y); this.lord.rotation.y = this.lyw = dampAng(this.lyw || 0, Math.PI / 2 - l.a, 7, dt); this.lord.scale.setScalar(1.75); if (l.st === 'chase') L.text('!', l.x, 3.1, l.y, 1.3, COL.bad); }
-    for (const q in this.items) this.items[q].begin(); const nd = {}; for (const q of s.rooms) { const l = this.lamps[q.i]; if (q.lit) { l.gl.visible = true; if (q.i === 0) l.gl.visible = true; continue; } const d = Math.hypot(q.fx.x - h.x, q.fx.y - h.y); if (!q.seen && !s.known) continue; q.need.forEach((n, i) => { if (q.put[i]) return; const x = q.fx.x + (i - (q.need.length - 1) / 2) * .8, bob = Math.sin(t * 2 + i) * .06; this.items[n].put(x, 1.75 + bob, q.fx.y, t, d < 4 ? 1.15 : .9, 0xffffff, s.bag.includes(n) ? .35 + Math.sin(t * 8) * .3 : .12); }); } for (const f of s.stuff) if (f.k === 'drawer' && f.open && ITEMS[f.item]) this.items[f.item].put(f.x, .8, f.y, t, 1, 0xffffff, .3); else if (f.k === 'drawer' && !f.open && (ITEMS[f.item] || f.photo) && (s.known || (Math.hypot(f.x - h.x, f.y - h.y) < 3.4 && s.room(f.x, f.y) === s.room(h.x, h.y)))) L.text('?', f.x, 1.5 + Math.sin(t * 3) * .1, f.y, .8, COL.prize); s.bag.forEach((n, i) => { if (!h.hide) this.items[n].put(h.x + (i - (s.bag.length - 1) / 2) * .42, 1.62 + Math.sin(t * 3 + i) * .04, h.y, t * .8, .8, 0xffffff, .15); }); for (const q in this.items) this.items[q].end(); const G = this.bed; G.begin(); for (const q of this.guests) { q.ph += dt * 1.5; G.hop(q.x, q.y, q.a, .85, 0xffb92e, q.ph, this.won); } G.end();
-    if (s.doing && s.prog > 0) { const n = Math.ceil(s.prog * 8), p = s.doing.fx || s.doing; L.text('-'.repeat(n), p.x, 2.35, p.y, .8, COL.good); } this.beat -= dt * (1 + s.fear * 1.4); if (s.fear > .22 && this.beat <= 0 && !W) { this.beat = 1; sfx('heartbeat', { vol: s.fear, vary: 0 }); } look.vig = .75 + s.fear * .75 + this.hurtFx * .8; if (W) look.vig = .4; look.sat = 1.05 - s.fear * .3; blend(clamp((s.lit - 1) / s.toLight, 0, 1) ** 1.3 * .9);
-    const U = this.h; U.set('l', (s.lit - 1) + '/' + s.toLight, 1); const hearts = Array.from({ length: h.max }, (_, i) => glyph(i < h.hp ? 'heart' : 'noheart', 24)).join(''), bat = Math.round(h.bat * 20); const key = h.hp + '|' + h.max + '|' + bat; if (this.gk !== key) { this.gk = key; this.gl.innerHTML = `<div class="hearts">${hearts}</div><div class="bar ${h.bat < .25 ? 'bad' : ''}" style="width:120px;margin:6px auto 0;height:9px"><i style="width:${h.bat * 100}%"></i></div>`; } const N = s.nb, lab = { leave: 'Get<br>out', hide: 'Hide', search: 'Hold:<br>search', take: 'Take', fix: 'Hold:<br>fix', cant: 'What<br>does it<br>need?' }[N?.k] || ''; U.act(lab, s.doing ? s.prog : 0, !lab); U.ab.style.opacity = lab ? 1 : 0; U.ab.style.pointerEvents = lab ? 'auto' : 'none'; const ck = s.bag.join() + s.cap; if (this.ck !== ck) { this.ck = ck; this.carry.innerHTML = Array.from({ length: s.cap }, (_, i) => s.bag[i] ? `<span class="slot full">${hasMedia('ico_' + s.bag[i]) ? img('ico_' + s.bag[i]) : `<i style="background:#${ICOL[s.bag[i]].toString(16).padStart(6, '0')}"></i>`}${ITEMS[s.bag[i]]}</span>` : '<span class="slot">Empty hand</span>').join(''); } const left = []; for (const q of s.rooms) if (!q.lit && (q.seen || s.known)) q.need.forEach((n, i) => { if (!q.put[i]) left.push(n); }); const nk = left.join() + '|' + s.bag.join(); if (this.nk !== nk) { this.nk = nk; this.needs ||= (() => { const e = el('div', 'needs live' + (S.set.left ? ' right' : '')); root.append(e); return e; })(); const bag = [...s.bag]; this.needs.innerHTML = left.length ? '<b>Still needed</b>' + left.map(n => { const j = bag.indexOf(n), have = j >= 0; if (have) bag.splice(j, 1); return `<span class="${have ? 'have' : ''}">${hasMedia('ico_' + n) ? img('ico_' + n) : ITEMS[n][0]}</span>`; }).join('') : ''; } this.teach(dt);  this.mt -= dt; if (this.mt <= 0) { this.mt = .16; this.drawMap(); }
+  litUp(q, k) { sfx('lamp_on', { vol: k }); this.later(.16, () => sfx('room_lit', { vol: k })); this.shake.add(.15 * k); this.rings.add(q.fx.x, q.fx.y, Math.max(q.w, q.h) * .7, 0xffd98a, .8); this.bits.burst(q.fx.x, 1, q.fx.y, 0xffe9a8, Math.round(24 * k), { v: 5, glow: 1 }); }
+  toolFx(e) {
+    const b = this.bits;
+    if (e.id === 'flare') { sfx('flare'); this.rings.add(e.x, e.y, 2.5, 0xffa05a, .6); b.burst(e.x, .6, e.y, 0xffc24d, 26, { v: 4, glow: 1 }); }
+    if (e.id === 'radio') { sfx('horn', { vol: .4, rate: 1.6 }); toast('They have all gone to listen.', 2400); }
+    if (e.id === 'camera') { sfx('photo'); look.flash = .8; this.punch(.5); this.shake.add(.3); this.rings.add(e.x, e.y, 6, 0xffffff, .5); }
+    if (e.id === 'wedge') { sfx('hit_wood', { rate: .8 }); this.rings.add(e.x, e.y, 1.2, 0xffc23d, .5); }
+    if (e.id === 'night') { sfx('lamp_on'); this.rings.add(e.x, e.y, 1.9, 0xffe9a0, .7); }
   }
-  teach(dt) {
-    const s = this.s, h = s.h, t = this.time, G = this.guide; G.begin(); let go = null, bd = 1e9; if (!h.hide && !this.won) { for (const q of s.rooms) if (!q.lit && q.need.some((n, i) => !q.put[i] && s.bag.includes(n)) && (q.seen || s.d < 2)) { const d = Math.hypot(q.fx.x - h.x, q.fx.y - h.y); if (d < bd) { bd = d; go = { x: q.fx.x, y: q.fx.y, c: 0xffd98a }; } } if (!go && s.d < 2 && s.bag.length < s.cap) for (const f of s.stuff) if (f.k === 'drawer' && ITEMS[f.item]) { const d = Math.hypot(f.x - h.x, f.y - h.y); if (d < bd) { bd = d; go = { x: f.x, y: f.y, c: 0x9ff5ec }; } } } if (go && bd > 2) { this.gt = (this.gt || 0) - dt; if (this.gt <= 0 || this.gk2 !== go.x + ',' + go.y) { this.gt = .3; this.gk2 = go.x + ',' + go.y; const F = s.flow(go.x, go.y, false), W = s.W; let x = h.x | 0, y = h.y | 0; for (let n = 0; n < 4; n++) { let b = F[y * W + x], nx = x, ny = y; if (b < 0) b = 1e9; for (const [ax, ay] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const qx = x + ax, qy = y + ay; if (qx < 0 || qy < 0 || qx >= W || qy >= s.H) continue; const v = F[qy * W + qx]; if (v < 0 || v >= b) continue; if (ax ? s.blockE.has('1,' + (ax > 0 ? qx : x) + ',' + y) : s.blockE.has('0,' + (ay > 0 ? qy : y) + ',' + x)) continue; b = v; nx = qx; ny = qy; } x = nx; y = ny; } this.gp = [x + .5, y + .5]; } const [wx, wy] = this.gp; const a0 = Math.atan2(wx - h.x, wy - h.y); this.ga = dampAng(this.ga ?? a0, a0, 9, dt); const a = this.ga, e = 1.25 + Math.sin(t * 5) * .1; G.put(h.x + Math.sin(a) * e, .3, h.y + Math.cos(a) * e, a, 1, go.c); } G.end();
-    let tip = ''; if ((S.seen.house || 0) < 2 && !this.ended) { const N = s.nb, room = s.rooms[s.room(h.x, h.y)], here = room && !room.lit && room.need.some((n, i) => !room.put[i] && s.bag.includes(n)), thr = s.husks.find(k => k.st === 'chase' && Math.hypot(k.x - h.x, k.y - h.y) < 6 && k.k !== 'listener'); if (thr) tip = thr.frozen ? 'Hold it there. It will fall over.' : 'Turn and face it. Light stops it.'; else if (N?.k === 'search') tip = 'Hold the button to search'; else if (N?.k === 'fix') tip = 'Hold the button to fix the lamp'; else if (here) tip = 'Stand beside the lamp in this room'; else if (s.bag.length) tip = 'Follow the arrow to a lamp that needs this'; else if (s.lit < 3) tip = 'Find what the lamps need. Try the drawers.'; } this.h.hint(tip); this.h.he?.classList.add('hi');
-    const TIP = { walker: ['A husk', 'It cannot move while your light is on it. Keep it there and it falls over.'], listener: ['A listener', 'No eyes, so your torch does nothing. It hears you. Walk softly, or make a noise from a lit room: it will not see the light until too late.'], sleeper: ['A sleeper', 'Asleep. Noise wakes it, so walk softly past.'] }; for (const k of s.husks) { if (S.seen['hk_' + k.k] || Math.hypot(k.x - h.x, k.y - h.y) > 5.6 || !s.see(h.x, h.y, k.x, k.y) || h.safe) continue; S.seen['hk_' + k.k] = 1; big(TIP[k.k][0]); toast(TIP[k.k][1], 6000); this.slow = 1.6; sfx('husk_groan', { vol: .8 }); break; }
+  // Footsteps overhead: dust comes down where they fall, from one place to another. The last one is where to look.
+  above(e, n, gap) { for (let i = 0; i < n; i++) this.later(i * gap, () => { const k = i / (n - 1), x = e.x0 + (e.x1 - e.x0) * k, y = e.y0 + (e.y1 - e.y0) * k, l = Math.hypot(x - this.s.h.x, y - this.s.h.y), v = clamp(1.1 - l / 16, .12, .8); sfx('boss_step', { vol: v * .7, pan: clamp((x - this.s.h.x) / 8, -1, 1), rate: 1.25 }); this.shake.add(.09 * v); this.bits.burst(x + (i % 2 - .5) * .5, 2.6, y, 0xcfc6b4, 7, { v: .7, up: .4, g: 6, life: 1 }); this.rings.add(x, y, .8, 0xcfc6b4, .6, .05, .5); this.hz.step(x, y); }); }
+
+  // ---------- the finish ----------
+  phase(p, e) {
+    const s = this.s, first = (S.seen.house || 0) < 2;
+    if (p === 'glow') { callout('Every light is on', '', 'huge'); sfx('jackpot', { vol: .7 }); this.later(.9, () => { sfx('popup', { vol: .5, rate: .4 }); this.sag = 1; }); }
+    if (p === 'dark') {
+      this.cine = { t: 0, box: e.box, entry: e.entry }; this.sag = 0; sfx('breaker_trip'); look.flash = .5; this.shake.add(.6); this.stop(.08);
+      this.box.position.set(e.box.x, 0, e.box.y); this.box.rotation.y = yawOf(e.box.f); this.box.position.x -= FACE[e.box.f][0] * .02; this.box.visible = true;
+      this.later(.35, () => voice('ann_23'));
+      this.later(1.95, () => { sfx('door_burst'); sfx('boss_roar', { vol: .9 }); this.shake.add(.8); this.flash = 1; this.bits.burst(e.entry.x, .7, e.entry.y, C.wood, 30, { v: 6, up: 6 }); bossCard({ img: 'por_boss_4', name: 'The Landlord', line: 'He has come about the electricity.', ms: 1700 }); });
+    }
+    if (p === 'run') { this.cine = null; theme('chase'); drive(1); sfx('rush'); callout('Run', first ? 'Shut the doors behind you' : '', 'huge'); this.later(4, () => { if (s.phase === 'run') voice('ann_24'); }); }
   }
-  drawMap() { const c = this.map.getContext('2d'), s = this.s, h = s.h, k = 6; c.clearRect(0, 0, 999, 999); c.save(); c.translate(4, 4); for (const q of s.rooms) { c.fillStyle = q.lit ? '#ffcf6b' : q.seen ? '#33406e' : '#171c36'; c.fillRect(q.x * k + .7, q.y * k + .7, q.w * k - 1.4, q.h * k - 1.4); if (!q.lit && (q.seen || s.known)) q.need.forEach((n, i) => { if (q.put[i]) return; c.fillStyle = '#' + ICOL[n].toString(16).padStart(6, '0'); c.beginPath(); c.arc(q.fx.x * k + (i - (q.need.length - 1) / 2) * 9, q.fx.y * k, 3.6, 0, 7); c.fill(); }); } c.fillStyle = '#fff1d6'; for (const d of s.doors) d.v ? c.fillRect(d.c * k - 1.2, d.a * k + 2, 2.4, 8) : c.fillRect(d.a * k + 2, d.c * k - 1.2, 8, 2.4); c.fillStyle = '#ffc23d'; c.strokeStyle = '#2b1626'; c.lineWidth = 1.5; c.beginPath(); c.arc(h.x * k, h.y * k, 4, 0, 7); c.fill(); c.stroke(); c.restore(); }
-  dispose() { super.dispose(); rooms.clear(); rim.value.copy(this.rim0); }
+  shot() { // where the camera should be looking during the two seconds that nobody is in control
+    const q = this.cine, h = this.s.h; if (!q) return null;
+    if (q.t < .55) return [h.x, h.y, ZOOM * .92]; if (q.t < 1.75) return [q.box.x, q.box.y + 1, .8]; if (q.t < 3.05) return [q.entry.x, q.entry.y, .86]; return [h.x, h.y, ZOOM];
+  }
+
+  // ---------- drawing ----------
+  draw(dt, k) {
+    const { s, labels: L, C: M } = this, h = s.h, t = this.time;
+    L.begin(); for (const q in M) M[q].begin();
+    this.hz.tick(dt); if (this.cine) this.cine.t += k;
+    this.camera3(dt); this.lights(dt); this.furniture(dt); this.doors(dt); this.people(dt); this.finale(dt); this.guide(dt);
+    for (const q in M) M[q].end();
+    // the pulse
+    const F = s.phase === 'run' ? Math.max(.45, s.fear) : s.fear;
+    this.beat -= dt * (1 + F * 1.5); if (F > .22 && this.beat <= 0 && !this.won && s.phase !== 'dawn') { this.beat = 1; sfx('heartbeat', { vol: F, vary: 0 }); }
+    look.vig = damp(look.vig, s.phase === 'dawn' || this.won ? .25 : .5 + F * .7 + this.hurtFx * .8, 6, dt); look.sat = 1.05 - F * .25; look.blur = s.phase === 'dawn' || this.won ? 0 : .7;
+    blend(s.phase === 'run' || s.phase === 'dark' ? 0 : clamp((s.lit - 1) / s.toLight, 0, 1) ** 1.3 * .9);
+    if (s.phase === 'search') drive(clamp(F * 1.2 - .3, 0, .7));
+    // the glass
+    const U = this.h, end = s.phase === 'dawn' || this.won || s.over, key = h.hp + '|' + h.max;
+    U.set('l', s.phase === 'run' ? s.sw + '/' + s.swN : (s.lit - 1) + '/' + s.toLight, 1);
+    if (this.gk !== key) { this.gk = key; this.hearts.innerHTML = Array.from({ length: h.max }, (_, i) => glyph(i < h.hp ? 'heart' : 'noheart', 22)).join(''); }
+    const N = end || s.phase === 'dark' || s.phase === 'glow' ? null : s.nb, lab = { search: 'Hold:<br>search', take: 'Take', fix: 'Hold:<br>light it', relight: 'Hold:<br>relight', shut: 'Shut<br>door', answer: 'Hold:<br>answer', nobulb: 'Needs<br>a bulb', switch: 'Hold<br>on!' }[N?.k] || '';
+    U.act(lab, N?.k === 'switch' ? s.swP : s.doing ? s.prog : 0, !lab || N?.k === 'nobulb'); U.ab.style.opacity = lab ? 1 : 0; U.ab.style.pointerEvents = lab ? 'auto' : 'none'; U.ab.classList.toggle('hot', N?.k === 'switch' || (N?.k === 'shut' && !!s.hunted));
+    this.hz.update(end || !!this.cine); this.speak();
+    if ((this.mt -= dt) <= 0) { this.mt = .1; this.hz.draw(t); }
+  }
+  camera3(dt) {
+    const s = this.s, h = s.h, cam = this.camera, out = s.phase === 'dawn' || this.won, c = this.shot(), P = this.cam;
+    let x = h.x + Math.cos(h.a) * 1.1, z = h.y + Math.sin(h.a) * 1.1, zoom = s.phase === 'glow' ? ZOOM * 1.35 : s.phase === 'run' ? ZOOM * 1.06 : ZOOM, k = 3.6;
+    if (c) { [x, z, zoom] = c; k = 5.5; }
+    if (out) { const w = Math.tan(21 * PI / 180); x = s.W / 2; z = s.H / 2 + .4; zoom = Math.max((s.W + 1.6) / (2 * w * cam.aspect), (s.H + 5) * .88 / (2 * w)) / DIST; k = 1.7; }
+    if (s.doing?.k === 'switch') zoom *= .86;
+    P.x = damp(P.x, x, k, dt); P.z = damp(P.z, z, k, dt); this.zoom = damp(this.zoom, zoom, out ? 1.5 : c ? 5 : 3, dt);
+    const q = this.zoom; cam.position.set(P.x, 16.4 * q, P.z + 9 * q); cam.lookAt(P.x, 0, P.z + .2);
+    this.scene.fog.near = 26 * q; this.scene.fog.far = 48 * q;
+  }
+  lights(dt) {
+    const s = this.s, h = s.h, t = this.time, out = s.phase === 'dawn' || this.won;
+    s.rooms.forEach((q, i) => { rooms.lit.value[i] = q.glow * (q.bad ? .35 + .65 * (Math.sin(t * 31 + i) * Math.sin(t * 7) > -.2) : this.sag ? .55 + .45 * Math.abs(Math.sin(t * 17)) : .97 + .03 * Math.sin(t * 9 + i * 3)); });
+    this.flash = Math.max(0, this.flash - dt * 2.6); const fl = this.flash ** 2;
+    this.amb.intensity = 1.05 + fl * 4 + (out ? .35 : 0) + (s.phase === 'run' ? .12 : 0); this.moon.intensity = .8 + fl * 4;
+    const on = h.torch && !out && !this.won && s.phase !== 'glow', weak = h.bat < .2 ? (Math.sin(t * 40) * Math.sin(t * 13) > .3 ? .25 : 1) : 1, sp = this.spot, ca = Math.cos(h.a), sa = Math.sin(h.a);
+    sp.intensity = damp(sp.intensity, on ? 56 * weak * (h.safe ? .7 : 1) : 0, 22, dt); sp.position.set(h.x + ca * .58, .62, h.y + sa * .58); sp.target.position.set(h.x + ca * 5, .12, h.y + sa * 5); sp.castShadow = sp.intensity > 1;
+    this.pool.position.set(h.x - ca * .5, 2.1, h.y - sa * .5 + .4); this.pool.intensity = 3.8;
+    let n = 0; const put = (x, y, r, color, a) => { const m = this.pools[n++]; if (!m) return; m.visible = true; m.position.set(x, .07 + n * .004, y); m.scale.setScalar(r); m.material.color.set(color); m.material.opacity = a; };
+    let F = null;
+    for (const g of s.glows) { const k = g.k === 'flare' ? Math.min(1, g.t) * (.85 + .15 * Math.sin(t * 23)) : 1; put(g.x, g.y, g.r, g.k === 'flare' ? 0xff8a3c : 0xffe08a, .5 * k); if (!F || g.k === 'flare') F = { x: g.x, y: g.y, i: (g.k === 'flare' ? 16 : 8) * k }; if (g.k === 'flare') { this.C.flare?.put(g.x, .3, g.y, 0, .5, 0xffffff, .5); if (Math.random() < dt * 26) this.bits.burst(g.x, .5, g.y, 0xffc24d, 1, { v: 1.6, up: 4, glow: 1, life: .5 }); } else this.C.night?.put(g.x, .3, g.y, 0, .5, 0xffffff, .35); }
+    if (s.radio) { const j = Math.abs(Math.sin(t * 9)) * .12; this.C.radio?.put(s.radio.x, .32 + j, s.radio.y, Math.sin(t * 7) * .2, .7, 0xffffff, .1); if (Math.random() < dt * 3) this.labels.pop('♥', s.radio.x, 1.1, s.radio.y, COL.bad, .6, { life: 1.1 }); }
+    if (this.box.visible && !out) { const k = .5 + .5 * Math.sin(t * 7); put(s.box.x, s.box.y, 1.9 + k * .3, 0xff4a2e, .35 + k * .3); F ||= { x: s.box.x, y: s.box.y + .3, i: 5 + k * 7 }; }
+    const l = this.flare; l.intensity = F ? F.i : 0; if (F) l.position.set(F.x, 1.2, F.y);
+    const Q = s.lord || (this.cine?.t > 1.85 ? this.cine.entry : null); this.lamp.intensity = Q && !out ? 11 + Math.sin(t * 11) : 0; if (Q) { this.lamp.position.set(Q.x, 1.5, Q.y + .5); if (!out) put(Q.x, Q.y, 1.5, 0xff7a2a, .34); }
+    while (n < this.pools.length) this.pools[n++].visible = false;
+  }
+  furniture(dt) {
+    const { s, labels: L, C: M } = this, h = s.h, t = this.time, here = s.room(h.x, h.y), busy = s.phase === 'search';
+    for (const f of s.stuff) {
+      const near = f.room === here && Math.hypot(f.x - h.x, f.y - h.y);
+      if (f.k === 'drawer') { (f.open ? M.open : M.drawer).put(f.x, 0, f.y, yawOf(f.f), 1, 0xffffff, 0); if (f.open && f.item === 'bulb') M.bulb.put(f.x, .72, f.y, t, .9, 0xffffff, .3); if (busy && !f.open) { if (f.tip || (s.known && f.item === 'bulb')) M.bulb.put(f.x, 1.35 + Math.sin(t * 3) * .1, f.y, t, .7, 0xffffff, .3); else if (near && near < 5) L.text('?', f.x, 1.35 + Math.sin(t * 3 + f.x) * .06, f.y, .7, COL.prize, clamp(1.6 - near / 4, .35, 1)); } }
+      if (f.k === 'wardrobe') { const r = this.rap.get(f) || 0; if (r > 0) this.rap.set(f, r - dt); (f.open ? M.wardopen : M.ward).put(f.x, 0, f.y, yawOf(f.f), 1, 0xffffff, 0, 1, 0, r > 0 ? Math.sin(r * 60) * .05 : 0); if (busy && !f.open && near && near < 5) L.text('?', f.x, 1.95 + Math.sin(t * 3 + f.x) * .06, f.y, .7, f.heard ? COL.coin : COL.prize, clamp(1.6 - near / 4, .35, 1)); }
+    }
+    if (this.phone) { this.ringT = Math.max(0, (this.ringT || 0) - dt); this.phone.rotation.z = this.ringT > 0 ? Math.sin(t * 55) * .07 : 0; }
+    for (const q of s.rooms) {
+      M.lamp.put(q.fx.x, 0, q.fx.y, 0, 1, 0xffffff, q.glow * .15); if (q.glow > .3) M.head.put(q.fx.x, 1.2, q.fx.y, 0, 1, 0xffe9a8, 0);
+      if (q.done || !busy) { if (q.done && !q.on && busy) L.text('!', q.fx.x, 2 + Math.sin(t * 5) * .1, q.fx.y, 1, COL.coin); continue; }
+      const l = Math.hypot(q.fx.x - h.x, q.fx.y - h.y); if (l > 9) continue; // a ghost of every bulb it still wants
+      for (let i = q.put; i < q.need; i++) M.bulb.put(q.fx.x + (i - (q.need - 1) / 2) * .7, 1.62 + Math.sin(t * 2.4 + i) * .07, q.fx.y, t * .8, l < 5 ? 1.1 : .9, 0xffffff, s.bulbs ? .3 + Math.sin(t * 8) * .3 : 0);
+      if (q.i === here && l < 6) L.text(ROOMS[q.type].name, q.fx.x, 2.5, q.fx.y, .5, COL.white, .85);
+    }
+    for (let i = 0; i < s.bulbs && busy; i++) M.bulb.put(h.x + (i - (s.bulbs - 1) / 2) * .42, 1.5 + Math.sin(t * 3 + i) * .04, h.y, t * .8, .72, 0xffffff, .2);
+    if (s.doing && s.doing.k !== 'switch' && s.prog > 0) L.text('-'.repeat(Math.ceil(s.prog * 8)), s.doing.x, 2.35, s.doing.y, .8, COL.good);
+  }
+  doors(dt) {
+    const { s, labels: L, C: M } = this, t = this.time;
+    for (const D of s.doors) {
+      const v = this.dv[D.n], hurt = D.hp < .62, P = hurt || D.st === 2 ? M.split : M.leaf; v.sh = Math.max(0, v.sh - dt * 3.4);
+      v.a = damp(v.a, D.st === 1 ? 0 : OPEN, D.st === 1 ? 26 : 9, dt);
+      const j = v.sh > 0 ? Math.sin(t * 70) * .06 * v.sh : 0, a = (v.a + j) * v.side, e = .13, fl = v.sh * .3;
+      const one = (x, z, r) => D.st === 2 ? P.put(x + (D.v ? .35 : .1), .09, z + (D.v ? .1 : .35), r + .5, .95, 0xffffff, 0, 1, 1.5) : P.put(x, .02, z, r, 1, 0xffffff, fl);
+      if (D.v) { one(D.c, D.a + e, -PI / 2 + a); one(D.c, D.b - e, PI / 2 - a); } else { one(D.a + e, D.c, -a); one(D.b - e, D.c, PI + a); }
+      if (D.wedge) M.wedge?.put(D.v ? D.c + .2 : (D.a + D.b) / 2, .03, D.v ? (D.a + D.b) / 2 : D.c + .2, D.v ? 0 : PI / 2, 1, 0xffffff, .1);
+      if (D.st === 1 && D.by) L.text('-'.repeat(Math.max(1, Math.ceil(D.hp * 7))), D.v ? D.c : (D.a + D.b) / 2, 1.5, D.v ? (D.a + D.b) / 2 : D.c, .8, D.hp < .35 ? COL.bad : COL.coin);
+    }
+  }
+  people(dt) {
+    const { s, labels: L, C: M } = this, h = s.h, t = this.time, dawn = s.phase === 'dawn' || this.won;
+    M.hero.hop(h.x, h.y, this.yaw = turn(this.yaw, PI / 2 - h.a, 18, dt), 1.05, 0xffc23d, this.won ? t * 3 : h.walk * .6, h.mv > .08 || !!this.won, h.inv > 0 && Math.sin(t * 30) > 0 ? .5 : 0);
+    for (const l of s.lodgers) if (l.st !== 'hid') M.bed.hop(l.x, l.y, PI / 2 - l.a, .8, [0xffb92e, 0x7fd6c0, 0xe88fa6, 0xb79ad6][l.n % 4], l.ph + (dawn ? t * 3 : 0), l.mv || dawn, l.slip ? .15 : 0, 0, l.st === 'follow' ? .14 : 0);
+    for (const k of s.husks) {
+      const l = Math.hypot(k.x - h.x, k.y - h.y), y = PI / 2 - k.a, sight = l < 9 && s.see(h.x, h.y, k.x, k.y);
+      if (k.k === 'mimic') { // breathing furniture, until it has teeth
+        if (k.st === 'still' && !k.frozen) { const br = 1 + Math.sin(t * 3.2 + k.ph) * .05; M.drawer.put(k.x, 0, k.y, y, 1, 0xffffff, 0, br * br, 0, k.creep ? Math.sin(t * 16) * .06 : 0); if (l < 5) L.text('?', k.x, 1.35, k.y, .7, COL.prize, clamp(1.6 - l / 4, .35, 1)); if (sight && l < 6) for (const q of [-.13, .13]) L.text('.', k.x + q, 1.02, k.y, .8, COL.bad, .5 + .5 * Math.sin(t * 2 + k.ph)); } else { M.mimic?.put(k.x + (k.frozen ? Math.sin(t * 70) * .05 : 0), k.frozen ? 0 : Math.abs(Math.sin(k.ph * 2)) * .2, k.y, y, 1.05, 0xffffff, k.burn * .5, 1, k.frozen ? 0 : .15); if (k.frozen) L.text('-'.repeat(Math.ceil(k.burn * 6)), k.x, 1.8, k.y, .7, COL.prize); }
+        continue;
+      }
+      const seen = dawn || k.frozen || l < 3.4 || this.flash > .15 || (h.safe && l < 6), col = seen ? (k.frozen ? 0xd9c7f0 : 0x9a3a70) : 0x4b3a72, P = k.k === 'listener' ? M.listener || M.walker : M.walker;
+      if (k.st === 'down' || k.st === 'sleep') P.put(k.x, .16, k.y, y, 1.05, col, 0, 1, k.st === 'down' ? 1.45 : -1.45);
+      else if (k.st === 'cower') P.put(k.x + Math.sin(t * 60 + k.ph) * .04, 0, k.y, y, 1.05, col, .1, .8, -.2);
+      else if (k.frozen) P.put(k.x + Math.sin(t * 70) * .025 * k.burn, 0, k.y, y, 1.05, col, k.burn * .55, 1, .16);
+      else P.hop(k.x, k.y, y, 1.05, col, k.bang ? t * 3 : k.ph * .5, k.mv || k.bang, 0, 0, k.bang ? .4 * Math.abs(Math.sin(t * 9)) : k.st === 'chase' ? .32 : .08);
+      if (k.frozen && k.burn > .05) L.text('-'.repeat(Math.ceil(k.burn * 6)), k.x, 1.7, k.y, .7, COL.prize);
+      if (k.st === 'sleep' && l < 7 && sight) L.text('Z', k.x + .3, .9 + (t * .5 + k.ph) % 1 * .6, k.y, .5, COL.white, 1 - (t * .5 + k.ph) % 1);
+      if (!seen && sight && k.st !== 'sleep' && k.st !== 'down' && k.k !== 'listener') for (const q of [-.1, .1]) L.text('.', k.x + q, 1.02, k.y, .8, COL.bad, .95); // eyes
+    }
+    const Q = s.lord, E = !Q && this.cine?.t > 1.9 ? this.cine.entry : null, m = this.lord; m.visible = !!(Q || E);
+    if (Q) { m.position.set(Q.x + (dawn ? Math.sin(t * 60) * .06 : 0), Math.abs(Math.sin(Q.ph * 1.4)) * .12, Q.y); m.rotation.set(Q.bang ? .35 * Math.abs(Math.sin(t * 7)) : dawn ? -.25 : 0, this.lyaw = turn(this.lyaw || 0, PI / 2 - Q.a, 7, dt), 0); m.scale.setScalar(1.7 * (dawn ? .94 + Math.sin(t * 30) * .04 : 1)); if (Q.stun > 0 && s.phase !== 'dawn') L.text('ZZ', Q.x, 3, Q.y, .8, COL.prize); else if (Q.st === 'chase' && !dawn) L.text('!', Q.x, 3.1, Q.y, 1.4, COL.bad); }
+    if (E) { const p = ease(clamp((this.cine.t - 1.9) * 3, 0, 1)); m.position.set(E.x, (1 - p) * 1.2, E.y); m.rotation.set(-.2 * (1 - p), 0, 0); m.scale.setScalar(1.7 * (.7 + .3 * p)); this.lyaw = 0; }
+  }
+  finale(dt) {
+    const { s, labels: L, C: M } = this, t = this.time; if (!this.box.visible) return;
+    const r = this.box.rotation.y, n = s.swN, c = Math.cos(r), q = Math.sin(r), bx = this.box.position.x, bz = this.box.position.z;
+    for (let i = 0; i < n; i++) { const u = (i - (n - 1) / 2) * (.95 / n), up = i < s.sw ? 1 : i === s.sw ? s.swP : 0, on = i < s.sw; M.lever.put(bx + u * c + -.06 * q, .72, bz - u * q + -.06 * c, r, 1, on ? 0x5fe08a : Math.sin(t * 7) > 0 ? 0xff5a3c : 0xa03020, 0, 1, 1.9 - up * 2.1); }
+    if (s.phase === 'dawn' || this.won) return;
+    L.text('Fuse box', bx, 2.15 + Math.sin(t * 4) * .06, bz, .75, COL.coin);
+    if (s.doing?.k === 'switch') L.text('-'.repeat(Math.ceil(s.swP * 8)), bx, 1.7, bz, .9, COL.good);
+  }
+
+  // ---------- where to go, and what is behind you ----------
+  guide(dt) {
+    const s = this.s, h = s.h, t = this.time, G = this.C.guide, run = s.phase === 'run'; if ((!run && s.phase !== 'search') || s.over) return;
+    let go = null, bd = 1e9; const D = !run && ((this.gt = (this.gt || 0) - dt) <= 0) ? s.flow(h.x, h.y) : null; if (D) this.gt = .3;
+    if (run) go = s.box; else if (!D) go = this.go;
+    else { const say = (x, y, c, v) => { if (v >= 0 && v < bd) { bd = v; go = { x, y, c }; } }, at = (x, y) => s.at(D, x, y), F = s.followers();
+      if (F.length && !s.bulbs) for (const q of s.rooms) { if (q.on) say(q.fx.x, q.fx.y, 0xffd98a, at(q.fx.x, q.fx.y)); } else if (s.bulbs) { for (const q of s.rooms) if (!q.done) say(q.fx.x, q.fx.y, 0xffd98a, at(q.fx.x, q.fx.y)); } else for (const f of s.stuff) if (f.k === 'drawer' && ((!f.open && (f.tip || s.known) && f.item === 'bulb') || (f.open && f.item === 'bulb') || (s.d < 2 && !f.open && f.item === 'bulb'))) say(f.x, f.y, 0x9ff5ec, at(...s.front(f)));
+      this.go = go; }
+    if (go && Math.hypot(go.x - h.x, go.y - h.y) > 2) {
+      const key = go.x + ',' + go.y; if (this.gkey !== key || (this.gp = (this.gp || 0) - dt) <= 0) { this.gkey = key; this.gp = .2; const P = run ? s.toBox : s.flow(go.x + (s.isSolid(go.x, go.y) ? 0 : .01), go.y); let q = { x: h.x | 0, y: h.y | 0 }; for (let n = 0; n < 4; n++) q = s.next(q.x, q.y, P) || q; this.gq = q; }
+      const a = this.ga = turn(this.ga ?? 0, Math.atan2(this.gq.x + .5 - h.x, this.gq.y + .5 - h.y), 9, dt), c = run ? 0xffe27a : go.c;
+      for (let i = 0; i < (run ? 3 : 1); i++) { const e = 1.25 + i * .62 + Math.sin(t * (run ? 9 : 5) - i) * .1; G.put(h.x + Math.sin(a) * e, .3, h.y + Math.cos(a) * e, a, run ? 1.15 - i * .15 : 1, c, 0); }
+    }
+    // Whatever is after you and off the screen gets a mark at your feet, on the side it is coming from.
+    const warn = (q, size, c) => { const dx = q.x - h.x, dy = q.y - h.y, l = Math.hypot(dx, dy); if (l < 3.4 || l > 13) return; const a = Math.atan2(dx, dy), e = 1.7; G.put(h.x + Math.sin(a) * e, .22, h.y + Math.cos(a) * e, a, size * (1 + Math.sin(t * 12) * .12), c, 0); };
+    for (const k of s.husks) if (k.st === 'chase' && !k.frozen) warn(k, .62, 0xff5f86);
+    if (s.lord?.st === 'chase') warn(s.lord, 1, 0xff2f4a);
+  }
+  // The one line at the top. Always says the next thing to do; in the first houses it also says how.
+  speak() {
+    const s = this.s, h = s.h, H = this.hz, N = s.nb, novice = (S.seen.house || 0) < 2, F = s.followers().length;
+    if (s.over || s.phase === 'dawn' || this.won || s.phase === 'glow' || this.cine) return H.say('', 'lamp');
+    if (s.phase === 'run') return H.say(N?.k === 'switch' ? 'Hold on until every switch is up' : N?.k === 'shut' ? 'Shut it behind you' : 'Run to the fuse box', 'bolt', 'huge');
+    const near = s.husks.filter(k => k.st === 'chase' && Math.hypot(k.x - h.x, k.y - h.y) < 6.5).sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y))[0];
+    this.meet();
+    if (s.lord?.st === 'chase' && !h.safe) return H.say(N?.k === 'shut' ? 'Shut the door on him' : 'Get to a lit room', 'bolt', 'bad');
+    if (near && !h.safe && (novice || near.k !== 'walker')) { if (near.k === 'listener') return H.say('It hears you. Get to a lit room', 'bolt', 'bad'); return H.say(near.frozen ? 'Hold it there. It will fall over' : N?.k === 'shut' ? 'Shut the door on it' : 'Turn round. Light stops it', 'bolt', 'bad'); }
+    if (F && !s.bulbs) return H.say(F > 1 ? `Lead all ${F} to a lit room` : 'Lead the lodger to a lit room', 'crew');
+    if (s.bulbs) { const q = s.rooms[s.room(h.x, h.y)]; return H.say(s.toLight - s.lit + 1 === 1 ? 'Last lamp. Light it' : q && !q.done && novice ? 'Stand by the lamp and hold the button' : s.twist === 'flicker' && !s.steady ? 'Light a room. The boiler, if you can' : 'Put the bulb in a dark lamp', 'lamp'); }
+    H.say(novice ? 'Find a bulb. Try the drawers' : 'Find a bulb', 'ico_bulb');
+  }
+  meet() { // the first time you ever see each kind
+    const s = this.s, h = s.h; if (h.safe) return;
+    for (const k of s.husks) { if (S.seen['hz_' + k.k] || (k.k === 'mimic' && !k.frozen && !k.creep)) continue; const l = Math.hypot(k.x - h.x, k.y - h.y); if (l > (k.k === 'mimic' ? 4.5 : 5.6) || !s.see(h.x, h.y, k.x, k.y)) continue; S.seen['hz_' + k.k] = 1; callout(TIP[k.k][0], TIP[k.k][1], 'bad slow'); this.slow = 1.5; this.punch(.6); sfx('husk_groan', { vol: .8 }); return; }
+  }
+  dispose() { super.dispose(); rooms.clear(); rim.value.copy(this.rim0); this.glowTex.dispose(); }
 }
-const SG = new Map(); function sg(k, room) { const id = k; if (!SG.has(id)) { const q = new Kit(); STUFF[k](q, C.wood); const g = q.geo(); g.userData.keep = true; SG.set(id, g); } return SG.get(id); }

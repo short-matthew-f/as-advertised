@@ -155,6 +155,22 @@ input[type=range]{width:46%;accent-color:var(--teal);height:28px;touch-action:pa
 /*@bridge*/
 /*@fort*/
 /*@house*/
+.hz{position:absolute;left:calc(12px + var(--sl));top:calc(var(--st) + 56px);max-width:min(63vw,262px);min-height:40px;display:flex;align-items:center;gap:8px;padding:6px 14px 6px 8px;border-radius:20px;background:#14203cdd;font-size:16px;line-height:1.15;pointer-events:none;box-shadow:0 2px 0 #0005,inset 0 0 0 2px #fff1d626;animation:hzin .3s cubic-bezier(.2,1.4,.4,1)}
+.hz.none{display:none}.hz i{flex:none;width:28px;height:28px;display:grid;place-items:center}.hz img{width:30px;height:30px}
+.hz.bad{background:#8d2c52f2}.hz.huge{background:var(--gold);color:var(--ink);font-size:18px;font-weight:900;box-shadow:0 3px 0 #b77c12,0 0 26px #ffc23d80}
+@keyframes hzin{from{transform:scale(.86)}}
+.hzhearts{margin:6px 0 0 2px;gap:2px}
+.hzbat{position:absolute;left:calc(16px + var(--sl));top:calc(var(--st) + 104px);width:104px;display:flex;align-items:center;gap:4px;pointer-events:none;transition:opacity .3s}.hzbat .bar{flex:1;height:9px;margin:0}.hzbat.low .bar i{background:#ff6b8f}
+.hzmap{position:absolute;inset:auto;right:calc(12px + var(--sr));top:calc(var(--st) + 60px);border-radius:8px;pointer-events:none;transition:opacity .3s}
+.hzhands{position:absolute;left:calc(16px + var(--sl));bottom:calc(var(--sb) + 26px);display:flex;gap:8px;pointer-events:none}.hzhands.right{left:auto;right:calc(16px + var(--sr))}
+.hzhands span{width:50px;height:50px;border-radius:17px;background:#14203c99;border:2px dashed #fff1d64d;display:grid;place-items:center}.hzhands img{width:36px;height:36px;opacity:.22;filter:grayscale(1)}
+.hzhands .full{background:var(--cream);border:2px solid var(--gold);box-shadow:0 0 14px #ffc23d80}.hzhands .full img{opacity:1;filter:none}
+.hztool{position:absolute;right:calc(24px + var(--sr));bottom:calc(var(--sb) + 128px);width:72px;height:72px;border-radius:24px;background:#1f6f78;box-shadow:0 4px 0 #0f454b,0 8px 14px #0005;touch-action:none;display:block}.hztool.right{right:auto;left:calc(24px + var(--sl))}
+.hztool img{position:absolute;left:12px;top:2px;width:48px;height:48px}.hztool b{position:absolute;left:0;right:0;bottom:4px;font-size:13px;font-weight:900}.hztool em{position:absolute;right:-6px;top:-6px;min-width:25px;height:25px;border-radius:13px;background:var(--gold);color:var(--ink);font-style:normal;font-size:15px;font-weight:900;display:grid;place-items:center}
+.hztool:active{transform:translateY(3px)}
+.act.hot{animation:hzhot .5s infinite alternate}@keyframes hzhot{to{box-shadow:0 6px 0 #b77c12,0 0 0 9px #ffc23d59}}
+#ui:has(.hz) .toast{top:auto;bottom:calc(var(--sb) + 212px);max-width:78vw}#ui:has(.hz) .hzico{width:30px;height:30px;vertical-align:-9px;margin-right:4px}
+.callout.slow{animation-duration:2.6s}
 /*@tower*/
 /*@vault*/
 /*@rival*/
