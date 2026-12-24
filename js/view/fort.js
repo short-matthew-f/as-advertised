@@ -31,7 +31,7 @@ export class FortView extends View {
     this.look = { focus: .5, band: .3, soft: .34, blur: .85 };
     this.zoom = 1; this.pull = 0;
     this.meshes = new Map(); this.party = 0;
-    this.fly = [];
+    this.fly = []; this.wait1 = [];
     this.marks = new Marks(this.camera); this.mendT = 0;
     if (s.twist === 'night') { this.night = new Night(this.scene); this.rig.sun.intensity *= .8; }
     h.box.classList.add('ft'); h.pill('c', 'coin', s.h.stack); h.pill('w', 'wave', '');
@@ -151,7 +151,12 @@ export class FortView extends View {
     for (const e of s.ev) this.event(e); s.ev.length = 0; this.ask(s); this.draw(dt); this.fx(dt);
   }
   // One line, once ever. It only counts as told after it has really been on screen, and it does not wait for ever for its turn.
-  tip(key, text, sec = 6, always) { if (always || !S.seen['f_' + key]) this.say1 = { text, t: sec, key, up: 0, till: this.time + sec + 14, always }; }
+  // Two at the same moment take turns; something urgent (always) goes first.
+  tip(key, text, sec = 6, always) {
+    if (!always && (S.seen['f_' + key] || this.say1?.key === key || this.wait1.some(q => q.key === key))) return;
+    const q = { text, t: sec, key, up: 0, till: this.time + sec + 14, always };
+    if (this.say1 && !always) this.wait1.push(q); else this.say1 = q;
+  }
   say(line) { // two lines in a run at most, and one already heard comes back only now and then
     const n = this.said ||= new Set(); if (n.has(line) || n.size > 1 || (S.seen['v_' + line] && Math.random() < .7)) return;
     n.add(line); S.seen['v_' + line] = 1;
@@ -283,7 +288,10 @@ export class FortView extends View {
         this.tip('cart', 'A peddler. Walk over to his cart and take one thing', 9);
         if (e.first) this.say('ann_17');
         break;
-      case 'cartgo': this.cartIn = 0; if (this.say1?.key === 'cart') this.say1 = null; break;
+      case 'cartgo':
+        this.cartIn = 0; this.wait1 = this.wait1.filter(q => q.key !== 'cart');
+        if (this.say1?.key === 'cart') this.say1 = null;
+        break;
       case 'take':
         sfx('evolve', { vol: .5 });
         this.shout(e.name, s.h.x, 3.2, -s.h.y, COL.prize, .7);
@@ -936,6 +944,7 @@ export class FortView extends View {
     const s = this.s, h = s.h, N = this.nearPlot;
     if (this.bossTip > 0) this.bossTip -= dt;
     // a new thing is said once and comes first, unless you are standing on a plot and paying
+    if (!this.say1 && this.wait1.length) { this.say1 = this.wait1.shift(); this.say1.till = this.time + this.say1.t + 14; }
     const Q = this.say1; if (Q && this.time > Q.till && !Q.up) this.say1 = null;
     if (Q && this.say1 && !(s.on && h.stack > 0)) {
       Q.t -= dt; Q.up += dt; if (Q.up > 1.5 && !Q.always) S.seen['f_' + Q.key] = 1;
