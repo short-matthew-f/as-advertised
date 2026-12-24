@@ -2,7 +2,7 @@
 import { clamp } from '../core/rng.js';
 import { BOSSES, LANE } from './bridge_data.js';
 
-const BS = +(globalThis.process?.env.BS || 22);
+const BS = 22; // seconds of your fire a boss is worth, before he staggers
 const slamShare = s => .22 + Math.min(.2, s.d * .012); // how much of the crew a slam takes
 const warn = s => Math.max(.95, 1.45 - s.d * .03) + (s.twist === 'ice' ? .4 : 0); // time to get out of the way; sliding needs more
 

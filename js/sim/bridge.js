@@ -7,7 +7,15 @@ export { W, WEAPONS, EVO, FOES, UPS, BOSSES, RUSH, STEPS } from './bridge_data.j
 export { bridgeBot } from './bridge_bot.js';
 
 const LOCKED = new Set(['bounce', 'arc', 'locksmith', 'toy', 'twin', 'recruiter', 'pickgun', 'third']); // mastery rungs; the rest is there from the start
-const HARD0 = +(globalThis.process?.env.H0 || .92), HARD1 = +(globalThis.process?.env.H1 || .068), PLUS = +(globalThis.process?.env.PL || .6), PACE0 = +(globalThis.process?.env.P0 || .4), PACE1 = +(globalThis.process?.env.P1 || 1.9), JAR = +(globalThis.process?.env.JR || 1.35), CH = +(globalThis.process?.env.CH || .06), BACK = +(globalThis.process?.env.BK || .8);
+// Difficulty. All of it is measured with tools/sim_bridge.mjs places; change one, run that again.
+const HARD0 = .97, HARD1 = .052; // how much harder each tier is
+const PACE0 = .4, PACE1 = 1.9; // and how much harder a run gets as it goes on
+const PLUS = .6; // size of the plus gates
+const JAR = 1.35; // how long a jar holds you in one place
+const CH = .06; // Rush earned per second of popping
+const BACK = .8; // how much of your extra strength comes back as a bigger flood. 1 would eat every upgrade
+const GOAL = 13.5; // the crew star, per tier
+const GOAL_BY = { popups: 1.2, sale: 1.22, finale: 1.35, fine: .95, narrow: .92 }; // some rules leave you with more people than others. Star goals have to fit the level
 const NARROW = 3.15; // half width while the edges are gone. Everything on an outer lane can still be reached from here.
 
 export class BridgeSim {
@@ -48,8 +56,8 @@ export class BridgeSim {
   // ---------- how strong they are ----------
   hpk() { return (1 + this.d * .11) * (this.endless ? 1 + this.wave * .05 : 1); }
   get progress() { return this.endless ? Math.min(1, this.wave / 14) : clamp((this.beat + 1) / Math.max(1, this.total), 0, 1); }
-  goal() { return Math.round((30 + this.d * 9) / 5) * 5; }
-  crewAt(p) { const a = 3 + this.d * .35; return a * (this.goal() * 1.1 / a) ** p; } // how many people a decent run has by now
+  goal() { return this.d < 1 ? 30 : Math.round((45 + this.d * GOAL) * (GOAL_BY[this.twist] || 1) / 5) * 5; } // the crew star: about what a good run arrives with, measured with the places bench
+  crewAt(p) { const a = 3 + this.d * .35; return a * ((33 + this.d * 10) / a) ** p; } // how many people an ordinary run has by now; gates and floods are sized from this
   // Plus gates follow the crew you have AND the crew you should have, so a bad minute can be mended and a good one does not run away.
   plus(f) { return Math.max(2, Math.round(PLUS * f * Math.sqrt(Math.max(2, this.n) * this.crewAt(this.progress)))); }
   // k seconds of firing, for somebody halfway between who you are and who you ought to be.
@@ -64,8 +72,9 @@ export class BridgeSim {
 
   // ---------- putting things on the deck ----------
   horde(x, wd, sec, type = 'grunt', delay = 0) {
-    if (this.d < 1 && !this.endless && !this.boss) sec *= this.beat < 1 ? .4 : this.beat < 3 ? .7 : 1; // the very first ones are for learning
+    if (this.d < 1 && !this.endless && !this.boss) sec *= this.beat < 1 ? .4 : this.beat < 3 ? .6 : .6; // the very first ones are for learning
     if (this.twist === 'renew') sec *= .74; // they come twice
+    if (this.twist === 'narrow') sec *= .85; // and here there is less room to stand
     const f = FOES[type], hp = f.hp * this.hpk(), want = this.load(sec), room = Math.min(this.room(type), type === 'brute' ? 5 : Math.round(5 + this.n * 1.55), 130); if (room < 1) return;
     const cnt = Math.min(room, Math.max(3, Math.round(want / hp))), per = Math.max(want / cnt, hp * .7);
     const rows = Math.max(1, Math.floor(wd / (f.r * 2.05)));
@@ -75,7 +84,7 @@ export class BridgeSim {
     }
   }
   gate(x, w, op, val, delay = 0, o = {}) { this.q.push({ at: this.t + delay, k: 'gate', x, w, op, val, ...o }); }
-  jar(x, sec, delay = 0) { sec *= JAR; this.jarsAll++; this.q.push({ at: this.t + delay, k: 'jar', x, sec }); }
+  jar(x, sec, delay = 0) { sec *= this.d < 1 && !this.endless ? .9 : JAR; this.jarsAll++; this.q.push({ at: this.t + delay, k: 'jar', x, sec }); }
   log(delay, y = 46) { this.q.push({ at: this.t + delay, k: 'log', y }); }
   board(side, delay = 0) { this.q.push({ at: this.t + delay, k: 'board', side }); }
   cage(x, sec) { this.q.push({ at: this.t, k: 'cage', x, sec }); }
@@ -344,7 +353,7 @@ export class BridgeSim {
     if (this.twist === 'popups' && !this.o.demo) { const where = { stream: -this.side, jar: this.side, flood: -this.side, signature: -this.side, elite: -this.side }[b]; if (where) this.board(where, b === 'jar' ? .4 : 1.2); }
     if (this.twist === 'narrow' && ['flood', 'stream', 'elite', 'bombs', 'jar', 'rush', 'signature'].includes(b) && this.edgeT <= 0) this.edgeT = 9.6;
   }
-  get hard() { return (HARD0 + this.d * HARD1) * (PACE0 + .5 * this.progress + PACE1 * this.progress ** 2); } // a run gets harder as well as a sea
+  get hard() { return (this.d < 2 && !this.endless ? .86 : 1) * (HARD0 + this.d * HARD1) * (PACE0 + .5 * this.progress + PACE1 * this.progress ** 2); } // a run gets harder as well as a sea
   twists(dt) {
     if (this.twist === 'narrow') { // shake for 1.8 s, gone for 6, back again
       if (this.boss && this.edgeT <= 0 && this.boss.st === 'fight' && (this.edgeW = (this.edgeW || 0) + dt) > 7) { this.edgeT = 9.6; this.edgeW = 0; }

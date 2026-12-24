@@ -18,9 +18,11 @@ function rush(s, skill) {
   if (s.meter < 1 || s.rushT > 0) { s._rw = 0; return; }
   if (s.stairs) { if (s.stairs.t > -.6) s.startRush(); return; }
   if (skill < 2) { s._rw = (s._rw || 0) + 1 / 60; const near = s.foes.filter(f => f.y < 16).length; if (s._rw > 2.5 && (near > 4 || s.boss)) s.startRush(); return; } // competent: soon after it is full, with something in front
-  let press = 0; for (const f of s.foes) if (!f.cage && f.y < 13) press += f.max; const secs = press / Math.max(1, s.dps), doomed = s.zones.some(z => !z.hit && z.t > z.T - .16 && Math.abs(s.x - z.x) < z.w / 2 + s.radius * .55);
+  s._rw = (s._rw || 0) + 1 / 60; // a full meter earns nothing, so do not sit on it
+  let press = 0; for (const f of s.foes) if (!f.cage && f.y < 13) press += f.max;
+  const secs = press / Math.max(1, s.dps), doomed = s.zones.some(z => !z.hit && z.t > z.T - .16 && Math.abs(s.x - z.x) < z.w / 2 + s.radius * .55);
   const jar = s.jars.some(j => j.y < 14 && Math.abs(j.x - s.x) < 2 && j.hp > s.solid * 1.2), row = s.gates.filter(g => g.y < 30 && g.y > 0 && (g.op === '+' && g.val > 0) && Math.abs(g.x - s.x) < 2.2).reduce((a, g) => a + g.val, 0);
-  if (doomed || secs > 1.5 || (jar && secs > .7) || row > s.n * .5 || (s.boss && s.boss.st === 'fight' && s.boss.y < 18 && (s.boss.hp < s.solid * 9 || s.boss.inst > .7))) s.startRush();
+  if (doomed || secs > (s._rw > 4 ? .35 : 1.1) || (jar && secs > .7) || row > s.n * .5 || (s.boss && s.boss.st === 'fight' && s.boss.y < 18 && (s.boss.hp < s.solid * 9 || s.boss.inst > .7))) s.startRush();
 }
 
 function steer(s, skill) {
