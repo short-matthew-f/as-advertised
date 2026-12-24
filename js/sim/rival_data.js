@@ -42,7 +42,7 @@ export const GOAL = {
 };
 export const EASE = [.86, .82, .88, .88, .8]; // each captain's island, against a plain one of its tier: their powers do the rest
 // the ordinary islands of the last two seas, on top of what their tier gives
-export const LATE = { review: 1.36, terms: 1.36, loot: 1.24, elite: 1.06 };
+export const LATE = { review: 1.2, terms: 1.2, loot: 1.2, elite: 1.06 };
 // How hard each tier is. A real campaign brings about 7 + 3.2 per tier people, each hitting for more every sea.
 export const HARD = {
   hp: d => K.hp * (d < 1 ? 20 : 29) * (1 + .24 * d), dmg: d => K.dmg * (d < 1 ? 4 : 4.7) * (1 + .18 * d),        // one plain foe
@@ -50,12 +50,21 @@ export const HARD = {
   answer: d => d < 1 ? 1 : 2 + .6 * d,                           // people who come running when you take a square of theirs
   wave: d => K.wave * (2 + .65 * d),                                          // and those who set out for your side every twenty seconds or so
 };
+// They send what they think they need. A crew's strength is its people times what each can give and take; USUAL is about
+// what a typical campaign brings to each tier. Below that they come with fewer people and a little less in each arm.
+// Both together shrink more slowly than you do (.88 against 1), so a smaller crew never has the better odds.
+const USUAL = [8, 9.5, 21, 23, 25, 37, 39, 42, 58, 61, 66, 84, 90, 102];
+export const FEWER = { n: .55, foe: .33, big: .5 }; // how strongly numbers, strength and the health of the big ones follow
+export function odds(tier, crew, power = 1, hp = 1) {
+  const usual = USUAL[Math.max(0, Math.min(13, Math.round(tier)))];
+  return tier < 1 ? 1 : Math.max(.45, Math.min(1, Math.min(60, crew) * power ** .6 * hp ** .5 / usual));
+}
 // How many people start on the other side.
-export function foeCount(tier, twist, cap) {
+export function foeCount(tier, twist, cap, w = 1) {
   if (twist === 'one') return 1;
-  const n = (tier < 1 ? 6 : 7.5 + tier * 2.3) * K.n;
+  const n = (tier < 1 ? 6 : 7.5 + tier * 2.3) * K.n * w ** FEWER.n;
   if (twist === 'elite') return Math.round(n * .25);
-  if (twist === 'idle') return 44;
-  return Math.min(34, Math.round(n * (cap ? .85 : 1)));
+  if (twist === 'idle') return Math.round(44 * w ** FEWER.n);
+  return Math.round(Math.min(34 * w ** FEWER.n, n * (cap ? .85 : 1)));
 }
 export const K = { hp: 1, dmg: 1, ch: 1, boss: 1, cap: 1, n: 1, flag: 1, wave: 1 }; // tuning, benches only

@@ -79,7 +79,7 @@ export const TWIST = {
     answer: 0, nowaves: 1,
     setup(s) {
       const B = s.bossU;
-      B.hp = B.max = HARD.push(s.d) * 20 * s.foe;
+      B.hp = B.max = HARD.push(s.d) * 20 * s.foe * s.big;
       B.push = 1;
       B.lone = 1;
       B.slam = 0;
@@ -93,7 +93,7 @@ export const TWIST = {
       if (!B) return;
       const k = 1 - s.taken / s.goal;
       B.r = .8 + 1.15 * k;
-      B.dmg = HARD.dmg(s.d) * (1.65 + 1 * k) * s.foe * (s.temper || 1);
+      B.dmg = HARD.dmg(s.d) * (1.65 + 1 * k) * s.foe * s.few * (s.temper || 1);
       B.sp = 3.4 - 1.1 * k;
       B.soft = (B.down ? 1 : .6) / (1 + 2.6 * k); // on his feet he hardly feels it: topple him first
     },
@@ -102,6 +102,9 @@ export const TWIST = {
     tip(s, B, u, L) {
       L.tip = (L.tip || 0) + (u.id < 0 ? 1.5 : 2 ** (Math.min(u.lv, 5) - 1)) * L.g; if (B.air || B.down || s.t < (B.up || 0)) return;
       if (L.tip < s.n0 * (.14 + .16 * (B.r - .8))) return;
+      this.fall(s, B);
+    },
+    fall(s, B) {
       B.stun = 2.6;
       B.open = 2.2;
       B.up = s.t + 9;
@@ -138,7 +141,7 @@ export const TWIST = {
       if (!b && s.h.dead <= 0 && hyp(s.h.x - B.x, s.h.y - B.y) < 8) b = s.h;
       if (!b) { s.flopT = .5; return; }
       s.flopT = 4.6 + 1.5 * s.taken / s.goal;
-      s.slam(b.x, b.y, 1.5 + B.r * .8, 1.45, .75, 'flop');
+      s.slam(b.x, b.y, 1.5 + B.r * .8, 1.45, .55, 'flop');
       B.air = s.slams[s.slams.length - 1];
       B.ax = B.x;
       B.ay = B.y;
@@ -160,7 +163,7 @@ export const TWIST = {
   review: { flipT: 1.5, flip(s, q) { q.done = 1; s.ev.push({ e: 'stamp', x: q.x * CELL, y: q.y * CELL }); } },
   // Every half minute whoever holds more land gets help
   terms: {
-    setup(s) { s.termT = 30; }, nowaves: 1,
+    setup(s) { s.termT = 45; }, nowaves: 1, // at the start it is all theirs, so the first count waits a little
     tally(s) { let b = 0; for (const q of s.f.theirs) if (q.side) b++; return [s.f.theirs.length - b, b]; }, // counted on their island only, or yours would settle it
     step(s, dt) {
       s.termT -= dt; if (s.termT > 0) return; s.termT = 30; const [a, b] = this.tally(s), w = a - b, n = 3 + Math.floor(s.d / 3);
@@ -171,10 +174,11 @@ export const TWIST = {
       }
       else if (w < 0) {
         const [x, y] = middle(s.f.f1);
-        for (let i = 0; i < n + 2; i++) {
+        const m = Math.round((n + 1) * s.few);
+        for (let i = 0; i < m; i++) {
           const u = s.enemy(i % 3 ? 'grunt' : 'brute', i % 3 ? 1 : 2, x + s.r.r(-1.3, 1.3), y + s.r.r(-1.3, 1.3)); u.push = 1;
         }
-        s.ev.push({ e: 'terms', side: 1, n: n + 2, x, y });
+        s.ev.push({ e: 'terms', side: 1, n: m, x, y });
       } else s.ev.push({ e: 'terms', side: 2 });
     },
   },
