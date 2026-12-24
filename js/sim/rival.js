@@ -533,7 +533,7 @@ export class RivalSim {
     // nobody to fight: take land near the hero, spreading out
     let c = null, cs = 1e9;
     for (const q of this.squares) if (q.side) {
-      const x = q.x * CELL, y = q.y * CELL, dh = up ? hyp(x - h.x, y - h.y) : 0; if (dh > 8.5 || (stand && dh > 4 && q.p1 > 0) || (dh > 2 && big && hyp(x - big.x, y - big.y) < 5)) continue; // somebody is on it, or the big one is next to it: not without you
+      const x = q.x * CELL, y = q.y * CELL, dh = up ? hyp(x - h.x, y - h.y) : 0; if (dh > (stand ? 6.5 : 8.5) || (stand && dh > 4 && q.p1 > 0) || (dh > 2 && big && hyp(x - big.x, y - big.y) < 6.5)) continue; // somebody is on it, or the big one is next to it: not without you
       const s = hyp(x - u.x, y - u.y) + dh * .5 + (q.want || 0) * 1.6; if (s < cs) { cs = s; c = q; }
     }
     if (c) { c.want = (c.want || 0) + people(u); u.tk = 4; u.tid = c.i; return; }

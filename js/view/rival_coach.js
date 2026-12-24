@@ -19,7 +19,7 @@ export class Coach {
     this.b = button; button.classList.add('rv');
     this.e = el('div', 'rvcoach live' + (S.set.left ? ' left' : '')); this.e.hidden = true; root.append(this.e); this.key = '';
     const N = this.N = 72, g = new T.RingGeometry(REACH - .3, REACH, N, 1, Math.PI / 2, -Math.PI * 2).rotateX(-Math.PI / 2);
-    this.ring = new T.Mesh(g, new T.MeshBasicMaterial({ color: 0xffc23d, transparent: true, opacity: .9, depthWrite: false, side: T.DoubleSide }));
+    this.ring = new T.Mesh(g, new T.MeshBasicMaterial({ color: 0xffc23d, transparent: true, opacity: .9, depthWrite: false, side: T.DoubleSide, forceSinglePass: true }));
     this.ring.renderOrder = 2; this.ring.visible = false; this.ring.frustumCulled = false; scene.add(this.ring);
     // drawn before you and only where something is nearer than you are: you show through it, in your own colours
     hero.m.renderOrder = 6;

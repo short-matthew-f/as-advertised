@@ -53,6 +53,9 @@ export class RivalView extends View {
     this.balls = new Crowd(sc, new Kit().ball(.34, C.white, { tint: 1 }).geo(), 30, { cast: false });
     this.guide = new Crowd(sc, new Kit().cone(.5, 1.3, C.white, { rx: Math.PI / 2, tint: 1, seg: 4 }).geo(), 16, { cast: false, mat: { glow: 1.15 } });
     const o = this.o, s = this.s; this.capG = s.isCap ? captainGeo(s.capI) : bossGeo((o.boss ?? o.region ?? 0) % 5); this.capM = this.bossMesh();
+    // each ring that spreads over the ground costs a draw call: at most three at a time (two where a captain brings things of his own), and the one that is nearly gone makes room
+    const R = this.rings, add = R.add.bind(R);
+    R.add = (...a) => { const on = R.m.filter(o => o.m.visible); if (on.length > (s.isCap ? 1 : 2)) on.reduce((x, y) => y.t > x.t ? y : x).m.visible = false; add(...a); };
     this.spots = new Spots(sc); this.threats = []; this.souls = [];
     this.propM = new Map(); this.slips = null; this.in = { x: 0, y: 0 };
     this.mark = this.arrow(); sc.add(this.mark);
@@ -63,7 +66,7 @@ export class RivalView extends View {
     tri(.42, .56, .09, new T.Color(0x2b1626)); tri(.27, .36, 0, new T.Color(0xffc23d));
     g.setAttribute('position', new T.Float32BufferAttribute(P, 3));
     g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
-    const m = new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, depthTest: false, transparent: true, side: T.DoubleSide }));
+    const m = new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, depthTest: false, transparent: true, side: T.DoubleSide, forceSinglePass: true }));
     m.renderOrder = 8; m.rotation.x = -.95; m.visible = false; return m;
   }
   // while a shout is up, nothing in the world is written underneath it
@@ -73,7 +76,7 @@ export class RivalView extends View {
       p.set(x, y, z).project(this.camera); const top = (1 - p.y) / 2;
       if (this.say.loud) { const [a, b] = this.say.band; if (top > a && top < b) return; }
       // and nothing ever slides under the bar: it stops right below it, or is left out when what it belongs to is off the picture
-      const low = (this.signs.floor(this.time) + 9) / this.signs.h; if (top < low) { if (top < -.06) return; p.y = 1 - low * 2; p.unproject(this.camera); x = p.x; y = p.y; z = p.z; }
+      const low = (this.signs.floor(this.time) + 9) / this.signs.h; if (top < low) { if (top < low - .1) return; p.y = 1 - low * 2; p.unproject(this.camera); x = p.x; y = p.y; z = p.z; }
       text(str, x, y, z, size, color, alpha);
     };
   }
@@ -589,7 +592,7 @@ export class RivalView extends View {
         this.slips.put(p.x, .16 + Math.sin(t * 3 + p.id) * .08, -p.y, t + p.id, 1.15, 0xffffff); continue;
       }
       let m = this.propM.get(p.id);
-      if (!m) { m = new T.Mesh(this.x.geo(p.k, propGeo), toy()); m.castShadow = true; this.scene.add(m); this.propM.set(p.id, m); }
+      if (!m) { m = new T.Mesh(this.x.geo(p.k, propGeo), toy()); m.castShadow = p.k === 'decoy'; this.scene.add(m); this.propM.set(p.id, m); }
       this.x.place(p, m, t);
       if (p.max && p.hp < p.max) bar(this.labels, p.x, p.k === 'paper' ? 3.4 : 2.6, -p.y, p.hp / p.max, .8);
     }

@@ -42,7 +42,7 @@ export const BLAME = {
   captain: 'The captain took #. Keep your distance until the bar tells you to Charge.',
   arrow: 'Archers took #. Charge them before anybody else.',
   bomb: 'Bombers took #. Charge them back before the fuse runs out.',
-  fight: 'Plain fighting took #. A Charge first, then their square.',
+  fight: 'Fighting toe to toe took #. Charge first, then step on their square.',
 };
 export const CAPTAIN = { snooze: 0, coupon: 1, clock: 2, lawyer: 3, reviewer: 4 }; // twist id -> which captain
 // Star goals for each place: people lost (as a share of the crew you came with) and seconds. Fitted to what a sharp player
