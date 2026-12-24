@@ -156,5 +156,26 @@ input[type=range]{width:46%;accent-color:var(--teal);height:28px;touch-action:pa
 /*@fort*/
 /*@house*/
 /*@tower*/
+/* one line under the counters: the star, then the tug of war in a duel, then the count to room 3 */
+.versus{display:none;position:relative;height:13px;margin:7px auto 0;width:min(64vw,270px);border-radius:8px;background:#ff5fa8;overflow:hidden;box-shadow:0 0 0 2px #1b3a42d9,0 2px 6px #0006}
+.versus.on{display:block}
+.versus i{position:absolute;left:0;top:0;bottom:0;width:50%;background:linear-gradient(#ffe08a,#ffb92e);transition:width .25s cubic-bezier(.3,1.4,.5,1);box-shadow:2px 0 0 #fff}
+.versus u{position:absolute;left:50%;top:0;bottom:0;width:2px;margin-left:-1px;background:#1b3a42}
+.room3{display:none;margin-top:6px}
+.room3.on{display:inline-flex;align-items:center;gap:5px;background:#1b3a42d9;border-radius:99px;padding:4px 12px 4px 5px;font-weight:800;font-size:13px}
+.room3 i{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-style:normal;background:#ffffff22;opacity:.9}
+.room3 i.done{background:#fff1d6;color:#1b3a42}
+.room3 i:last-of-type{background:#ffc23d;color:#2b1626}
+.room3 span{margin-left:3px}
+.room3.now{background:#ffc23d;color:#2b1626;text-shadow:none;animation:bump .5s infinite alternate}
+.trelics{position:absolute;left:calc(12px + var(--sl));bottom:calc(var(--sb) + 14px);display:flex;gap:7px;pointer-events:none}
+.trelics button{width:54px;height:54px;padding:3px;border-radius:17px;background:#1a2f38c9;box-shadow:0 2px 0 #0004;pointer-events:auto;animation:deal .34s both}
+.trelics img{width:100%;height:100%;object-fit:contain}
+.trelics .spent{opacity:.42;filter:grayscale(1)}
+/* the towers fill the middle, so words go on the open ground below them */
+#ui:has(.hud.tw) .callout,#ui:has(.hud.tw) .big{top:auto;bottom:calc(var(--sb) + 84px)}
+#ui:has(.hud.tw) .toast{top:auto;bottom:calc(var(--sb) + 80px);width:max-content}
+#ui:has(.trelics button) .say{bottom:calc(var(--sb) + 76px)}
+#ui:has(.hud.tw):has(.say) .toast{bottom:calc(var(--sb) + 116px)}
 /*@vault*/
 /*@rival*/

@@ -18,10 +18,10 @@ export const KIND = {
 export const isFight = r => !!KIND[r.k].fight;
 
 // Relics are bits, so a state can say which ones it holds and still be one small number.
-export const RELICS = ['ladle', 'umbrella', 'lunch', 'arms', 'wrap', 'bell', 'shoes', 'loupe', 'receipt', 'hourglass', 'skeleton', 'ladder'];
+export const RELICS = ['ladle', 'umbrella', 'lunch', 'arms', 'wrap', 'gong', 'shoes', 'loupe', 'receipt', 'hourglass', 'skeleton', 'ladder'];
 export const REL = Object.fromEntries(RELICS.map((k, i) => [k, 1 << i]));
 export const has = (s, id) => (s.rel & REL[id]) > 0;
-const USED = { umbrella: 1, shoes: 2, bell: 4 }; // umbrella and shoes work once, the bell once in every tower
+const USED = { umbrella: 1, shoes: 2, gong: 4 }; // umbrella and shoes work once, the gong once in every tower
 export const spent = (s, id) => !!(s.used & USED[id]);
 
 /* A state is where you are inside one tower:
@@ -51,7 +51,7 @@ export function spoils(T, s, i, v = value(T, s, i)) {
   let g = v;
   if (s.rel & REL.ladle) g += tenth(v);
   if (s.rel & REL.loupe && T.rooms[i].k === 'veil') g += Math.ceil(v / 4);
-  if (s.rel & REL.bell && !(s.used & USED.bell)) g += Math.ceil(v / 2);
+  if (s.rel & REL.gong && !(s.used & USED.gong)) g += Math.ceil(v / 2);
   return doubles(T, s) ? g * 2 : g;
 }
 // The sign on a multiplier, adder or divider, with everything that changes it.
@@ -109,7 +109,7 @@ export function step(T, s, i) {
       n -= Math.ceil(n / 4);
     }
     n += spoils(T, s, i, v);
-    if (s.rel & REL.bell) used |= USED.bell;
+    if (s.rel & REL.gong) used |= USED.gong;
   } else if (r.k === 'add') n += sign(T, s, i);
   else if (r.k === 'mul' || r.k === 'door') {
     n += (r.soft ? Math.min(n, r.lim - 1) : n) * (sign(T, s, i) - 1); // soft: only in the solver's estimates

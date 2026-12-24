@@ -23,7 +23,7 @@ function recipe(r, size, tier, o, n0) {
 }
 // ---------- one ordinary tower ----------
 // Wrong turns per tower (see traps): at least, at most.
-const TRAPS = (t, tw) => t < 1 ? [0, 3] : t < 3 ? [.4, 1.8] : t < 5 ? [1, 2.4] : t < 7 ? [2.2, 3.6] : t < 9 ? [3.2, 4.8] : tw === 'funnel' ? [1.6, 5] : [4, 6];
+const TRAPS = (t, tw) => t < 1 ? [0, 3] : t < 3 ? [.4, 1.8] : t < 5 ? [1, 2.4] : t < 7 ? [2.4, 3.8] : t < 9 ? [3.5, 5.2] : tw === 'funnel' ? [1.6, 5] : t < 11 ? [4.6, 6.6] : [5, 7.2];
 const LUCK = t => t < 1 ? .6 : t < 3 ? .38 : t < 5 ? .22 : t < 7 ? .12 : t < 9 ? .07 : .04; // aimless play may finish at most this often
 export function makeTower(r, n0, size, tier, o = {}) {
   for (let att = 0; att < 700; att++) {

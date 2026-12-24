@@ -15,11 +15,11 @@ export const RELIC = {
   lunch: ['Packed lunch', 'A quarter bigger, right now.'],
   arms: ['Long arms', 'Beat anyone up to a tenth bigger than you.'],
   wrap: ['Gift wrap', 'Every + gives double.'],
-  bell: ['Opening bell', 'The first one you beat in each tower gives half as much again.'],
+  gong: ['Opening gong', 'The first one you beat in each tower gives half as much again.'],
   shoes: ['Big shoes', 'The next × is one bigger.'],
   loupe: ['Loupe', 'See behind every curtain. Whoever is there gives a quarter more.'],
   receipt: ['Receipt', 'When you are halved, you get half of it back.'],
-  hourglass: ['Hourglass', 'Growers stop growing. Thieves stop taking.'],
+  hourglass: ['Hourglass', 'Nobody grows, shrinks or steals.'],
   skeleton: ['Skeleton key', 'Locks are open.'],
   ladder: ['Rope ladder', 'Start every tower a tenth bigger.'],
   plaster: ['Plaster', 'One fall back.'],
@@ -56,6 +56,7 @@ export class TowerGame {
     this.tally = NOTHING;
     this.setup();
   }
+  settle() { } // the endless climb makes its next tower here, when the picture has time for it
   setup() {
     this.L = levelOf(this.o);
     this.enterTower(0, { n: this.L.start, rel: 0, used: 0 });
@@ -76,9 +77,9 @@ export class TowerGame {
     if (why) return { r: why === 'gone' ? 'no' : why };
     const r = T.rooms[i], v = value(T, s, i), saved = isFight(r) && shelter(T, s, i, v), s2 = step(T, s, i);
     if (!s2) { this.fall(); return { r: 'die', v }; }
-    this.hist.push({ ti: this.ti, st: s, tally: this.tally });
+    this.hist.push({ ti: this.ti, st: s, tally: this.tally, i });
     this.st = s2;
-    const res = { r: 'ok', k: r.k, v, d: s2.got - s.n, stolen: s2.got - s2.n, saved, gone: r.k === 'bomb' ? blast(T, s, i) : [], took: s2.took, tookD: s2.m - s.m, coins: 0, photo: 0 };
+    const res = { r: 'ok', k: r.k, v, d: s2.got - s.n, stolen: s2.got - s2.n, saved, gone: r.k === 'bomb' ? blast(T, s, i) : [], took: s2.took, tookD: s2.m - s.m, coins: 0, photo: 0, after: s2, was: s };
     this.score(r, res, s, v);
     if (cleared(T, s2)) this.finish(res);
     return res;
@@ -160,6 +161,8 @@ export class TowerGame {
     this.hints++;
     return p.i;
   }
+  // The rooms you have carried home from this tower, in order.
+  get mine() { return this.hist.filter(h => h.ti === this.ti && this.T.rooms[h.i].k !== 'chest').map(h => h.i); }
   hides(i) { return hidden(this.T, this.st, i); }
   result() {
     const L = this.L, win = this.over > 0, n = this.st.n, t = this.tally, falls = Math.max(0, this.deaths - (this.o.forgive || 0)), clean = falls + this.hints === 0, near = n >= L.goal;
@@ -184,6 +187,7 @@ export class Climb extends TowerGame {
     this.floor();
   }
   floor() {
+    this.built = (this.built || 0) + 1; // the back stairs lead to a new tower at the same height
     const w = this.wave, r = this.rng, tier = Math.min(13, 1 + Math.floor(w * .75)), duel = w % 4 === 3;
     const twist = duel ? undefined : w < 2 ? undefined : FLOORS[(w + (this.o.seed % 7)) % FLOORS.length], n = r.i(8, 14) + w, size = Math.min(8, 4 + Math.floor(w / 3) + (duel ? 1 : 0));
     let T, all;
@@ -212,8 +216,12 @@ export class Climb extends TowerGame {
     } else if (s.n < T.toll) { this.short = T.toll - s.n; res.short = this.short; return this.stairs(`${this.short} short`, `This one lets you out with ${T.toll}.`); }
     res.next = 1;
     this.kept = { rel: s.rel, used: s.used & 3 };
-    this.onwards();
+    this.wait = true;
   }
+  settle() { if (this.wait) { this.wait = false; this.onwards(); } }
+  get next() { return this.wait ? -1 : super.next; }
+  try(i) { return this.wait ? { r: 'no' } : super.try(i); }
+  undo() { return !this.wait && super.undo(); }
   onwards() {
     this.wave++;
     const w = this.wave;
@@ -259,7 +267,7 @@ export const newTower = o => o.endless ? new Climb(o) : new TowerGame(o);
    Out of patience means it puts the phone down, which is what losing a tower is.
    0 drifts: takes whatever looks beatable. 1 competent: sensible habits, listens when told it is stuck.
    2 sharp: usually sees the best line and minds the star. */
-export const PATIENCE = [3, 12, 30], STUBBORN = 3; // and this many more undos for the sake of a star
+export const PATIENCE = [3, 10, 30], STUBBORN = 3; // and this many more undos for the sake of a star
 export class TowerBot {
   constructor(skill, seed = 1) {
     this.skill = Math.max(0, Math.min(2, Math.round(skill)));
@@ -268,7 +276,7 @@ export class TowerBot {
     this.star = STUBBORN;
     this.bad = new Map(); // rooms already tried and regretted, per situation
   }
-  where(g) { return `${g.wave || 0}:${g.ti}:${g.st.mask}:${g.st.n}:${g.st.m}:${g.st.rel}`; }
+  where(g) { return `${g.built || 0}:${g.ti}:${g.st.mask}:${g.st.n}:${g.st.m}:${g.st.rel}`; }
   // Returns { do: 'tap' | 'take' | 'undo' | 'quit', i }
   act(g) {
     if (g.offer) return { do: 'take', i: this.choose(g) };
@@ -339,6 +347,7 @@ export class TowerBot {
 }
 // Do what the bot says, without any picture. Returns false when it has given up.
 export function playStep(g, b) {
+  g.settle();
   const a = b.act(g);
   if (a.do === 'quit') return false;
   if (a.do === 'take') g.take(a.i);
