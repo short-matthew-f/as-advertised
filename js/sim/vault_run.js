@@ -33,7 +33,7 @@ const FIRST = [17, 90, 126];
 // The vaults with something new in them are set by hand, [plain, marked] for each stage. Every pair passes pair() below, and about half of these boards bite (L.bite).
 // ask: how many times the gold of a fair mix of cards the third star wants. Tuned with tools/sim_vault.mjs so that a sharp player gets it about every other time.
 const SETS = {
-  gas: { ask: 2.95, boards: [[47, 120], [51, 43], [95, 48]] },
+  gas: { ask: 2.95, boards: [[47, 120], [51, 43], [13, 49]] },
   bombs: { ask: 2.95, boards: [[55, 116], [107, 114], [24, 118]] },
   key: { ask: 3.05, boards: [[64, 96], [14, 112], [110, 113]] },
   slide: { ask: 2.95, boards: [[75, 124], [22, 68], [111, 113]] }, // the last vault has all of it
@@ -46,17 +46,18 @@ export function plan(o) {
   if (!tier) return FIRST.map(i => ({ plain: POOL[i], marked: null }));
   const met = ORDER.filter((_, i) => (o.region ?? 0) > i + 1);
   const list = USE.filter(b => !b.L.stay && b.things.every(q => met.includes(q)));
-  // The plain ones choose first: the road everybody can take has to fit. On about half of them the first idea bites (L.bite, see devtools/vault_bite.mjs).
+  // The plain one chooses first: the road everybody can take has to fit. On about half of them the first idea bites (L.bite, see devtools/vault_bite.mjs).
   const solid = list.filter(b => worth(b, 1, POT[1]) >= 15), teeth = r.shuffle([1, 0, r.i(0, 1)]), bites = (from, y) => { const q = from.filter(b => !!b.L.bite === !!y && !used.has(b.i)); return q.length ? q : from; };
   const beside = (p, k) => list.filter(b => !used.has(b.i) && b !== p && pair(p, b, k));
   for (let k = 0; k < STAGES; k++) {
-    const some = solid.filter(b => beside(b, k).length); // only a board that a meaner one can stand beside
-    out.push({ plain: near(bites(some.length ? some : solid, teeth[k]), wish(tier, k, false), r, used), marked: null });
-  }
-  for (const [k, q] of out.entries()) {
-    const fit = beside(q.plain, k), off = b => Math.abs(worth(b, 2, POT[k]) / Math.max(8, worth(q.plain, 1, POT[k])) - 1.2);
-    if (fit.length) q.marked = near(bites(fit, 1), wish(tier, k, true), r, used);
-    else { q.marked = list.filter(b => !used.has(b.i) && b.d > q.plain.d).sort((a, b) => off(a) - off(b))[0] || near(list, 2, r, used); used.add(q.marked.i); } // nothing fits: the closest there is
+    const free = solid.filter(b => !used.has(b.i)), some = free.filter(b => beside(b, k).length); // only a board that a meaner one can stand beside
+    const p = near(bites(some.length ? some : free, teeth[k]), wish(tier, k, false), r, used), fit = beside(p, k), off = b => Math.abs(worth(b, 2, POT[k]) / Math.max(8, worth(p, 1, POT[k])) - 1.2);
+    let m; if (fit.length) m = near(bites(fit, 1), wish(tier, k, true), r, used);
+    else { // nothing fits: the closest there is, and rather one that looks the part
+      const q = list.filter(b => !used.has(b.i) && b.d > p.d), looks = q.filter(b => meaner(b.L, p.L).length && risk(b.L) >= risk(p.L) - .11);
+      m = (looks.length ? looks : q).sort((a, b) => off(a) - off(b))[0] || near(list, 2, r, used); used.add(m.i);
+    }
+    out.push({ plain: p, marked: m });
   }
   return out;
 }
