@@ -154,6 +154,29 @@ input[type=range]{width:46%;accent-color:var(--teal);height:28px;touch-action:pa
 .mast{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:14px}.mast .bar{flex:1;margin:0;height:12px;background:#0002}.mast .bar i{transition:width 1s .5s cubic-bezier(.3,0,.2,1)}
 .unlock{margin-top:9px;padding:10px 13px;border-radius:16px;background:linear-gradient(#dffaf5,#b9eee6);box-shadow:0 3px 0 #1fa6a066;text-align:left;display:flex;gap:11px;align-items:center;animation:deal .5s .9s both}.unlock img{width:54px;height:54px;flex:none}.unlock b{display:block;font-size:16px}.unlock small{font-size:13.5px}
 /*@bridge*/
+/* Rush: the ring is the meter. Quiet while it fills, impossible to miss when it is full */
+.act.rush{--c:#ffcf4d;overflow:visible;font-size:17px;letter-spacing:.2px;background:#3a2431;color:#fff1d6b8;box-shadow:0 5px 0 #1c1019,0 10px 18px #0005;transition:background .15s,color .15s}
+.act.rush .cd{display:none}
+.act.rush::before{content:"";position:absolute;inset:-7px;border-radius:50%;background:conic-gradient(var(--c) calc(var(--m)*360deg),#2b162699 0);-webkit-mask:radial-gradient(closest-side,#0000 calc(100% - 9px),#000 calc(100% - 8px));mask:radial-gradient(closest-side,#0000 calc(100% - 9px),#000 calc(100% - 8px))}
+.act.rush.full{background:radial-gradient(circle at 50% 30%,#ffe88f,#ffb92e 70%);color:var(--ink);font-size:23px;box-shadow:0 6px 0 #b77c12,0 0 26px #ffcf4daa;animation:rushready .62s infinite alternate cubic-bezier(.4,0,.6,1)}
+.act.rush.going{--c:#fff;background:#ff7a2e;color:#fff;font-size:21px;box-shadow:0 5px 0 #a8420f,0 0 30px #ff9a4a}
+.act.rush.no{animation:rushno .22s}
+.act.rush.arrive{animation:rusharrive .55s cubic-bezier(.2,1.5,.4,1),rushready .62s .55s infinite alternate cubic-bezier(.4,0,.6,1)}
+@keyframes rushready{from{transform:scale(1)}to{transform:scale(1.09)}}
+@keyframes rushno{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+@keyframes rusharrive{from{transform:scale(0) rotate(-40deg)}to{transform:scale(1)}}
+/* hints share the bottom with the button, so they keep to the other side of it */
+#ui:has(.act.rush) .hint.low{left:18px;right:auto;transform:none;width:calc(100% - 154px);text-align:left;bottom:calc(var(--sb) + 40px)}
+#ui:has(.act.rush.left) .hint.low{left:auto;right:18px;text-align:right}
+#ui:has(.act.rush):has(.say) .hint.low{bottom:calc(var(--sb) + 104px)} /* and out of the announcer's way */
+/* what you are carrying */
+.ups{position:absolute;left:12px;top:calc(var(--st) + 92px);display:flex;flex-direction:column;gap:5px;pointer-events:none}
+.ups span{position:relative;width:38px;height:38px;border-radius:12px;background:#2b162699;display:grid;place-items:center;animation:rusharrive .4s cubic-bezier(.2,1.5,.4,1)}
+.ups img{width:33px;height:33px}.ups b{position:absolute;right:-4px;bottom:-4px;min-width:17px;padding:0 3px;border-radius:9px;background:var(--gold);color:var(--ink);font-size:12px;line-height:17px;text-align:center}
+.pill.evo{background:linear-gradient(#ffe88f,#ffb92e);color:var(--ink);box-shadow:0 0 14px #ffcf4d99}
+/* where he will stagger */
+.s3 .bar,.s5 .bar{position:relative}.s3 .bar::after,.s5 .bar::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#0000 calc(33.3% - 1.5px),#fff1d6 0 calc(33.3% + 1.5px),#0000 0 calc(66.6% - 1.5px),#fff1d6 0 calc(66.6% + 1.5px),#0000 0)}
+.s5 .bar::after{background:repeating-linear-gradient(90deg,#0000 0 calc(20% - 3px),#fff1d6 0 20%)}
 /*@fort*/
 .fmark{position:absolute;left:-21px;top:-21px;width:42px;height:42px;border-radius:50%;background:#1a2f38e6;box-shadow:inset 0 0 0 3px #fff1d6a0,0 3px 6px #0006;display:grid;place-items:center;pointer-events:none;will-change:transform}
 .fmark svg{width:25px;height:25px;position:relative}.fmark i{position:absolute;inset:0}.fmark i:after{content:"";position:absolute;right:-9px;top:13px;border:8px solid transparent;border-left:11px solid #fff1d6;border-right:0}
@@ -208,3 +231,13 @@ input[type=range]{width:46%;accent-color:var(--teal);height:28px;touch-action:pa
 #ui:has(.hud.tw):has(.say) .toast{bottom:calc(var(--sb) + 116px)}
 /*@vault*/
 /*@rival*/
+#ui:has(.rvbar) .toast{width:max-content;max-width:88vw;top:calc(var(--st) + 122px);font-size:15px}#ui:has(.rvbar) .callout{top:calc(var(--st) + 26%)}
+.rvbar{position:absolute;left:50%;transform:translateX(-50%);top:calc(var(--st) + 52px);width:min(80vw,340px);text-align:center;pointer-events:none;font-size:15px;text-shadow:0 1px 3px #000c}
+.rvbar .segs{display:flex;gap:4px;margin-top:5px}.rvbar .segs i{flex:1;height:16px;border-radius:5px;background:#8a3463;box-shadow:inset 0 0 0 2px #0003,0 0 0 1px #0004;overflow:hidden;position:relative}
+.rvbar .segs i b{position:absolute;inset:0 auto 0 0;width:0;background:linear-gradient(#ffdf85,#ffb92e)}.rvbar .segs i.got{animation:bump .3s}
+/* the square that opens the flag has a post after it */
+.rvbar .segs i.last{margin-right:13px;overflow:visible}.rvbar .segs i.last b{border-radius:5px}.rvbar .segs i.last:after{content:"";position:absolute;right:-13px;top:-6px;width:9px;height:26px;border-radius:3px;background:#fff1d6;box-shadow:0 0 0 2px #2b1626}
+.rvbar .bar{display:none;height:18px;position:relative}.rvbar.flag .bar,.rvbar.boss .bar{display:block}.rvbar.flag .segs,.rvbar.boss .segs{display:none}
+.rvbar .bar u{display:none;position:absolute;top:0;bottom:0;width:3px;background:#2b1626}.rvbar.boss .bar u{display:block;left:33.3%}.rvbar.boss .bar u+u{left:66.6%}
+.rvbar.flag span{color:#ffe27a}.rvbar small{display:block;white-space:nowrap;min-height:18px;margin-top:5px;font-size:14px}.rvbar small.alarm{color:#ff9dbb}
+.act.rvready{animation:rvready .36s infinite alternate;background:#ffe27a}@keyframes rvready{to{transform:scale(1.08)}}
