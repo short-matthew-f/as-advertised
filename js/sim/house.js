@@ -82,7 +82,7 @@ export class HouseSim extends HouseMap {
     const rest = D.slice(bulbs);
     D.slice(0, bulbs).forEach(s => s.item = 'bulb');
     (rest.find(s => s.room >= this.rooms.length / 2) || rest[0]).item = 'photo';
-    for (const s of rest) s.item ||= r.chance(.36 - Math.min(.2, d * .022)) ? 'bandage' : r.chance(.3) ? 'battery' : r.chance(.6) ? 'coins' : null;
+    for (const s of rest) s.item ||= r.chance(.36 - Math.min(.32, d * .046)) ? 'bandage' : r.chance(.3) ? 'battery' : r.chance(.6) ? 'coins' : null;
     // Lodgers sit in wardrobes. Make more wardrobes if there are not enough to go round.
     const wards = () => this.stuff.filter(s => s.k === 'wardrobe');
     while (wards().length < this.nLodgers + 1) { const s = spare(s => s.room); if (!s) break; s.k = 'wardrobe'; }
@@ -460,7 +460,7 @@ export class HouseSim extends HouseMap {
   hurt(n, by) {
     const h = this.h, L = this.lord;
     if (h.inv > 0) return;
-    h.hp -= n; h.inv = 2; this.hits++; this.busy = false; this.doing = null; this.prog = 0;
+    h.hp -= n; h.inv = this.d >= 7 ? 1.5 : 2; this.hits++; this.busy = false; this.doing = null; this.prog = 0;
     const l = far(h, by) || 1, ux = (h.x - by.x) / l, uy = (h.y - by.y) / l, p = by === L ? 1.5 : .5;
     for (let i = 0; i < 5; i++) { h.x += ux * p / 5; h.y += uy * p / 5; this.collide(h, HR); } // knocked away in small steps, never through a wall
     this.ev.push({ e: 'hurt', x: by.x, y: by.y, lord: by === L });
@@ -532,8 +532,8 @@ export class HouseSim extends HouseMap {
     for (const g of this.glows) { if (far(L, g) > g.r + .3) continue; if (g.k === 'flare') slow = .35; else { g.t = 0; L.stun = 1.8; this.ev.push({ e: 'unplug', x: g.x, y: g.y }); } }
     // In the finish he takes longer strides the further behind he is: he is always at that door while you hold the switch.
     const gap = fin && this.toHero2 ? this.at(this.toHero2, L.x, L.y) : 0, hurry = this.d < 1 ? .25 : .5;
-    const run = (fin ? (this.d < 1 ? 2.75 : 3.05 + Math.min(.35, this.d * .03)) * (1 + clamp((gap - 5) / 10, 0, 1) * hurry) : 3.2) * slow;
-    const sees = !h.safe && d < 6.5 && Math.abs(angDiff(L.a, Math.atan2(h.y - L.y, h.x - L.x))) < 1 && this.see(L.x, L.y, h.x, h.y);
+    const run = (fin ? (this.d < 1 ? 2.75 : 3.05 + Math.min(.35, this.d * .03)) * (1 + clamp((gap - 5) / 10, 0, 1) * hurry) : stay ? 3.5 : 3.2) * slow; // in his own house he knows the way
+    const sees = !h.safe && d < (stay ? 8 : 6.5) && Math.abs(angDiff(L.a, Math.atan2(h.y - L.y, h.x - L.x))) < 1 && this.see(L.x, L.y, h.x, h.y);
     if (sees && L.st !== 'chase' && this.t > (L.told || 0)) { L.told = this.t + 5; this.ev.push({ e: 'lordsee', x: L.x, y: L.y }); }
     if (sees || fin) { L.st = 'chase'; L.ct = 3; }
     if (this.radio && this.at(this.radio.path, L.x, L.y) >= 0) { // he hates that song
@@ -550,7 +550,7 @@ export class HouseSim extends HouseMap {
         if (!dark.length) { L.tm = Math.min(L.tm, 7); L.a += Math.sin(this.t * 1.7) * dt; return; }
         const q = this.rng.pick(dark); L.path = this.flow(q.fx.x, q.fx.y + 1, true);
       }
-      const w = this.step(L, L.path, 1.8, dt);
+      const w = this.step(L, L.path, stay ? 2.2 : 1.8, dt);
       if (!w) L.path = null;
       if (w?.st === 1 && (L.key += dt) > .9) { L.key = 0; this.openDoor(w); } // he has keys to every door in the place
     }
