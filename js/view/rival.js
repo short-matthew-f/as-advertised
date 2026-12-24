@@ -119,7 +119,7 @@ export class RivalView extends View {
     // what you can lose: your flag, always in sight
     const own = s.flags[0], a = Math.ceil(own.hp / own.max * 100);
     this.h.set('f', a + '%');
-    this.flagP.classList.toggle('alarm', own.fl > 0 || a < 35);
+    this.flagP.classList.toggle('alarm', own.fl > 0 || a < 35 || !!s.bossU?.ball && (s.bossU.stir > 0 || s.bossU.bound === 0));
   }
   // one line at a time, only what matters now, and never again once done
   tip() {
@@ -145,6 +145,8 @@ export class RivalView extends View {
       if (!u.side || u.dead || u.slp || !FIRST[u.kind] || S.seen['rv_' + u.kind]) continue;
       if (u.kind === 'raider' ? u.tk === 3 : Math.hypot(u.x - h.x, u.y - h.y) < 7) return this.note('rv_' + u.kind, ...FIRST[u.kind]);
     }
+    // not while they are doing it: then the button is about to say something more important
+    if (s.d < 3 && !s.was && h.ch <= 0 && s.units.some(u => !u.side && !u.dead && u.lv > 1)) return this.note('rvmerge', 'They pair up', 'A big one counts for two. When it is more, he wears the number');
     if (slip) this.note('rvslip', 'It slips back', 'Stay until the whole square is gold');
   }
 
@@ -220,7 +222,6 @@ export class RivalView extends View {
       case 'merge':
         b.burst(x, .6, z, 0xffe9a8, 12, { v: 4, glow: .7 });
         this.rings.add(x, z, 1.6 + e.lv * .4, C.gold, .35);
-        if (s.d < 3) this.note('rvmerge', 'They pair up', 'A big one counts for two. When it is more, he wears the number');
         sfx('merge', { rate: .8 + e.lv * .14, vary: 0, gap: .05 });
         break;
       case 'clang': sfx('sword', { vol: .22, gap: .08, vary: .25 }); break;

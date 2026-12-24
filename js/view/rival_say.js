@@ -5,12 +5,12 @@ import { big, toast, callout, S } from './base.js';
 import { root } from '../ui/ui.js';
 
 export class Say {
-  constructor(first = 0) { this.t = 0; this.q = []; this.on = first ? { p: 9, from: 0, till: first } : null; this.wordT = 0; }
+  constructor(first = 0) { this.t = 0; this.q = []; this.cut = {}; this.on = first ? { p: 9, from: 0, till: first } : null; this.wordT = 0; }
   // p: how much it matters. The same or less has to wait its turn, and by then it is old news, so it is dropped
   shout(title, sub = '', cls = '', p = cls === 'bad' || cls === 'huge' ? 2 : 1, wide = 0) {
     const a = this.on;
     if (a && !a.line && (p < a.p || p === a.p && this.t < a.from + .9)) return false;
-    if (a?.line && this.t < a.from + 1.2) delete S.seen[a.line.key]; // cut off before anybody could read it
+    if (a?.line && this.t < a.from + 1.2 && !this.cut[a.line.key]) { this.cut[a.line.key] = 1; delete S.seen[a.line.key]; } // cut off before anybody could read it: one more try
     root.querySelectorAll('.toast').forEach(e => e.remove());
     if (this.last) this.last.life = 0;
     this.on = { p, from: this.t, till: this.t + (wide ? 1.9 : 1.5), wide };

@@ -24,10 +24,10 @@ export const TWIST = {
     },
     // red ground along the way he is going to come, so that there is time to walk off it
     stir(s, B) {
-      B.stir = 1.6; let x = B.x, y = B.y;
+      B.stir = 2.2; let x = B.x, y = B.y;
       for (let i = 0; i < 4; i++) {
         const [a, b] = this.way(s, x, y, s.flags[0]); x += a * 2.7; y += b * 2.7;
-        s.slams.push({ x, y, r: 1.7, t: -.1 * i, T: 1.6 + .1 * i, d: 0, kind: 'kevin', soft: 1 });
+        s.slams.push({ x, y, r: 1.7, t: -.1 * i, T: 2.2 + .1 * i, d: 0, kind: 'kevin', soft: 1 });
       }
       s.ev.push({ e: 'stir', x: B.x, y: B.y });
     },

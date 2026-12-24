@@ -29,9 +29,9 @@ export class Coach {
   }
   // one short line beside the button: what to do this very second. step and why come from the rules (lesson() in sim/rival.js)
   tell(step, why) {
+    if (step === 'go') step = ''; // the button says that itself
     const key = step && step + why; if (key === this.key) return; this.key = key; this.e.hidden = !key; if (!key) return;
-    const at = { hold: 1, keep: 1, face: 2, go: 3 }[step], text = at === 1 ? why === 'call' ? 'Hold: more people come' : 'Hold until it is full' : at === 2 ? FACE[why] : 'Let go';
-    this.e.innerHTML = `<i>${at}</i>${text}`;
+    this.e.textContent = step === 'face' ? FACE[why] : why === 'call' ? 'Hold: more people come' : 'Hold until it is full';
   }
   draw(k, x, z, t) {
     if (this.m !== k) { this.m = k; this.b.style.setProperty('--m', k.toFixed(3)); }
