@@ -219,8 +219,9 @@ export class VaultSim {
     }
     for (const i of this.L.cracks || []) {
       if (this.broken.includes(i)) continue;
-      const w = this.walls[i], [qx, qy] = near(x, y, w);
-      if (Math.hypot(qx - x, qy - y) > (heat > 3 ? 4.6 : 2)) continue;
+      // it has to see the wall itself, not just be near it
+      const w = this.walls[i], far = heat > 3 ? 6 : 2.6;
+      if (![.1, .3, .5, .7, .9].some(q => { const qx = w[0] + (w[2] - w[0]) * q - x, qy = w[1] + (w[3] - w[1]) * q - y, d = Math.hypot(qx, qy), f = 1 - .45 / Math.max(.5, d); return d < far && !this.shut(S, x, y, x + qx * f, y + qy * f); })) continue;
       const k = (this.cr ||= {}); k[i] = (k[i] || 0) + heat;
       if (k[i] < 4) continue;
       this.broken = [...this.broken, i]; this.ver++; this.ev.push({ e: 'crack', i, x: (w[0] + w[2]) / 2, y: (w[1] + w[3]) / 2 });
@@ -275,6 +276,7 @@ export class VaultSim {
       const dx = p.x - b.x, dy = p.y - b.y, d = Math.hypot(dx, dy);
       if (d > 5 || d < 1e-6 || this.shut(S, b.x, b.y, p.x, p.y)) continue;
       if (p.t === 'P') p.lit ??= this.t + .03;
+      else if (p.t === 'L' && d < 3.4) { p.t = 'S'; p.burnt = 1; } // lava this close is blown to cinders
       else { const k = .2 * (1 - d / 5); p.px -= dx / d * k; p.py -= dy / d * k + k * .3; }
     }
     for (const q of this.things) if (q !== b && q.k === 'bomb' && Math.hypot(q.x - b.x, q.y - b.y) < 5 && !this.shut(S, b.x, b.y, q.x, q.y)) q.lit = 1;
