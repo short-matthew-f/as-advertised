@@ -62,11 +62,11 @@ export class PourView extends View {
     this.pauseBtn(); h.bar(0, '');
     this.brief(o.name || 'The Pour', o.endless ? 'It does not end. You might.' : LINES[s.twist]); if (this.first) setTimeout(() => !this.dead && sayOnce('ann_41'), 900);
   }
-  // Straight at the board, and just far enough back: the numbers over their heads stay clear of the bar at the top,
-  // the tray clear of the words at the bottom, whatever the phone and its notch.
+  // Straight at the board, and just far enough back: the numbers over their heads stay clear of the bar at the top (the counters are in the page's header, above the picture),
+  // the tray clear of the words at the bottom, whatever the phone.
   resize() {
-    const t = Math.tan(FOV / 2 * Math.PI / 180), w = view.w, h = view.h; this.sk = view.safe.t + view.safe.b * 99; this.camera.aspect = view.aspect;
-    const top = view.safe.t + 68 + 32, low = Math.max(9, view.safe.b - 6) + 42, px = (v, d) => (v - this.cy) / ((this.dist - d) * t) * h / 2; // pixels above the middle
+    const t = Math.tan(FOV / 2 * Math.PI / 180), w = view.w, h = view.h; this.sk = view.safe.b; this.camera.aspect = view.aspect;
+    const top = 20 + 32, low = Math.max(9, view.safe.b - 6) + 42, px = (v, d) => (v - this.cy) / ((this.dist - d) * t) * h / 2; // pixels above the middle
     let s = w / (2 * HALFW); this.cy = 0; for (let i = 0; i < 4; i++) { this.dist = h / (2 * s) / t; const span = px(NUM[0], NUM[1]) - px(FOOT[0], FOOT[1]); s *= Math.min(1, (h - top - low) / span); }
     this.dist = h / (2 * s) / t; this.half = h / (2 * s); this.cy += (px(FOOT[0], FOOT[1]) + h / 2 - low) / (h / 2) * (this.dist - FOOT[1]) * t; this.low = this.cy - this.half; this.place();
   }
@@ -119,7 +119,7 @@ export class PourView extends View {
 
   // ---------- camera: still while you aim, a lean towards whatever is worth looking at ----------
   lens(dt) {
-    if (this.sk !== view.safe.t + view.safe.b * 99) this.resize(); const s = this.s, c = this.C2, hot = clamp((s.stock - 250) / 900, 0, 1), fl = s.flood > 0 ? 1 : 0;
+    if (this.sk !== view.safe.b) this.resize(); const s = this.s, c = this.C2, hot = clamp((s.stock - 250) / 900, 0, 1), fl = s.flood > 0 ? 1 : 0;
     this.roll = damp(this.roll, s.f.lean * .017, 7, dt); const d = s.place ? 1.4 : (fl ? .5 : hot * .8 + this.cheer * .9) - Math.abs(this.roll) * 34, y = s.place ? -.5 : this.cheer * .3;
     c.d = damp(c.d, d, 2.2, dt); c.y = damp(c.y, y, 2.2, dt);
   }
