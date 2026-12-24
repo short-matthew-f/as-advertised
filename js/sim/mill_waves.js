@@ -1,7 +1,7 @@
 // The Mill: who comes, and what you may choose from in between.
 import { FIELD, MACHINES, CREW, FOES, BOSSES, makes, helps, TRAY } from './mill_data.js';
 import { drawn } from './mill_levels.js';
-import { base, pack, places, turns, alike } from './mill_floor.js';
+import { base, pack, places, turns, joinAll } from './mill_floor.js';
 
 // A block of husks walking in rows: n of them, cols wide.
 function block(r, k, n, at, o = {}) {
@@ -68,6 +68,7 @@ const card = {
     return { id: 'team_' + k, name: n > 1 ? 'Two ' + CREW[k].n.toLowerCase() + 's' : CREW[k].n, text: `${n > 1 ? 'One for A, one for B, and' : 'Brings'} a ${MACHINES[m].n.toLowerCase()}. ${MACHINES[m].t.split('. ')[1]}`, toy: 'mill_' + m, do: { crew: k, hands: n, machine: m } };
   },
   polish: () => ({ id: 'polish', name: 'Polish', text: 'Everything you make hits a fifth harder', toy: 'mill_grease', do: { power: 1.2 } }),
+  sharp: p => ({ id: 'sharp', name: 'Sharper ' + MACHINES[p.k].n, text: 'Your best one hits a quarter harder. Takes no room', toy: 'mill_' + p.k, do: { sharp: p.id } }),
   grow: () => ({ id: 'grow', name: 'A bigger floor', text: 'One more row of squares', toy: 'mill_grow', do: { grow: 1 } }),
 };
 // Would it fit if you were willing to move things? The offer never holds only things that cannot.
@@ -75,6 +76,13 @@ export function canFit(s, k, lv = 1) {
   const f = s.floor, mine = f.p;
   return !!pack(f, [...mine, { c: base(k, lv), k, lv }], 6000);
 }
+// The same, when everything alike is joined first: on a floor without a gap that is how a new machine still finds a place.
+function fitsJoined(s, k, n) {
+  const g = s.floor.clone(); for (let i = 0; i < n; i++) g.p.push({ id: -1 - i, k, lv: 1, c: base(k), r: 0, at: 'tray' });
+  joinAll(g); return !!pack(g, g.p, 6000);
+}
+// The machine that makes the most is made to hit harder.
+export function sharpen(f, id) { const p = f.get(id); if (p) p.sharp = (p.sharp || 1) * 1.25; }
 // Something that comes down the hook in a wave that was not written by hand: whatever fits or joins.
 export function anyGift(s) {
   const has = k => s.floor.p.some(p => p.k === k && p.lv === 1 && !p.cut), L = ['press', 'press', 'bellows', 'bellows', 'stamp'].filter(k => canFit(s, k) || has(k));
@@ -97,18 +105,20 @@ export function makeOffer(s) {
     if (out.length < 3) add(card.hire('gunner', 2));
     return { title, sub: 'Machines go on the floor. Shapes matter', options: r.shuffle(out.slice(0, 3)) };
   }
-  const L = s.L, kinds = new Set(s.crew.map(c => c.k)), used = { fletcher: 'archer', oven: 'baker' }, twin = k => f.p.some(p => p.k === k && p.lv === 1 && !p.cut), tray = f.inTray().length < TRAY;
+  const L = s.L, kinds = new Set(s.crew.map(c => c.k)), used = { fletcher: 'archer', oven: 'baker' }, mate = k => f.p.find(p => p.k === k && !p.cut && (p.lv === 1 || (L.pairs && p.lv === 2))), tray = f.inTray().length < TRAY;
   const pool = [], n = L.pairs ? 2 : 1;
   const want = (w, o) => { if (o) pool.push([w, o]); };
-  // it fits as it is, or it joins one that is already there, or (in pairs) the two of them join and then fit
-  const ok = k => canFit(s, k) || (L.merge && k !== 'grease' && (twin(k) || (n > 1 && canFit(s, k, 2)))), join = k => L.merge && twin(k) && k !== 'grease' ? 'joins your ' + MACHINES[k].n : '';
+  // it fits as it is, or once it has joined what it can join. The two of a pair may join each other first, and then your bigger one
+  const ok = k => canFit(s, k) || (L.merge && k !== 'grease' && fitsJoined(s, k, n));
+  const join = k => { const p = L.merge && k !== 'grease' && mate(k); return p ? 'joins ' + MACHINES[k].n + ' ' + p.lv : ''; };
   if (tray) {
     for (const k of L.makes) if ((!used[k] || kinds.has(used[k])) && ok(k)) want(3, card.machine(s, k, join(k), n));
     for (const k of L.helps) if (ok(k)) want(k === 'grease' ? 1 : 2, card.machine(s, k, join(k), n));
     if (s.crew.length < 14) for (const k of L.team || []) if (!kinds.has(k) && canFit(s, { archer: 'fletcher', baker: 'oven' }[k])) want(2, card.team(k, L.halves ? 2 : 1));
   }
   if (L.grow && (f.w < 6 || f.h < 6)) want(s.st.left < 3 ? 4 : 1.5, card.grow());
-  if (s.crew.length < 14) want(crowded ? 4 : 1, card.hire('gunner', 2));
+  const tight = s.st.left < 3 && f.p.length > 2;
+  if (s.crew.length < 14 && (!tight || s.fired().hands === 'shot')) want(crowded ? 4 : 1, card.hire('gunner', 2, tight ? 'your belt is full' : ''));
   if (!kinds.has('drummer') && (L.drum || s.has('drummer'))) want(1, card.hire('drummer', 1));
   if (s.endless && s.wave > 4) want(1.5, card.polish()); // a full floor still has something to win
   // one that makes something and one that helps, if there are such, so that no run is decided by the cards alone; the third is luck
@@ -121,6 +131,11 @@ export function makeOffer(s) {
     while (i < pool.length - 1 && (t -= pool[i][0]) > 0) i++;
     add(pool.splice(i, 1)[0][1]);
   }
+  // a floor with no room left still has something to choose between: one machine that hits harder, or everything a little faster
+  const best = f.on().filter(p => makes(p.k)).sort((a, b) => (s.st.per.get(b.id)?.rate || 0) - (s.st.per.get(a.id)?.rate || 0))[0];
+  if (out.length < 3 && best) add(card.sharp(best));
+  if (out.length < 3 && !kinds.has('drummer')) add(card.hire('drummer', 1));
+  if (out.length < 3 && s.crew.length < 14) add(card.hire('gunner', 2));
   return { title, sub: preview(s), options: r.shuffle(out) };
 }
 export function growFloor(s) {
@@ -131,6 +146,7 @@ export function growFloor(s) {
 export function applyOption(s, o) {
   const d = o.do; if (d.crew) s.hire(d.crew, d.hands || d.n || 1, true);
   if (d.grow) growFloor(s); if (d.power) s.power *= d.power;
+  if (d.sharp) { sharpen(s.floor, d.sharp); s.changed(); s.ev.push({ e: 'sharp', p: s.floor.get(d.sharp) }); }
   if (d.machine) for (let i = 0; i < (d.n || 1); i++) s.deliver(d.machine, 1, { r: untaught(s, d.machine) });
 }
 // Everybody he has left, all at once. They are paper: one hit each. They are there to be melted.

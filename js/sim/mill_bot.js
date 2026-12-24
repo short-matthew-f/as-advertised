@@ -1,7 +1,8 @@
 // Somebody to play the Mill when nobody is there. Every move costs what a thumb needs: one machine at a time, and it stands still meanwhile.
 //   2 sharp: searches for the best floor and rides the rush to the edge · 1 competent: puts things where they help, rushes carefully
 //   below .5 careless: any free place, any choice, lets the rush burst · below 0: has not understood the neighbours or the button at all
-import { base, search, places, cellsOf, turns, alike, solve } from './mill_floor.js';
+import { search, places, cellsOf, turns, alike, solve, joinAll } from './mill_floor.js';
+import { sharpen } from './mill_waves.js';
 import { Rng } from '../core/rng.js';
 
 const HAND = [1.7, 1.05, .7]; // seconds for one drag
@@ -147,18 +148,6 @@ export function millBot(s, skill = 1, dt = 1 / 60) {
     if (g) return take(p, g.x, g.y, g.r);
   }
 }
-// What would be left if everything alike were joined.
-function joinAll(f) {
-  for (let again = true; again;) {
-    again = false;
-    for (const p of f.p) {
-      const q = f.p.find(q => q !== p && alike(p, q)); if (!q) continue;
-      f.p.splice(f.p.indexOf(p), 1); q.lv++;
-      q.c = base(q.k, q.lv); q.at = 'tray';
-      again = true; break;
-    }
-  }
-}
 const open = f => -f.gaps().length;
 function rush(s, skill, b, dt) {
   if (skill < 0) return;
@@ -179,6 +168,8 @@ function choose(s, skill, r) {
       const f = s.floor.clone(); for (let i = 0; i < (o.do.n || 1); i++) f.p.push(s.machine(o.do.machine));
       if (f.merge) joinAll(f); const q = search(f, r, { runs: 3, steps: skill > 1.5 ? 200 : 60 });
       v = Math.min(q.rate, hands + (o.do.crew ? 2 : 0));
+    } else if (o.do.sharp) {
+      const f = s.floor.clone(); sharpen(f, o.do.sharp); v = f.rate(); // harder bullets need no more hands
     } else if (o.do.crew) v = Math.min(now * 1.25, hands + (o.do.n || 1) * 1.9); else v = now * (s.st.left < 3 ? 1.35 : 1.05);
     v *= 1 + r.n() * (skill > 1.5 ? .02 : .4);
     if (v > bs) { bs = v; b = i; }

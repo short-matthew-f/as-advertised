@@ -1,7 +1,7 @@
 // The thumb on the floor of the Mill. Press a machine and it answers at once; pull and it floats clear above the thumb;
 // let go and it lands where the bright outline is, or goes back. A tap turns it. It cannot be lost: every way of losing touch puts it back.
 // Its own listeners, not input.js: that one reports a cancelled touch the same way as a finger lifted on purpose.
-import { cellsOf } from '../sim/mill_floor.js';
+import { cellsOf, turns } from '../sim/mill_floor.js';
 import { view } from '../core/engine.js';
 
 // px before a press is a drag; seconds after which holding still lifts it; a tap may wander this far and last this long
@@ -9,6 +9,7 @@ const PULL = 9, SLOW = .26, TAP = 14, TAPT = .45;
 const DEEP = .38; // seconds over one spot before a machine that lies there makes room
 const CLEAR = 42; // px between the thumb and the lowest edge of what it holds
 
+const turnable = p => turns(p.c).length > 1;
 export class Hand {
   constructor(v) {
     this.v = v; this.id = null;
@@ -72,9 +73,10 @@ export class Hand {
       v.s.back(); this.clear();
       v.tapped(p); return;
     }
-    this.aim(0); const q = this.plan, tray = this.overTray();
+    this.aim(0); const q = this.plan, tray = this.overTray(), over = this.over, g = v.toGrid(this.x, this.y);
     this.clear();
-    if (tray) v.s.stow(); else if (q) v.s.put(q); else v.s.back();
+    if (tray) return v.s.stow(); if (q) return v.s.put(q);
+    v.s.back(); v.missed(p, over || g[1] > 0 ? turnable(p) ? '<b>No room there.</b> Tap it to turn it' : '<b>No room there.</b> Try another place' : 'Let go <b>over the floor</b>');
   }
   drop() {
     if (this.id === null) return; if (this.up) this.v.s.back();
@@ -106,13 +108,17 @@ export class Hand {
     this.cx = this.x + this.gx + (wantX - this.gx) * e;
     this.cy = this.y + this.gy + (wantY - this.gy) * e;
     this.cx = Math.max(16, Math.min(view.w - 16, this.cx));
-    const q = v.toGrid(this.cx, this.cy); this.gridX = q[0];
-    this.gridY = q[1];
+    const q = v.toGrid(this.cx, this.cy), f = v.s.floor;
+    // It floats well above the thumb. With the thumb on the top row it is already past the edge, but the thumb is what people aim with:
+    // as long as that is over the floor, so is the machine.
+    const at = v.toGrid(this.x, this.y), X = Math.max(c.w / 2, Math.min(f.w - c.w / 2, q[0])), Y = Math.max(c.h / 2, Math.min(f.h - c.h / 2, q[1])), on = at[0] > -.4 && at[0] < f.w + .4 && at[1] > -.3 && at[1] < f.h + .6;
+    if (on) { q[0] = X; q[1] = Math.max(q[1], c.h / 2); }
+    this.gridX = q[0]; this.gridY = q[1];
     // staying in one place means it: only then does what lies there move over
     if (!this.spot || Math.hypot(q[0] - this.spot[0], q[1] - this.spot[1]) > .55) { this.spot = q; this.stay = 0; }
     this.stay += dt;
     const was = this.plan, twin = v.twin(this.p, this.cx, this.cy), n = twin ? v.s.joins(twin) : v.s.plan(q[0] - c.w / 2, q[1] - c.h / 2, was, this.stay > DEEP);
-    this.plan = n;
+    this.plan = n; this.over = !n && on ? [Math.round(X - c.w / 2), Math.round(Y - c.h / 2)] : null; // where it would lie, if it could
     if (n && (!was || was.x !== n.x || was.y !== n.y || was.type !== n.type || was.r !== n.r)) v.aimed(n, was); else if (!n && was) v.aimed(null, was);
   }
 }

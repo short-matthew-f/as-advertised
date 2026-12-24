@@ -135,12 +135,12 @@ export class MillSim {
   }
   put(q) {
     const p = this.hand; if (!p || !q) return this.back();
-    const was = this.st.links.length, f = p.from; this.hand = null;
+    const was = this.st.links.length, f = p.from, on = q.into?.at === 'floor'; this.hand = null;
     const o = this.floor.put(p, q); if (o.at === 'tray') o.slot = -1;
     const same = q.type === 'free' && f.at === 'floor' && f.x === p.x && f.y === p.y && f.r === p.r;
     if (f.at === 'floor' && !same) this.shifts++; this.changed();
     this.unpack();
-    this.ev.push({ e: q.type === 'merge' ? 'merge' : 'place', p: o, same, moves: q.moves, links: this.st.links.length - was, new: f.at === 'tray' });
+    this.ev.push({ e: q.type === 'merge' ? 'merge' : 'place', p: o, same, out: on && o.at === 'tray', moves: q.moves, links: this.st.links.length - was, new: f.at === 'tray' });
     if (!this.began) this.start(); return o;
   }
   back() {
@@ -192,10 +192,15 @@ export class MillSim {
     this.heat = 0; if (h < .2) return this.ev.push({ e: 'puff' });
     const gold = h >= RUSH.gold; this.cool = (gold ? RUSH.quick * (this.has('wind') ? .6 : 1) : RUSH.cool) * (this.night ? .4 : 1);
     if (gold) { this.golds++; this.boss && thaw(this); }
-    const load = this.volley > 0 ? 0 : this.swallow(gold ? 1 : .4);
-    const pow = Math.max(3, this.st.base) * (gold ? 1 : .55) * h + load * .35;
+    const load = this.volley > 0 ? 0 : this.swallow(gold ? 1 : .4), pow = this.blow(h, gold, load);
     this.balls.push({ x: this.thick(), y: .3, r: .7 + .4 * h + Math.min(gold ? .9 : .4, load * .022), gold, load, pow: pow * this.power * (gold && this.has('plate') ? 1.4 : 1), hit: new Set() });
-    this.ev.push({ e: 'big', gold, h, load });
+    this.ev.push({ e: 'big', gold, h, load, pow: this.balls.at(-1).pow });
+  }
+  blow(h, gold, load) { return Math.max(3, this.st.base) * (gold ? 1 : .55) * h + load * .35; }
+  // How hard it would hit if it were held into the gold now: that is the reason to wait for a full belt.
+  promise() {
+    const load = this.volley > 0 ? 0 : this.belt.slots.reduce((a, q) => a + (q ? q.d * q.n : 0), 0);
+    return this.blow(1, true, load) * this.power * (this.has('plate') ? 1.4 : 1);
   }
   // The big shot is made of what lies on the belt just then, so nothing that was made too much is made for nothing.
   swallow(share) {
@@ -248,9 +253,9 @@ export class MillSim {
     });
   }
   // What really leaves the wall each second. A floor can make more than its gunners can fire; the rest rides round on the belt.
-  // side: the two ends of the wall, each for itself. hands: true when it is the people who are too few.
+  // side: the two ends of the wall, each for itself. hands: what they are too few for, if they are.
   fired() {
-    const st = this.st, two = this.L.halves ? 2 : 1, side = [0, 0]; let hands = false;
+    const st = this.st, two = this.L.halves ? 2 : 1, side = [0, 0]; let hands = '', worst = 1.05;
     if (this.night) return { total: st.total + this.night.rate, side: st.side, hands }; // the big gun takes everything
     for (let i = 0; i < two; i++) {
       const kinds = {};
@@ -261,7 +266,7 @@ export class MillSim {
       }
       for (const m in kinds) {
         const can = this.crew.reduce((a, c) => a + (CREW[c.k].wants === m && (two < 2 || c.side === i) ? 2 * TPS / CREW[c.k].every : 0), 0), { n, d } = kinds[m];
-        if (n > can * 1.05) hands = true;
+        if (n > can * worst) { hands = m; worst = n / Math.max(.1, can); }
         side[i] += n ? d * Math.min(1, can / n) : 0;
       }
     }
