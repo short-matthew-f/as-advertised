@@ -1,120 +1,434 @@
-// The Bridge: one doll, one lane, three things you want, one place to stand.
+// The Bridge: one doll, one lane, three things you want, one place to stand. Rules only; the view turns s.ev into noise.
 import { Rng, clamp } from '../core/rng.js';
-export const W = 5; // half width of the deck
-export const WEAPONS = {
-  pea: { name: 'Pea Shooter', rate: 4, dmg: 1, sp: 46, blurb: 'Honest work.' },
-  scatter: { name: 'Scatter', rate: 2.6, dmg: .42, n: 5, fan: .2, sp: 40, range: 24, blurb: 'Wide and short. Clears a crowd.' },
-  lance: { name: 'Lance', rate: 1.8, dmg: 1.75, pierce: 7, sp: 70, blurb: 'Goes through a whole line.' },
-  mortar: { name: 'Mortar', rate: 1.7, dmg: 2.1, splash: 3, arc: 1, blurb: 'Lands on a whole crowd at once.' },
-  frost: { name: 'Frost', rate: 4, dmg: .8, slow: 1.4, sp: 42, blurb: 'Slows whatever it hits.' },
-  arc: { name: 'Arc', rate: 2.2, dmg: .95, chain: 3, sp: 60, blurb: 'Jumps to three more.' },
-  twin: { name: 'Twin', rate: 4, dmg: .66, twin: 1, sp: 46, blurb: 'Two lanes at once.' },
-};
-export const FOES = { grunt: { hp: 2, sp: 4.6, r: .42, bite: 1 }, runner: { hp: 1.4, sp: 8.2, r: .38, bite: 1 }, shield: { hp: 7, sp: 4.1, r: .5, bite: 2 }, brute: { hp: 26, sp: 3.5, r: .95, bite: 7 }, bomber: { hp: 3, sp: 5, r: .5, bite: 3, boom: 3 } };
-export const BOSSES = [
-  { id: 'install', name: 'Mister Install', line: 'He would very much like to be installed.', moves: ['slam', 'add'] },
-  { id: 'cooldown', name: 'The Cooldown', line: 'Please wait 4 hours.', moves: ['roll', 'slam'] },
-  { id: 'pass', name: 'The Battle Pass', line: 'Tier 1 of 400.', moves: ['add', 'wall', 'slam'] },
-  { id: 'algorithm', name: 'The Algorithm', line: 'It thinks you would like this.', moves: ['aim', 'roll', 'add'] },
-  { id: 'terms', name: 'Terms & Conditions', line: 'By standing here you agree.', moves: ['aim', 'slam', 'roll', 'wall', 'add'] }];
+import { W, WEAPONS, EVO, FOES, ROOM, MAXSHOT, UPS, BOSSES, RUSH, STEPS } from './bridge_data.js';
+import { BEATS, makePlan, endlessBeat, usesJar, usesPlus } from './bridge_beats.js';
+import { bossStep, bossHit, enterBoss } from './bridge_boss.js';
+export { W, WEAPONS, EVO, FOES, UPS, BOSSES, RUSH, STEPS } from './bridge_data.js';
+export { bridgeBot } from './bridge_bot.js';
+
+const LOCKED = new Set(['bounce', 'arc', 'locksmith', 'toy', 'twin', 'recruiter', 'pickgun', 'third']); // mastery rungs; the rest is there from the start
+const HARD0 = +(globalThis.process?.env.H0 || 1), HARD1 = +(globalThis.process?.env.H1 || .05), PLUS = +(globalThis.process?.env.PL || .6), PACE0 = +(globalThis.process?.env.P0 || .35), PACE1 = +(globalThis.process?.env.P1 || 1.6), BACK = +(globalThis.process?.env.BK || .8);
+const NARROW = 3.15; // half width while the edges are gone. Everything on an outer lane can still be reached from here.
+
 export class BridgeSim {
   constructor(o) {
-    this.o = o; const d = this.d = o.tier; this.rng = new Rng(o.seed); this.power = o.power ?? 1; this.t = 0; this.x = 0; this.tx = 0; this.n = Math.max(1, o.start || 1); this.peak = this.n; this.w = { id: 'pea', lv: o.wlv || 1 }; this.shield = o.shield || 0; this.ally = 0; this.v = 7;
-    this.foes = []; this.gates = []; this.jars = []; this.logs = []; this.shots = []; this.shells = []; this.zones = []; this.ev = []; this.ft = 0; this.at = 0; this.over = 0; this.boss = null; this.jarsOpen = 0; this.jarsAll = 0; this.pops = 0; this.coins = 0; this.lost = 0; this.beat = -1; this.q = []; this.endless = !!o.endless; this.dist = 0; this.wave = 0;
-    this.plan = this.endless ? [] : o.plan || this.makePlan(); this.next = 1.2; this.total = this.plan.length; this.bossAt = null;
+    this.o = o; this.d = o.tier; this.rng = new Rng(o.seed); this.twist = o.twist; this.endless = !!o.endless;
+    this.power = o.power ?? 1; this.t = 0; this.x = 0; this.tx = 0; this.vx = 0; this.half = W; this.v = 7;
+    this.n = Math.max(1, o.start || 1); this.peak = this.n; this.shield = o.shield || 0; this.toy = null; this.ally = 0;
+    this.w = { id: 'pea', lv: o.wlv || 1 }; this.up = {}; this.got = [];
+    this.foes = []; this.gates = []; this.jars = []; this.logs = []; this.walls = []; this.shots = []; this.shells = []; this.lava = [];
+    this.zones = []; this.frost = []; this.bolts = []; this.boards = []; this.cages = []; this.tolls = []; this.q = []; this.ev = [];
+    this.ft = 0; this.at = 0; this.over = 0; this.boss = null; this.bosses = 0; this.frozen = 0; this.sluggish = 0; this.owe = 0;
+    this.meter = 0; this.rushT = 0; this.rushes = 0; this.stairs = null; this.closest = null; this.closes = 0; this.recruits = 0;
+    this.jarsOpen = 0; this.jarsAll = 0; this.pops = 0; this.coins = 0; this.lost = 0; this.dist = 0; this.wave = 0; this.beat = -1; this.beatId = ''; this.side = this.rng.chance(.5) ? 1 : -1;
+    this.trialT = 14; this.edgeT = 0; this.offer = null; this.queue = this.twist === 'finale' ? [3] : []; // bosses that come before the real one
+    this.arm(); this.plan = this.endless ? [] : o.plan ? [...o.plan] : makePlan(this); this.total = this.plan.length; this.next = 1.2;
+    if (this.has('pickgun') && this.d >= 1 && this.twist !== 'demo') this.offerGun();
   }
-  get dps() { const w = WEAPONS[this.w.id]; return this.n * w.rate * w.dmg * (w.n ? w.n * .62 : 1) * (w.twin ? 2 : 1) * (w.pierce ? 1.35 : 1) * (w.splash ? 1.1 : 1) * (w.chain ? 1.6 : 1) * this.lvMul * this.power; }
+  has(id) { if (this.o.demo) return false; return !LOCKED.has(id) || !this.o.un || this.o.un.includes(id); }
+
+  // ---------- how strong you are ----------
+  // Everything about the gun in your hands, worked out once each time something changes.
+  arm() {
+    const b = WEAPONS[this.w.id], u = this.up, evolved = !!u[b.evo], g = this.gun = { ...b, ...(evolved ? { n: 0, twin: 0, ...EVO[this.w.id] } : {}), id: this.w.id, evolved };
+    if (evolved && this.w.id === 'arc') g.chain = EVO.arc.chain;
+    const k = i => u[i] || 0;
+    this.tempo = 1 + .3 * k('quick'); this.mul = (1 + .32 * (this.w.lv - 1)) * (1 + .32 * k('heavy')) * this.power;
+    // Some upgrades only shine against a crowd. Against one big thing they are worth a little instead of nothing.
+    this.solidMul = (1 + .16 * k('split')) * (1 + .12 * k('bounce')) * (1 + .24 * k('burn')) * (1 + .14 * k('chill'));
+    this.crowdMul = (1 + .42 * k('split')) * (1 + .3 * k('bounce')) * (1 + .32 * k('burn')) * (1 + .3 * k('chill')) * (1 + .25 * this.ally);
+  }
+  get unit() { return this.n * this.tempo * this.mul; } // Rush is left out on purpose: it is yours, nothing is sized against it
+  get solid() { return this.unit * this.gun.solid * this.solidMul; } // damage a second into one big thing: gates, jars, bosses
+  get dps() { return this.unit * this.gun.crowd * this.crowdMul; } // damage a second into a flood
   get lvMul() { return 1 + .32 * (this.w.lv - 1); }
-  hpk() { return (1 + this.d * .11) * (this.endless ? 1 + this.wave * .09 : 1); }
-  makePlan() {
-    const r = this.rng, d = this.d, L = []; const pool = ['stream', 'jar', 'gates', 'signature']; if (d >= 1) pool.push('elite', 'shootgate'); if (d >= 2) pool.push('logs', 'bombs'); if (d >= 4) pool.push('rush', 'signature'); if (d >= 6) pool.push('squeeze', 'signature');
-    L.push('gates', d === 0 ? 'stream' : 'signature'); const n = 6 + Math.min(4, Math.floor(d / 2)); let last = ''; while (L.length < n) { const b = r.pick(pool); if (b === last) continue; L.push(b); last = b; }
-    if (!L.includes('jar') && !L.includes('signature')) L[2] = 'signature'; L.push('gates', 'boss'); return L;
+  get radius() { return Math.min(1.9, .3 + .19 * Math.sqrt(Math.min(this.n, 90))); }
+  get rushing() { return this.rushT > 0; }
+
+  // ---------- how strong they are ----------
+  hpk() { return (1 + this.d * .11) * (this.endless ? 1 + this.wave * .05 : 1); }
+  get progress() { return this.endless ? Math.min(1, this.wave / 14) : clamp((this.beat + 1) / Math.max(1, this.total), 0, 1); }
+  goal() { return Math.round((30 + this.d * 9) / 5) * 5; }
+  crewAt(p) { const a = 3 + this.d * .35; return a * (this.goal() * 1.1 / a) ** p; } // how many people a decent run has by now
+  // Plus gates follow the crew you have AND the crew you should have, so a bad minute can be mended and a good one does not run away.
+  plus(f) { return Math.max(2, Math.round(PLUS * f * Math.sqrt(Math.max(2, this.n) * this.crewAt(this.progress)))); }
+  // k seconds of firing, for somebody halfway between who you are and who you ought to be.
+  // Only part of what your weapon and upgrades add comes back as a bigger flood (`back`): getting stronger has to feel stronger.
+  // The strength your island lends you is expected to grow with the tiers; whatever you have beyond that is pure advantage.
+  load(k, solid = false, back = BACK) {
+    const base = this.n * 4, gain = (solid ? this.solid : this.dps) / this.power / base, p = this.progress, should = 1 + (solid ? 2 : 9) * p;
+    const own = base * Math.max(.7, gain) ** back, want = this.crewAt(p) * 4 * should ** back, m = clamp(.25 + this.d * .025, .25, .5);
+    return (want * m + own * (1 - m)) * (1 + .055 * this.d) * k * (this.endless ? 1 + this.wave * .035 + Math.max(0, this.wave - 12) * .05 : 1);
   }
-  lanes() { return this.rng.shuffle([-3.35, 0, 3.35]); }
-  // Everything the horde brings is sized against how strong you are now AND how strong you ought to be by now.
-  load(k) { const p = this.endless ? Math.min(1, this.wave / 14) : (this.beat + 1) / Math.max(1, this.total); const exp = (3.6 + this.d * .42) * Math.exp(p * (2.4 + this.d * .012)) * 4 * (this.endless ? 1 + this.wave * .05 : 1); const m = this.endless ? .5 : Math.min(.5, .12 + this.o.tier * .13); return (exp * m + this.dps / this.power * (1 - m)) * k; } // early levels lean on who you are, later ones on who you should be
+  room(type) { let c = ROOM[type]; for (const f of this.foes) if (f.type === type) c--; for (const q of this.q) if (q.type === type) c--; return Math.max(0, c); }
+
+  // ---------- putting things on the deck ----------
   horde(x, wd, sec, type = 'grunt', delay = 0) {
-    if (!this.o.tier && !this.endless) sec *= this.beat < 1 ? .4 : this.beat < 3 ? .65 : .9; const f = FOES[type], hp = f.hp * this.hpk(); let cnt = Math.round(this.load(sec) / hp); cnt = clamp(cnt, 3, type === 'brute' ? 5 : 130); const real = this.load(sec) / cnt, per = clamp(real, hp * .7, hp * 9); const rows = Math.max(1, Math.floor(wd / (f.r * 2.05))), T = Math.ceil(cnt / rows);
-    for (let i = 0; i < cnt; i++) { const row = Math.floor(i / rows), c = i % rows; this.q.push({ at: this.t + delay + row * .17 * (f.r / .42), k: 'foe', type, x: clamp(x + (c - (rows - 1) / 2) * f.r * 2.05 + this.rng.r(-.12, .12), -W + .3, W - .3), hp: per }); } return T * .17;
+    if (this.d < 1 && !this.endless && !this.boss) sec *= this.beat < 1 ? .4 : this.beat < 3 ? .7 : 1; // the very first ones are for learning
+    if (this.twist === 'renew') sec *= .74; // they come twice
+    const f = FOES[type], hp = f.hp * this.hpk(), want = this.load(sec), room = Math.min(this.room(type), type === 'brute' ? 5 : Math.round(5 + this.n * 1.55), 130); if (room < 1) return;
+    const cnt = Math.min(room, Math.max(3, Math.round(want / hp))), per = clamp(want / cnt, hp * .7, hp * 9);
+    const rows = Math.max(1, Math.floor(wd / (f.r * 2.05)));
+    for (let i = 0; i < cnt; i++) {
+      const row = Math.floor(i / rows), c = i % rows, px = x + (c - (rows - 1) / 2) * f.r * 2.05 + this.rng.r(-.12, .12);
+      this.q.push({ at: this.t + delay + row * .17 * (f.r / .42), k: 'foe', type, x: clamp(px, -W + .3, W - .3), hp: per });
+    }
   }
   gate(x, w, op, val, delay = 0, o = {}) { this.q.push({ at: this.t + delay, k: 'gate', x, w, op, val, ...o }); }
-  jar(x, sec, delay = 0, prize) { this.jarsAll++; this.q.push({ at: this.t + delay, k: 'jar', x, sec, prize: prize || this.prize() }); }
-  prize() { const r = this.rng, ids = Object.keys(WEAPONS).filter(i => i !== 'pea' && (this.d > 1 || !['arc', 'twin'].includes(i))); const p = r.n(); if (p < .62) return { t: 'weapon', id: r.pick(ids) }; if (p < .8) return { t: 'crew', n: Math.max(5, Math.round(this.n * .5 + 3)) }; if (p < .92) return { t: 'ally' }; return { t: 'shield', n: Math.max(8, Math.round(this.n * .4)) }; }
-  runBeat(b) {
-    const r = this.rng, d = this.d, [a, m, c] = this.lanes(), side = r.chance(.5) ? 1 : -1, n = Math.max(this.n, 2), hard = 1 + d * .017; let len = 9; this.ev.push({ e: 'beat', b });
-    if (b === 'gates') { const g = Math.max(3, Math.round(n * r.r(.35, .6))); const x2 = d > 0 && r.chance(.4); this.gate(-2.5, 4.8, '+', side > 0 ? g : Math.max(1, Math.round(g * .4))); this.gate(2.5, 4.8, side > 0 && x2 ? '-' : '+', side > 0 ? Math.max(1, Math.round(g * .4)) : g); this.horde(0, 6, 1.6 * hard, 'grunt', 1.6); len = 5; }
-    if (b === 'stream') { const s = side * 3.35, k = Math.max(1, Math.round(n / 22)); for (let i = 0; i < 13; i++) this.gate(s, 2.9, '+', k, .3 + i * .55, { small: 1 }); this.horde(-side * 1.7, 6, 3.4 * hard, 'grunt', .6); this.horde(-side * 1.7, 6, 1.7 * hard, 'grunt', 4.6); len = 9.5; }
-    if (b === 'jar') { this.jar(side * 3.35, 3.4 * hard); this.horde(-side * 2, 5, 3.6 * hard, 'grunt', 1); if (d > 2) this.horde(-side * 3, 3, .8, 'runner', 5); len = 10; }
-    if (b === 'signature') { const k = Math.max(1, Math.round(n / 20)); for (let i = 0; i < 14; i++) this.gate(side * 3.5, 2.6, '+', k, .3 + i * .6, { small: 1 }); this.jar(-side * 3.5, 3.1 * hard); this.horde(0, 3.6, 3.3 * hard, 'grunt', 1.2); if (d >= 1) this.horde(0, 3.2, 1.1 * hard, 'brute', 5.5); len = 11.5; }
-    if (b === 'shootgate') { const v = Math.max(1, Math.round(n * .55 + 1)); /* never two bad gates: one small sure thing, one that pays if you stand there and shoot */ this.gate(side * 2.5, 4.8, '±', -v, 0, { grow: 1 }); this.gate(-side * 2.5, 4.8, '+', Math.max(1, Math.round(n * .08))); len = 6; this.horde(0, 5, 1.4, 'grunt', 3.4); }
-    if (b === 'elite') { this.horde(0, 8, 3.6 * hard, 'brute', .3); this.horde(0, 8, 1.4 * hard, 'grunt', 2.6); this.gate(side * 3.4, 2.8, '+', Math.max(3, Math.round(n * .3)), 3.4); len = 9; }
-    if (b === 'bombs') { this.horde(0, 8, 3.2 * hard, 'grunt', .2); this.horde(0, 7, .5, 'bomber', 1); this.jar(side * 3.35, 2.6, 3); len = 9.5; }
-    if (b === 'logs') { const cnt = 2 + Math.min(3, Math.floor(d / 3)); for (let i = 0; i < cnt; i++) this.q.push({ at: this.t + .4 + i * 2.1, k: 'log', gap: r.r(-3.2, 3.2), gw: 3.6 - Math.min(.9, d * .07) }); this.gate(r.pick([-3.3, 3.3]), 2.8, '+', Math.max(3, Math.round(n * .35)), 1.4 + cnt * 1.05); len = 3.5 + cnt * 2.1; }
-    if (b === 'rush') { this.horde(0, 9, 2.6 * hard, 'runner', .3); this.horde(0, 9, 1.9 * hard, 'runner', 3); this.gate(side * 3.4, 2.8, '+', Math.max(3, Math.round(n * .35)), 2); len = 7.5; }
-    if (b === 'squeeze') { this.gate(-3.4, 3.2, '×', 2, 0); this.gate(1.7, 6.2, '-', Math.round(n * .3) + 1, 0); this.horde(-3.3, 3, 2.6 * hard, 'shield', .4); this.horde(1.5, 6, 2.2 * hard, 'grunt', 2.5); len = 8.5; }
-    if (b === 'boss') { this.startBoss(); len = 1e9; }
-    return len;
+  jar(x, sec, delay = 0) { this.jarsAll++; this.q.push({ at: this.t + delay, k: 'jar', x, sec }); }
+  log(delay, y = 46) { this.q.push({ at: this.t + delay, k: 'log', y }); }
+  board(side, delay = 0) { this.q.push({ at: this.t + delay, k: 'board', side }); }
+  cage(x, sec) { this.q.push({ at: this.t, k: 'cage', x, sec }); }
+  booths() { this.tolls.push({ y: 44, opts: this.pickUps() }); this.ev.push({ e: 'toll' }); }
+
+  // Three different upgrades, one per lane. At least one makes the gun better, and none of them is useless from here on.
+  pickUps() {
+    const r = this.rng, later = this.endless ? ['jar', 'gates'] : this.plan.slice(this.beat + 1), jars = later.filter(usesJar).length, plus = later.filter(usesPlus).length;
+    let pool = Object.keys(UPS).filter(u => this.has(u) && !this.up[u] && !(u === 'locksmith' && !jars) && !(u === 'greeter' && plus < 2));
+    if (pool.length < 5) pool = Object.keys(UPS).filter(u => this.has(u)); // only in endless mode: everything can be stacked
+    const of = k => r.shuffle(pool.filter(u => UPS[u].kind === k)), guns = of('gun'), rest = [...of('crew'), ...of('tool')], key = WEAPONS[this.w.id].evo;
+    const out = [], add = u => { if (u && !out.includes(u) && out.length < 3) out.push(u); };
+    if (!this.gun.evolved && pool.includes(key) && r.chance(this.w.id === 'pea' ? .4 : .85)) add(key);
+    add(guns.find(u => u !== key)); add(r.shuffle(rest)[0]); for (const u of r.shuffle([...rest, ...guns])) add(u);
+    return r.shuffle(out).map((id, i) => ({ id, x: (i - 1) * 3.35, w: 3.3, tag: id === key && !this.gun.evolved ? EVO[this.w.id].name : '' }));
   }
-  startBoss(k = 1) { const b = BOSSES[(this.o.boss ?? this.o.region ?? 0) % 5]; const hp = this.load(this.o.tier ? 11 + this.d * .25 : 9) * k; this.boss = { ...b, x: 0, y: 48, hp, max: hp, st: 'walk', tm: 0, i: 0, fl: 0, seen: 0 }; this.ev.push({ e: 'boss', b: this.boss }); }
-  lose(k, why) { if (this.over || k <= 0) return; k = Math.min(this.n, Math.ceil(k)); if (this.shield > 0) { const s = Math.min(this.shield, k); this.shield -= s; k -= s; this.ev.push({ e: 'block', n: s }); if (!k) return; } this.n -= k; this.lost += k; this.ev.push({ e: 'lose', n: k, why }); if (this.n <= 0) { this.n = 0; this.over = -1; this.why = why; this.ev.push({ e: 'end', win: 0 }); } }
+  giveUp(id) {
+    const was = this.gun.evolved; this.up[id] = (this.up[id] || 0) + 1; this.got.push(id); if (id === 'ally') this.ally++;
+    this.arm(); this.ev.push({ e: 'up', id }); if (this.gun.evolved && !was) this.ev.push({ e: 'evolve', w: this.w.id });
+  }
+  setGun(id, lv = this.w.lv) { const was = this.gun.evolved && this.w.id === id; this.w = { id, lv }; this.arm(); if (this.gun.evolved && !was) this.ev.push({ e: 'evolve', w: id }); }
+  guns() { return Object.keys(WEAPONS).filter(i => i !== 'pea' && this.has(i)); }
+  offerGun() {
+    const L = ['pea', ...this.rng.shuffle(this.guns()).slice(0, 2)];
+    this.offer = { kind: 'gun', title: 'Pick your weapon', options: L.map(id => ({ id, name: WEAPONS[id].name, text: WEAPONS[id].blurb })) };
+  }
+  take(i) { const o = this.offer; if (!o) return; this.offer = null; const q = o.options[i] || o.options[0]; if (o.kind === 'gun') this.setGun(q.id); }
+
+  prize() {
+    const r = this.rng, first = !this.jarsOpen && !this.jars.length, p = first ? 0 : r.n();
+    if (p < .6) {
+      if (this.gun.evolved || this.twist === 'demo') return { t: 'level' }; // nothing in a jar may make you weaker
+      const ids = this.guns(), key = ids.filter(i => i !== this.w.id && this.up[WEAPONS[i].evo]);
+      return { t: 'weapon', id: key.length && r.chance(.7) ? r.pick(key) : r.pick(ids) };
+    }
+    if (p < .76) return { t: 'crew', n: this.plus(.55) + 3 };
+    if (p < .9) return this.has('toy') ? { t: 'toy' } : { t: 'shield', n: this.plus(.5) + 6 };
+    return { t: 'ally' };
+  }
+
+  // ---------- Rush ----------
+  charge(k) {
+    if (this.rushT > 0 || this.meter >= 1 || this.over) return;
+    this.meter = Math.min(1, this.meter + k * (1 + .5 * (this.up.drum || 0))); if (this.meter >= 1) this.ev.push({ e: 'ready' });
+  }
+  startRush() {
+    if (this.meter < 1 || this.rushT > 0 || this.over || this.offer) return false;
+    this.meter = 0; this.rushes++; this.ev.push({ e: 'rush' });
+    if (this.stairs) this.stairs.free = 5; else { this.rushT = RUSH; this.frozen = 0; }
+    return true;
+  }
+  close(gap) { // missed by a hair
+    const cm = Math.max(1, Math.round(gap * 12)); this.closes++; this.closest = Math.min(this.closest ?? 999, cm); this.charge(.16); this.ev.push({ e: 'close', cm });
+  }
+
+  // ---------- people come and go ----------
+  lose(k, why) {
+    if (this.over || k <= 0) return; if (this.rushT > 0) { this.ev.push({ e: 'shrug' }); return; }
+    if (this.up.medic) k *= .67 ** this.up.medic;
+    this.owe += k; k = Math.floor(this.owe + 1e-6); if (!k) return; this.owe = Math.max(0, this.owe - k); k = Math.min(this.n, k);
+    if (this.toy) { const s = Math.min(this.toy.hp, k); this.toy.hp -= s; this.toy.fl = 1; k -= s; if (this.toy.hp <= 0) { this.toy = null; this.ev.push({ e: 'toydead' }); } if (!k) return; }
+    if (this.shield > 0) { const s = Math.min(this.shield, k); this.shield -= s; k -= s; this.ev.push({ e: 'block', n: s }); if (!k) return; }
+    this.n -= k; this.lost += k; this.ev.push({ e: 'lose', n: k, why });
+    if (this.n <= 0) { this.n = 0; this.over = -1; this.why = why; this.ev.push({ e: 'end', win: 0 }); }
+  }
   gain(k) { this.n = Math.min(999, this.n + k); this.peak = Math.max(this.peak, this.n); }
-  hurt(f, dmg, i) { f.hp -= dmg; f.fl = 1; if (f.hp > 0) return false; f.dead = 1; this.pops++; this.ev.push({ e: 'pop', x: f.x, y: f.y, type: f.type }); if (this.rng.chance(.07)) this.coins++; if (f.type === 'bomber') this.boom(f.x, f.y, 3, 14 * this.hpk() + this.dps * .3); return true; }
-  boom(x, y, r, dmg) { this.ev.push({ e: 'boom', x, y, r }); for (const f of this.foes) if (!f.dead && (f.x - x) ** 2 + (f.y - y) ** 2 < r * r) this.hurt(f, dmg); if (this.boss && (this.boss.x - x) ** 2 + (this.boss.y - y) ** 2 < (r + 1) ** 2) this.hitBoss(dmg * .5); for (const j of this.jars) if ((j.x - x) ** 2 + (j.y - y) ** 2 < (r + 1) ** 2) this.hitJar(j, dmg * .5); if (y < 3 && Math.abs(x - this.x) < r) this.lose(3 + this.n * .05, 'bomb'); }
-  hitBoss(d) { const b = this.boss; if (!b || b.hp <= 0) return; b.hp -= d; b.fl = 1; if (b.hp <= 0) { b.hp = 0; this.ev.push({ e: 'bossdead', x: b.x, y: b.y }); this.foes.forEach(f => { f.dead = 1; this.ev.push({ e: 'pop', x: f.x, y: f.y, type: f.type }); }); if (this.endless) { this.boss = null; this.next = this.t + 2; this.coins += 10; } else { this.over = 1; this.ev.push({ e: 'end', win: 1 }); } } }
-  hitJar(j, d) { if (j.dead) return; j.hp -= d; j.fl = 1; if (j.hp > 0) { if (this.rng.chance(.08)) this.ev.push({ e: 'crack', j }); return; } j.dead = 1; this.jarsOpen++; this.ev.push({ e: 'jar', j }); const p = j.prize; if (p.t === 'weapon') { if (this.w.id === p.id) this.w.lv++; else this.w = { id: p.id, lv: this.w.lv }; } if (p.t === 'crew') this.gain(p.n); if (p.t === 'ally') this.ally++; if (p.t === 'shield') this.shield += p.n; }
-  hitGate(g, d) { if (g.op === '×') return false; if (!g.grow && !(g.op === '-')) return false; g.acc = (g.acc || 0) + d; const need = Math.max(.05, Math.min(this.dps * .085, g.v0 < 0 ? this.dps * 1.7 / -g.v0 : 1e9)); /* any red gate reaches zero in about 1.7 seconds of steady fire, however big the crew */ g.top ??= Math.max(12, Math.round(this.n * .55)); while (g.acc >= need && g.val < g.top) { g.acc -= need; g.val++; g.fl = 1; if (g.op === '-') { g.val -= 2; if (g.val <= 0) { g.op = '+'; g.val = 1; g.grow = 1; } } } return true; }
-  get radius() { return Math.min(1.9, .3 + .19 * Math.sqrt(Math.min(this.n, 90))); }
-  spawn(s) {
-    if (s.k === 'foe') this.foes.push({ type: s.type, x: s.x, y: 46, hp: s.hp, max: s.hp, r: FOES[s.type].r, sp: FOES[s.type].sp, slow: 0, fl: 0, ph: this.rng.r(0, 9) });
-    if (s.k === 'gate') { if (s.small) s.val = Math.max(s.val, Math.round(this.n / 24)); this.gates.push({ x: s.x, w: s.w, op: s.op, val: s.val, y: 46, small: s.small, grow: s.grow, v0: s.op === '-' ? -s.val : s.val, sp: this.v, fl: 0 }); }
-    if (s.k === 'jar') { const hp = Math.max(6, this.load(s.sec * .42) + this.dps / this.power * s.sec * .42); this.jars.push({ x: s.x, y: 46, hp, max: hp, prize: s.prize, tm: 11, fl: 0 }); }
-    if (s.k === 'log') this.logs.push({ y: 46, gap: s.gap, gw: s.gw });
+
+  // ---------- hitting things ----------
+  hurt(f, dmg, how) {
+    if (f.dead || f.down > 0) return false;
+    if (f.slow > 0 && this.up.chill) dmg *= 1.25;
+    f.hp -= dmg; f.fl = 1; if (f.hp > 0) return false; return this.kill(f, how);
   }
+  kill(f, how) {
+    if (this.twist === 'renew' && !f.again && !f.cage && how !== 'fire' && !this.rushT) { f.again = 1; f.down = 1.3; f.hp = f.max * .5; f.burn = 0; this.ev.push({ e: 'down', x: f.x, y: f.y }); return true; }
+    f.dead = 1; this.pops++; this.ev.push({ e: 'pop', x: f.x, y: f.y, type: f.type, fire: how === 'fire' });
+    this.charge(.036 * f.max / Math.max(1, this.load(1)));
+    if (this.rng.chance(.07)) this.coins++;
+    if (this.up.recruiter && ++this.recruits >= 30 / this.up.recruiter) { this.recruits = 0; this.gain(1); this.ev.push({ e: 'recruit', x: f.x, y: f.y }); }
+    if (f.burn > 0) for (const o of this.foes) if (!o.dead && o !== f && (o.x - f.x) ** 2 + (o.y - f.y) ** 2 < 1.7) this.ignite(o, f.max * .5);
+    if (f.type === 'bomber') this.boom(f.x, f.y, 3, 14 * this.hpk() + this.dps * .3);
+    if (f.cage && --f.cage.left <= 0) this.free(f.cage);
+    return true;
+  }
+  ignite(f, total) { if (!f.dead && !(f.burn > 0 && f.burnD > total / 2)) { f.burn = 2; f.burnD = total / 2; } }
+  free(c) { if (c.st === 'free') return; c.st = 'free'; c.tm = .9; this.charge(.12); this.ev.push({ e: 'freed', x: c.x, y: c.y, n: c.n }); }
+  // A blast has a fixed amount to give: up to `full` people get all of it, a bigger crowd shares. Otherwise area weapons are worth ten of the others.
+  blast(x, y, r, dmg, full, how, skip) {
+    const L = this.foes.filter(f => !f.dead && !(f.down > 0) && f !== skip && (f.x - x) ** 2 + (f.y - y) ** 2 < (r + f.r) ** 2), d = dmg * Math.min(1, full / (L.length || 1));
+    for (const f of L) { this.touch(f, d); this.hurt(f, d, how); }
+  }
+  boom(x, y, r, dmg) {
+    this.ev.push({ e: 'boom', x, y, r }); const r2 = r * r, wide = (r + 1) ** 2;
+    for (const f of this.foes) if (!f.dead && (f.x - x) ** 2 + (f.y - y) ** 2 < r2) this.hurt(f, dmg);
+    if (this.boss && (this.boss.x - x) ** 2 + (this.boss.y - y) ** 2 < wide) this.hitBoss(dmg * .5);
+    for (const j of this.jars) if ((j.x - x) ** 2 + (j.y - y) ** 2 < wide) this.hitJar(j, dmg * .5);
+    for (const b of this.boards) if (Math.abs(b.y - y) < r) this.hitBoard(b, dmg);
+    if (y < 3 && Math.abs(x - this.x) < r) this.lose(3 + this.n * .05, 'bomb');
+  }
+  hitBoss(d) { bossHit(this, d); }
+  bossDead(b) {
+    this.ev.push({ e: 'bossdead', x: b.x, y: b.y }); for (const f of this.foes) if (!f.dead) { f.dead = 1; this.ev.push({ e: 'pop', x: f.x, y: f.y, type: f.type }); }
+    this.q.length = 0; this.zones.length = this.logs.length = this.walls.length = this.bolts.length = this.frost.length = 0; for (const g of this.boards) g.tm = 0;
+    this.boss = null; this.bosses++; this.coins += 10;
+    if (this.endless) { this.next = this.t + 2.4; return; }
+    if (this.queue.length) { this.queue.shift(); this.gate(this.side * 2.5, 4.8, '+', this.plus(.4), .8); this.gate(-this.side * 2.5, 4.8, '+', this.plus(.2), .8); this.plan.push('boss'); this.total = this.plan.length; this.next = this.t + 7; return; }
+    this.foot = this.n; this.stairs = { t: -2.1, i: 0, left: [], free: 0, cost: stairCosts(this.goal()), done: 0 }; this.ev.push({ e: 'stairs' });
+  }
+  hitJar(j, d) {
+    if (j.dead) return; j.hp -= d * (1 + .6 * (this.up.locksmith || 0)); j.fl = 1;
+    if (j.hp > 0) { if (this.rng.chance(.08)) this.ev.push({ e: 'crack', j }); return; }
+    j.dead = 1; this.jarsOpen++; this.charge(.12); const p = j.prize;
+    if (p.t === 'weapon' && this.gun.evolved && this.w.id !== p.id && !this.up[WEAPONS[p.id].evo]) p.t = 'level'; // it evolved while the jar was on its way
+    this.ev.push({ e: 'jar', j });
+    if (p.t === 'level') this.setGun(this.w.id, this.w.lv + 1);
+    if (p.t === 'weapon') this.setGun(p.id, this.w.id === p.id ? this.w.lv + 1 : this.w.lv);
+    if (p.t === 'crew') this.gain(p.n);
+    if (p.t === 'ally') { this.ally++; this.arm(); }
+    if (p.t === 'shield') this.shield += p.n;
+    if (p.t === 'toy') { const hp = this.plus(.8) + 10; this.toy = { hp: (this.toy?.hp || 0) + hp, max: (this.toy?.hp || 0) + hp, fl: 0 }; }
+  }
+  // Any red gate reaches zero in about 1.7 seconds of steady fire, however big the crew. Rush does it twice as fast.
+  hitGate(g, d) {
+    if (g.op === '×' || (!g.grow && g.op !== '-')) return false;
+    g.acc = (g.acc || 0) + d; g.top ??= Math.max(12, this.plus(.75)); const need = Math.max(.05, Math.min(this.solid * .085, g.v0 < 0 ? this.solid * 1.7 / -g.v0 : 1e9));
+    while (g.acc >= need && g.val < g.top) { g.acc -= need; g.val++; g.fl = 1; if (g.op === '-') { g.val -= 2; if (g.val <= 0) { g.op = '+'; g.val = 1; g.grow = 1; } } }
+    return true;
+  }
+  hitBoard(b, d) {
+    if (b.dead || b.drop > 0) return; b.hp -= d; b.fl = 1; if (b.hp > 0) return;
+    b.dead = 1; this.coins += 2; this.charge(.1); this.ev.push({ e: 'adclosed', b });
+  }
+
+  // ---------- firing ----------
+  shot(o) { if (this.shots.length < MAXSHOT) this.shots.push({ vx: 0, p: 1, r: 0, hit: null, end: 44, w: this.gun.id, ...o }); }
   fire(dt) {
-    const w = WEAPONS[this.w.id]; this.ft -= dt; if (this.ft <= 0) { this.ft += 1 / w.rate; const B = Math.min(this.n, w.n ? 4 : w.pierce ? 5 : 9), dm = this.n / B * w.dmg * this.lvMul * this.power, R = this.radius; if (w.arc) { this.mortar(dm * B, w.splash); } else { for (let i = 0; i < B; i++) { const ox = B === 1 ? 0 : ((i + .5) / B - .5) * 2 * R * .92, x = this.x + ox + this.rng.r(-.08, .08); const one = (dx, a, m) => this.shots.push({ x: x + dx, y: this.rng.r(0, .8), vx: Math.sin(a) * w.sp, vy: Math.cos(a) * w.sp, d: m, p: w.pierce || 1, hit: null, w: this.w.id, end: w.range || 44 }); if (w.n) for (let k = 0; k < w.n; k++) one(0, (k / (w.n - 1) - .5) * 2 * w.fan, dm); else if (w.twin) { one(-w.twin, 0, dm); one(w.twin, 0, dm); } else one(0, 0, dm); } this.ev.push({ e: 'fire', w: this.w.id }); } }
-    if (this.ally) { this.at -= dt; if (this.at <= 0) { this.at = 1.5 / this.ally; this.mortar(this.dps * .2, 2.2, true); } }
+    if (this.frozen > 0) { this.frozen -= dt; return; }
+    const w = this.gun; this.ft -= dt * this.tempo * (this.rushT > 0 ? 2 : 1);
+    if (this.ft <= 0) {
+      this.ft = Math.max(this.ft + 1 / w.rate, 0); const R = this.radius, all = this.n * w.dmg * this.mul, r = this.rng, sp = w.sp;
+      const at = (dx, a, d, o) => this.shot({ x: this.x + dx, y: r.r(0, .8), vx: Math.sin(a) * sp, vy: Math.cos(a) * sp, d, ...o });
+      const row = (B, f) => { for (let i = 0; i < B; i++) f(B === 1 ? 0 : ((i + .5) / B - .5) * 2 * R * .92, all / B); };
+      if (w.arc) this.lob(all, w.splash, false, w.lava ? 3 : 1);
+      else if (w.pole) at(0, 0, all, { r: R + .8, p: w.pierce, pole: 1 });
+      else if (w.choir) for (const a of [-.17, 0, .17]) at(0, a, all, { r: .75 + R * .35, p: w.pierce, note: 1 });
+      else if (w.ball) row(Math.min(this.n, 3), (dx, d) => at(dx, 0, d, { r: w.r, blast: w.blast, ball: 1 }));
+      else if (w.storm) row(Math.min(this.n, 4), (dx, d) => at(dx + r.r(-.6, .6), r.r(-.12, .12), d, { blast: w.blast, flake: 1 }));
+      else if (w.n) row(Math.min(this.n, 4), (dx, d) => { for (let k = 0; k < w.n; k++) { const u = (k / (w.n - 1) - .5) * 2; at(dx, Math.sign(u) * Math.abs(u) ** 1.7 * w.fan, d, { end: w.range, paper: w.paper, p: 2 }); } });
+      else if (w.twin) row(Math.min(this.n, 8), (dx, d) => { at(dx - w.twin, 0, d, { p: 2 }); at(dx + w.twin, 0, d, { p: 2 }); });
+      else row(Math.min(this.n, w.pierce ? 5 : 9), (dx, d) => at(dx + r.r(-.08, .08), 0, d, { p: w.pierce || 1 }));
+      this.ev.push({ e: 'fire', w: w.id });
+    }
+    if (this.ally) { this.at -= dt * (this.rushT > 0 ? 2 : 1); if (this.at <= 0) { this.at = 1.5 / this.ally; this.lob(this.unit * 4 * .4, 2.2, true); } }
   }
-  mortar(d, r, ally) { let best = null, bd = 1e9; const see = (o, y, k = 1) => { const dx = Math.abs(o.x - this.x); if (y < (ally ? 3 : 1) || y > 34 || dx > (ally ? 9 : this.radius + 1.3)) return; const s = y + dx * 2; if (s * k < bd) { bd = s * k; best = o; } }; for (const f of this.foes) if (!f.dead) see(f, f.y); for (const j of this.jars) if (!j.dead) see(j, j.y, .9); if (this.boss) see(this.boss, this.boss.y); if (!ally) for (const g of this.gates) if ((g.op === '-' || (g.grow && g.val < (g.top ?? 1e9))) && g.y > 2 && g.y < 34 && Math.abs(g.x - this.x) < g.w / 2) { const s = g.y * .8; if (s < bd && !(best && best.y < 7)) { bd = s; best = g; } } if (!best) { if (ally) return; best = { x: this.x, y: 24, sp: 0 }; } const fl = .3 + best.y * .009; this.shells.push({ ally, x0: this.x, x: best.w ? this.x : best.x, y: Math.max(1, best.y - (best.sp || 0) * fl), t: 0, T: fl, d, r }); this.ev.push({ e: 'fire', w: 'mortar' }); }
-  update(dt) {
-    if (this.over) return; this.t += dt; const R = this.radius; this.x += clamp(clamp(this.tx, -W + R * .55, W - R * .55) - this.x, -15 * dt, 15 * dt); this.dist += this.v * dt;
-    if (this.t >= this.next && !this.boss) { this.beat++; let b; if (this.endless) { this.wave++; b = this.wave % 7 === 0 ? 'boss' : this.rng.pick(['stream', 'jar', 'gates', 'signature', 'elite', 'shootgate', 'logs', 'bombs', 'rush', 'squeeze', 'signature']); this.d = this.o.tier + this.wave * .22; } else b = this.plan[this.beat]; if (b) { const l = this.runBeat(b); if (l < 1e8) this.next = this.t + l; } }
+  // A shell picks the nearest thing in front of the crew that is worth a shell. Everything that can be shot has to be in this list.
+  lob(d, r, ally, shells = 1) {
+    let best = null, bd = 1e9; const reach = ally ? 9 : this.radius + 1.3;
+    const see = (o, x, y, k = 1) => { const dx = Math.abs(x - this.x); if (y < (ally ? 3 : 1) || y > 34 || dx > reach) return; const s = (y + dx * 2) * k; if (s < bd) { bd = s; best = o; } };
+    for (const f of this.foes) if (!f.dead && !(f.down > 0)) see(f, f.x, f.y);
+    for (const j of this.jars) if (!j.dead) see(j, j.x, j.y, .9);
+    for (const b of this.boards) if (!b.dead && !(b.drop > 0)) see({ x: b.xx, y: b.y }, b.xx, b.y, .8);
+    if (this.boss) see(this.boss, this.boss.x, this.boss.y);
+    if (!ally) for (const g of this.gates) if ((g.op === '-' || (g.grow && g.val < (g.top ?? 1e9))) && g.y > 2 && g.y < 34 && Math.abs(g.x - this.x) < g.w / 2) { const s = g.y * .8; if (s < bd && !(best && best.y < 7)) { bd = s; best = g; } }
+    if (!best) { if (ally) return; best = { x: this.x, y: 24, sp: 0 }; }
+    const fl = .3 + best.y * .009, x = best.w ? this.x : best.x, y = Math.max(1, best.y - (best.sp || 0) * fl);
+    for (let i = 0; i < shells; i++) { const a = shells > 1 ? (i - 1) * 2.1 : 0; this.shells.push({ ally, x0: this.x, x: clamp(x + a, -W, W), y: y + (i === 1 ? 0 : 1.6 * (shells > 1)), t: -i * .06, T: fl, d: shells > 1 ? d / 2 : d, r, lava: !ally && this.gun.lava }); }
+    this.ev.push({ e: 'fire', w: 'mortar' });
+  }
+  land(s) {
+    this.ev.push({ e: 'boom', x: s.x, y: s.y, r: s.r, small: 1 }); const near = (x, y, m) => Math.abs(x - s.x) < s.r + m && Math.abs(y - s.y) < s.r + m;
+    this.blast(s.x, s.y, s.r - .4, s.d * .8, s.lava ? 4 : 5, this.up.burn ? 'fire' : '');
+    if (!s.ally) for (const g of this.gates) if (near(this.x, g.y, 0) && Math.abs(g.x - s.x) < g.w / 2 + .3) this.hitGate(g, s.d * this.solidMul);
+    for (const j of this.jars) if (!j.dead && near(j.x, j.y, 0)) this.hitJar(j, s.d * this.solidMul);
+    for (const b of this.boards) if (!b.dead && near(b.xx, b.y, 0)) this.hitBoard(b, s.d);
+    if (this.boss && near(this.boss.x, this.boss.y, 1)) this.hitBoss(s.d * this.solidMul);
+    if (s.lava) this.lava.push({ x: s.x, y: s.y, r: s.r * .8, t: 2.6, d: s.d * .16 });
+  }
+  // What an upgrade does to anyone who is hit.
+  touch(f, d) { if (this.gun.slow) f.slow = Math.max(f.slow, this.gun.slow); if (this.up.chill) f.slow = Math.max(f.slow, 1); if (this.up.burn) this.ignite(f, d * .55 * this.up.burn); }
+  chain(f, d, n) {
+    let from = f; const seen = new Set([f]), reach = this.gun.evolved ? 16 : 9;
+    for (let k = 0; k < n; k++) {
+      let b = null, bd = reach; for (const o of this.foes) { if (o.dead || o.down > 0 || seen.has(o)) continue; const q = (o.x - from.x) ** 2 + (o.y - from.y) ** 2; if (q < bd) { bd = q; b = o; } }
+      if (!b) break; seen.add(b); this.ev.push({ e: 'zap', a: { x: from.x, y: from.y }, b: { x: b.x, y: b.y } }); this.touch(b, d); this.hurt(b, d); from = b; d *= .87;
+    }
+  }
+  spent(s, f) { // a shot has just hit somebody: split it, or let it skip on
+    if (s.kid) return;
+    if (this.up.split) for (const a of [-.55, .55]) this.shot({ x: s.x, y: s.y, vx: Math.sin(a) * 34, vy: Math.cos(a) * 34, d: s.d * .32 * this.up.split, hit: new Set([f]), end: s.y + 7, kid: 1, w: s.w });
+    if (this.up.bounce && s.p <= 0) {
+      let b = null, bd = 30; for (const o of this.foes) { if (o.dead || o === f || o.down > 0) continue; const q = (o.x - f.x) ** 2 + (o.y - f.y) ** 2; if (q < bd) { bd = q; b = o; } }
+      if (b) { const l = Math.sqrt(bd) || 1; this.shot({ x: f.x, y: f.y, vx: (b.x - f.x) / l * 38, vy: (b.y - f.y) / l * 38, d: s.d * .6 * this.up.bounce, hit: new Set([f]), end: 44, life: .22, kid: 1, w: s.w }); }
+    }
+  }
+  fly(dt) {
+    for (const s of this.shots) {
+      s.x += s.vx * dt; s.y += s.vy * dt; if (s.life != null && (s.life -= dt) < 0) s.dead = 1;
+      if (s.dead || s.y > s.end || s.y < -1 || Math.abs(s.x) > W + 1.4) { s.dead = 1; continue; }
+      const back = Math.min(s.y, s.y - s.vy * dt) - .3, top = Math.max(s.y, s.y - s.vy * dt), r = s.r;
+      for (const b of this.boards) if (!b.dead && !(b.drop > 0) && top > b.y - .25 && back < b.y + .25 && Math.abs(s.x - b.x) < b.w / 2 + r) { // an advert stops everything except on its X
+        const on = Math.abs(s.x - b.xx) < 1 + r; this.hitBoard(b, s.d * (on ? 1 : .06)); s.dead = 1; this.ev.push({ e: 'adhit', on, x: s.x, y: b.y }); break;
+      }
+      if (s.dead) continue;
+      for (const f of this.foes) {
+        if (f.dead || f.down > 0 || f.y > top + f.r + r * .3 || f.y < back - f.r || Math.abs(f.x - s.x) > f.r + .16 + r || s.hit?.has(f)) continue;
+        this.touch(f, s.d); this.hurt(f, s.d); if (s.blast) this.blast(f.x, f.y, s.blast, s.d * .6, s.flake ? 3 : 5, '', f); if (this.gun.chain && !s.kid) this.chain(f, s.d * .6, this.gun.chain);
+        s.p--; if (s.pole) s.d *= .85; this.spent(s, f); if (s.p <= 0) { s.dead = 1; break; } (s.hit ||= new Set()).add(f);
+      }
+      if (s.dead) continue; const solid = s.d * (s.kid ? 1 : this.solidMul), once = o => { if (!s.pole) { s.dead = 1; return true; } if (s.hit?.has(o)) return false; (s.hit ||= new Set()).add(o); return true; }; // a pole ploughs on through
+      for (const j of this.jars) if (!j.dead && top > j.y - .9 && back < j.y + .9 && Math.abs(s.x - j.x) < 1.25 + r) { if (once(j)) this.hitJar(j, solid); if (s.dead) break; }
+      if (s.dead) continue; const b = this.boss;
+      if (b && top > b.y - 1 && back < b.y + 1.2 && Math.abs(s.x - b.x) < 1.9 + r) { if (once(b)) this.hitBoss(solid); if (this.over || this.stairs) return; if (s.dead) continue; }
+      for (const g of this.gates) if (top > g.y - .2 && back < g.y + .2 && Math.abs(s.x - g.x) < g.w / 2 + r * .5 && (g.op === '-' || g.grow)) { if (once(g)) this.hitGate(g, solid); if (s.dead) break; }
+    }
+    this.shots = this.shots.filter(s => !s.dead);
+    for (const s of this.shells) { s.t += dt; if (s.t >= s.T) { s.dead = 1; this.land(s); if (this.over || this.stairs) return; } } this.shells = this.shells.filter(s => !s.dead);
+    for (const l of this.lava) { l.t -= dt; l.y -= this.v * .7 * dt; for (const f of this.foes) if (!f.dead && !(f.down > 0) && (f.x - l.x) ** 2 + (f.y - l.y) ** 2 < l.r * l.r) this.hurt(f, l.d * dt, 'fire'); } this.lava = this.lava.filter(l => l.t > 0 && l.y > 1.5);
+    if (this.gun.storm && !(this.frozen > 0)) for (const f of this.foes) if (f.y < 22 && Math.abs(f.x - this.x) < 4.5) f.slow = Math.max(f.slow, .3);
+  }
+
+  // ---------- arriving ----------
+  spawn(s) {
+    if (s.k === 'foe') this.foes.push({ type: s.type, x: s.x, y: 46, hp: s.hp, max: s.hp, r: FOES[s.type].r, sp: FOES[s.type].sp, slow: 0, burn: 0, fl: 0, ph: this.rng.r(0, 9), off: this.rng.r(-1, 1) }); // off: each heads for its own bit of your crowd, so a flood stays a flood
+    if (s.k === 'gate') {
+      if (s.small) s.val = Math.max(s.val, Math.round(this.n / 26));
+      this.gates.push({ x: s.x, w: s.w, op: s.op, val: s.val, y: s.y ?? 46, small: s.small, grow: s.grow, wrap: s.wrap, pair: s.pair, v0: s.op === '-' ? -s.val : s.val, fl: 0 });
+    }
+    if (s.k === 'jar') {
+      const hp = Math.max(6, this.load(s.sec * .5, true) + this.solid / this.power * s.sec * .4), up = this.twist === 'sale' ? 2 : 1; // half of it is always "this many seconds of YOUR fire"
+      this.jars.push({ x: s.x, y: 46, hp: hp * up, max: hp * up, base: hp, prize: this.prize(), tm: 11 + 5 * Math.min(1, this.up.locksmith || 0), fl: 0 });
+    }
+    if (s.k === 'log') { const m = Math.min(3.2, this.half - 1.9); this.logs.push({ y: s.y, gap: this.rng.r(-m, m), gw: 3.6 - Math.min(.9, this.d * .07) }); }
+    if (s.k === 'board') {
+      if (this.boards.some(b => !b.dead && Math.sign(b.x) === s.side)) return; const x = s.side * 2.5, xx = x + this.rng.pick([-1.7, 1.7]);
+      const hp = this.solid / this.power * .8; this.boards.push({ x, w: 5, y: 9.5, xx, hp, max: hp, tm: 9, drop: .5, fl: 0, ad: this.rng.i(0, 3) }); this.ev.push({ e: 'popup', x });
+    }
+    if (s.k === 'cage') {
+      const hp = this.load(s.sec, true) / 4, c = { x: s.x, x0: s.x, y: 46, tm: 8.5, n: this.plus(.55), left: 4, st: 'in', t: 0 }; this.cages.push(c);
+      for (const [ox, oy] of [[-1.15, -.8], [1.15, -.8], [-1.15, .9], [1.15, .9]]) this.foes.push({ type: 'hauler', x: c.x + ox, y: 46 + oy, ox, oy, cage: c, hp, max: hp, r: .5, sp: 0, slow: 0, burn: 0, fl: 0, ph: this.rng.r(0, 9) });
+      this.ev.push({ e: 'cage' });
+    }
+  }
+
+  // ---------- time ----------
+  update(dt) { const k = Math.ceil(dt / .021); for (let i = 0; i < k && !this.over; i++) this.step(dt / k); }
+  step(dt) {
+    if (this.over || this.offer) return; this.t += dt; if (this.stairs) return this.climb(dt);
+    if (this.rushT > 0) { this.rushT -= dt; if (this.rushT <= 0) { this.rushT = 0; this.ev.push({ e: 'calm' }); } }
+    this.v = 7 + (this.rushT > 0 ? 2.5 : 0); this.dist += this.v * dt; this.move(dt); this.beats(dt); this.twists(dt);
     for (let i = 0; i < this.q.length;) { if (this.q[i].at <= this.t) { const s = this.q[i]; this.q[i] = this.q[this.q.length - 1]; this.q.pop(); this.spawn(s); } else i++; }
-    this.fire(dt);
-    // gates
-    for (const g of this.gates) { g.fl = Math.max(0, g.fl - dt * 6); const py = g.y; g.y -= this.v * dt; if (py > 0 && g.y <= 0 && Math.abs(this.x - g.x) < g.w / 2 + .15) { g.used = 1; const b = this.n; if (g.op === '×') this.gain(this.n * (g.val - 1)); else if (g.op === '-' || g.val < 0) this.lose(Math.min(Math.abs(g.val), this.n - 1), 'gate'); /* a gate can gut you but never finish you: you cannot always go round */ else this.gain(g.val); this.ev.push({ e: 'gate', x: g.x, good: this.n >= b, d: this.n - b, small: g.small }); } }
+    this.fire(dt); this.walkThrough(dt); this.fly(dt); if (this.over || this.stairs) return; this.dodge(dt); if (this.over) return; this.crowd(dt); if (this.over) return;
+    if (this.boss) bossStep(this, dt); this.foes = this.foes.filter(f => !f.dead && f.y > -7);
+  }
+  move(dt) {
+    const lim = this.half - this.radius * .55, to = clamp(this.tx, -lim, lim), x0 = this.x;
+    if (this.sluggish > 0) this.sluggish -= dt;
+    if (this.twist === 'ice') { this.vx += (clamp((to - this.x) * 24, -70, 70) - this.vx * 3.3) * dt; this.x += this.vx * dt; if (Math.abs(this.x) > lim) { this.x = clamp(this.x, -lim, lim); this.vx *= -.3; } return; }
+    const m = (this.sluggish > 0 ? 6.5 : 15) * dt; this.x += clamp(to - this.x, -m, m); this.vx += ((this.x - x0) / dt - this.vx) * Math.min(1, dt * 9);
+  }
+  beats() {
+    if (this.t < this.next || (this.boss && !this.boss.visit)) return; let b; this.beat++;
+    if (this.endless) { this.wave++; this.d = this.o.tier + this.wave * .22; b = endlessBeat(this); } else b = this.plan[this.beat]; if (!b) return;
+    this.side = this.rng.chance(.68) ? -this.side : this.side; const n = Math.max(this.n, 2), c = { r: this.rng, d: this.d, n, side: this.side, hard: this.hard }; this.beatId = b; this.ev.push({ e: 'beat', b });
+    const len = BEATS[b](this, c); if (len < 1e8) this.next = this.t + len;
+    if (this.twist === 'popups' && !this.o.demo) { const where = { stream: -this.side, jar: this.side, flood: -this.side, signature: -this.side, elite: -this.side }[b]; if (where) this.board(where, b === 'jar' ? .4 : 1.2); }
+    if (this.twist === 'narrow' && ['flood', 'stream', 'elite', 'bombs', 'jar', 'rush', 'signature'].includes(b) && this.edgeT <= 0) this.edgeT = 9.6;
+  }
+  get hard() { return (HARD0 + this.d * HARD1) * (PACE0 + PACE1 * this.progress); } // a run gets harder as well as a sea
+  twists(dt) {
+    if (this.twist === 'narrow') { // shake for 1.8 s, gone for 6, back again
+      if (this.boss && this.edgeT <= 0 && this.boss.st === 'fight' && (this.edgeW = (this.edgeW || 0) + dt) > 7) { this.edgeT = 9.6; this.edgeW = 0; }
+      const was = this.half; if (this.edgeT > 0) { if (this.edgeT === 9.6) this.ev.push({ e: 'edgewarn' }); this.edgeT -= dt; } this.half = this.edgeT > 1.6 && this.edgeT < 7.8 ? NARROW : W;
+      if (was > this.half) { const out = Math.abs(this.x) + this.radius * .8 - this.half; this.ev.push({ e: 'edge' }); if (out > 0) this.lose(Math.max(1, this.n * clamp(out / (this.radius * 1.6), .05, 1) * .4), 'edge'); else if (out > -.5) this.close(-out); }
+    }
+    if (this.twist === 'demo') { this.trialT -= dt; if (this.trialT <= 0) { this.trialT = 14; const L = ['pea', ...this.guns()], i = L.indexOf(this.w.id); this.trials = (this.trials || 0) + 1; this.setGun(L[(i + 1 + this.rng.i(0, L.length - 2)) % L.length], this.w.lv + (this.trials % 2)); this.ev.push({ e: 'trial', w: this.w.id }); } }
+    if (this.twist === 'fine') for (const g of this.gates) if (g.pair && !g.swapped && g.y < 17) { const o = this.gates.find(q => q !== g && q.pair === g.pair); g.swapped = 1; if (o) { o.swapped = 1; for (const k of ['op', 'val', 'v0', 'grow', 'acc', 'top']) [g[k], o[k]] = [o[k], g[k]]; this.ev.push({ e: 'swap', y: g.y }); } }
+  }
+  walkThrough(dt) { // gates and booths
+    for (const g of this.gates) {
+      g.fl = Math.max(0, g.fl - dt * 6); const py = g.y; g.y -= this.v * dt; if (!(py > 0 && g.y <= 0 && Math.abs(this.x - g.x) < g.w / 2 + .15)) continue;
+      g.used = 1; const b = this.n; let twice = 0;
+      if (g.op === '×') this.gain(this.n * (g.val - 1));
+      else if (g.op === '-' || g.val < 0) this.lose(Math.min(Math.abs(g.val), this.n - 1), 'gate'); // a gate can gut you but never finish you: you cannot always go round
+      else { twice = this.rushT > 0; this.gain(Math.round(g.val * (twice ? 2 : 1) * (1 + .25 * (this.up.greeter || 0)) + (g.small && this.up.greeter ? this.rng.n() * .5 - .25 : 0))); this.charge(g.small ? .012 : .05); }
+      this.ev.push({ e: 'gate', x: g.x, good: this.n >= b, d: this.n - b, small: g.small, twice, op: g.op });
+    }
     this.gates = this.gates.filter(g => g.y > -6 && !g.used);
-    // jars park just out of reach, then slide away
-    for (const j of this.jars) { j.fl = Math.max(0, j.fl - dt * 8); if (j.y > 13) j.y = Math.max(13, j.y - this.v * 1.5 * dt); else if ((j.tm -= dt) < 0) { j.y -= this.v * dt; if (j.y < 1.2 && Math.abs(j.x - this.x) < R + .9 && !j.bump) { j.bump = 1; this.lose(2 + this.n * .12, 'jar'); } } }
-    this.jars = this.jars.filter(j => { if (j.y < -5) this.ev.push({ e: 'missed', j }); return !j.dead && j.y > -5; });
-    for (const l of this.logs) { const p = l.y; l.y -= 9.5 * dt; if (p > 0 && l.y <= 0) { const miss = Math.max(0, Math.abs(this.x - l.gap) + R * .75 - l.gw / 2) / (R * 1.5); if (miss > 0) this.lose(Math.max(1, this.n * clamp(miss, .05, 1) * .5), 'log'); else this.ev.push({ e: 'dodge' }); } } this.logs = this.logs.filter(l => l.y > -8);
-    // foes
-    const fx = R * .8; for (const f of this.foes) { f.fl = Math.max(0, f.fl - dt * 8); if (f.slow > 0) f.slow -= dt; const s = f.sp * (f.slow > 0 ? .5 : 1); f.y -= s * dt; if (f.y < 17) f.x += clamp(this.x - f.x, -1, 1) * (f.type === 'runner' ? 3.2 : 1.9) * dt; if (f.y < fx + f.r && f.y > -fx - .5 && Math.abs(f.x - this.x) < R + f.r) { f.dead = 1; this.ev.push({ e: 'clash', x: f.x, y: Math.max(.2, f.y), type: f.type }); if (f.type === 'bomber') { this.lose(3 + this.n * .06, 'bomb'); } else this.lose(FOES[f.type].bite * (f.type === 'brute' ? Math.max(1, f.hp / f.max) : 1) * (1 + this.d * .03) * (1 + this.n / 110), f.type); if (this.over) return; } }
-    // shots
-    for (const s of this.shots) { s.x += s.vx * dt; s.y += s.vy * dt; if (s.y > s.end || Math.abs(s.x) > W + 1.2) { s.dead = 1; continue; }
-      const back = s.y - s.vy * dt - .3; for (const f of this.foes) { if (f.dead || f.y > s.y + f.r || f.y < back - f.r || Math.abs(f.x - s.x) > f.r + .16 || s.hit?.has(f)) continue; const W2 = WEAPONS[s.w]; if (W2.slow) f.slow = W2.slow; this.hurt(f, s.d); if (W2.chain) this.chain(f, s.d * .6, W2.chain); if (--s.p <= 0) { s.dead = 1; break; } (s.hit ||= new Set()).add(f); }
-      if (s.dead) continue; for (const j of this.jars) if (!j.dead && s.y > j.y - .9 && back < j.y + .9 && Math.abs(s.x - j.x) < 1.25) { this.hitJar(j, s.d); s.dead = 1; break; } if (s.dead) continue;
-      const b = this.boss; if (b && s.y > b.y - 1 && back < b.y + 1.2 && Math.abs(s.x - b.x) < 1.9) { this.hitBoss(s.d * (WEAPONS[s.w].pierce ? 1.5 : 1)); s.dead = 1; if (this.over) return; continue; }
-      for (const g of this.gates) if (s.y > g.y - .2 && back < g.y + .2 && Math.abs(s.x - g.x) < g.w / 2 && this.hitGate(g, s.d)) { s.dead = 1; break; } }
-    this.shots = this.shots.filter(s => !s.dead); for (const s of this.shells) { s.t += dt; if (s.t >= s.T) { s.dead = 1; const b = this.boss; this.ev.push({ e: 'boom', x: s.x, y: s.y, r: s.r, small: 1 }); for (const f of this.foes) if (!f.dead && (f.x - s.x) ** 2 + (f.y - s.y) ** 2 < s.r * s.r) this.hurt(f, s.d * (s.ally ? .42 : .55)); if (!s.ally) for (const g of this.gates) if (Math.abs(g.y - s.y) < s.r && Math.abs(g.x - s.x) < g.w / 2 + .3) this.hitGate(g, s.d); for (const j of this.jars) if (!j.dead && Math.abs(j.x - s.x) < s.r && Math.abs(j.y - s.y) < s.r) this.hitJar(j, s.d); if (b && Math.abs(b.x - s.x) < s.r + 1 && Math.abs(b.y - s.y) < s.r + 1) this.hitBoss(s.d); if (this.over) return; } } this.shells = this.shells.filter(s => !s.dead);
-    if (this.boss) this.bossAI(dt); this.foes = this.foes.filter(f => !f.dead && f.y > -7);
-    for (const z of this.zones) { z.t += dt; if (z.t >= z.T && !z.hit) { z.hit = 1; this.ev.push({ e: 'slam', z }); if (Math.abs(this.x - z.x) < z.w / 2 + R * .55) this.lose(Math.max(2, this.n * (z.k || .3)), 'slam'); } } this.zones = this.zones.filter(z => z.t < z.T + .25);
+    for (const t of this.tolls) { t.y -= 6 * dt; if (t.y <= 0 && !t.used) { const o = t.opts.reduce((a, b) => Math.abs(b.x - this.x) < Math.abs(a.x - this.x) ? b : a); t.used = o.id; this.giveUp(o.id); } } this.tolls = this.tolls.filter(t => t.y > -7);
   }
-  chain(f, d, n) { let from = f; const seen = new Set([f]); for (let k = 0; k < n; k++) { let b = null, bd = 9; for (const o of this.foes) { if (o.dead || seen.has(o)) continue; const q = (o.x - from.x) ** 2 + (o.y - from.y) ** 2; if (q < bd) { bd = q; b = o; } } if (!b) break; seen.add(b); this.ev.push({ e: 'zap', a: { x: from.x, y: from.y }, b: { x: b.x, y: b.y } }); this.hurt(b, d); from = b; } }
-  bossAI(dt) {
-    const b = this.boss; b.fl = Math.max(0, b.fl - dt * 8); b.tm += dt; b.seen += dt; const hold = Math.max(3.2, 15 - Math.max(0, b.seen - 22) * .75); if (b.y > hold + .05) b.y -= (b.y > 20 ? 9 : 3.2) * dt; b.x += clamp(Math.sin(b.seen * .7) * 2.6 - b.x, -1.6 * dt, 1.6 * dt); if (b.y > 20) return; if (b.y < 3.4) { b.bt = (b.bt || 0) + dt; if (b.bt > .5) { b.bt = 0; this.lose(2 + this.n * .12, 'boss'); } }
-    const rate = Math.max(2.1, 3.7 - this.d * .09); if (b.tm > rate) { b.tm = 0; const m = b.moves[b.i++ % b.moves.length], k = .24 + Math.min(.2, this.d * .012), T = Math.max(.85, 1.35 - this.d * .03); this.ev.push({ e: 'bossmove', m });
-      if (m === 'slam') { const x = clamp(this.x, -3.3, 3.3); this.zones.push({ x, w: 3.6, t: 0, T, k }); if (this.d > 5) this.zones.push({ x: x > 0 ? x - 4.4 : x + 4.4, w: 2.6, t: -.55, T, k }); }
-      if (m === 'aim') for (let i = 0; i < 3; i++) this.zones.push({ x: clamp(this.x + (i - 1) * 3.1 + this.rng.r(-.6, .6), -4, 4), w: 2.3, t: -i * .45, T, k: k * .8 });
-      if (m === 'roll') this.logs.push({ y: b.y, gap: this.rng.r(-3.2, 3.2), gw: 3.5 });
-      if (m === 'wall') { this.horde(this.rng.pick([-2.5, 2.5]), 5, 1.2, 'shield'); } if (m === 'add') this.horde(0, 7, 1.1, 'grunt'); }
+  dodge(dt) { // everything you get out of the way of
+    const R = this.radius;
+    for (const j of this.jars) { // jars park just out of reach, then slide away
+      j.fl = Math.max(0, j.fl - dt * 8);
+      if (j.y > 13) j.y = Math.max(13, j.y - this.v * 1.5 * dt);
+      else if ((j.tm -= dt) < 0) { j.y -= this.v * dt; if (j.y < 1.2 && Math.abs(j.x - this.x) < R + .9 && !j.bump) { j.bump = 1; this.lose(2 + this.n * .12, 'jar'); } }
+      else if (this.twist === 'sale' && j.hp > j.base * .3) { const c = j.base * .17 * dt; j.hp = Math.max(j.base * .3, j.hp - c); j.price = Math.max(.3, (j.price ?? 2) - .17 * dt); }
+    }
+    this.jars = this.jars.filter(j => { if (j.y < -5 && !j.dead) this.ev.push({ e: 'missed', j }); return !j.dead && j.y > -5; });
+    for (const l of this.logs) {
+      const p = l.y; l.y -= 9.5 * dt; if (!(p > 0 && l.y <= 0)) continue; const over = Math.abs(this.x - l.gap) + R * .75 - l.gw / 2;
+      if (over > 0) this.lose(Math.max(1, this.n * clamp(over / (R * 1.5), .05, 1) * .5), 'log'); else if (over > -.22) this.close(-over); else this.ev.push({ e: 'dodge' });
+    }
+    this.logs = this.logs.filter(l => l.y > -8);
+    for (const z of this.zones) {
+      z.t += dt; if (z.track > 0 && z.t > 0) { z.track -= dt; z.x = clamp(this.x + this.vx * .5, -3.6, 3.6); } if (z.t < z.T || z.hit) continue; // the Algorithm aims at where you are going to be, then commits
+      z.hit = 1; this.ev.push({ e: 'slam', z }); const gap = Math.abs(this.x - z.x) - z.w / 2 - R * .55;
+      if (gap < 0) this.lose(z.soft ? Math.min(this.n - 1, this.n * .3) : Math.max(2, this.n * (z.k || .3)), 'slam'); else if (gap < .55) this.close(gap);
+    }
+    this.zones = this.zones.filter(z => z.t < z.T + .25);
+    for (const b of this.boards) { b.fl = Math.max(0, b.fl - dt * 6); if (b.drop > 0) b.drop -= dt; else if ((b.tm -= dt) <= 0 && !b.dead) { b.dead = 1; this.ev.push({ e: 'adgone', b }); } } this.boards = this.boards.filter(b => !b.dead);
+    for (const c of this.cages) {
+      c.t += dt; if (c.st === 'in') { c.y -= 11 * dt; if (c.y <= 15) c.st = 'stay'; } else if (c.st === 'stay') { if ((c.tm -= dt) < 0) c.st = 'away'; } else if (c.st === 'away') { c.y += 9 * dt; if (c.y > 47) { c.st = 'gone'; for (const f of this.foes) if (f.cage === c) f.dead = 1; this.ev.push({ e: 'taken' }); } } else if (c.st === 'free' && (c.tm -= dt) < 0) { c.st = 'gone'; this.gain(c.n); this.ev.push({ e: 'joined', n: c.n }); }
+      if (c.st !== 'free') c.x = clamp(c.x0 + Math.sin(c.t * .8) * 1.9, -3.4, 3.4);
+    }
+    this.cages = this.cages.filter(c => c.st !== 'gone');
   }
-  result() { const surv = this.n, goal = this.goal(); return { win: this.over > 0, n: surv, peak: this.peak, jars: this.jarsOpen, jarsAll: this.jarsAll, stars: this.over > 0 ? 1 + (this.jarsOpen >= this.jarsAll ? 1 : 0) + (surv >= goal ? 1 : 0) : 0, crit: [['Reach the far side', this.over > 0], ['Open every jar (' + this.jarsOpen + ' of ' + this.jarsAll + ')', this.jarsOpen >= this.jarsAll], ['Finish with ' + goal + ' or more (' + surv + ')', surv >= goal]], pops: this.pops, coins: this.coins, why: this.why, wave: this.wave, dist: Math.round(this.dist) }; }
-  goal() { return Math.round((30 + this.o.tier * 9) / 5) * 5; }
+  crowd(dt) { // the flood itself
+    const R = this.radius, rush = this.rushT > 0, front = R * .8 + (this.toy ? 1.7 : 0) + (rush ? .8 : 0), wide = R + (this.toy ? .5 : 0) + (rush ? .5 : 0);
+    for (const f of this.foes) {
+      if (f.dead) continue; f.fl = Math.max(0, f.fl - dt * 8);
+      if (f.down > 0) { f.down -= dt; f.y -= 1.5 * dt; if (f.down <= 0) this.ev.push({ e: 'getup', x: f.x, y: f.y }); if (f.y > .5) continue; f.down = 0; }
+      if (f.burn > 0) { f.burn -= dt; this.hurt(f, f.burnD * dt, 'fire'); if (f.dead) continue; }
+      if (f.slow > 0) f.slow -= dt;
+      if (f.cage) { f.x = f.cage.x + f.ox; f.y = f.cage.y + f.oy; continue; }
+      f.y -= f.sp * (f.slow > 0 ? .5 : 1) * dt; if (f.y < 17) f.x += clamp(this.x + f.off * (R + .5) - f.x, -1, 1) * (f.type === 'runner' ? 3.2 : 1.9) * (f.slow > 0 ? .6 : 1) * dt;
+      if (!(f.y < front + f.r && f.y > -front - .5 && Math.abs(f.x - this.x) < wide + f.r)) continue;
+      if (rush) { this.kill(f, 'rush'); this.ev.push({ e: 'trample', x: f.x, y: f.y }); continue; }
+      f.dead = 1; this.ev.push({ e: 'clash', x: f.x, y: Math.max(.2, f.y), type: f.type });
+      if (f.type === 'bomber') this.lose(3 + this.n * .06, 'bomb');
+      else this.lose(FOES[f.type].bite * (f.type === 'brute' ? Math.max(1, f.hp / f.max) : 1) * (1 + this.d * .03) * (1 + this.n / 110), f.type);
+      if (this.over) return;
+    }
+  }
+  startBoss(o = {}) { enterBoss(this, o); }
+
+  // ---------- the stairs: whoever is left buys coins with company ----------
+  climb(dt) {
+    const c = this.stairs; c.t += dt; if (c.done) { if (c.t > 1.5) { this.over = 1; this.ev.push({ e: 'end', win: 1 }); } return; }
+    if (c.t < 0) return; const cost = c.free > 0 ? 0 : c.cost[c.i];
+    if (c.i >= STEPS || this.n - cost < 1) { c.done = 1; c.t = 0; this.ev.push({ e: 'top', i: c.i, mult: this.mult }); return; }
+    c.t -= Math.max(.15, .32 - c.i * .012); if (c.free > 0) c.free--; this.n -= cost; c.left.push(cost); c.i++; this.ev.push({ e: 'stair', i: c.i, n: cost, whole: c.i % 5 === 0 });
+  }
+  get mult() { return 1 + .2 * (this.stairs?.i || 0); }
+
+  result() {
+    const win = this.over > 0, n = this.foot ?? this.n, goal = this.goal(), jars = this.jarsOpen >= this.jarsAll, steps = this.stairs?.i || 0;
+    const facts = [{ k: 'peak', t: 'Biggest crowd', v: this.peak }]; if (steps) facts.push({ k: 'stairs', t: 'Stairs', v: steps, s: '×' + this.mult.toFixed(1) }); if (this.closest != null) facts.push({ k: 'close', t: 'Closest call', v: this.closest, s: this.closest + ' cm', low: 1 });
+    return {
+      win, n, peak: this.peak, jars: this.jarsOpen, jarsAll: this.jarsAll, stars: win ? 1 + (jars ? 1 : 0) + (n >= goal ? 1 : 0) : 0,
+      crit: [['Reach the far side', win], ['Open every jar (' + this.jarsOpen + ' of ' + this.jarsAll + ')', jars], ['Reach the stairs with ' + goal + ' or more (' + n + ')', n >= goal]],
+      pops: this.pops, coins: this.coins, why: this.why, wave: this.wave, dist: Math.round(this.dist), rushes: this.rushes, bonus: win ? Math.round(3 + 22 * steps / STEPS) : 0, facts,
+    };
+  }
 }
-// ---------- bots ----------
-export function bridgeBot(s, skill = 1) { // skill 0 = drifts, 1 = competent, 2 = sharp
-  s._bt = (s._bt || 0) - 1; if (s._bt > 0) return; s._bt = skill >= 2 ? 3 : skill >= 1 ? 9 : 24; const R = s.radius; let best = 0, bs = -1e9; for (let x = -4.4; x <= 4.4; x += .55) { let v = -Math.abs(x - s.x) * .12;
-    for (const g of s.gates) if (g.y < 24 && g.y > -.5 && Math.abs(x - g.x) < g.w / 2) { const t = g.y / s.v; if (Math.abs(x - s.x) / 13 > t) continue; const val = g.op === '×' ? s.n : g.op === '-' || g.val < 0 ? g.val < 0 ? (g.grow && g.y > 8 ? 6 : g.val * 1.5) : -g.val * 1.5 : g.val; v += val / Math.max(3, s.n) * 40 / (1 + t * .5); }
-    for (const j of s.jars) if (Math.abs(x - j.x) < R + .8) v += (skill >= 1 ? 11 : 5) * (j.hp < s.dps * j.tm ? 1.3 : .2); let front = 0; for (const f of s.foes) if (f.y < 26 && Math.abs(f.x - x) < R + f.r + .2) { front += (f.y < 9 ? 3 : 1) * (f.type === 'brute' ? 5 : 1); } v += Math.min(24, front * (skill >= 1 ? 1.1 : .7)); if (s.boss && Math.abs(s.boss.x - x) < R + 1.4) v += 12;
-    if (skill >= 1) { for (const z of s.zones) if (!z.hit && Math.abs(x - z.x) < z.w / 2 + R * .6) v -= 60; for (const l of s.logs) if (l.y > 0 && l.y < 15) v -= Math.max(0, Math.abs(x - l.gap) + R * .75 - l.gw / 2) * 60; } if (v > bs) { bs = v; best = x; } } s.tx = best; }
+// The first steps cost a person or two, the last ones a dozen. Reaching the star goal exactly gets you a bit past the middle.
+function stairCosts(goal) { const tot = goal * 2.1, sum = STEPS * 8 + STEPS * (STEPS + 1) / 2; return Array.from({ length: STEPS }, (_, i) => Math.max(1, Math.round(tot * (9 + i) / sum))); }
