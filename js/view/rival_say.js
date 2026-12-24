@@ -28,6 +28,7 @@ export class Say {
     this.t += dt; if (this.on && this.t >= this.on.till) { this.on = null; this.rest = this.t + .5; }
     if (this.on || quiet || !this.q.length || this.t < (this.rest || 0) || root.querySelector('.callout,.big')) return;
     let l; do l = this.q.shift(); while (l && this.t - l.at > 25); if (!l) return; // too late to be of use
+    if (this.last) this.last.life = 0;
     toast(l.html, l.ms); this.on = { p: 0, from: this.t, till: this.t + l.ms / 1000, line: l };
   }
   get busy() { return !!this.on; }
