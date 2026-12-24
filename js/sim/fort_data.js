@@ -24,6 +24,7 @@ export const PLOTS = {
   hearth: { name: 'The Hearth', costs: [26, 62], blurb: 'Bigger camp, more plots' },
   watch: { name: 'Their watchtower', costs: [15], blurb: 'They work for whoever pays' },
   ram: { name: 'Battering ram', costs: [24], blurb: 'Opens their gate in one go' },
+  hire: { name: 'Hire three of theirs', costs: [12], blurb: 'They were not being paid either' },
 };
 export const WALLHP = [0, 90, 210, 420], STONEHP = 1050;
 // What the next wave is made of. Posted on the road while it is quiet, so what you buy can depend on it.
