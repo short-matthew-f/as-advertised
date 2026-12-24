@@ -6,6 +6,8 @@ import { bossAI } from './fort_boss.js';
 const SMALL = { grunt: 1, runner: 1, thief: 1, shield: 1, bomber: 1 };
 const d2 = (ax, ay, bx, by) => (ax - bx) ** 2 + (ay - by) ** 2;
 
+const SNEAK = 4;
+
 // ---------- waves ----------
 // Every wave is worked out one ahead, so the sign on the road is always telling the truth.
 export function planWave(s, w) {
@@ -14,7 +16,8 @@ export function planWave(s, w) {
   let id = 'crowd';
   if (last) id = 'boss';
   else if (w > 1) {
-    const can = Object.keys(THEMES).filter(k => k !== 'boss' && k !== s.lastTheme && d >= (THEMES[k].d || 0) && (k !== 'brutes' || w > 2) && (k !== 'crowd' || w > 2));
+    const can = Object.keys(THEMES).filter(k => k !== 'boss' && k !== s.lastTheme && d >= (THEMES[k].d || 0) && (k !== 'brutes' || w > 2) && (k !== 'crowd' || w > 2) && !(s.twist === 'night' && w < 4 && (k === 'shields' || k === 'brutes')));
+    // at night the heavy ones wait until there is some light
     id = can.length ? r.pick(can) : 'crowd';
   }
   s.lastTheme = id;
@@ -36,12 +39,14 @@ export function planWave(s, w) {
   if (last) list.push({ at: 8, k: 'boss', lane: main });
   if (s.twist === 'towers' && w > 1) list.push({ at: 3, k: 'roller', lane: lanes[lanes.length > 1 ? 1 : 0] });
   if ((s.o.region ?? 0) >= 1 && s.twist !== 'towers' && s.twist !== 'clock' && (w === s.waves - 1 || (s.endless && w % 4 === 3))) list.push({ at: 4, k: 'boulder', lane: lanes[lanes.length - 1] });
-  const count = list.filter(q => q.k === T.main || T.main === 'grunt').length;
+  const count = id === 'brutes' ? list.filter(q => q.k === 'brute').length : list.filter(q => q.k === T.main || T.main === 'grunt').length; // the sign counts what it names
   return { w, id, main, lanes, list, n: count, last };
 }
 export function startWave(s) {
   const p = s.next; s.wave = p.w; s.cur = p; s.phase = 'wave'; s.waveAt = s.t;
   for (const q of p.list) s.spawnQ.push({ ...q, at: s.t + q.at });
+  // The first fort's one scare: while you watch the road, a few come over the back fence and make straight for the hearth.
+  if (s.d < 1 && !s.endless && !s.o.waves && s.wave === SNEAK) s.spawnQ.push({ k: 'sneak', at: s.t + 8 });
   s.next = planWave(s, s.wave + 1);
   if (s.good('bounty')) { // price tags
     const want = s.good('bounty') > 1 ? 5 : 3, q = s.rng.shuffle(s.spawnQ.filter(q => SMALL[q.k] && !q.mark)); for (const f of q.slice(0, want)) f.mark = 1;
@@ -56,11 +61,24 @@ export function spawn(s, q) {
     const hp = 32 * s.hpk() ** .72; s.boulder = { lane: q.lane, s: L.s0, v: 0, push: [0, 1, 2].map(i => ({ hp, max: hp, i, fl: 0 })), roll: 0, back: 0 };
     s.ev.push({ e: 'boulder' }); return null;
   }
-  const f = FK[q.k], hp = f.hp * s.hpk() * (q.k === 'boss' ? .8 + s.d * .055 : 1), solo = q.k === 'boss' || q.k === 'roller', p = s.at(L, L.s0);
+  if (q.k === 'sneak') { // they wait until you are out by the road, but not for ever
+    if (Math.hypot(s.h.x, s.h.y) < 7.5 && s.foes.length > 2 && s.t < s.waveAt + 19) s.spawnQ.push({ k: 'sneak', at: s.t + .3 }); else sneak(s);
+    return null;
+  }
+  const f = FK[q.k], hp = f.hp * s.hpk() * (q.k === 'boss' ? .8 + s.d * .055 + Math.max(0, 1 - s.d / 2) * ((s.o.K || {}).b ?? 1.25) : 1), solo = q.k === 'boss' || q.k === 'roller', p = s.at(L, L.s0);
   const o = { k: q.k, lane: q.lane, s: q.s ?? L.s0 + s.rng.r(0, .6), off: solo ? 0 : s.rng.r(-.95, .95), x: p.x, y: p.y, hp, max: hp, r: f.r, fl: 0, slow: 0, at: 0, st: 'road', ph: s.rng.r(0, 9), face: 0, kb: 0, stun: 0, burn: 0, mark: q.mark || 0 };
   if (q.k === 'roller') { o.inside = 9; o.out = 0; }
   if (q.k === 'boss') { o.boss = s.bossId(); o.next = 5; o.stage = 0; s.ev.push({ e: 'boss', id: o.boss }); }
   s.foes.push(o); return o;
+}
+
+function sneak(s) {
+  const a = s.lanes[s.out].a + Math.PI, r = 12.8;
+  ['brute', 'grunt', 'grunt', 'grunt', 'grunt'].forEach((k, i) => {
+    const f = spawn(s, { k, lane: s.out, s: s.lanes[s.out].total - 6 }), b = a + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * .075;
+    f.sneak = 1; f.st = 'free'; f.x = Math.cos(b) * (r + (i > 2 ? 1.2 : 0)); f.y = Math.sin(b) * (r + (i > 2 ? 1.2 : 0));
+  });
+  s.ev.push({ e: 'sneak' });
 }
 
 // ---------- damage ----------
@@ -100,8 +118,12 @@ export function foeAI(s, dt) {
       if (s.pairs.flambe && f.k !== 'roller') ignite(s, f, h.dmg * .4);
     } else f.tar = 0;
     if (f.k === 'roller') { roller(s, f, L, sp, dt); continue; }
+    if (f.kb > 0 && f.st !== 'road') { // thrown off the road: straight back from you
+      f.kb -= dt; const q = Math.hypot(f.x - h.x, f.y - h.y) || 1; f.x += (f.x - h.x) / q * 9 * dt; f.y += (f.y - h.y) / q * 9 * dt; if (f.st === 'hero') f.st = 'free'; continue;
+    }
     if (f.kb > 0) { f.kb -= dt; f.s = Math.max(0, f.s - 9 * dt); const p = s.at(L, f.s, f.off); f.x = p.x; f.y = p.y; f.st = 'road'; continue; }
     if (f.stun > 0) { f.stun -= dt; continue; }
+    if (f.k === 'boss' && s.d < 2 && f.s < L.gs - 3) sp *= 1.7; // the first one walks in briskly, so that he gets as far as the gate
     if (f.k === 'boss' && bossAI(s, f, L, sp, dt)) { if (s.over) return; continue; }
     if (f.k === 'thief' && thief(s, f, L, sp, dt)) continue;
     const hq = d2(h.x, h.y, f.x, f.y), aggro = h.dead > 0 ? 0 : f.st === 'hero' ? 12 : f.st === 'guard' ? 40 : 5.5;
@@ -127,6 +149,10 @@ export function foeAI(s, dt) {
       continue;
     }
     if (f.st === 'guard') continue;
+    if (f.sneak) { // over the back fence and straight at the hearth
+      if (Math.hypot(f.x, f.y) > 1.5 + f.r) { f.st = 'free'; go(f, 0, 0, (f.k === 'brute' ? 2.4 : 3.2) * (f.slow > 0 ? .5 : 1), dt); continue; }
+      f.face = Math.atan2(-f.y, -f.x); f.at2 = (f.at2 || 0) + dt; if (f.at2 > 1) { f.at2 = 0; s.hurtHearth(K.dps * (s.hearth.hp > s.hearth.max * .4 ? .55 : .15)); } if (s.over) return; continue; // a scare, not a trap: they lose heart before you lose the hearth
+    }
     if (f.st !== 'road' && !rejoin(s, f, L, sp, dt)) continue;
     const wall = s.wallOf(f.lane);
     if (wall?.lv && wall.hp > 0 && f.s > L.gs - f.r - .75 && f.s < L.gs + .4) {
@@ -144,7 +170,7 @@ export function foeAI(s, dt) {
     if (f.s >= L.total - .7 - f.r) {
       if (f.k === 'bomber') { f.dead = 1; s.boom(f.x, f.y, 2.2, 5); s.hurtHearth(8); } else {
         f.face = L.a + Math.PI; f.at2 = (f.at2 || 0) + dt; if (s.good('thorns')) hit(s, f, s.good('thorns') * 4 * s.bite() * dt, { quiet: 1, splash: 1 });
-        if (f.at2 > 1) { f.at2 = 0; s.hurtHearth(K.dps * .8 * (1 + s.d * .03) * fury); }
+        if (f.at2 > 1) { f.at2 = 0; s.hurtHearth(K.dps * (s.d < 1 ? .55 : .8) * (1 + s.d * .03) * fury); }
       }
       if (s.over) return; continue;
     }

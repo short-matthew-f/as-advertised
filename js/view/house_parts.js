@@ -35,6 +35,7 @@ export const leafGeo = broken => {
   for (const z of [.09, -.09]) k.ball(.055, C.brass, { x: w - .1, y: .45, z, seg: 5, rows: 3 });
   return k.geo();
 };
+export const torchGeo = () => new Kit().cyl(.07, .06, .3, C.ink, { rz: -Math.PI / 2 }).cyl(.13, .08, .13, C.gold, { rz: -Math.PI / 2, x: .19 }).cyl(.11, .11, .03, C.white, { rz: -Math.PI / 2, x: .26 }).geo();
 export const wedgeGeo = () => new Kit().box(.5, .16, .3, 0xffc23d, { y: .08, rz: .16, r: .02 }).geo();
 export const boxGeo = () => { const k = new Kit(); k.box(1.24, 1.02, .3, C.stoneD, { y: .72, z: -.3, r: .05 }); k.box(1.06, .84, .06, 0x3b4248, { y: .72, z: -.14, r: .02 }); k.box(1.34, .1, .36, 0xffc23d, { y: 1.27, z: -.3, r: .03 }); each(5, i => k.box(.13, .12, .37, C.ink, { x: -.5 + i * .25, y: 1.27, z: -.3, rz: .5, flat: 1 })); return k.geo(); };
 export const leverGeo = () => new Kit().box(.12, .34, .1, C.white, { y: .15, tint: 1, r: .03 }).ball(.085, C.white, { y: .34, tint: 1, seg: 8, rows: 6 }).geo();

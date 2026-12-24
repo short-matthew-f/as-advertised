@@ -129,7 +129,8 @@ export class HouseMap {
   }
   // Breadth-first distances to a spot. Shut doors count as passable (you push them, they beat them down) unless
   // `closed` is set: somebody merely wandering about turns round at a shut door. `avoid` keeps out of lit rooms.
-  flow(tx, ty, avoid = false, closed = false) {
+  // `shun` { x, y, r } is a spot nobody would walk through, such as the one the Landlord is standing on.
+  flow(tx, ty, avoid = false, closed = false, shun = null) {
     const { W, H } = this, D = new Int16Array(W * H).fill(-1), s = clamp(ty | 0, 0, H - 1) * W + clamp(tx | 0, 0, W - 1);
     let head = 0, tail = 0;
     D[s] = 0; queue[tail++] = s;
@@ -139,7 +140,7 @@ export class HouseMap {
         const e = this.edge(x, y, n);
         if (e === WALL || (closed && e >= DOOR && this.doors[e - DOOR].st === 1)) continue;
         const q = c + (n === 0 ? 1 : n === 1 ? -1 : n === 2 ? W : -W);
-        if (D[q] >= 0 || this.solid[q] || (avoid && this.rooms[this.roomAt[q]].on && this.roomAt[q] !== this.roomAt[s])) continue;
+        if (D[q] >= 0 || this.solid[q] || (avoid && this.rooms[this.roomAt[q]].on && this.roomAt[q] !== this.roomAt[s]) || (shun && Math.hypot(q % W + .5 - shun.x, (q / W | 0) + .5 - shun.y) < shun.r)) continue;
         D[q] = D[c] + 1; queue[tail++] = q;
       }
     }

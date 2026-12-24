@@ -14,10 +14,9 @@ const MX = -2.35, TX = 2.0; // where your tower and theirs stand
 const LOOKS = ['grunt', 'runner', 'shield', 'brute', 'tall', 'thief'], PI = Math.PI;
 const GOLD = 0xffd23d, HIS = 0xff5fa8, OK = 0xd4ffb0;
 const HIM = [['Mister Install', 'He took the lift. He is still counting it as stairs.'], ['The Cooldown', 'He can wait. You will find that out.'], ['The Battle Pass', 'Every room he takes is a reward. For him.'], ['The Algorithm', 'He has already seen which room you want.'], ['Terms & Conditions', 'By taking a room you agree that he takes one too.']];
-// Said once each, the first time the thing turns up.
+// Said once each, the first time the thing turns up. (The thief's comes when he first helps himself.)
 const TEACH = {
-  duel: 'He moves when you move. The marked room is the one he takes next.',
-  thief: 'The thief takes a little from you with every move. Beat him and you get it back.',
+  duel: 'You take one, he takes one: whatever makes him biggest. "His next" marks it.',
   third: 'The third room you enter in each tower counts double.',
   sale: 'Everyone in here shrinks with every move.',
   door: 'The doorman lets you in only while you are smaller than his number.',
@@ -30,6 +29,8 @@ const TEACH = {
   veil: 'Behind a curtain: clear a room next to it to see the number.',
   twin: 'Twins. When one of them goes, the other doubles.',
 };
+const ROBBED = g => `Every move, the thief takes ${g} and grows by ${g}. Beat him to get it all back.`;
+const PHOTO = 'A photo finish: you only just beat that one. It pays coins for your island.';
 const said = new Set(); // announcer lines, one each per visit
 const say = (id, p = 1) => { if (!said.has(id) && Math.random() < p) { said.add(id); voice(id); } };
 // Exact numbers up to a million: this is a game about sums.
@@ -97,11 +98,14 @@ export class TowerView extends View {
     h.btn('undo', 'Undo', () => this.undo());
     if (end) h.btn('bolt', 'Back stairs', () => this.stairs()); else h.btn('hint', 'Hint', () => this.hint());
     this.pauseBtn();
-    const box = h.goal('<button class="stargoal on"></button><div class="versus"><i></i><b></b><u></u></div><div class="room3"></div>');
-    this.sg = box.children[0];
-    this.vs = box.children[1];
-    this.r3 = box.children[2];
+    const box = h.goal('<div class="tgoals"><button class="stargoal on"></button><button class="stargoal clean on"></button></div><div class="versus"><i></i><b></b><u></u></div><div class="room3"></div>');
+    [this.sg, this.cl] = box.querySelectorAll('.stargoal');
+    [, this.vs, this.r3] = box.children;
     this.sg.onclick = () => { sfx('tap'); toast(this.goalText(), 4600); };
+    // The very first tower keeps to one star at a time. After that both are on show from the start.
+    this.cl.hidden = end || !this.L.tier;
+    this.cl.innerHTML = `${g('star', 18)}<span>No falls, no hints</span>`;
+    this.cl.onclick = () => { sfx('tap'); toast('A star for no falls and no hints. Undo is free and costs nothing.', 4600); };
     this.shelf = el('div', 'trelics live');
     root.append(this.shelf);
   }
@@ -111,8 +115,17 @@ export class TowerView extends View {
     return `${L.boss ? 'Reach the last room' : 'Finish'} with ${full(L.goal)} or more for a star. The most possible here is ${full(L.best)}.`;
   }
   goalLine() {
-    const G = this.g, L = this.L, t = this.o.endless ? (G.T.toll ? `Leave with <b>${full(G.T.toll)}</b>` : 'Leave <b>bigger than him</b>') : `${L.boss ? 'Reach him' : 'Finish'} with <b>${full(L.goal)}</b>`;
+    const G = this.g, L = this.L, t = this.o.endless ? (G.T.toll ? `Leave with <b>${full(G.T.toll)}</b>` : 'Leave <b>bigger than him</b>') : `${L.boss ? 'Reach the top' : 'Finish'} with <b>${full(L.goal)}</b>`;
     if (this.goalWas !== t) { this.goalWas = t; this.sg.innerHTML = `${g(this.o.endless ? 'tower' : 'star', 18)}<span>${t}</span>`; }
+  }
+  // The star for a clean climb: struck through the moment it is gone, and said out loud once.
+  clean(aloud) {
+    const ok = this.o.endless || this.g.result().clean;
+    if (ok === this.cleanWas) return;
+    if (!ok && aloud) this.unlesson();
+    if (!ok && aloud) toast('That fall costs the star for no falls. Nothing else is lost.', 4200);
+    this.cleanWas = ok;
+    this.cl.classList.toggle('lost', !ok);
   }
   relics() {
     const s = this.g.st, key = s.rel + ':' + s.used;
@@ -130,12 +143,14 @@ export class TowerView extends View {
     const o = this.o, L = this.L;
     if (o.endless) this.brief('Endless climb', 'Three falls and you are out');
     else if (this.T.duel) this.enterHim(1.4);
-    else this.brief(o.name || 'The Tower', L.boss ? 'He has ' + full(L.boss) : 'He is waiting in the last one');
+    else this.brief(o.name || 'The Tower', L.boss ? `${this.him} has ${full(L.boss)}` : `${this.him} is in the last one`);
     if (!S.seen.tower) { this.h.hint('Tap a room. Only fight numbers smaller than yours.'); this.h.he.classList.add('low'); }
   }
+  get him() { return HIM[(this.o.boss ?? this.o.region ?? 0) % 5][0]; }
   enterHim(wait = 0) {
     if (this.met) return;
     this.met = true;
+    this.metAt = this.time + wait;
     const i = (this.o.boss ?? this.o.region ?? 0) % 5, [name, line] = HIM[i];
     theme('duel');
     setTimeout(() => { if (this.dead) return; if (!window.__bot) bossCard({ img: 'por_boss_' + (i + 1), name, line, ms: 2500 }); sfx('boss_roar'); setTimeout(() => !this.dead && say('ann_32'), 1500); }, wait * 1000);
@@ -212,8 +227,8 @@ export class TowerView extends View {
   stand() { return this.mineN * this.rh + .02; }
   fit() {
     const left = this.there.length * this.rh + (this.E.on && !this.hall ? 2.2 + 1.6 * this.tall(this.numE) : .4), mine = this.stand() + 1.3 + 1.5 * this.tall(this.num), h = Math.max(left, mine, this.hall ? 10.5 : 8);
-    this.wantD = clamp(h / .47, 31, 46); // never so close that a tower is cut off at the side
-    this.wantY = h * .5 - this.wantD * .02;
+    this.wantD = clamp(h / .45, 31, 47); // never so close that a tower is cut off at the side
+    this.wantY = h * .5 - this.wantD * .035; // a little high in the picture: the ground below is where the words go
   }
   // ---------- taps ----------
   roomAt(px, py) {
@@ -231,6 +246,7 @@ export class TowerView extends View {
   tap(r) {
     const G = this.g, res = G.try(r.hall ? 0 : r.i);
     this.hint1 = null;
+    if (this.lessonAt && this.time - this.lessonAt > 1.6) this.unlesson();
     if (res.r === 'no') return;
     const T1 = { locked: 'Locked. The key is in this tower.', toobig: 'You are too big for the doorman. He wanted you under ' + full(r.r?.lim || 0) + '.', heavy: 'You cannot spare that much yet.' }[res.r];
     if (T1) { toast(T1); sfx('jar_crack'); this.shake.add(.1); r.no = .4; return; }
@@ -257,11 +273,17 @@ export class TowerView extends View {
   }
   hint() {
     if (this.script || this.ended || this.g.offer) return;
+    if (!this.warned && this.g.result().clean && !this.g.atBoss && !this.g.stuck()) { // it costs something, so say so before, not after
+      this.warned = true;
+      toast('A hint costs the star for no hints. Tap again if you want it.', 4200);
+      return;
+    }
     const i = this.g.hint();
     if (i === -1) { toast(this.g.atBoss ? 'Just you and him. Tap him.' : 'Undo first.'); return; }
     if (i === -2) { toast('Stuck from here. Undo a step or two.'); return; }
     this.hint1 = i;
     this.hintT = 3;
+    this.clean();
     sfx('gate_good');
   }
   hush() { root.querySelectorAll('.toast').forEach(e => e.remove()); } // advice about a moment that has passed
@@ -291,7 +313,8 @@ export class TowerView extends View {
     H.lean = 0;
   }
   *go(r, res) {
-    const H = this.H, y = r.y + .1;
+    const H = this.H, y = r.y + .1, th = res.stolen > 0 && this.rooms.find(q => q.r.k === 'thief' && q.where === 'there' && q !== r);
+    this.bag = th ? { i: th.i, v: value(this.T, res.was, th.i) } : null; // what the thief shows until your coins get to him
     sfx('tap');
     this.busy = r;
     H.r = .9;
@@ -313,6 +336,8 @@ export class TowerView extends View {
     const x0 = H.x, y0 = H.y, z0 = H.z, y1 = this.stand();
     yield [.32, u => { const e = ease(u); H.x = lerp(x0, MX, e); H.y = lerp(y0, y1, e) + Math.sin(u * PI) * .9; H.z = lerp(z0, .3, e); H.r = lerp(.9, .5, e); }];
     if (res.stolen > 0) yield* this.steal(res);
+    if (this.photoed && this.L.tier) this.lesson('photo', PHOTO);
+    this.photoed = false;
     if (res.took >= 0) yield* this.his(res);
     if (res.duel) yield* this.duel(res);
     if (res.next) yield* this.onward(res);
@@ -348,6 +373,7 @@ export class TowerView extends View {
       b.burst(H.x, H.y + 1, 1, C.gold, 8 + res.photo * 4, { v: 4, up: 7 });
       sfx('coin');
       say('ann_22', .6);
+      this.photoed = true; // explained once you have landed
     } else if (res.saved) callout('Umbrella', 'You were supposed to lose that one', 'prize');
     yield [.1, u => { H.x = TX - .95 + .3 * Math.sin(u * PI); }];
     this.brolly = 0;
@@ -391,7 +417,7 @@ export class TowerView extends View {
     this.busy = null;
     H.sq = .6;
     yield [.18, u => { H.sq = .6 + .4 * u; }];
-    if (this.o.endless) callout(this.g.lives > 0 ? `${this.g.lives} left` : 'That was three', '', 'bad');
+    if (this.o.endless) callout(this.g.lives > 0 ? `${this.g.lives} left` : 'That was three', '', 'bad'); else this.clean(true);
     if (this.g.over) this.leave();
   }
   crumble(r, c) {
@@ -401,18 +427,20 @@ export class TowerView extends View {
     if (isFight(r.r) && !r.out) this.fly.push({ kind: r.look, c: this.dye(r), x: TX + .4, y: r.y + .2, z: .4, vx: 4, vy: 8, vz: 4, r: 0, roll: 0, s: this.foeSize(r), t: 0 });
     r.out = true;
   }
-  // The thief helps himself.
+  // The thief helps himself: the number leaves yours, crosses over with a few coins, and is added to his.
   *steal(res) {
-    const th = this.rooms.find(r => r.r.k === 'thief' && r.where === 'there');
-    if (!th) return;
-    const H = this.H, p = [];
-    for (let i = 0; i < 4; i++) p.push(i * .12);
-    sfx('coin_spend', { vol: .5 });
-    this.labels.pop('-' + num(res.stolen), H.x + 1.2, H.y + 1.2, 1.4, COL.bad, .95, { life: .9, jit: 0 });
+    const i = this.bag?.i, th = this.rooms[i];
+    if (!th || th.where !== 'there') { this.bag = null; this.num = res.after.n; return; }
+    const H = this.H, x0 = H.x + .3, y0 = H.y + 1.36 * this.tall(this.num) + .5;
+    sfx('coin_spend', { vol: .6 });
     this.num = res.after.n;
-    yield [.26, u => { this.loot = p.map(q => { const v = clamp(u * 1.4 - q, 0, 1); return [lerp(H.x, TX + .4, v), lerp(H.y + .8, th.y + .9, v) + Math.sin(v * PI) * 1.2, 1.2]; }); }];
-    this.loot = null;
-    th.puff = 1;
+    H.puff = -.35;
+    yield [.5, u => { const v = ease(u), y1 = th.y + this.rh * .62; this.loot = [0, .07, .14, .21].map((q, k) => { const w = clamp(v * 1.21 - q, 0, 1); return [lerp(x0, TX - .7, w), lerp(y0, y1, w) + Math.sin(w * PI) * 1.5 - (k ? .35 : 0), 1.6]; }); this.loot.n = res.stolen; }];
+    this.loot = this.bag = null;
+    th.puff = 1.6;
+    sfx('coin', { rate: .7 });
+    this.labels.pop('+' + num(th.r.g), TX - .1, th.y + this.rh * .8, 1.6, COL.bad, .9, { life: 1, jit: 0 });
+    this.lesson('robbed', ROBBED(num(th.r.g)));
   }
   // His move: off the roof, through the front of the room he told you about, and back up.
   *his(res) {
@@ -440,6 +468,7 @@ export class TowerView extends View {
     this.wantD = 28;
     this.wantY = 4.6;
     this.hush();
+    root.querySelectorAll('.big,.callout').forEach(e => e.remove());
     drive(1);
     H.r = 1.35;
     E.r = -1.35;
@@ -450,6 +479,33 @@ export class TowerView extends View {
     E.y = H.y = 0;
     this.face = true;
     yield [.4, u => { H.sq = E.sq = 1 - .16 * u; }];
+  }
+  /* The last blow is yours to start. Nothing is decided here any more, the numbers are what they are, so it does not pretend to
+     be: one tap, whenever you are ready. It gets louder and closer while you wait, and goes by itself in the end.
+     ready = no tap to wait for: you have just tapped him, or he is the bigger one and it is his blow. */
+  *dare(ready) {
+    const H = this.H, E = this.E, x0 = H.x, e0 = E.x;
+    this.struck = !!window.__bot;
+    this.daring = this.time;
+    this.unlesson();
+    if (!window.__bot && !ready) { this.h.hint('Tap to strike'); this.h.he.className = 'hint live low strike'; }
+    for (let t = 0, beat = 0; !this.struck && t < (ready ? 1.1 : 9); t += .04) {
+      yield [.04];
+      const p = t / .62 % 1, pull = Math.min(1, t / 1.2);
+      if (t / .62 >= beat) { beat++; sfx('boss_step', { vol: .25 + Math.min(.45, t * .12) }); this.shake.add(.05 + Math.min(.12, t * .02)); }
+      H.sq = 1 - .1 * Math.exp(-p * 5) - .06 * pull;
+      E.sq = 1 - .1 * Math.exp(-p * 5) - .06 * pull;
+      H.x = x0 - .25 * pull;
+      E.x = e0 + .25 * pull;
+      H.lean = E.lean = -.16 * pull;
+      this.wantD = 28 - Math.min(2.5, t);
+    }
+    this.h.hint('');
+    this.daring = 0;
+    this.wantD = 25.5;
+    sfx('popup');
+    const x1 = H.x, e1 = E.x;
+    yield [.24, u => { const e = ease(u); H.x = x1 - .5 * e; E.x = e1 + .3 * e; H.lean = E.lean = -.16 - .3 * e; H.sq = E.sq = .9 - .16 * e; }];
   }
   *clash(win, margin, tight) {
     const E = this.E, H = this.H, lean = clamp(margin / Math.max(1, this.num), -.5, .5);
@@ -471,9 +527,14 @@ export class TowerView extends View {
     sfx('sword');
     sfx('husk_pop');
     sfx('jar_burst');
-    look.flash = .6;
-    this.shake.add(1);
-    this.bits.burst(E.x, 1.4, 1.6, HIS, 60, { v: 9, up: 8 });
+    sfx('boom_small');
+    look.flash = .8;
+    this.stop(.2);
+    this.punch(1);
+    this.shake.add(1.3);
+    this.rings.add(E.x, E.z, 5, 0xffffff, .6, .05);
+    this.bits.burst(E.x, 1.4, 1.6, HIS, 80, { v: 11, up: 9 });
+    this.slow = .45;
     if (res.photo2) { sfx('photo'); callout('Photo finish', `by ${full(res.margin)}`, 'huge'); say('ann_22'); }
     const x0 = E.x;
     H.puff = 1.4;
@@ -508,16 +569,19 @@ export class TowerView extends View {
       return;
     }
     yield* this.square();
+    yield* this.dare(res.duel !== 'win');
     yield* this.clash(res.duel === 'win', res.margin, res.photo2);
     if (res.duel === 'win') { yield* this.beatHim(res); this.triumph(res); return; }
     yield* this.losesTo(res);
     callout(res.margin ? `Short by ${full(1 - res.margin)}` : 'A tie is his', 'Undo is free', 'bad');
+    this.clean(true);
     if (G.over) this.leave();
   }
   // The single check at the top of the first two towers.
   *last(res) {
     this.busy = null;
     yield* this.square();
+    yield* this.dare(true);
     yield* this.clash(res.r === 'win', res.margin, res.photo2);
     if (res.r === 'win') { yield* this.beatHim(res); this.triumph(res); return; }
     yield* this.losesTo(res);
@@ -535,7 +599,7 @@ export class TowerView extends View {
     this.won = true;
     this.face = false;
     this.H.r = .3;
-    if (!res.photo2) big('Bigger', star ? `${full(n)} · star` : full(n)); // a photo finish has already said its piece
+    big('Bigger', star ? `${full(n)} · star` : full(n));
     sfx('jar_burst');
     for (let i = 0; i < 4; i++) this.bits.burst(-2 + i * 1.4, 4.5, 2, [C.gold, C.teal, C.red, C.lilac][i], 18, { v: 4, up: 5, life: 1.4 });
     if (star) sfx('star');
@@ -566,8 +630,8 @@ export class TowerView extends View {
     if (this.o.endless && G.offer) { this.clearRooms(); this.E.on = false; yield [.5]; return; } // the next one is built once you have chosen
     this.num = G.st.n;
     this.raise(true);
-    this.name(G);
-    yield [G.offer ? 1.15 : .75];
+    if (!G.offer) this.name(G); // otherwise once the cards are out of the way
+    yield [G.offer ? 1.3 : .75];
   }
   // Say which tower this is.
   name(G) {
@@ -593,6 +657,7 @@ export class TowerView extends View {
     this.goalLine();
     const lost = end ? G.stuck() : rc < L.goal;
     this.sg.classList.toggle('lost', lost);
+    if (aloud && (G.stuck() ? !this.stuckShown && !G.beaten : lost && !this.starLost && !end)) this.unlesson();
     if (G.stuck()) {
       if (aloud && !this.stuckShown && !G.beaten) {
         this.stuckShown = true;
@@ -601,21 +666,58 @@ export class TowerView extends View {
       }
     } else {
       this.stuckShown = false;
-      if (aloud && lost && !this.starLost && !end) toast(`That order costs a star: from here ${full(rc)} is the most you can reach, and it takes ${full(L.goal)}. Undo is free.`, 5200);
+      if (aloud && lost && !this.starLost && !end) toast(`That costs a star: ${full(rc)} is the most you can reach from here. Undo is free.`, 5200);
     }
     this.starLost = lost;
   }
-  // One new thing at a time, in one line, the first time you meet it.
+  // One new thing at a time, in one line, the first time you meet it. Never on top of another line.
   teach() {
-    if (!S.seen.tower || !this.L.tier && !this.o.endless || !this.T || this.taught === this.at || window.__bot || root.querySelector('.toast')) return; // never talk over another line
-    this.taught = this.at;
+    if (window.__bot || !S.seen.tower || !this.L.tier && !this.o.endless || !this.T || this.taught === this.at || root.querySelector('.toast,.big')) return;
     const R = this.T.rooms, on = k => k === 'duel' ? this.T.duel : k === 'third' ? this.T.third : k === 'sale' ? R.some(r => r.g < 0) : R.some(r => r.k === k), k = Object.keys(TEACH).find(k => on(k) && !S.seen['t_' + k]);
-    if (!k) return;
+    if (this.T.duel && this.met && this.time - this.metAt < 1.2) return; // he is on his way in
+    if (!k || this.lesson(k, TEACH[k])) this.taught = this.at;
+  }
+  // It stays until you move on: no clock, somebody may be reading.
+  lesson(k, text) {
+    if (window.__bot || S.seen['t_' + k] || this.lessonAt && k !== 'duel') return false;
     S.seen['t_' + k] = 1;
-    setTimeout(() => !this.dead && !this.ended && toast(TEACH[k], 5600), k === 'duel' && this.met ? 2300 : 500);
+    this.hush();
+    this.h.hint(text);
+    this.h.he.className = 'hint live low lesson';
+    this.lessonAt = this.time;
+    this.lessonK = k;
+    return true;
+  }
+  // Cut short by something more urgent, it counts as not said, and comes back.
+  unlesson() {
+    if (!this.lessonAt) return;
+    if (this.time - this.lessonAt < 1.6) { delete S.seen['t_' + this.lessonK]; this.taught = null; }
+    this.lessonAt = 0;
+    this.h.hint('');
+  }
+  /* The cards cover the tower they are for, so it is drawn above them: your number, and every room from the ground up,
+     green where you could walk in right now. */
+  cards(G) {
+    const f = G.offer;
+    if (f?.relic && this.asked !== f && !window.__bot) {
+      if (f.from) f.sub = this.ahead(G.T, f.from.n);
+      say('ann_17', .5); // "Choose one", and there they are
+    }
+    this.ask(G);
+  }
+  ahead(T0, n) {
+    const s = this.g.st, chip = (t, c) => `<i class="${c}">${t}</i>`, one = (r, i) => {
+      if (hidden(T0, s, i)) return chip('?', 'q');
+      if (isFight(r)) { const v = value(T0, s, i); return chip(num(v), n > v ? 'can' : 'not'); }
+      return { add: chip('+' + num(r.n), 'gift'), mul: chip('×' + r.n, 'gift'), door: chip('×' + r.n, 'gift'), div: chip('÷' + r.n, 'not'), bomb: chip('Boom', 'gift'), key: chip('Key', 'gift'), chest: chip(g('coin', 15), 'q') }[r.k];
+    };
+    const all = T0.rooms.map(one), long = T0.rooms.reduce((a, r) => a + 2.4 + String(r.n || 'Key').length, 0) > 32, half = Math.ceil(all.length / 2);
+    if (long) all.splice(half, 0, '<u></u>'); // two even rows rather than one and a bit
+    return `<span class="tahead">You have <b>${full(n)}</b>. ${T0.duel ? `${this.him} has <b>${full(T0.duel)}</b>, and shares this tower with you:` : 'The next tower, from the ground up:'}<span>${all.join('')}</span></span>`;
   }
   onPick(q, offer) {
     const G = this.g;
+    root.querySelectorAll('.say').forEach(e => e.remove()); // what was said about the cards has no business in the next tower
     if (offer.back) {
       if (this.stood !== this.at) { this.num = G.st.n; this.raise(true); this.shownN = this.num; if (!G.over) callout('Back stairs', `${G.lives} left`, 'bad'); }
       else { this.place(false); this.st = G.st; this.num = G.st.n; }
@@ -623,7 +725,8 @@ export class TowerView extends View {
       return;
     }
     const moved = this.stood !== this.at;
-    if (moved) { this.num = G.st.n; this.raise(true); this.name(G); }
+    if (moved) { this.num = G.st.n; this.raise(true); }
+    this.name(G);
     this.st = G.st;
     const d = G.st.n - this.num;
     this.num = G.st.n;
@@ -632,7 +735,6 @@ export class TowerView extends View {
     this.present = { m: this.addRoom(toyItem(q.id)), t: 0 };
     this.bits.burst(this.H.x, this.H.y + 1.6, .8, C.gold, 26, { v: 4, up: 7, glow: .3 });
     if (d > 0) this.labels.pop('+' + num(d), this.H.x, this.H.y + 2.4, 1.2, COL.good, .9, { life: 1.2, jit: 0 });
-    say('ann_17', .35);
     this.after();
   }
   // ---------- every frame ----------
@@ -640,13 +742,14 @@ export class TowerView extends View {
     const k = this.tick(dt), G = this.g;
     input.mode = 'tap';
     if (input.taps.length && !this.ended && !this.paused && !this.choosing) { // also during a hit-stop: a tap waits its turn
-      const r = this.roomAt(input.taps[0].x, input.taps[0].y);
+      if (this.daring && this.time - this.daring > .25) this.struck = true;
+      const r = !this.daring && this.roomAt(input.taps[0].x, input.taps[0].y);
       if (r) this.tapped = { r, t: this.time };
     }
     if (k > 0 && !this.ended) {
       if (this.tapped && !this.script) { const q = this.tapped; this.tapped = null; if (this.time - q.t < .7 && !G.offer && (q.r.hall || q.r.where === 'there')) this.tap(q.r); }
       if (window.__bot && !this.script) this.botTurn(k);
-      if (!this.script) { this.ask(G); if (!G.offer && this.time > 2.6) this.teach(); }
+      if (!this.script) { this.cards(G); if (!G.offer && this.time > 2.6) this.teach(); }
     }
     // Portraits for the relic cards are drawn ahead, one at a time, so that nothing stutters when the cards come up.
     if (this.warm.length && this.time > .5 && this.time > (this.warmT || 0)) { this.warmT = this.time + .35; toyPic(this.warm.pop()); }
@@ -661,7 +764,7 @@ export class TowerView extends View {
     const G = this.g;
     this.bot ||= new TowerBot(+window.__bot, this.o.seed || 1);
     let a = this.helped ? { do: 'quit' } : this.bot.act(G);
-    if (a.do === 'quit') { this.helped = !this.o.endless; const p = G.plan(); a = G.offer ? { do: 'take', i: 0 } : G.atBoss ? { do: 'tap', i: 0 } : p.i >= 0 ? { do: 'tap', i: p.i } : { do: 'undo' }; } // in the real game it carries on, with help
+    if (a.do === 'quit') { this.helped = !this.o.endless; const p = G.plan(); a = G.offer ? { do: 'take', i: Math.max(0, p.pick ?? 0) } : G.atBoss ? { do: 'tap', i: 0 } : p.i >= 0 ? { do: 'tap', i: p.i } : { do: 'undo' }; } // in the real game it carries on, with help
     if (a.do === 'take') { const f = G.offer; G.take(a.i); this.onPick(f.options[a.i], f); }
     else if (a.do === 'stairs') this.stairs();
     else if (a.do === 'undo') this.undo();
@@ -767,7 +870,7 @@ export class TowerView extends View {
     if (c.a[o + 15]) { c.a[o] = w; c.a[o + 10] = 1; }
   }
   drawFoe(r, L, t, { x, y, z, txt, shut, third, k2, busy }) {
-    const T0 = this.T, s = this.st, R = r.r, i = r.i, v = value(T0, s, i), can = might(s) > v, saved = !can && shelter(T0, s, i, v), close = can && isPhoto(s.n, v), old = value(T0, { ...s, moves: 0, mask: 0 }, i);
+    const T0 = this.T, s = this.st, R = r.r, i = r.i, v = this.bag?.i === i ? this.bag.v : value(T0, s, i), can = might(s) > v, saved = !can && shelter(T0, s, i, v), close = can && isPhoto(s.n, v), old = value(T0, { ...s, moves: 0, mask: 0 }, i);
     if (shut) { txt('?', COL.white, 1.1); return; }
     // The ones you can beat shiver. The ones you cannot stand there and enjoy it.
     const shake = can && !this.script ? Math.sin(t * 38 + i * 9) * .025 : 0, up = can ? 0 : Math.abs(Math.sin(t * 2.2 + i)) * .07, smug = r.smug ? .3 : 0;
@@ -794,24 +897,35 @@ export class TowerView extends View {
     const chest = k === 'chest';
     this.things[k].put(x, y + (k === 'div' || chest ? 0 : bob), z, k === 'div' ? 0 : chest ? -.4 : t * .8, (chest ? 1.05 : 1.15) * k2, 0xffffff);
     if (chest) { txt('-' + num(R.n), s.n > R.n ? COL.bad : 0x9a8f9a, .8); txt(`${R.c} coins`, COL.coin, .5, -.55 * Math.max(.84, k2)); return; }
-    const third = doubles(this.T, s) && v;
-    txt(k === 'add' ? '+' + num(v) : k === 'mul' ? '×' + v : k === 'div' ? '÷' + v : k === 'bomb' ? 'Boom' : 'Key', third ? GOLD : k === 'div' ? COL.bad : COL.prize, k === 'bomb' || k === 'key' ? .64 : 1);
-    if (third) txt('counts ×2', GOLD, .5, -.62 * Math.max(.84, k2));
+    const third = doubles(this.T, s) && v, write = n => (k === 'add' ? '+' : k === 'mul' ? '×' : '÷') + num(n);
+    // With him in the tower the big number is what is in the room, true for both. What it is worth to you alone goes below it.
+    const both = this.T.duel && v, only = both && v !== R.n;
+    txt(v ? write(both ? R.n : v) : k === 'bomb' ? 'Boom' : 'Key', third && !both ? GOLD : k === 'div' ? COL.bad : COL.prize, k === 'bomb' || k === 'key' ? .64 : 1);
+    if (only) txt('you ' + write(v), GOLD, .64, -.62 * Math.max(.84, k2));
+    else if (third) txt('counts ×2', GOLD, .5, -.62 * Math.max(.84, k2));
+  }
+  // Face to face, where the two numbers go: over their owners, but never across each other and never out of the picture.
+  pair(a, b) {
+    const half = n => .31 * String(num(n)).length * fit(num(n)) + .12, wa = half(this.shownN), wb = half(this.shownE), c = -.15;
+    const edge = Math.tan(this.camera.fov * PI / 360) * (this.camD - 3.2) * this.camera.aspect - .32, mid = (a + b) / 2;
+    b = Math.min(Math.max(b, mid + wb), c + edge - wb);
+    a = Math.max(Math.min(a, b - wa - wb), c - edge + wa);
+    return [a, Math.max(b, a + wa + wb)];
   }
   drawPeople(L, t) {
     const H = this.H, E = this.E, quiet = !this.script;
     const s0 = this.tall(this.shownN) * (1 + H.puff * .28), bob = quiet && !this.g.beaten ? Math.abs(Math.sin(t * 2.4)) * .05 : 0;
     this.hero.put(H.x, H.y + bob, H.z, H.r, s0, 0xffc23d, 0, H.sq, H.lean, H.roll);
     if (this.brolly) this.dress.umbrella.put(H.x + .1, H.y + 1.75 * s0, H.z, t * 6, 1.15, 0xffffff);
-    const mid = (H.x + E.x) / 2, apart = (n, side) => mid + side * Math.max(Math.abs(H.x - E.x) / 2, .35 + .3 * String(num(n)).length * fit(num(n))); // two long numbers never overlap
-    if (!this.close) L.text(num(this.shownN), this.face ? apart(this.shownN, -1) : H.x, H.y + 1.36 * s0 + .5, 1.2 + H.z, 1.12 * fit(num(this.shownN)), COL.me);
+    const [nx, ex] = this.face ? this.pair(H.x, E.x) : [H.x, E.x];
+    if (!this.close) L.text(num(this.shownN), nx, H.y + 1.36 * s0 + .5, 1.2 + H.z, 1.12 * fit(num(this.shownN)), COL.me);
     if (E.on && !E.gone) {
       const ahead = this.shownE >= this.shownN, s = (this.hall ? 1.9 : .25 + this.tall(this.shownE)) * (1 + E.puff * .2), lift = E.laugh ? Math.abs(Math.sin(t * 9)) * .35 : quiet ? Math.abs(Math.sin(t * 2)) * .08 : 0;
       this.boss.put(E.x, E.y + lift, E.z, E.r, s, 0xffffff, E.puff * .3, E.sq, E.lean || 0, E.roll);
-      if (E.roll === 0) L.text(num(this.shownE), this.face ? apart(this.shownE, 1) : E.x, E.y + lift + 1.5 * s + .5, 1.2 + E.z, 1.12 * fit(num(this.shownE)), ahead ? COL.bad : OK);
+      if (E.roll === 0) L.text(num(this.shownE), ex, E.y + lift + 1.5 * s + .5, 1.2 + E.z, 1.12 * fit(num(this.shownE)), ahead ? COL.bad : OK);
     }
     for (const f of this.fly) (this.foes[f.kind] || this.dress[f.kind]).put(f.x, f.y, f.z, f.r, f.s, f.c, 0, 1, 0, f.roll);
-    if (this.loot) for (const [x, y, z] of this.loot) this.bits.c.put(x, y, z, t * 8, 1.1, C.gold);
+    if (this.loot) this.loot.forEach(([x, y, z], k) => { if (k) this.bits.c.put(x, y, z, t * 8, 1.4, C.gold); else L.text('-' + num(this.loot.n), x, y, z + .4, 1, COL.bad); });
     if (this.close) { // the two numbers, nose to nose
       const c = this.close, y = c.r.y + this.rh * .72, j = Math.sin(t * 60) * .03, w = .55 + .28 * String(c.b).length * fit(c.b);
       L.text(num(c.a), TX - w + c.u * .12 + j, y, 2, 1.35 * fit(c.a), COL.me);

@@ -66,7 +66,7 @@ function fork(s, p, plan) {
 function goal(s, skill, plan, close, foe) {
   const h = s.h, away = f => ({ x: h.x - (f.x - h.x) * 3, y: h.y - (f.y - h.y) * 3, stop: 0 }), quiet = close < 2, near = foe ? D(foe, h) : 99;
   if (s.phase === 'push') return siege(s, skill, plan, close, foe, away);
-  if (h.hp < h.max * (skill ? .42 : .2)) return { x: 0, y: -1.8 };
+  if (h.hp < h.max * (skill ? .42 : .2)) return { ...s.home };
   if (close > (skill ? 2 : 6) && foe) return away(foe);
   if (skill) {
     if (s.rope && s.rope.p.lv) { const R = s.rope, k = .55, mx = R.x + (R.p.x - R.x) * k, my = R.y + (R.p.y - R.y) * k; return { x: mx, y: my, stop: .1 }; }
@@ -85,7 +85,7 @@ function goal(s, skill, plan, close, foe) {
   if (foe) return { x: foe.x, y: foe.y, stop: 4.6 };
   if (s.phase === 'muster') return { x: h.x, y: h.y, idle: 1 };
   if (s.phase === 'wave') { const g = s.lanes[s.cur.main].gate; return { x: g.x * .85, y: g.y * .85, stop: 1 }; }
-  const g = s.lanes[s.next.main].gate; return skill ? { x: g.x * .75, y: g.y * .75, stop: 1 } : { x: 0, y: -1.8 };
+  const g = s.lanes[s.next.main].gate; return skill ? { x: g.x * .75, y: g.y * .75, stop: 1 } : { ...s.home };
 }
 function coins(s, skill) {
   const h = s.h;
@@ -101,7 +101,7 @@ function coins(s, skill) {
 function siege(s, skill, plan, close, foe, away) {
   const h = s.h, G = s.tgate, c = s.camp, back = s.rally(); if (skill && h.hp < h.max * .35) return { x: back.x, y: back.y, stop: .5 };
   if (close > (skill ? 2 : 5) && foe) return away(foe);
-  const w = skill && close < 2 ? s.plots.filter(p => (p.type === 'watch' || p.type === 'ram') && s.open(p) && s.cost(p) - p.paid <= h.stack && (p.type === 'watch' || G.hp > G.max * .4)).sort((a, b) => D({ x: a.px, y: a.py }, h) - D({ x: b.px, y: b.py }, h))[0] : null;
+  const w = skill && close < 2 ? s.plots.filter(p => (p.type === 'watch' || p.type === 'ram' || (p.type === 'hire' && D(p, h) < 9)) && s.open(p) && s.cost(p) - p.paid <= h.stack && (p.type !== 'ram' || G.hp > G.max * .4)).sort((a, b) => D({ x: a.px, y: a.py }, h) - D({ x: b.px, y: b.py }, h))[0] : null;
   if (w) return { x: w.px, y: w.py, stop: .3 };
   const coin = skill && close < 2 ? coins(s, skill) : null; if (coin && D(coin, h) < 5) return coin;
   if (foe && D(foe, h) < 5) return { x: h.x, y: h.y };

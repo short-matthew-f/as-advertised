@@ -47,7 +47,10 @@ function guards(s, f, L) {
 function pass(s, f) { for (const g of s.foes) if (g.guards && !g.dead && dist(g, f) < 9) f.guard++; return false; }
 // The Algorithm: ignores you, your gates and the road. Walks to whatever you spent most on, and takes a level off it.
 function algorithm(s, f, L, sp, dt) {
-  if (Math.hypot(f.x, f.y) > 15) return false;
+  if (Math.hypot(f.x, f.y) > 15) { // he has already chosen by the time you can see him
+    if (!f.tgt) { f.tgt = s.plots.filter(p => p.lv && (WORKS[p.type] || p.type === 'wall')).sort((a, b) => worth(b) - worth(a))[0]; if (f.tgt) s.ev.push({ e: 'target', p: f.tgt }); }
+    return false;
+  }
   const good = s.plots.filter(p => p.lv && (WORKS[p.type] || p.type === 'wall'));
   if (!f.tgt?.lv || f.done) {
     const had = f.tgt; f.done = 0; f.tgt = good.sort((a, b) => worth(b) - worth(a) || dist(a, f) - dist(b, f))[0];

@@ -123,13 +123,20 @@ export function luck(T, s0, rng, tries, enough) {
   }
   return w / tries;
 }
+// The chance that aimless play gets out by way of a ÷ in the very last room.
+function soured(layers) {
+  for (let d = layers.length - 1; d >= 0; d--) for (const q of layers[d].values()) q.sour = !q.done && q.to.length ? q.to.reduce((a, o, i) => a + (o.done ? o.ok && q.div[i] : o.sour), 0) / q.to.length : 0;
+  return layers[0].get('').sour;
+}
 /* Look at every situation a tower can get into, once, and read off what the level maker wants to know:
    luck   how often aimless play gets out
    traps  how many wrong turns there are: at every room on the best way through, how many bad guesses somebody would make
           on average before hitting on a room that still leads out. This is what being hard means here.
+   real   on that same way, how often a room that makes you bigger right now leads nowhere: a wrong turn that looks like a good idea
+   sour   of all the ways out, the share that has to take a ÷ last, when nothing is left to win it back
    ends   every number it can end on, best first */
 export function survey(T, s0) {
-  const layers = [new Map([['', { s: s0, to: [] }]])], ends = new Set();
+  const layers = [new Map([['', { s: s0, to: [], div: [] }]])], ends = new Set();
   let top = null;
   while (layers.at(-1).size) {
     const next = new Map();
@@ -140,14 +147,20 @@ export function survey(T, s0) {
         if (!s) continue;
         const key = s.used + 8 * (s.mask + 1024 * s.n) + (T.duel ? ':' + s.m : '');
         let o = next.get(key);
-        if (!o) next.set(key, o = { s, to: [], up: q });
+        if (!o) next.set(key, o = { s, to: [], div: [], up: q });
         q.to.push(o);
+        q.div.push(T.rooms[i].k === 'div' ? 1 : 0); // which way in matters: the same state can be reached by a gain or by a loss
       }
     }
     layers.push(next);
   }
   for (let d = layers.length - 1; d >= 0; d--) for (const q of layers[d].values()) if (!q.done) q.ok = q.to.length ? q.to.reduce((a, o) => a + o.ok, 0) / q.to.length : 0;
-  let traps = 0;
-  for (let q = top?.up; q; q = q.up) { const good = q.to.filter(o => o.ok).length; traps += (q.to.length - good) / (good + 1); }
-  return { luck: layers[0].get('').ok, traps, ends: [...ends].sort((a, b) => b - a) };
+  let traps = 0, real = 0;
+  for (let q = top?.up; q; q = q.up) {
+    const good = q.to.filter(o => o.ok).length;
+    traps += (q.to.length - good) / (good + 1);
+    if (q.to.some(o => !o.ok && o.s.n > q.s.n)) real++;
+  }
+  const luck = layers[0].get('').ok;
+  return { luck, traps, real, sour: luck ? soured(layers) / luck : 0, ends: [...ends].sort((a, b) => b - a) };
 }
