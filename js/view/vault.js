@@ -62,7 +62,7 @@ export class VaultView extends View {
     this.againBtn = h.btn('again', 'Start this board again', () => this.restart());
     this.pauseBtn(); h.bar(0, 'Gold');
     // Until the first pull: how, and in the first vault (it has no cards that could say it) what the stars are for. It waits for you, it does not run out.
-    const how = !S.seen.vault && 'Tap a gold ring to pull its pin.', goal = s.easy && `${g('star', 18)} Open all three. ${g('star', 18)} No disasters. ${g('star', 18)} ${s.par} gold home.`;
+    const how = !S.seen.vault && 'Tap a gold ring to pull its pin.', goal = s.easy && ['Open all three', 'No disasters', `${s.par} gold home`].map(q => `<span>${g('star', 18)} ${q}</span>`).join(' ');
     if (!this.demo && (how || goal)) { this.opening = 1; h.hint([how, goal].filter(Boolean).join('<br>')); h.he.classList.add('low', 'vlt', 'stars3'); }
   }
   // Starting over has a price. The first tap names it, the second one pays it.
@@ -112,6 +112,7 @@ export class VaultView extends View {
   // A husk is walking up to him, lava is coming down at him or lies over him: the heart beats, faster the closer it is, he shakes, and the last bit goes slowly.
   // Only when it is true. Nothing here changes what happens.
   danger(s, k) {
+    if (!s.b) return; // the cards come before the first board
     const b = s.b, H = b.hero, on = s.phase === 'board' && !b.over; let d = on && H.warm > .1 ? .6 * (1 - H.warm / COOK) : 9;
     if (on) for (const q of b.husks) if (!q.dead && q.dir) d = Math.min(d, Math.abs(q.x - H.x) / 7);
     if (on && b.pulls) for (const p of b.g) {
@@ -161,13 +162,15 @@ export class VaultView extends View {
     const f = this[`on_${e.e}`]; if (f) f.call(this, e); else if (this.dv) this.dv.event(e);
   }
   on_board(e) {
+    root.querySelectorAll('.vtally').forEach(q => q.remove()); if (!this.opening) this.h.hint(''); // nothing said about the last board stays for this one
     this.newBoard(true); this.h.set('b', e.stage + 1 + '/' + STAGES, 1); this.shake.add(.1);
     for (const t of e.things) this.teach('v_' + t, TEACH[t], 9);
     if (e.marked && Math.random() < .25) voice('ann_26');
   }
   on_retry() { this.newBoard(false); }
   on_got(e) { sfx('coin', { gap: .05, vol: .22, rate: 1.1 }); }
-  on_pull(e) { sfx('pin_pull'); if (this.s.b.g.some(p => p.t === 'P')) sfx('gas', { vol: .35 }); this.shake.add(.08); S.seen.vault = 1; if (this.opening) { this.opening = 0; this.h.hint(''); } }
+  on_pull(e) { root.querySelectorAll('.toast').forEach(q => q.remove()); // why the last one went wrong has been read by now
+    sfx('pin_pull'); if (this.s.b.g.some(p => p.t === 'P')) sfx('gas', { vol: .35 }); this.shake.add(.08); S.seen.vault = 1; if (this.opening) { this.opening = 0; this.h.hint(''); } }
   on_slide() { sfx('pin_pull', { rate: .7 }); sfx('snap', { vol: .3 }); }
   on_locked(e) { this.pinShake[e.i] = .4; sfx('snap', { rate: 1.6, vol: .5 }); if (!this.toldLock) { this.toldLock = 1; toast('That one needs the key.'); } }
   on_hiss(e) { sfx('lava_hiss', { gap: .12, vol: .7 }); if (Math.random() < .5) this.puff(e.x, e.y, 0xf4f0ea); }
@@ -293,7 +296,7 @@ export class VaultView extends View {
   }
   words(s, bd, L, t) {
     const b = s.b, q = b.hero, full = q.gold >= b.need, hk = s.at.L.kill && b.husks.some(k => !k.dead), y = this.oy;
-    this.h.bar(q.gold / Math.max(1, b.need), b.over < 0 ? 'Gone' : full && hk ? 'Enough gold. Now deal with the husk' : !full ? `Gold ${q.gold} of ${b.need}` : s.choice ? `${q.gold} gold, door open. ${s.sight.gain} more to get` : `${q.gold} gold. That is enough`);
+    this.h.bar(b.over < 0 ? 0 : q.gold / Math.max(1, b.need), b.over < 0 ? 'Gone' : full && hk ? 'Enough gold. Now deal with the husk' : !full ? `Gold ${q.gold} of ${b.need}` : s.choice ? `${q.gold} gold, door open. ${s.sight.gain} more to get` : `${q.gold} gold. That is enough`);
     if (s.marked) { L.text('×2', bd.x0 + .4, bd.y1 + 1.9 + y, 1, 2.3, 0xffd23d); L.text('×2', bd.x1 - .4, bd.y1 + 1.9 + y, 1, 2.3, 0xffd23d); }
     if (!q.dead && s.phase === 'board' && q.gold > 0) L.text(q.gold, q.x, q.y + 2.7 + y, 1, 1.1, full ? COL.prize : COL.coin);
     if ((q.warm > .15 || this.fear > .35) && !b.over && s.phase === 'board') L.text('!', q.x + 1.5, q.y + 3.1 + y + Math.sin(t * 14) * .2, 2, 1.9, 0xff5a3c);
@@ -314,6 +317,7 @@ export class VaultView extends View {
     if (!all.length || window.__bot) return;
     const i = Math.floor((t - this.since) / 2.6) % all.length, [key, f, name, line] = all[i]; (this.met ||= new Set()).add(key);
     const x = clamp(f.x, bd.x0 + line.length * .235, Math.max(bd.x0 + line.length * .235, bd.x1 - line.length * .235));
-    L.text(name, x, f.y + 3.75 + y, 2, 1.15, key === 'vnobody' ? COL.prize : COL.white); L.text(line, x, f.y + 2.75 + y, 2, .85, COL.white);
+    const low = f.y < 3, at = low ? -2 : f.y + 3.75; // whoever stands on the ground gets his name under the board: over his head it would cover rings
+    L.text(name, x, at + y, 2, 1.15, key === 'vnobody' ? COL.prize : COL.white); L.text(line, x, at - 1.05 + y, 2, .85, COL.white);
   }
 }

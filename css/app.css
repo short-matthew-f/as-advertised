@@ -289,7 +289,7 @@ input[type=range]{width:46%;accent-color:var(--teal);height:28px;touch-action:pa
 .pick.vault .pcard>span{margin-top:auto}
 .pick.vault .pcard b{font-size:18px}.pick.vault .pcard>span{display:flex;flex-direction:column;align-items:center;gap:4px}.pick.vault .vr{max-width:100%;height:22px}
 .pick.vault .crit{grid-column:1/-1;margin:2px auto 0;font-size:14px}
-.hint.vlt{width:88vw}.hint.stars3{line-height:1.5}.hint.stars3 .g{vertical-align:-3px}
+.hint.vlt{width:88vw}.hint.stars3{line-height:1.5}.hint.stars3 .g{vertical-align:-3px}.hint.stars3 span{white-space:nowrap;margin:0 .3em}
 #ui:has(.say) .hint.vlt{bottom:calc(var(--sb) + 46px)} /* the rule stays readable while somebody talks */
 #ui:has(.act) .hint.vlt{left:16px;transform:none;width:calc(100% - 142px);text-align:left}
 #ui:has(.act.left) .hint.vlt{left:auto;right:16px;text-align:right}

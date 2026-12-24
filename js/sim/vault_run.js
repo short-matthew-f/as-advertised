@@ -27,16 +27,16 @@ const BELL = 15, NEAR = 5;
 export const worth = (b, x, pot) => (b.L.take || 32) * x - b.d * (BELL + pot / 4);
 const POT = [0, 40, 85]; // about what somebody has by then
 // The pair is a choice when the marked one is worth something like the plain one, a little more for those who dare. Not when it is four times as much.
-const fair = (plain, marked, stage) => { const w = worth(marked, 2, POT[stage]) / Math.max(8, worth(plain, 1, POT[stage])); return w > .85 && w < 1.7; };
+const fair = (plain, marked, stage) => { const w = worth(marked, 2, POT[stage]) / Math.max(8, worth(plain, 1, POT[stage])); return w > .78 && w < 1.8; };
 // The first vault of all: one that cannot go wrong, one with lava, and one where something comes walking.
-const FIRST = [17, 94, 126];
+const FIRST = [17, 90, 126];
 // The vaults with something new in them are set by hand, [plain, marked] for each stage. Every pair passes pair() below, and about half of these boards bite (L.bite).
 // ask: how many times the gold of a fair mix of cards the third star wants. Tuned with tools/sim_vault.mjs so that a sharp player gets it about every other time.
 const SETS = {
-  gas: { ask: 2.95, boards: [[97, 121], [51, 48], [47, 103]] },
-  bombs: { ask: 2.85, boards: [[55, 117], [92, 113], [24, 118]] },
+  gas: { ask: 2.95, boards: [[47, 120], [51, 43], [95, 48]] },
+  bombs: { ask: 2.95, boards: [[55, 116], [107, 114], [24, 118]] },
   key: { ask: 3.05, boards: [[64, 96], [14, 112], [110, 113]] },
-  slide: { ask: 2.75, boards: [[22, 68], [76, 103], [95, 118]] }, // the last vault has all of it
+  slide: { ask: 2.95, boards: [[75, 124], [22, 68], [111, 113]] }, // the last vault has all of it
 };
 export function plan(o) {
   if (o.boards) return Array.from({ length: STAGES }, (_, k) => ({ plain: o.boards[k % o.boards.length], marked: o.boards[(k + 1) % o.boards.length] })); // tools: exactly these
@@ -84,7 +84,8 @@ export function meaner(L, than) {
 }
 const figures = L => (L.husks || []).length + (L.bombs || []).length;
 // May these two stand side by side? The marked one has to look meaner and be meaner, and what it is worth has to make it a choice.
-export const pair = (p, m, k) => m.d > p.d + .2 && risk(m.L) >= risk(p.L) - (m.d > p.d + .6 ? .11 : .06) && (m.L.trap || 0) >= (p.L.trap || 0) && figures(m.L) >= figures(p.L) && meaner(m.L, p.L).length > 0 && fair(p, m, k);
+const hard = b => b.d + (b.L.bite ? .3 : 0); // the bots look one pull ahead and hardly feel a bite. People do
+export const pair = (p, m, k) => m.d >= p.d && hard(m) > hard(p) + .2 && risk(m.L) >= risk(p.L) - (m.d > p.d + .6 ? .11 : .06) && (m.L.trap || 0) >= (p.L.trap || 0) && figures(m.L) >= figures(p.L) && meaner(m.L, p.L).length > 0 && fair(p, m, k);
 
 export class HeistSim {
   constructor(o) {
@@ -102,7 +103,7 @@ export class HeistSim {
     const g = b => (b.L.take || new VaultSim(b.L).gold) + (this.has('magnet') ? 5 : 0), sum = this.plan.reduce((a, s) => a + (this.easy ? g(s.plain) : (g(s.plain) + 2 * g(s.marked)) / 2), 0);
     // What you have unlocked brings more gold home. The goal grows by about half of that, so it still helps and the star is still earned.
     const more = Object.entries({ handful: 1.33, gold: 1.1, kind: 1.07, wide: 1.05 }).reduce((a, [id, f]) => this.has(id) ? a * f : a, 1);
-    return Math.max(20, Math.round(sum * more * (this.easy ? 2.65 : SETS[this.o.twist]?.ask || 2.8) / 5) * 5);
+    return Math.max(20, Math.round(sum * more * (this.easy ? 2.55 : SETS[this.o.twist]?.ask || 2.8) / 5) * 5);
   }
 
   // ---------- before a board ----------
