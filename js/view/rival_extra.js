@@ -20,7 +20,7 @@ export class Extras {
   }
   // The Lawyer's circles: a ribbon of paper standing on the ground
   ropes() {
-    const g = new T.CylinderGeometry(1, 1, 1, 48, 1, true), mat = () => new T.MeshBasicMaterial({ color: 0xfff1d6, transparent: true, opacity: .5, side: T.DoubleSide, depthWrite: false });
+    const g = new T.CylinderGeometry(1, 1, 1, 48, 1, true), mat = () => new T.MeshBasicMaterial({ color: 0xfff1d6, transparent: true, opacity: .5, side: T.DoubleSide, depthWrite: false, forceSinglePass: true });
     this.zone = [0, 1].map(() => { const m = new T.Mesh(g, mat()); m.visible = false; m.renderOrder = 3; this.v.scene.add(m); return m; });
   }
   // The Clockmaker's dial, flat on the ground under his feet

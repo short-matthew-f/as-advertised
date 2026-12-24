@@ -26,12 +26,23 @@ export const TACTICS = {
   lunch: { name: 'Packed lunch', text: 'All of you have a third more health.' },
   boats: { name: 'Word gets round', text: 'Every new square you take brings three more people.' },
   crowbar: { name: 'Crowbar', text: 'Their flag opens sooner. Both flags break faster, yours too.' },
-  decoy: { name: 'Cardboard Nobody', text: 'A cut-out of you at the front. They fight it first.' },
+  decoy: { name: 'Cardboard Nobody', text: 'A cut-out of you at the front. They fight it first, and it follows your Charges.' },
   soap: { name: 'Soap', text: 'People you bowl over slide further and get up slower.' },
   shields: { name: 'Shield wall', text: 'Charges hit harder, and nobody is hurt while charging.', need: 1 },
   bombard: { name: 'Bombard', text: 'Shells fall on their biggest one, again and again.', need: 1 },
   ambush: { name: 'Ambush', text: 'Six of you land behind them.', need: 1 },
   banner: { name: 'The banner', text: 'Near you, land turns faster and hits hurt less.', need: 1 },
+};
+// The line under a missed "lose this many or fewer": what took most of them (#), and the answer to it
+export const BLAME = {
+  cannon: 'Their cannon took #. Take its square first, then it fires for you.',
+  shore: 'The guns on the shore took #. Do not stand still for long.',
+  slam: 'Stomps took #. Hold the button and walk out of the red ring.',
+  big: 'The big one took #. Charge him again and again: he never gets up.',
+  captain: 'The captain took #. Keep your distance until the bar tells you to Charge.',
+  arrow: 'Archers took #. Charge them before anybody else.',
+  bomb: 'Bombers took #. Charge them back before the fuse runs out.',
+  fight: 'Fighting toe to toe took #. Charge first, then step on their square.',
 };
 export const CAPTAIN = { snooze: 0, coupon: 1, clock: 2, lawyer: 3, reviewer: 4 }; // twist id -> which captain
 // Star goals for each place: people lost (as a share of the crew you came with) and seconds. Fitted to what a sharp player

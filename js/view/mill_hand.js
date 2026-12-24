@@ -74,7 +74,7 @@ export class Hand {
     }
     this.aim(0); const q = this.plan, tray = this.overTray();
     this.clear();
-    if (p.junk && !q) v.s.fling(); else if (tray) v.s.stow(); else if (q) v.s.put(q); else v.s.back();
+    if (tray) v.s.stow(); else if (q) v.s.put(q); else v.s.back();
   }
   drop() {
     if (this.id === null) return; if (this.up) this.v.s.back();

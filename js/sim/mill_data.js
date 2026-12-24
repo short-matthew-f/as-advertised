@@ -22,7 +22,6 @@ export const MACHINES = {
   stamp: { n: 'Stamp', t: 'What touches it makes two at a time', twin: 1, lv: [{ c: SHAPE.tee, k: 1 }, { c: SHAPE.ess, k: 2 }, { c: SHAPE.double, k: 3 }] },
   furnace: { n: 'Furnace', t: 'What touches it comes out burning', fire: 1, lv: [{ c: SHAPE.box, k: .5 }, { c: SHAPE.el, k: 1 }, { c: SHAPE.pee, k: 1.5 }] },
   grease: { n: 'Grease', t: 'Speeds up what touches it a little', step: 1, lv: [{ c: SHAPE.one, k: .5 }] },
-  junk: { n: 'Junk', t: 'Drag it off. It flies back at them', junk: 1, lv: [{ c: SHAPE.two }] },
 };
 export const maxLv = k => MACHINES[k].lv.length;
 export const makes = k => !!MACHINES[k].make;

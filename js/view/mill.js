@@ -98,6 +98,8 @@ export class MillView extends View {
     this.edge = new Crowd(G, K().box(1.07, .05, .085, C.white, tint).geo(), 90, glow);
     this.fillC = new Crowd(G, K().box(1, .03, 1, C.white, tint).geo(), 30, { cast: false, mat: { glow: 1, alpha: .4 } });
     this.chev = new Crowd(G, K().box(.2, .05, .075, C.white, { x: .05, z: .055, ry: .75, ...tint }).box(.2, .05, .075, C.white, { x: .05, z: -.055, ry: -.75, ...tint }).geo(), 60, glow);
+    // All machines throw their shadows through these plain blocks: one draw call instead of one for each kind and size. Nobody sees the blocks.
+    this.shade = new Crowd(G, K().box(.9, .42, .9, C.white, { y: .25, flat: 1 }).geo(), 110); this.shade.m.material = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); // its own: crowds share theirs
     this.goods = {}; this.bags = new Crowd(sc, goodsGeo.shot(), 130, { cast: false });
     // people and husks stand on a plain dark disc: real shadows of a hundred of them would cost as much as all the rest
     this.discs = new Crowd(sc, K().cyl(.5, .5, .01, C.white, { seg: 10, ...tint }).geo(), 140, { cast: false, mat: { glow: 1, alpha: .3 } });
@@ -211,7 +213,7 @@ export class MillView extends View {
     // one instanced crowd for each kind, size and shape
     const k = p.k + p.lv + (p.cut ? p.c.join('_') : ''); let q = this.sets.get(k);
     if (!q) {
-      q = { body: new Crowd(this.G, machineGeo(p.k, p.c, p.lv), 6, { cast: !p.cut }), mover: new Crowd(this.G, moverGeo(p.k, p.c, p.lv), 6, { cast: false }) };
+      q = { body: new Crowd(this.G, machineGeo(p.k, p.c, p.lv), 6, { cast: false }), mover: new Crowd(this.G, moverGeo(p.k, p.c, p.lv), 6, { cast: false }) };
       this.sets.set(k, q);
     }
     return q;
@@ -444,10 +446,10 @@ export class MillView extends View {
   }
   on_wave(e) {
     this.run = 0;
-    if (e.w > 1 && !e.last) { big('Wave ' + e.w, this.s.endless ? '' : 'of ' + e.of); sfx('horn', { vol: .6 }); }
+    if (e.w > 1 && !e.last && !e.boss) { big('Wave ' + e.w, this.s.endless ? '' : 'of ' + e.of); sfx('horn', { vol: .6 }); }
   }
   on_clear(e) {
-    if (!e.grow) callout('Clear!', '', 'prize'); sfx('confirm');
+    if (!e.grow && !root.querySelector('.bossin')) callout('Clear!', '', 'prize'); sfx('confirm');
   }
 
   // ---------- the button ----------
@@ -480,6 +482,7 @@ export class MillView extends View {
 
   // ---------- the big one, and the last machine ----------
   on_boss(e) {
+    root.querySelectorAll('.callout,.big').forEach(q => q.remove()); // one voice at a time
     bossCard({ img: 'por_boss_' + (e.f.b + 1), name: e.f.B.n, line: e.f.B.line, ms: 2100, cls: 'ml' });
     sfx('boss_roar', { vol: .8 });
   }
@@ -591,7 +594,7 @@ export class MillView extends View {
   }
   on_grow() {
     this.layout(); sfx('build');
-    callout('Bigger floor!', '', 'prize');
+    if (!root.querySelector('.bossin')) callout('Bigger floor!', '', 'prize');
   }
   on_win() {
     drive(0); this.party = 1;
@@ -706,7 +709,7 @@ export class MillView extends View {
   machines(dt) {
     const s = this.s, f = s.floor, H = this.hand, t = this.time, half = f.w / 2, rush = s.rushing ? s.heat : 0;
     for (const q of this.sets.values()) { q.body.begin(); q.mover.begin(); }
-    this.iceC.begin(); if (this.aim) this.aim.t -= dt;
+    this.shade.begin(); this.iceC.begin(); if (this.aim) this.aim.t -= dt;
     this.warnT = (this.warnT || 0) - dt;
     for (const p of f.p) {
       const w = this.where(p), d = this.disp(p), held = H.held === p, q = this.set(p), sp = held ? 40 : this.slip > .02 ? 9 : 22, on = p.at === 'floor';
@@ -727,6 +730,11 @@ export class MillView extends View {
       // red-hot, not pale
       const x = d.x - half + Math.sin(t * 50 + p.id) * shiver, tint = jam ? 0x8a7a80 : on && rush > .3 ? HOT.setHex(0xffffff).lerp(HOT2, Math.min(1, (rush - .3) * 1.3)).getHex() : 0xffffff, hot = 0;
       q.body.put(x, d.y, d.z, d.r, d.s, tint, d.hit * .04 + hot + (held ? .012 : 0) + (on && s.st.full ? d.kick * .02 : 0), sq);
+      const B = boxOf(p.c), cr = Math.cos(d.r) * d.s, sr = Math.sin(d.r) * d.s;
+      for (const [a, b] of p.c) {
+        const u = a + .5 - B.w / 2, v = b + .5 - B.h / 2;
+        this.shade.put(x + u * cr + v * sr, d.y, d.z - u * sr + v * cr, d.r, d.s, 0xffffff);
+      }
       let lift = 0, st = 1; // how its moving part stands just now
       const beat = on && p.rate && !jam && !p.held ? (s.clock * p.rate + p.phase) % 1 : -1, b = beat < 0 ? .5 : beat;
       if (p.k === 'press' || p.k === 'fletcher') lift = beat < 0 ? .06 : b < .55 ? b / .55 * .26 : b > .86 ? .26 * (1 - ((b - .86) / .14) ** 2) : .26;
@@ -764,7 +772,7 @@ export class MillView extends View {
       q.body.put(a.x, y, a.z, t * .8, 1.1, 0xffffff, 0, 1); q.mover.put(a.x, y + .5, a.z, t * .8, 1.1, 0xffffff, 0, 1);
     }
     for (const q of this.sets.values()) { q.body.end(); q.mover.end(); }
-    this.iceC.end(); this.locks(dt); this.night?.update(dt);
+    this.shade.end(); this.iceC.end(); this.locks(dt); this.night?.update(dt);
   }
   // His padlocks: a shadow first, then they drop on the square, and they fly off when the tier breaks.
   locks(dt) {
