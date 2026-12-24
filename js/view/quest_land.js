@@ -91,7 +91,7 @@ export class Land {
     this.geo = g;
   }
   ribbon(a, b, w, color, up) {
-    const n = 12, P = [], N = [], K = [], ix = [], c = new T.Color(color), dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz), sx = dz / l * w / 2, sz = -dx / l * w / 2;
+    const flat = [.25, .5, .75, 1].every(u => Math.abs(this.y(a.z + (b.z - a.z) * u) - this.y(a.z)) < .004), n = flat ? 2 : 12, P = [], N = [], K = [], ix = [], c = new T.Color(color), dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz), sx = dz / l * w / 2, sz = -dx / l * w / 2;
     for (let i = 0; i <= n; i++) {
       const u = i / n, x = a.x + dx * u, z = a.z + dz * u;
       for (const s of [1, -1]) { const zz = z + sz * s; P.push(x + sx * s, this.y(zz) + up, zz); N.push(0, 1, 0); K.push(c.r, c.g, c.b); }
@@ -113,6 +113,8 @@ export class Land {
     const M = this.M, r = new Rng(hash(M.seed + 'q')), tall = [], low = [], s0 = [0, 1, 2].map(i => scenery(region, i));
     const HUT = { hutA: C.red, hutB: C.teal, hutC: 0xb277d6 }, made = {}, G = name => made[name] ||= build(k => HUT[name] ? DECO.hut(k, HUT[name]) : DECO[name](k));
     const put = (g, x, z, o = {}) => (o.low ? low : tall).push({ geo: g, x, y: this.y(z) - .02, z, ...o });
+    const tris = g => (g.index ? g.index.count : g.attributes.position.count) / 3;
+    let room = (M.snow ? 9000 : 11000) - this.fixed.reduce((a, o) => a + tris(o.geo), 0); // triangles left for whatever stands about: it casts shadows, so each is drawn twice (and snow heaps come on top)
     const LIST = DRESS[M.layout] || DRESS.first, near = (x, z) => this.fixed.some(o => Math.hypot(o.x - x, (o.z - z) * .8) < 1.9);
     const bag = LIST.map(l => r.shuffle([...l]));
     for (let row = 1; row <= this.top; row++) for (let c = -4; c <= 4; c++) {
@@ -121,12 +123,13 @@ export class Land {
       if (d < 1.5 || this.shore(x, z) < 1.1 || near(x, z)) continue;
       const area = M.areas.filter(a => row >= a.r0 - .4).length - 1, name = bag[area].pop();
       if (!name) { bag[area] = r.shuffle([...LIST[area]]); continue; }
+      if ((room -= tris(G(name))) < 0) continue;
       put(G(name), x, z, { ry: r.pick([.785, -.785]) * (name === 'field' || name === 'fence' ? 1 : name === 'mill' || name === 'board' || name === 'sign' ? .3 : .6), s: name.startsWith('hut') ? 1.02 : 1 });
     }
     const booths = M.him.map(q => this.pts[q.from]), clear1 = (x, z) => booths.every(h => Math.hypot(x - h.x, (z - h.z) * .7) > 2.5) && !near(x, z); // his booth must be seen
     for (const o of this.fixed) tall.push({ y: this.y(this.pts[o.i]?.z ?? o.z), ...o });
     const taken = [...tall];
-    for (let i = 0; i < 900 && tall.length < 62; i++) {
+    for (let i = 0; i < 900 && tall.length < 62 && room > 0; i++) {
       const p = r.pick(this.pts), a = r.r(0, 6.283), q = r.r(1.7, 4.4), x = p.x + Math.cos(a) * q, z = p.z + Math.sin(a) * q, d = this.off(x, z), k = r.chance(.62) ? 0 : 1;
       if (d < (k ? 1.35 : 1.75) || this.shore(x, z) < .75 || !clear1(x, z) || taken.some(o => Math.hypot(o.x - x, o.z - z) < 1.5)) continue;
       // A tree below a road stands in front of whoever is on it.
@@ -134,8 +137,9 @@ export class Land {
       const o = { geo: s0[k], x, y: this.y(z) - .03, z, ry: r.r(0, 6.28), s: (k ? .9 : 1.25) * r.r(.8, 1.2) };
       tall.push(o);
       taken.push(o);
+      room -= tris(o.geo);
     }
-    for (let i = 0, n = 0; i < 500 && n < 46; i++) {
+    for (let i = 0, n = 0; i < 500 && n < Math.min(46, 3600 / tris(s0[2])); i++) {
       const p = r.pick(this.pts), a = r.r(0, 6.283), q = r.r(1.2, 4), x = p.x + Math.cos(a) * q, z = p.z + Math.sin(a) * q;
       if (this.off(x, z) < 1.05 || this.shore(x, z) < 1.1) continue;
       put(s0[2], x, z, { low: 1, ry: r.r(0, 6.28), s: r.r(.8, 1.3) });

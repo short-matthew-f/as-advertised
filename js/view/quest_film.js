@@ -131,7 +131,7 @@ export const FILM = {
     E.num = q.m;
     E.puff = 2;
     E.sign = !q.runs;
-    callout('One ate the other', `Now there is one of ${full(q.m)}`, q.runs ? 'prize' : 'bad');
+    callout('They merged', `Now there is one of ${full(q.m)}`, q.runs ? 'prize' : 'bad');
     yield [.7, u => { E.sq = 1 + Math.sin(u * PI) * .25; }];
     this.shotAt = null;
     if (hunting(b)) theme('hunted');

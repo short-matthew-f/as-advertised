@@ -33,7 +33,7 @@ export class QuestGame {
     this.offer = this.planned = null;
   }
   // The next map of the endless road: the five kinds in turn, and he gets a little bigger every time.
-  road() { return bankMap(LAYOUTS[this.wave % 5], this.rng.i(0, 999), Math.min(.25, .03 * this.wave)); }
+  road() { return bankMap(LAYOUTS[this.wave % 5], this.rng.i(0, 999), Math.min(.6, .02 * this.wave + .004 * this.wave ** 2)); }
   // One more map done: what do you take along? What you still carry comes too.
   onward() {
     const left = Object.keys(GEAR).filter(k => !(this.st.g & HAVE[k])), ids = this.rng.shuffle(left).slice(0, 3), bag = Object.keys(GEAR).reduce((a, k) => a | this.st.g & HAVE[k], 0);
@@ -83,10 +83,12 @@ export class QuestGame {
     this.undos++;
     return true;
   }
+  // On the endless road there is no star, so there any way that wins is good enough.
+  searchFrom() { return new Search(this.M, this.st, this.o.endless ? { enough: 1 } : {}); }
   // The best way on from here: { n: what you would ring with, 0 if nothing works any more; route: the taps }.
   plan() {
     if (this.planned?.st !== this.st && !this.known()) {
-      const q = new Search(this.M, this.st);
+      const q = this.searchFrom();
       q.run();
       this.keep(q);
     }
@@ -95,7 +97,7 @@ export class QuestGame {
   // The same, a few milliseconds at a time, so that the picture never waits. Returns null until it is worked out.
   think(ms = 5) {
     if (this.planned?.st === this.st || this.known()) return this.planned;
-    if (this.search?.st !== this.st) this.search = { st: this.st, q: new Search(this.M, this.st) };
+    if (this.search?.st !== this.st) this.search = { st: this.st, q: this.searchFrom() };
     const q = this.search.q, t0 = performance.now();
     while (!q.run(12)) if (performance.now() - t0 > ms) return null;
     return this.keep(q);

@@ -59,7 +59,7 @@ export class QuestView extends View {
     this.ending = this.won = this.met = this.turned = this.fallen = this.stuckShown = this.starLost = this.ended = false;
     this.dares = this.taps = 0;
     this.cleanWas = undefined;
-    this.planFor = null;
+    this.planFor = this.wantHint = null;
     this.head();
     this.ready();
     this.script = this.intro();
@@ -323,6 +323,7 @@ export class QuestView extends View {
   hint() {
     if (this.script || this.ended || this.g.offer) return;
     const G = this.g, end = this.o.endless;
+    if (!G.think(8)) { this.wantHint = G.st; return; } // the answer comes a few frames later
     if (G.stuck()) { this.tell('No way through from here. Undo a step or two: it is free.'); return; }
     if (!end && G.clean && !(G.un.includes('tip') && !G.hints) && !(this.time - this.warned > .6)) { this.warned ??= this.time; this.tell('A hint costs the star for no hints. Tap again if you want it.'); return; }
     this.tip = { i: G.hint(), t: 4 };
@@ -417,6 +418,8 @@ export class QuestView extends View {
       this.cards();
       if (this.want && !this.script && !G.offer) { const q = this.want; this.want = null; if (this.time - q.t < .8) this.tap(q.i); }
       if (window.__bot && !this.script) this.botTurn(k);
+      if (this.wantHint && (this.script || this.wantHint !== G.st)) this.wantHint = null;
+      if (this.wantHint && G.think(12)) { this.wantHint = null; this.hint(); }
       if (this.planFor && !this.script && !G.offer) {
         if (this.planFor.st !== G.st) this.planFor = null;
         else if (G.think(5)) { const q = this.planFor; this.planFor = null; this.mark(q.aloud); this.teach(); }
@@ -503,7 +506,7 @@ export class QuestView extends View {
       if (need < NEAR * 1.42) {
         d = Math.min(need, NEAR * 1.32);
         const side = this.wide * d / 2 - 1.5;
-        x = b - side > a + side ? (a + b) / 2 : clamp(x, b - side, a + side);
+        x = b - side > a + side ? clamp((a + b) / 2, H.x - side + .6, H.x + side - .6) : clamp(x, b - side, a + side); // if only one of them fits, it is you
         z = hi - .145 * d > lo + .155 * d ? (lo + hi) / 2 : clamp(z, hi - .145 * d, lo + .155 * d);
       }
     }

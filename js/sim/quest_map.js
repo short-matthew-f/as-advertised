@@ -108,7 +108,7 @@ export function makeMap(o) {
   const top = o.best ? { n: o.best, full: true } : solve(M, fresh(M), { limit: o.limit || 40000 });
   M.best = top.full ? top.n : 0;
   M.route = top.route;
-  M.boss = Math.max(about(rng, M.best * (o.share || P.share), .06), 1 + Math.max(...M.spots.map(q => q.k === 'foe' ? q.n : 0)));
+  M.boss = Math.max(Math.min(about(rng, M.best * (o.share || P.share), .06), Math.floor(M.best * .97)), 1 + Math.max(...M.spots.map(q => q.k === 'foe' ? q.n : 0)));
   M.goal = tenths(M.best * (o.goal || P.goal), o.goal ? 2 : 1);
   M.work = top.states;
   return M;
@@ -130,5 +130,5 @@ export function mapOf(o) {
 export const bankSize = name => BANK[name].length;
 export function bankMap(name, k, hard = 0) {
   const [seed, best, share = MAPS[name].share, goal] = BANK[name][k % BANK[name].length];
-  return keep(['bank', name, seed, hard].join(), () => makeMap({ layout: name, twist: name === 'first' ? '' : name, seed, best, share: Math.min(.8, share + hard), goal }));
+  return keep(['bank', name, seed, hard].join(), () => makeMap({ layout: name, twist: name === 'first' ? '' : name, seed, best, share: Math.min(.95, share + hard), goal }));
 }
