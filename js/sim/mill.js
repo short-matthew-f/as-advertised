@@ -1,0 +1,216 @@
+// The Mill: a small floor, awkward machines, and an army upstairs with empty hands.
+// Rules only. What happened goes into s.ev; the view turns that into noise and sparks.
+import { Rng, clamp } from '../core/rng.js';
+import { DT, TPS, BEAT, FULL_TEMPO, RUSH_TEMPO, TRAY, MACHINES, CREW, FOES, BOSSES, FIELD, makes, helps } from './mill_data.js';
+import { Floor, base, cellsOf, turns, lastPiece, pack } from './mill_floor.js';
+import { Belt, SPEED, EDGE } from './mill_belt.js';
+import { planWaves, makeOffer, applyOption, flood } from './mill_waves.js';
+export { DT, TPS, MACHINES, CREW, FOES, BOSSES, FIELD } from './mill_data.js';
+export { millBot } from './mill_bot.js';
+
+export const RUSH = { up: 2.5, gold: .72, blow: 1.13, cool: 5, quick: 3.6 }; // seconds to full heat, where the gold begins, when it bursts, rest afterwards
+const PHASE = [0, .5, .25, .75, .125, .625, .375, .875];                       // so that machines take turns instead of all going at once
+
+export class MillSim {
+  constructor(o) {
+    this.o = o; const d = this.d = o.tier ?? 0; this.rng = new Rng((o.seed ?? 1) + 7); this.power = o.power ?? 1; this.twist = o.twist; this.un = o.un; this.endless = !!o.endless;
+    this.first = d < 3 && !this.endless;
+    Object.assign(this, { ev: [], t: 0, acc: 0, clock: 0, over: 0, ids: 1, wave: 0, wt: 0, phase: 'wait', rest: 0, wall: 100, low: 100, pops: 0, offer: null, hand: null, foes: [], shots: [], balls: [], crew: [], queue: [], parcels: [] });
+    Object.assign(this, { rushing: false, heat: 0, cool: 0, surge: 0, surgeAt: 0, volley: 0, fury: 0, fulls: 0, shifts: 0, jams: 0, golds: 0, best: 0, boss: null });
+    this.seen = { idle: 0, packed: 0, fight: 0, loose: 0, alone: 0 }; // what really went wrong, second by second
+    const f = this.floor = new Floor(4, 4); f.merge = d >= 3; f.tray = TRAY; this.belt = new Belt(4, 4);
+    this.hire('gunner', 3); this.waves = planWaves(this); this.next = this.waves[0]; this.changed();
+    if (this.first) { this.deliver('press'); this.line(); } else { this.deliver('press'); this.deliver('press'); this.deliver('bellows'); this.line(); }
+    this.ev.length = 0; this.ev.push({ e: 'deliver', p: f.p[0] });
+  }
+
+  // ---------- machines ----------
+  machine(k, lv = 1, c) { return { id: this.ids++, k, lv, c: c || base(k, lv), cut: !!c, junk: !!MACHINES[k].junk, r: 0, x: 0, y: 0, at: 'tray', slot: -1, jam: 0, n: 0, phase: 0, held: null, born: this.t }; }
+  deliver(k, lv, o = {}) { const p = this.machine(k, lv, o.c); if (o.hit) p.hit = o.hit; if (o.r) p.r = o.r % turns(p.c).length; if (o.name) p.name = o.name; this.parcels.push(p); this.unpack(); return p; }
+  unpack() { // parcels wait on their hook until there is a place for them
+    while (this.parcels.length) { const slot = this.freeSlot(); if (slot < 0) return; const p = this.parcels.shift(); p.slot = slot; p.at = 'tray'; p.born = this.t; this.floor.p.push(p); this.changed(); this.ev.push({ e: 'deliver', p }); }
+  }
+  freeSlot(skip) { for (let i = 0; i < TRAY; i++) if (!this.floor.p.some(p => p !== skip && p.slot === i && (p.at === 'tray' || (p.at === 'hand' && p.from.at === 'tray')))) return i; return -1; }
+  // Anything about the floor has changed: work out again who helps whom and what comes of it.
+  changed() {
+    const was = this.st, f = this.floor, st = this.st = f.stats(), mul = this.surge > 0 ? 3 : 1, kinds = {};
+    for (const p of f.p) {
+      if (p.at !== 'tray') p.slot = -1; else if (p.slot < 0) p.slot = this.freeSlot(p);
+      if (p.at !== 'floor' || !makes(p.k)) continue; const q = st.per.get(p.id), i = kinds[p.k] = (kinds[p.k] ?? -1) + 1;
+      p.rate = q.speed * mul / MACHINES[p.k].base; p.phase = PHASE[i % 8]; p.twin = q.n; p.fire = q.fire; p.n = Math.floor(this.clock * p.rate + p.phase); p.out = this.belt.outlet(p);
+    }
+    this.best = Math.max(this.best, st.total);
+    if (st.full && !was?.full) {
+      this.fulls++; const go = this.t >= this.surgeAt && !this.quiet; this.ev.push({ e: 'full', first: this.fulls === 1, surge: go });
+      if (go && this.last && !this.flooded) this.sendFlood(44);
+      if (go) { this.surgeAt = this.t + 20; this.surge = 3; for (const p of f.on()) if (p.rate) { p.rate *= 3; p.n = Math.floor(this.clock * p.rate + p.phase); } if (this.foes.some(q => !q.idle)) this.volley = 2.6; }
+    } else if (was?.full && !st.full) this.ev.push({ e: 'unfull' });
+  }
+  tempo() { return (this.st.full ? FULL_TEMPO : 1) * (this.rushing ? RUSH_TEMPO : 1) * (1 + .15 * this.crew.filter(c => c.k === 'drummer').length); }
+  make(p) {
+    const M = MACHINES[p.k], q = { k: M.make, d: this.floor.hit(p), n: Math.floor(p.twin + (p.twin % 1 ? (p.odd = !p.odd) : 0)), fire: p.fire, from: p.id };
+    this.ev.push({ e: 'make', p, q, i: this.now }); this.unload(p, q);
+  }
+  unload(p, q) { const ok = this.belt.put(p.out, q); if (ok) { q.sx = p.id; p.held = null; } else if (p.held !== q) { p.held = q; this.ev.push({ e: 'block', p }); } }
+
+  // ---------- the hand: every one of these is one thing a thumb can do ----------
+  grab(id) {
+    const p = this.floor.get(id); if (!p || this.hand || this.over) return null; p.from = { at: p.at, x: p.x, y: p.y, r: p.r, slot: p.slot }; p.at = 'hand'; p.held = null; this.hand = p; this.changed(); this.ev.push({ e: 'lift', p }); return p;
+  }
+  plan(fx, fy, keep) { return this.hand ? this.floor.plan(this.hand, fx, fy, { keep }) : null; }
+  guess(q) { // what the floor would make if it were dropped like this
+    if (!q) return this.st; const f = this.floor.clone(), p = f.get(this.hand.id), m = { ...q, into: q.into && f.get(q.into.id), moves: (q.moves || []).map(v => ({ ...v, p: f.get(v.p.id) })) }; f.put(p, m); return f.stats();
+  }
+  put(q) {
+    const p = this.hand; if (!p || !q) return this.back(); const was = this.st.links.length, f = p.from; this.hand = null; const o = this.floor.put(p, q); if (o.at === 'tray') o.slot = -1;
+    const same = q.type === 'free' && f.at === 'floor' && f.x === p.x && f.y === p.y && f.r === p.r; if (f.at === 'floor' && !same) this.shifts++; this.changed(); this.unpack();
+    this.ev.push({ e: q.type === 'merge' ? 'merge' : 'place', p: o, same, moves: q.moves, links: this.st.links.length - was, new: f.at === 'tray' });
+    if (!this.began) this.start(); return o;
+  }
+  back() { const p = this.hand; if (!p) return null; this.hand = null; Object.assign(p, p.from); if (p.at === 'tray') p.slot = p.from.slot; this.changed(); this.ev.push({ e: 'back', p }); return p; }
+  stow() { // let go over the tray
+    const p = this.hand; if (!p || p.from.at === 'tray') return this.back(); const i = this.freeSlot(); if (i < 0 || p.junk) return p.junk ? this.fling() : this.back(); this.hand = null; p.at = 'tray'; p.slot = i; this.changed(); this.ev.push({ e: 'stow', p }); return p;
+  }
+  fling() { // junk goes back where it came from, at speed
+    const p = this.hand; if (!p?.junk) return this.back(); this.hand = null; this.floor.p.splice(this.floor.p.indexOf(p), 1); this.changed(); this.balls.push({ junk: 1, x: this.thick(), y: .2, r: .9, pow: 6 * this.power, hit: new Set() }); this.ev.push({ e: 'fling', p }); return p;
+  }
+  turn(id) { // a tap. On a machine that has stopped, it means "get on with it"
+    const p = this.floor.get(id); if (!p || p.junk) return false; if (p.jam > 0) { p.jam = 0; this.changed(); this.ev.push({ e: 'fixed', p }); return true; }
+    if (p.at === 'floor') { const q = this.floor.turned(p); if (!q) { this.ev.push({ e: turns(p.c).length < 2 ? 'round' : 'stuck', p }); return false; } Object.assign(p, { x: q.x, y: q.y, r: q.r }); this.changed(); } else p.r = (p.r + 1) % turns(p.c).length;
+    this.ev.push({ e: 'turn', p }); return true;
+  }
+  // The one button: hold to run everything at double speed, let go before it bursts.
+  rush(on) {
+    if (on === this.rushing || this.over) return; if (on) { if (this.cool > 0 || this.phase === 'wait' || !this.rushOn()) return; this.rushing = true; this.ev.push({ e: 'rush' }); return; }
+    this.rushing = false; const h = this.heat; this.heat = 0; if (h < .2) return this.ev.push({ e: 'puff' }); const gold = h >= RUSH.gold; this.cool = gold ? RUSH.quick : RUSH.cool; if (gold) this.golds++;
+    this.balls.push({ x: this.thick(), y: .3, r: .8 + .5 * h, gold, pow: Math.max(3, this.st.base) * (gold ? 1.5 : .9) * h * this.power, hit: new Set() }); this.ev.push({ e: 'big', gold, h });
+  }
+  rushOn() { return !this.first || this.wave > 1; }
+  burst() { this.rushing = false; this.heat = 0; this.cool = 2.5; this.jams++; const L = this.floor.on().filter(p => makes(p.k) && !(p.jam > 0)); const p = L.length ? this.rng.pick(L) : null; if (p) { p.jam = 1; p.held = null; this.changed(); } this.ev.push({ e: 'burst', p }); }
+  thick() { let b = 0, bs = -1; for (const f of this.foes) { if (f.idle || f.y > FIELD.range) continue; let n = 0; for (const g of this.foes) if (Math.abs(g.x - f.x) < 1.1 && g.y < FIELD.range) n += Math.min(20, g.hp) / (1 + g.y * .12); if (n > bs) { bs = n; b = f.x; } } return b; }
+
+  // ---------- people ----------
+  hire(k, n = 1) {
+    for (let i = 0; i < n; i++) this.crew.push({ id: this.ids++, k, bag: [], off: 0, empty: 0, wait: 0, u: 0, x: 0, row: 0, born: this.t });
+    const c = this.crew, m = c.length; // shoulder to shoulder, every second one a step back
+    c.forEach((q, i) => { const u = m === 1 ? .5 : (i + .5) / m; q.u = u; q.x = (u - .5) * 2 * 2.75; q.row = m > 6 ? i % 2 : 0; q.off = (i * 5) % 16; });
+  }
+  hands(k = 'shot') { return this.crew.reduce((a, c) => a + (CREW[c.k].wants === k ? TPS / CREW[c.k].every : 0), 0); }
+  reach(c, dt) { // take what you can use as it goes past
+    const w = CREW[c.k]; if (!w.wants || (c.wait -= dt) > 0) return; const B = this.belt, i = B.index(B.H + c.u * B.W);
+    for (const k of [0, -1, 1]) { const j = (i + k + B.n) % B.n, q = B.slots[j]; if (!q || q.air > 0 || q.k !== w.wants || c.bag.length + q.n > w.bag + 1) continue; B.slots[j] = null; for (let a = 0; a < q.n; a++) c.bag.push(q); if (c.empty > .5) this.ev.push({ e: 'armed', c }); c.empty = 0; c.wait = .11; this.ev.push({ e: 'pick', c, q, j }); return; }
+  }
+  aim(c) { let b = null, bs = 1e9; for (const f of this.foes) { if (f.idle || f.y > FIELD.range || f.hp - f.inc <= .01) continue; const v = f.y + Math.abs(f.x - c.x) * .4 - (f.k === 'boss' ? -2 : 0); if (v < bs) { bs = v; b = f; } } return b; }
+  shoot(c) {
+    const f = this.aim(c); if (!f) return false; const q = c.bag.shift(), d = q.d * this.power, dist = Math.hypot(f.x - c.x, f.y); f.inc += d; c.fl = 1;
+    this.shots.push({ k: q.k, x: c.x, y: 0, x0: c.x, y0: 0, f, d, fire: q.fire, t: 0, T: dist / (q.k === 'pie' ? 12 : 21), by: c }); this.ev.push({ e: 'shot', c, k: q.k, big: q.d > 2, i: this.now, f }); return true;
+  }
+
+  // ---------- husks ----------
+  line() { for (const g of this.next.slice(0, 12)) this.spawn(g, true); this.shown = Math.min(12, this.next.length); } // the first ones stand there from the beginning, so you know what this is about
+  spawn(g, idle) { const F = FOES[g.k], hp = (g.hp ?? F.hp) * this.hard(); const f = { id: this.ids++, k: g.k, x: g.x, y: idle ? 9.4 + (g.at || 0) * .5 : FIELD.len + (g.y || 0), hp, max: hp, inc: 0, sp: F.sp * (g.sp || 1), hit: F.hit, r: F.r, s: F.s, w: g.w ?? this.rng.n(), idle: !!idle, at: .6, fl: 0, burn: 0, back: 0 }; this.foes.push(f); if (g.k === 'boss') { this.boss = f; f.B = BOSSES[this.o.boss ?? this.o.region ?? 0]; f.did = 0; f.act = 0; this.ev.push({ e: 'boss', f }); } return f; }
+  hard() { return this.d < 3 ? 1 : 1 + (this.d - 2) * .16; }
+  start() { this.began = true; this.beginWave(); for (const f of this.foes) f.idle = false; }
+  beginWave() { this.wave++; this.wt = 0; this.phase = 'wave'; const L = this.next; this.queue = L.slice(this.shown || 0).map(g => ({ ...g })).sort((a, b) => a.at - b.at); this.shown = 0; this.next = this.waves[this.wave] || null; this.script = this.wave === this.waves.length ? 'end' : ''; this.ev.push({ e: 'wave', w: this.wave, of: this.waves.length, last: this.wave === this.waves.length }); }
+  // What has to come off the belt every second so that nobody in this wave touches the wall.
+  need(L = this.queue, foes = this.foes) {
+    const A = [...foes.filter(f => f.k !== 'boss').map(f => [f.y / f.sp, f.hp]), ...L.filter(g => g.k !== 'boss').map(g => [g.at - this.wt + FIELD.len / (FOES[g.k].sp * (g.sp || 1)), (g.hp ?? FOES[g.k].hp) * this.hard()])].sort((a, b) => a[0] - b[0]); let s = 0, n = 0;
+    for (const [t, hp] of A) { s += hp / this.power; n = Math.max(n, s / Math.max(5, t)); } if (this.boss?.hp > 0 && this.wave) n = Math.max(n, this.boss.hp / this.power / Math.max(8, this.boss.y / this.boss.sp)); return n;
+  }
+  hurt(f, d, o = {}) {
+    if (f.hp <= 0) return 0; const got = Math.min(f.hp, d); f.hp -= d; f.fl = 1; if (o.fire) f.burn = Math.max(f.burn, d * o.fire); if (f.k === 'boss' || f.max > 10) this.ev.push({ e: 'hit', f, d: got });
+    if (f.hp <= .001) { f.hp = 0; this.pops++; this.ev.push({ e: 'pop', f, x: f.x, y: f.y, k: f.k, big: o.big }); if (f.k === 'boss') this.won(); } return got;
+  }
+  land(q) {
+    const f = q.f; if (q.k === 'pie') { f.inc -= q.d; let n = 0; for (const g of this.foes) if (g.hp > 0 && Math.hypot(g.x - q.x, g.y - q.y) < 1.15 && n++ < 6) this.hurt(g, q.d, q); this.ev.push({ e: 'splat', x: q.x, y: q.y }); return; }
+    f.inc -= q.d; let left = q.d; if (f.hp > 0) { this.ev.push({ e: 'tick', x: f.x, y: f.y }); left = q.k === 'bolt' ? q.d : q.d - f.hp; this.hurt(f, q.d, q); }
+    q.n = (q.n || 0) + 1; if (left < .05 || (q.k === 'bolt' && q.n > 2)) return; // what is left over goes on to the next one behind
+    let b = null, bs = 1e9; for (const g of this.foes) { if (g === f || g.hp - g.inc <= 0 || g.y < f.y - 1 || g.y > FIELD.range + 1) continue; const v = Math.hypot((g.x - q.x) * 1.4, g.y - q.y); if (v < bs && v < 4.5) { bs = v; b = g; } }
+    if (b) { b.inc += left; Object.assign(q, { f: b, d: left, x0: q.x, y0: q.y, t: 0, T: Math.max(.03, bs / 21) }); this.shots.push(q); }
+  }
+  won() { if (this.over || this.endless) return; this.over = 1; for (const f of this.foes) if (f.hp > 0) { f.hp = 0; this.pops++; this.ev.push({ e: 'pop', f, x: f.x, y: f.y, k: f.k, last: 1 }); } this.queue.length = 0; this.rushing = false; this.ev.push({ e: 'win' }); }
+
+  // ---------- one step ----------
+  update(dt = DT) { this.acc += dt; while (this.acc >= DT - 1e-9) { this.acc -= DT; this.step(); if (this.offer) { this.acc = 0; break; } } }
+  step() {
+    if (this.offer) return; this.t += DT; const dt = DT, B = this.belt;
+    if (this.over) { this.balls.length = 0; return; }
+    if (this.surge > 0 && (this.surge -= dt) <= 0) { this.surge = 0; this.changed(); }
+    if (this.fury > 0) this.fury -= dt; if (this.cool > 0 && !this.rushing) this.cool = Math.max(0, this.cool - dt);
+    if (this.rushing) { this.heat += dt / RUSH.up; if (this.heat >= RUSH.blow) this.burst(); }
+    const k = this.tempo(), c0 = Math.floor(this.clock); this.clock += TPS * k * dt; for (let i = c0 + 1; i <= Math.floor(this.clock); i++) this.tick(i);
+    B.move(SPEED * k * dt); for (const q of B.slots) if (q && q.air > 0) q.air -= dt;
+    let idle = 0, want = 0; for (const c of this.crew) { this.reach(c, dt); if (!CREW[c.k].wants) continue; want++; if (!c.bag.length) { c.empty += dt; idle++; if (c.empty >= .5 && c.empty - dt < .5) this.ev.push({ e: 'empty', c }); } }
+    if (this.volley > 0) { this.volley -= dt; if (this.volley <= 0 || (this.volley < 1.5 && this.crew.every(c => c.bag.length >= 2 || !CREW[c.k].wants))) { this.volley = 0; this.fury = 3; this.loose = 1; this.ev.push({ e: 'volley' }); } }
+    this.fight(dt, idle / Math.max(1, want)); this.fly(dt); this.waveStep(dt);
+  }
+  tick(i) {
+    this.now = i;
+    for (const p of this.floor.p) {
+      if (p.at !== 'floor' || !p.rate || p.jam > 0) continue; if (p.held) { this.unload(p, p.held); if (p.held) { p.n = Math.floor(i * p.rate + p.phase); continue; } }
+      const n = Math.floor(i * p.rate + p.phase + 1e-6); if (n > p.n) { p.n = n; this.make(p); }
+    }
+    if (this.volley > 0) return; const all = this.loose; this.loose = 0;
+    for (const c of this.crew) { const w = CREW[c.k]; if (!w.wants || !c.bag.length) continue; const e = this.fury > 0 ? w.every / 2 : w.every; if (all || (i + c.off) % e === 0) this.shoot(c); }
+  }
+  fight(dt, idle) {
+    const L = this.foes; let near = 0; L.sort((a, b) => a.y - b.y);
+    for (let i = 0; i < L.length; i++) {
+      const f = L[i]; f.fl = Math.max(0, f.fl - dt * 5); if (f.idle) continue; if (f.burn > 0) { const d = Math.min(f.burn, dt * 4); f.burn -= d; this.hurt(f, d); if (f.hp <= 0) continue; }
+      if (f.back > 0) { f.back -= dt; f.y = Math.min(FIELD.len, f.y + dt * 3.2); continue; }
+      if (f.k === 'boss' && this.bossStep(f, dt)) continue;
+      const stop = FIELD.wall + (f.k === 'boss' ? .7 : f.k === 'brute' ? .3 : 0); let sp = f.sp; if (f.y > FIELD.range && f.k !== 'boss') sp *= 1.9; // no strolling before they can be hit
+      for (let j = i - 1; j >= 0 && j > i - 14; j--) { const g = L[j]; if (g.k !== 'boss' && Math.abs(g.x - f.x) < (g.r + f.r) * .8 && f.y - g.y < g.r + f.r && f.y - g.y >= 0) { if (g.at0) sp = 0; else f.x += Math.sign(f.x - g.x || f.w - .5) * dt * .5; break; } }
+      f.x = clamp(f.x, -FIELD.half, FIELD.half);
+      if (f.y > stop) { f.y = Math.max(stop, f.y - sp * dt); f.at0 = false; f.mv = sp > 0; } else { f.at0 = true; f.mv = false; near++; if ((f.at -= dt) <= 0) { f.at = f.k === 'boss' ? 2.2 : 1.15; this.wall = Math.max(0, this.wall - f.hit); this.low = Math.min(this.low, this.wall); this.ev.push({ e: 'knock', f, d: f.hit }); if (this.wall <= 0) { this.over = -1; this.ev.push({ e: 'breach' }); return; } } }
+    }
+    this.foes = L.filter(f => f.hp > 0); if (!this.foes.length) return; const S = this.seen; S.fight += dt; S.idle += dt * idle; if (this.belt.count() > this.belt.n * .9) S.packed += dt; if (this.floor.inTray().some(p => !p.junk)) S.loose += dt; if (this.floor.on().some(p => helps(p.k) && !this.st.per.get(p.id)?.by)) S.alone += dt;
+  }
+  // The first boss has one trick, and he shows it the moment he arrives: one stamp of his foot and the belt is bare.
+  bossStep(f, dt) {
+    if (f.act > 0) { f.act -= dt; if (f.act <= .55 && !f.done) { f.done = 1; this.stomp(f); } return true; }
+    if ((f.did === 0 && f.y < 9.6) || (f.did === 1 && f.hp < f.max * .5)) { f.did++; f.act = 1.5; f.done = 0; this.ev.push({ e: 'windup', f }); return true; } return false;
+  }
+  stomp(f) { let n = 0; this.belt.slots.forEach((q, i) => { if (q) { n++; this.ev.push({ e: 'spill', i, q }); } }); this.belt.slots.fill(null); for (const p of this.floor.p) p.held = null; for (const c of this.crew) { c.bag.length = 0; c.empty = Math.max(c.empty, .5); } this.ev.push({ e: 'stomp', f, n, first: f.did === 1 }); if (f.did === 1) this.finale(); }
+  // He has just emptied the belt. Now people come up the ladder with nothing in their hands, and the last machine comes down the hook.
+  finale() {
+    if (!this.first) return; this.hire('gunner', this.crew.length < 6 ? 5 : 4); this.ev.push({ e: 'volunteers' }); this.lastOne();
+  }
+  sendFlood(n) { this.flooded = 1; for (const g of flood(this, n)) this.queue.push({ ...g, at: this.wt + g.at }); this.queue.sort((a, b) => a.at - b.at); this.ev.push({ e: 'flood', n }); }
+  lastOne() {
+    const f = this.floor, q = lastPiece(f, this.rng);
+    if (q && q.moves < (this.shifts > 1 ? 3 : 2)) return this.bigPress(q.c, q.moves);
+    const G = f.gaps().sort((a, b) => a.length - b.length); // too scattered for one shape: every gap gets a machine of its own size, the largest last
+    if (f.inTray().length) return this.bigPress(base('press', 2), 0);
+    G.forEach((g, i) => { if (i === G.length - 1 && g.length > 2) this.bigPress(g, 0); else if (g.length < 3) this.last = this.deliver(g.length > 1 ? 'bellows' : 'grease'); else this.deliver('press', 1, { c: g }); });
+  }
+  bigPress(c, moves) { // it never lies the right way round already: turning it is half the fun
+    const T = turns(c), n = T[0].length, was = this.floor.clone(); this.last = this.deliver('press', 2, { c: T[0], hit: [0, 1, 1, 2, 3, 4, 5][n] || 3, name: 'The Big Press' });
+    const m = was.map(), lies = r => { const t = turns(this.last.c)[r]; for (let y = 0; y + t.h <= was.h; y++) for (let x = 0; x + t.w <= was.w; x++) if (was.clear(m, t, x, y)) return true; return false; };
+    if (!moves) for (let r = 0; r < T.length; r++) if (!lies(r)) { this.last.r = r; break; } this.last.moves = moves; return this.last;
+  }
+  fly(dt) {
+    const S = this.shots; if (S.length) { this.shots = []; for (const q of S) { q.t += dt; const f = q.f, tx = f.x, ty = f.y, k = Math.min(1, q.t / q.T); q.x = q.x0 + (tx - q.x0) * k; q.y = q.y0 + (ty - q.y0) * k; if (k >= 1) this.land(q); else this.shots.push(q); } }
+    const L = this.balls; for (const b of L) { b.y += dt * (b.junk ? 11 : 9); for (const f of this.foes) if (f.hp > 0 && !f.idle && !b.hit.has(f.id) && Math.hypot(f.x - b.x, f.y - b.y) < b.r + f.r) { b.hit.add(f.id); const big = f.k === 'boss'; this.hurt(f, b.pow * (big ? 2.2 : 1), { big: 1 }); if (f.hp > 0 && !big) f.back = .28; } } this.balls = L.filter(b => b.y < FIELD.len + 1);
+  }
+  waveStep(dt) {
+    if (this.phase === 'wave') {
+      this.wt += dt; while (this.queue.length && this.queue[0].at <= this.wt) this.spawn(this.queue.shift());
+      if (this.first && this.wave === 1 && !this.sent && this.wt > 3.2 && !this.hand) { this.sent = 1; this.deliver('bellows'); }
+      if (this.last && !this.flooded && this.t - this.last.born > 17) this.sendFlood(22); // he does not wait for ever
+      if (!this.queue.length && !this.foes.length) { this.phase = 'rest'; this.rest = 1.1; this.ev.push({ e: 'clear', w: this.wave }); }
+    } else if (this.phase === 'rest' && !this.hand && (this.rest -= dt) <= 0) {
+      if (this.wave >= this.waves.length) return this.won(); this.wall = Math.min(100, this.wall + 15); this.phase = 'offer'; this.offer = makeOffer(this); if (!this.offer) this.beginWave();
+    }
+  }
+  take(i) { const o = this.offer?.options[i]; if (!o) return; this.offer = null; applyOption(this, o); this.ev.push({ e: 'took', o }); this.beginWave(); }
+
+  // ---------- how it went ----------
+  why() { // the one thing that cost the most, from what was counted during the fights
+    const S = this.seen, n = Math.max(1, S.fight), P = this.floor.p.filter(p => !p.junk); if (P.some(p => p.jam > 0)) return 'jam'; if (S.loose / n > .3) return 'loose'; if (S.alone / n > .3) return 'alone'; if (S.packed / n > .35) return 'packed'; if (!this.golds && this.rushOn()) return 'rush'; return 'slow';
+  }
+  result() {
+    const win = this.over > 0, a = win && this.low >= 50, b = win && this.fulls > 0;
+    return { win, stars: win ? 1 + a + b : 0, crit: [['Hold the wall', win], ['Keep the wall above half', a], ['Fill every square', b]], why: win ? '' : this.why(), pops: this.pops, coins: Math.round(this.pops * .55 + this.wave * 4), bonus: win ? 4 + this.golds + (b ? 5 : 0) : 0, wave: this.wave, facts: [{ k: 'floor', t: 'Best floor', v: Math.round(this.best * 10) / 10, s: this.best.toFixed(1) + ' a second' }, { k: 'golds', t: 'Perfect rushes', v: this.golds }] };
+  }
+}
