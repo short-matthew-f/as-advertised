@@ -230,10 +230,10 @@ function upstairs(v, dt, k, t) {
   for (const q of v.fallen) { q.t += dt; const a = Math.min(1.5, q.t * 5); v.planks.put(FENCE - .12 + q.i * .1 - .2, .06, -.28 - q.i * DEEP / 6, 0, 1.05, 0xffffff, 0, 1, 0, a); }
   // Nobody, and the thing he fires
   v.recoil = Math.max(0, v.recoil - dt * 12); const hose = s.stock > 120, tgt = s.shots.at(-1)?.to, aim = tgt ? Math.atan2(-(tgt.z - GUN[2]), tgt.x - GUN[0]) : 0; v.aimA = damp(v.aimA || 0, clamp(aim, -.6, .6), 14, dt);
-  v.gun.rotation.set(0, v.aimA, .06 + v.recoil * .1); v.gun.position.set(GUN[0] - v.recoil * (hose ? .16 : .1), GUN[1], GUN[2]); v.gun.scale.setScalar(1.45 + (s.jam ? .1 + .3 * clamp(s.jam.t / 5.6, 0, 1) + .05 * Math.sin(t * 34) : hose ? .12 * Math.abs(Math.sin(t * 30)) : 0));
+  v.gun.rotation.set(0, v.aimA, .06 + v.recoil * .1); v.gun.position.set(GUN[0] - v.recoil * (hose ? .16 : .1), GUN[1], GUN[2]); v.gun.scale.setScalar(1.45 + (s.jam ? .1 + .3 * clamp(s.jam.p, 0, 1) + .05 * Math.sin(t * 34) : hose ? .12 * Math.abs(Math.sin(t * 30)) : 0));
   v.hatT = Math.max(0, (v.hatT || 0) - dt); const won = v.cheer && !v.gone2, dead = s.over < 0, jump = won ? Math.abs(Math.sin(t * 7)) * .7 : 0;
   v.hero.put(HERO[0] - v.recoil * .06, jump, HERO[1], won ? .15 : dead ? .2 : .85, 2.05, 0xffc23d, 0, hose && s.shots.length ? 1 + Math.sin(t * 38) * .03 : 1 + Math.sin(t * 2.4) * .015, dead ? -1.2 : v.hatT > .3 ? .35 : -.05 * v.recoil);
-  if (!v.panel && !dead) { const e = s.stock < 1, w = e ? 'Empty' : fmt(s.stock), X = Math.max(HERO[0] + .1, -5.1 + w.length * .19); L.text(s.jam ? 'Stuck!' : 'Ammo', Math.max(X, -4.55), 3.5, HERO[1], s.jam ? .42 + .05 * Math.sin(t * 12) : .34, e || s.jam ? COL.bad : 0xffe27a); L.text(w, X, 2.95, HERO[1], e ? .52 + .05 * Math.sin(t * 9) : .66, e ? COL.bad : COL.white); }
+  if (!v.panel && !dead) { const sold = s.sale && s.stock < 1, e = s.stock < 1 && !sold, w = sold ? 'Sold' : e ? 'Empty' : fmt(s.stock), X = Math.max(HERO[0] + .1, -5.1 + w.length * .19); L.text(s.jam ? 'Stuck!' : 'Ammo', Math.max(X, -4.55), 3.5, HERO[1], s.jam ? .42 + .05 * Math.sin(t * 12) : .34, e || s.jam ? COL.bad : 0xffe27a); L.text(w, X, 2.95, HERO[1], e ? .52 + .05 * Math.sin(t * 9) : .66, e ? COL.bad : COL.white); }
   // shots: the very balls you caught
   const mx = GUN[0] + 1.75 * Math.cos(v.aimA), mz = GUN[2] - 1.75 * Math.sin(v.aimA);
   if (s.jam) F.runner.put(mx - .1 + Math.sin(t * 23) * .05, 1.02, mz, Math.sin(t * 17) * .25, 1.6, FC.grunt, .03 + .03 * Math.sin(t * 12), 1, 0, -1.15 + Math.sin(t * 19) * .16); // he sticks out of it and struggles
