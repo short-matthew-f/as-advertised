@@ -5,7 +5,18 @@ import { cellsOf } from './mill_floor.js';
 import { throwLid } from './mill_lids.js';
 
 const best = (s, skip = () => false) => s.floor.on().filter(p => (makes(p.k) || arrow(p.k)) && !skip(p)).sort((a, b) => (s.st.per.get(b.id)?.rate || 0) - (s.st.per.get(a.id)?.rate || 0));
+// Where a padlock hurts, but does not kill: the square that costs this floor the most against those who are there, as long as half of
+// what it does is left. A line of one Press and one Packer would otherwise stop altogether.
+function sore(s) {
+  const F = s.floor, does = st => s.L.lines ? s.does(F.ask, st) : st.total, now = does(s.st); let b = null, low = null;
+  for (const p of F.on()) {
+    const [x, y] = s.rng.pick(cellsOf(p)), i = (p.y + y) * F.w + p.x + x, g = F.clone(); g.off = new Set([i]);
+    const v = does(g.stats()); if (v >= now * .5 && (!b || v < b.v)) b = { v, i }; if (!low || v > low.v) low = { v, i };
+  }
+  return (b || low)?.i;
+}
 const NEAR = 5.6; // he comes well into the picture before he does anything
+export const LOCK = 8; // seconds after which his padlock opens by itself
 export const REEL = 6; // seconds until he has it, if nobody holds on
 export const TRICKS = {
   // Mister Install: one stamp of his foot and the belt is bare. Once when he arrives, once more at half health.
@@ -40,14 +51,15 @@ export const TRICKS = {
     f.wait = 9.5; f.aim = L.map(p => p.id);
     s.ev.push({ e: 'windup', f, aim: L }); return true;
   },
-  // The Battle Pass: five tiers of armour. Every tier puts padlocks on squares: what lies on one stands still until it is moved, and
-  // nothing can be put there. Break the tier and its locks are gone.
+  // The Battle Pass: five tiers of armour. Every tier brings one padlock on a square: what lies there stands still until it is moved,
+  // and nothing can be put there. It opens by itself after a while, or at once when the tier breaks. One at a time: two of them and a
+  // full tray took a floor that did 34 down to 5, and there was nothing to be done about it.
   tiers(s, f, dt) {
     const F = s.floor, tier = Math.min(5, 6 - Math.ceil(f.hp / f.max * 5));
     if (f.act > 0) {
       f.act -= dt;
       if (f.act <= .5 && !f.done) {
-        f.done = 1; F.off = new Set(f.cells); s.changed(); s.ev.push({ e: 'locks', f, cells: f.cells });
+        f.done = 1; F.off = new Set(f.cells); f.open = LOCK; s.changed(); s.ev.push({ e: 'locks', f, cells: f.cells });
       }
       return true;
     }
@@ -56,14 +68,11 @@ export const TRICKS = {
       F.off = new Set(); f.wait = 5; f.tier = tier;
       s.changed(); s.ev.push({ e: 'tier', f, tier });
     }
+    if (F.off.size && (f.open -= dt) <= 0) { F.off = new Set(); f.wait = 5; s.changed(); s.ev.push({ e: 'opened', f }); }
     f.wait = (f.wait ?? 0) - dt; if (f.wait > 0 || F.off.size) return false;
-    // one square under the best machine, the others under whatever else is lying about. Few of them: one lock stops a whole line
-    const n = tier > 3 ? 2 : 1, L = best(s), cells = new Set(), m = F.map();
-    const under = p => { const c = cellsOf(p), [a, b] = s.rng.pick(c); return (p.y + b) * F.w + p.x + a; };
-    if (L[0]) cells.add(under(L[0])); if (L[1] && tier > 2) cells.add(under(L[1]));
-    for (let i = 0; i < 60 && cells.size < n; i++) cells.add(s.rng.i(0, m.length - 1));
-    f.tier = tier; f.did++;
-    f.act = 1.6; f.done = 0; f.cells = [...cells];
+    const cell = sore(s); if (cell == null) return false;
+    f.tier = tier; f.did++; f.act = 1.6;
+    f.done = 0; f.cells = [cell];
     s.ev.push({ e: 'windup', f, cells: f.cells }); return true;
   },
   // The Algorithm: he has seen your best machine and reels it in. A thumb on it holds it back until the line snaps. If he gets it he

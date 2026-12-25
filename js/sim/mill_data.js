@@ -5,6 +5,7 @@ export const BEAT = 12;
 export const FULL_TEMPO = 4 / 3; // a floor without a gap runs faster, and still lands on the sixteenths of the music
 export const RUSH_TEMPO = 2;
 export const TRAY = 3;         // places for machines that are not on the floor
+export const MOST = 5;         // and so many if it has to be, after the first level: there is always room to move, and nothing waits out of sight
 
 // Shapes are lists of [x, y], y pointing at the player. Two alike make the next size, which is always another shape.
 const s = t => t.split('/').flatMap((row, y) => [...row].flatMap((c, x) => c === 'X' ? [[x, y]] : []));
