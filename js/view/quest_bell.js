@@ -60,7 +60,7 @@ export const BELL = {
         this.shake.add(.9);
         this.stop(.1);
         this.words.pop('Too ' + (this.early ? 'soon' : 'late'), H.x, H.y + 3, H.z, THEIRS, .9, { life: 1, jit: 0 });
-        if (miss === 1 && !bot) this.words.pop('half is spilt', H.x, H.y + .1, H.z + 3.2, THEIRS, .6, { life: 1.3, jit: 0, up: .3 });
+        if (miss === 1 && !bot) this.words.pop('half is spilt', H.x, H.y + 2.05, H.z, THEIRS, .45, { life: 1.3, jit: 0 }); // under it, clear of your number and of the button
         this.bits.burst(H.x, H.y + 1, H.z, C.gold, 26, { v: 7, up: 6 });
         const h0 = H.z;
         yield [.42, u => { H.z = lerp(h0, far + 3.6, ease(u)); H.y = this.land.y(H.z) + Math.sin(u * PI) * 1.5; H.roll = -u * PI * 2; }];
