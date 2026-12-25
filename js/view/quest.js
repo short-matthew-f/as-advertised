@@ -312,7 +312,7 @@ export class QuestView extends View {
   }
   tagOf(s, p) {
     const o = p.after, a = [him(s, 0), him(s, 1)], b = [him(o, 0), him(o, 1)];
-    if (p.path.some(x => x.swal)) return { t: p.round ? `${p.round} steps, they meet` : 'they meet', c: PINK };
+    if (p.path.slice(1).some(x => x.swal)) return { t: p.round ? `${p.round} steps, they meet` : 'they meet', c: COL.white }; // good or bad: that is the question of this map
     if (p.ask) return { t: p.ask === 'pay' ? `pay ${price(s)}` : 'push', c: COL.coin };
     if (o.nab || !hunting(s)) return null;
     if (!hunting(o)) return { t: this.men.length > 1 && a[0].on && a[1].on ? 'they run' : 'he runs', c: OK };
