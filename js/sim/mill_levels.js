@@ -47,18 +47,20 @@ export const LEVELS = {
       { h: 14.8, a: 6, L: [BOSS(68, 3), T(1, 18, 2), P(6.5, 18, 22), T(1, 18, 42), P(6.5, 18, 62)] },
     ],
   },
-  // Infinite Scroll: every so often the whole floor slides down one row. What sticks out at the bottom lands in the tray. And the Furnace.
+  // Infinite Scroll: now and then the whole floor slides down one row. What sticks out at the bottom lands in the tray, and one tap
+  // puts it back where it still fits. And the Furnace. scroll: at which seconds of each wave. At most twice in one, and never within
+  // ten seconds of the moment when armour comes: two things at once was one too many.
   scroll: {
-    w: 5, h: 5, merge: 1, lines: 1, scroll: 15, start: ['press', 'press', 'bellows'], crew: { gunner: 4 },
-    makes: ['press', 'oven'], helps: ['bellows', 'stamp', 'grease'], arrows: ['packer', 'kiln'], team: ['baker'], night: .87, gun: .4, dusk: 24, keep: 90, dark: [P(6, 30), T(1, 30, 3), B(5, 5, 6)], gauge: [.7, .9],
+    w: 5, h: 5, merge: 1, lines: 1, scroll: [[10], [30], [7, 32], [32], [7], [30, 76]], start: ['press', 'press', 'bellows'], crew: { gunner: 4 },
+    makes: ['press', 'fletcher'], helps: ['bellows', 'stamp', 'grease'], arrows: ['packer', 'kiln'], team: ['archer'], finale: .45, keep: 90, gauge: [.7, .9],
     gifts: { 1: [5, 'packer'], 2: [[5, 'kiln'], [18, 'press']], 3: [9, 'stamp'], 4: [9, 'press'], 5: [9, 'press'] },
     waves: [
-      { h: 3.4, L: [G(2.2, 17)] },
-      { h: 2.8, a: 1.5, until: 'kiln', L: [P(6, 14), T(.6, 10, 15), P(6, 10, 27)] },
-      { h: 7.2, a: 2.5, L: [P(6, 17), T(1, 16, 19)] },
-      { h: 13, a: 4, L: [T(1.1, 17), P(7, 17, 20)] },
-      { h: 13, a: 5.5, L: [P(7, 16), T(1.2, 16, 18), B(3, 36, 3)] },
-      { h: 12.8, a: 6, L: [BOSS(220, 3), T(1, 20, 2), P(6, 20, 24), T(1, 20, 46), P(6, 20, 68)] },
+      { h: 2.6, L: [G(2.2, 17)] },
+      { h: 2.8, a: .5, until: 'kiln', L: [P(6, 14), T(.6, 10, 15), P(6, 10, 27)] },
+      { h: 5.5, a: .7, L: [P(6, 17), T(1, 16, 19)] },
+      { h: 8.5, a: 4, L: [T(1.1, 17), P(7, 17, 20)] },
+      { h: 10.5, a: 5.5, L: [P(7, 16), T(1.2, 16, 18)] },
+      { h: 9, a: 5, L: [BOSS(95, 3), T(1, 20, 2), P(6, 20, 24), T(1, 20, 46), P(6, 20, 68)] },
     ],
   },
   // Comments Section: they write, and what they write lands on your floor. Swipe it off and it goes back to them. Everything is on.

@@ -25,7 +25,7 @@ export function columns(look) {
   const col = (w, i) => `<div class="mw"><h4>${i ? 'After that' : 'Next'}</h4>${w.sorts.map(t => {
     const ok = num(t.has) >= num(w.need);
     return `<p class="${ok ? 'ok' : 'low'}">${who(t.k)}<span><b>${WORD[t.k] || ''}${t.n > 1 ? ' ×' + t.n : ''}</b><s><u style="width:${Math.min(100, Math.round(t.has / w.need * 100))}%"></u></s></span><em><i>hit</i> ${num(t.has)}<small>need ${num(w.need)}</small></em></p>`;
-  }).join('')}${w.gift ? `<p class="gift"><i style="background:#${COLOUR[w.gift].toString(16).padStart(6, '0')}">➜</i>${MACHINES[w.gift].n} arrives</p>` : ''}</div>`;
+  }).join('')}${w.slides ? `<p class="gift"><i class="sl">↓</i>floor slides${w.slides > 1 ? ' twice' : ''}</p>` : ''}${w.gift ? `<p class="gift"><i style="background:#${COLOUR[w.gift].toString(16).padStart(6, '0')}">➜</i>${MACHINES[w.gift].n} arrives</p>` : ''}</div>`;
   return `<h5>Your floor against theirs, each second</h5>${look.map(col).join('')}`;
 }
 
@@ -38,7 +38,7 @@ export class Fold {
     if (!this.e) { this.e = el('div', 'mfold live'); root.append(this.e); }
     this.e.innerHTML = s.L.lines ? outlook(s, fc).map((w, i) => `<div><h4>${i ? 'After that' : `Wave ${s.wave + 1}`}<i>hit / need</i></h4>${w.sorts.map(t => {
       const ok = num(t.has) >= num(w.need); return `<p class="${ok ? 'ok' : 'low'}">${who(t.k, 20)}<span>${WORD[t.k]}</span><b>${ok ? '✓ ' : ''}${num(t.has)}</b><small>/ ${num(w.need)}</small></p>`;
-    }).join('')}</div>`).join('') : `<div><h4>Wave ${s.wave + 1}</h4><p><span>${preview(s).split('<br>')[0].replace('Next: ', '')}</span></p></div>`;
+    }).join('')}${w.slides ? `<p class="sl"><i>↓</i><span>floor slides${w.slides > 1 ? ' twice' : ''}</span></p>` : ''}</div>`).join('') : `<div><h4>Wave ${s.wave + 1}</h4><p><span>${preview(s).split('<br>')[0].replace('Next: ', '')}</span></p></div>`;
   }
 }
 

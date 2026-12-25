@@ -61,7 +61,7 @@ export function preview(s) {
 export function outlook(s, st) {
   if (!st) s.asks(); const g = [s.L.gifts?.[s.wave + 1] || []].flat(2).filter(arrow).find(k => !s.floor.p.some(p => p.k === k));
   return [s.next, s.waves[s.wave + 1]].filter(Array.isArray).map((w, i) => ({
-    need: s.need(w, []), gift: i ? null : g,
+    need: s.need(w, []), gift: i ? null : g, slides: s.L.scroll?.[s.wave + i]?.length || 0,
     sorts: s.census([], w).map(t => ({ k: t.k, n: t.n, has: s.does([t], st || s.st), name: t.k === 'boss' ? BOSSES[w.find(q => q.k === 'boss').b ?? s.o.boss ?? s.o.region ?? 0].n : '' })),
   }));
 }

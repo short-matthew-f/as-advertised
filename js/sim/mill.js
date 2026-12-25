@@ -2,7 +2,7 @@
 // Rules only. What happened goes into s.ev; the view turns that into noise and sparks.
 import { Rng, clamp } from '../core/rng.js';
 import { DT, TPS, BEAT, ROLL, FULL_TEMPO, RUSH_TEMPO, TRAY, MOST, MACHINES, CREW, FOES, BOSSES, FIELD, makes, helps, arrow } from './mill_data.js';
-import { Floor, alike, base, cellsOf, turns, ways, halted, lastPiece, solve } from './mill_floor.js';
+import { Floor, alike, base, cellsOf, turns, ways, halted, lastPiece, solve, places } from './mill_floor.js';
 import { Belt, SPEED, EDGE } from './mill_belt.js';
 import { planWaves, makeOffer, applyOption, growFloor, flood, untaught, anyGift } from './mill_waves.js';
 import { LEVELS, OPEN } from './mill_levels.js';
@@ -15,6 +15,7 @@ export { DT, TPS, FULL_TEMPO, MACHINES, CREW, FOES, BOSSES, FIELD } from './mill
 export { millBot } from './mill_bot.js';
 
 const BACK = 6; // seconds in which a move can be taken back
+export const SLIDE = 6; // seconds before the floor slides in which it says so
 const BALL = 1.5; // where there are lines a golden ball is worth so many seconds of what the floor makes, and everything it takes from the belt
 // seconds to full heat, where the gold begins, when it bursts, rest afterwards
 export const RUSH = { up: 2.3, gold: .64, blow: 1.2, cool: 3.4, quick: 2.2 };
@@ -179,12 +180,14 @@ export class MillSim {
   }
   // Where p and whoever made room for it lay before. Moving the same one on and on still leads back to where that began.
   keep(p, home, moves) {
+    this.offs = null; // whoever moves something else has another idea
     const w = this.was; if (w && w.id === p.id && !moves.length && this.t - w.t < BACK) { w.t = this.t; return; }
     const at = (q, o) => ({ id: q.id, lv: q.lv, x: o.x, y: o.y, r: o.r });
     this.was = { t: this.t, id: p.id, w: this.floor.w, h: this.floor.h, slides: this.slides, L: [at(p, home), ...moves.map(v => at(v.p, v.p))] };
   }
   // The squares where it lay, as long as everything can still go back there. null: nothing to take back.
   home() {
+    const l = !this.hand && this.landing(); if (l) return l;
     const w = this.was, f = this.floor; if (!w || this.t - w.t > BACK || this.hand || w.w !== f.w || w.h !== f.h || w.slides !== this.slides) return null;
     const mine = w.L.map(o => f.get(o.id)); if (mine.some((p, i) => !p || p.lv !== w.L[i].lv || p.ice > 0)) return null;
     const m = f.map(); for (let i = 0; i < m.length; i++) if (mine.includes(m[i])) m[i] = null;
@@ -192,6 +195,8 @@ export class MillSim {
     return ok && (p.x !== o.x || p.y !== o.y || p.r !== o.r) ? { p, c: cellsOf({ ...p, r: o.r }), x: o.x, y: o.y } : null;
   }
   undo() {
+    const l = !this.hand && this.landing();
+    if (l) { Object.assign(l.p, { at: 'floor', x: l.x, y: l.y, r: l.r }); this.changed(); this.unpack(); this.ev.push({ e: 'undo', p: l.p }); return true; }
     if (!this.home()) return false; const w = this.was; this.was = null;
     for (const o of w.L) Object.assign(this.floor.get(o.id), { at: 'floor', x: o.x, y: o.y, r: o.r });
     this.changed(); this.unpack(); this.ev.push({ e: 'undo', p: this.floor.get(w.id) }); return true;
@@ -414,7 +419,7 @@ export class MillSim {
     for (const f of this.foes) f.idle = false;
   }
   beginWave() {
-    this.wave++; this.wt = 0;
+    this.wave++; this.wt = this.slid = 0; this.slideT = 99;
     this.phase = 'wave'; const L = this.next; this.askT = 0;
     this.queue = L.slice(this.shown || 0).map(g => ({ ...g })).sort((a, b) => a.at - b.at);
     this.shown = 0; this.next = this.ahead();
@@ -541,9 +546,10 @@ export class MillSim {
     if (this.boss) creep(this, dt); if (this.night) nightStep(this, dt);
     if (this.L.junk || this.floor.lids.length) lidStep(this, dt);
     if (this.L.scroll && this.phase === 'wave' && !this.night) {
-      const was = this.slideT ??= this.L.scroll; this.slideT -= dt;
-      if (was > 4 && this.slideT <= 4) this.ev.push({ e: 'slidesoon' });
-      if (this.slideT <= 0) { this.slideT = this.L.scroll; this.slide(); }
+      // at the seconds that the level has set for this wave, and said a good while before
+      const at = this.L.scroll[this.wave - 1]?.[this.slid], was = this.slideT; this.slideT = at ? at - this.wt : 99;
+      if (was > SLIDE && this.slideT <= SLIDE) this.ev.push({ e: 'slidesoon' });
+      if (this.slideT <= 0) { this.slid++; this.slide(); }
     }
     this.fight(dt, idle / Math.max(1, want)); this.fly(dt);
     this.waveStep(dt);
@@ -637,7 +643,22 @@ export class MillSim {
     if (h?.from.at === 'floor' && ++h.from.y + ways(h)[h.from.r % ways(h).length].h > f.h) h.from = { ...h.from, at: 'gone' };
     for (const p of out) { f.p.splice(f.p.indexOf(p), 1); this.parcels.push(p); }
     this.slides = (this.slides || 0) + 1; this.changed();
-    this.ev.push({ e: 'slide', out }); this.unpack();
+    this.ev.push({ e: 'slide', out }); this.unpack(); this.offs = { t: this.t, L: out.sort((a, b) => b.c.length - a.c.length).map(p => p.id) };
+  }
+  // What has slid off can go straight back: the best place where it fits just now, for one tap.
+  landing() {
+    const F = this.offs; if (!F || this.t - F.t > 10) return null;
+    if (F.edits === this.edits) return F.spot;
+    F.edits = this.edits; F.spot = null; let b = -1;
+    for (const id of F.L) {
+      const p = this.floor.get(id); if (p?.at !== 'tray') continue; const g = this.floor.clone(), c = g.get(id);
+      for (const q of places(g, c)) {
+        Object.assign(c, { at: 'floor', ...q }); const v = this.does(g.ask, g.stats()) + (q.r === p.r ? .01 : 0);
+        if (v > b) { b = v; F.spot = { p, c: cellsOf({ ...p, r: q.r }), x: q.x, y: q.y, r: q.r }; }
+      }
+      if (F.spot) break;
+    }
+    return F.spot;
   }
   // Who would fall next time.
   sliding() { return this.floor.on().filter(p => p.y + cellsOf(p).h >= this.floor.h); }

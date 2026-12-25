@@ -1,7 +1,7 @@
 // The Mill on screen: a field at the top, your people on a low wall, and behind them the factory, a tilted tray you can nearly look
 // straight down on. Goods go up, trouble comes down. The rules are in sim/mill.js; the thumb is in mill_hand.js.
 import { View, T, Kit, C, toy, Crowd, input, S, sfx, big, damp, look, callout, bossCard, drive } from './base.js';
-import { MillSim, millBot, MACHINES, CREW, FOES, BOSSES, FIELD, FULL_TEMPO, DT, RUSH } from '../sim/mill.js';
+import { MillSim, millBot, MACHINES, CREW, FOES, BOSSES, FIELD, FULL_TEMPO, DT, RUSH, SLIDE } from '../sim/mill.js';
 import { alike, cellsOf, halted, turns, ways } from '../sim/mill_floor.js';
 import { arrow, makes } from '../sim/mill_data.js';
 import { EDGE } from '../sim/mill_belt.js';
@@ -31,7 +31,7 @@ const BUL = '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M7 11c0-5 
 // What is special about a level, said once at its start.
 const RULE = {
   pairs: ['Two of everything!', 'Drop one on the other: they join'], ab: ['A or B?', `${who('tin', 30)} wears armour, ${who('paper', 30)} is paper`, 2],
-  scroll: ['It scrolls!', 'Every so often the floor slides down'], junk: ['They comment!', 'Swipe what they write off your floor'],
+  scroll: ['It scrolls!', 'Now and then the floor slides down'], junk: ['They comment!', 'Swipe what they write off your floor'],
 };
 const GEO = { boss: f => bossGeo(f.b), tin: tinGeo, paper: paperGeo }, ONE = [[0, 0]], HOT = new T.Color(), HOT2 = new T.Color(0xff8a5c);
 const V3 = new T.Vector3(), V4 = new T.Vector3(), RAY = new T.Ray(), INV = new T.Matrix4();
@@ -278,7 +278,7 @@ export class MillView extends View {
   // On a free square of the place that something has just been moved away from? Not within the outline of the machine itself: that touch is for it.
   overHome(x, y) {
     const h = this.s.home(), g = h && this.toGrid(x, y), a = h && Math.floor(g[0]), b = h && Math.floor(g[1]), f = this.s.floor;
-    if (!h) return false; const c = cellsOf(h.p); if (a >= h.p.x && b >= h.p.y && a < h.p.x + c.w && b < h.p.y + c.h) return false;
+    if (!h) return false; const c = cellsOf(h.p); if (h.p.at === 'floor' && a >= h.p.x && b >= h.p.y && a < h.p.x + c.w && b < h.p.y + c.h) return false;
     return a >= 0 && b >= 0 && a < f.w && b < f.h && h.c.some(([u, v]) => h.x + u === a && h.y + v === b) && !f.map()[b * f.w + a];
   }
   // Its twin right under it, on the floor or in the tray: then they join.
@@ -846,7 +846,7 @@ export class MillView extends View {
     const H = this.hand, plan = H.plan, tip = !H.held && this.teach.spot();
     if (this.warnT > 0) for (const i of this.warned) this.outline(ONE, i % this.s.floor.w, Math.floor(i / this.s.floor.w), RED, this.time % .3 < .15);
     const left = this.s.slideT;
-    if (left < 4 && this.s.phase === 'wave' && !this.s.night) {
+    if (left < SLIDE && this.s.phase === 'wave' && !this.s.night) {
       for (const p of this.s.sliding()) this.outline(cellsOf(p), p.x, p.y, 0xffa24a, this.time % .5 < .25);
       const a = this.world(this.s.floor.w / 2, .5, this.s.floor.h - .5); this.labels.text('slides in ' + Math.max(1, Math.ceil(left)), a.x, a.y, a.z, .42, 0xffa24a);
     }

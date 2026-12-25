@@ -47,6 +47,7 @@ export function millBot(s, skill = 1, dt = 1 / 60, style, cards = style) {
     s.holding = line.id; b.busy = .1; return;
   }
   if (b.line) { b.line = 0; s.holding = null; }
+  if (lv && s.landing()) { s.undo(); b.busy = HAND[lv] * .6; return; } // one tap puts back what has slid off
   if (b.slid !== s.slides) { b.slid = s.slides; b.todo.length = 0; b.sig = ''; } // everything lies somewhere else now
   const iced = s.floor.on().find(p => p.ice > 0);
   if (iced) {
