@@ -283,6 +283,12 @@ export class QuestView extends View {
     }
     return true;
   }
+  // While nothing else is to be worked out: what comes of the taps that look like a triumph, so that the first tap on them can say it at once.
+  foresee(ms = 3) {
+    if (this.fore?.st !== this.g.st) this.fore = { st: this.g.st, L: this.see.filter(q => q.p?.after && !q.p.caught && !q.p.after.won && this.g.proud(q.p)).map(q => q.p.after) };
+    const L = this.fore.L;
+    if (L.length && this.g.fate(L[0], ms) !== undefined) L.shift();
+  }
   // Everything the verdict on this place needs: whether it can be won, and how. False as long as it is not worked out.
   truth(ms = 5) {
     const G = this.g, p = G.plan();
@@ -689,7 +695,7 @@ export class QuestView extends View {
       if (known && this.planFor && !this.script && !G.offer) {
         if (this.planFor.st !== G.st) this.planFor = null;
         else if (G.think(5) && this.truth()) { const q = this.planFor; this.planFor = null; if (!this.mark(q.aloud)) this.teach(); }
-      }
+      } else if (known && !this.script && !G.offer && !window.__bot) this.foresee();
     }
     this.play(k);
     this.draw(this.paused ? 0 : dt, k);
