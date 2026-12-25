@@ -31,6 +31,7 @@ export const who = (k, size = 24, turn = '') => `<svg viewBox="0 0 24 24" width=
 export const SIGN = { weak: ['low', '✗'], close: ['mid', '≈'], green: ['ok', '✓'] };
 const moon = size => `<svg viewBox="0 0 24 24" width="${size}" height="${size}"><path d="M15 2.500a9.700 9.700 0 1 0 6.500 14A8.300 8.300 0 0 1 15 2.500z" fill="#ffe9a8" stroke="#2b1626" stroke-width="1.300" stroke-linejoin="round"/></svg>`;
 // With the boss there it is an "if": mostly he falls before, and then the wave is over and nothing slides. A promise that is not kept is worse than none.
+// It stands with his wave only when that is the next one: beside another wave there is no room for the sentence.
 const slid = (w, a, b) => (w.slides ? `<p class="${a}"><i${b}>↓</i><span>floor slides${w.late ? ` if he lasts ${w.late} s` : w.slides > 1 ? ' twice' : ''}</span></p>` : '');
 const WORD = { grunt: 'plain', runner: 'quick', shield: 'shields', brute: 'big', tin: 'armour', paper: 'paper', boss: 'boss' };
 const num = shown;
@@ -42,7 +43,7 @@ const turnLine = w => (w.turn ? `<p class="turn"><b>${TURNS[w.turn].n}</b>${TURN
 export function columns(look) {
   const col = (w, i) => `<div class="mw"><h4>${i ? 'After that' : 'Next'}</h4>${w.sorts.map(t => {
     return `<p class="${SIGN[t.state][0]}">${who(t.k, 24, t.turn)}<span><b>${WORD[t.k] || ''}${t.n > 1 ? `<small>×${t.n}</small>` : ''}</b><s><u style="width:${Math.min(100, Math.round(t.has / w.need * 100))}%"></u></s></span><em><i>hit</i> ${num(t.has)}<small>need ${num(w.need)}</small></em></p>`;
-  }).join('')}${w.night ? `<p class="${SIGN[w.night.state][0]}">${moon(24)}<span><b>night</b><s><u style="width:${Math.min(100, Math.round(w.night.has / w.night.need * 100))}%"></u></s></span><em><i>hit</i> ${num(w.night.has)}<small>need ${num(w.night.need)}</small></em></p>` : ''}${turnLine(w)}${row(w.order, 17, w.turn)}${slid(w, 'gift', ' class="sl"')}${w.gift ? `<p class="gift"><i style="background:#${COLOUR[w.gift].toString(16).padStart(6, '0')}">➜</i>${MACHINES[w.gift].n} arrives</p>` : ''}</div>`;
+  }).join('')}${w.night ? `<p class="${SIGN[w.night.state][0]}">${moon(24)}<span><b>night</b><s><u style="width:${Math.min(100, Math.round(w.night.has / w.night.need * 100))}%"></u></s></span><em><i>hit</i> ${num(w.night.has)}<small>need ${num(w.night.need)}</small></em></p>` : ''}${turnLine(w)}${row(w.order, 17, w.turn)}${i && w.late ? '' : slid(w, 'gift', ' class="sl"')}${w.gift ? `<p class="gift"><i style="background:#${COLOUR[w.gift].toString(16).padStart(6, '0')}">➜</i>${MACHINES[w.gift].n} arrives</p>` : ''}</div>`;
   return `<h5>Your floor against theirs, each second ▴</h5>${look.map(col).join('')}`;
 }
 
@@ -52,7 +53,7 @@ const mark = (pic, state) => `<i class="${SIGN[state][0]}">${pic}<b>${SIGN[state
 const marks = w => w.sorts.map(t => mark(who(t.k, 21, t.turn), t.state)).join('') + (w.night ? mark(moon(19), w.night.state) : '');
 export function brief(look, night) {
   const [w, then] = look, t = [...w.sorts].sort((a, b) => a.has - b.has)[0]; if (!t) return ''; const N = w.night, dark = N && N.has / N.need < t.has / w.need, q = dark ? N : { has: t.has, need: w.need, state: t.state };
-  const notes = look.flatMap((w, i) => [w.turn && `${who(w.sorts.at(-1).k, 17, w.turn)}<b>${TURNS[w.turn].n}:</b> ${TURNS[w.turn].t}`, w.slides && `<b class="sl">↓</b> The floor slides${w.late ? ` if he lasts ${w.late} s` : w.slides > 1 ? ' twice' : ''}${i ? ', the wave after' : ''}`,
+  const notes = look.flatMap((w, i) => [w.turn && `${who(w.sorts.at(-1).k, 17, w.turn)}<b>${TURNS[w.turn].n}:</b> ${TURNS[w.turn].t}`, w.slides && !(i && w.late) && `<b class="sl">↓</b> The floor slides${w.late ? ` if he lasts ${w.late} s` : w.slides > 1 ? ' twice' : ''}${i ? ', the wave after' : ''}`,
     w.gift && `<b style="background:#${COLOUR[w.gift].toString(16).padStart(6, '0')}">➜</b> ${MACHINES[w.gift].n} arrives`]).concat(night && '<b>At night he takes three machines.</b> Fill the floor again').filter(Boolean);
   return `<h5 class="${SIGN[q.state][0]}">${dark ? moon(22) : who(t.k, 24, t.turn)}<span>${dark ? 'at night' : WORD[t.k]}: you hit <b>${num(q.has)}</b>, need ${num(q.need)}${q.state === 'close' ? '. Close!' : ''}</span></h5><p class="two"><span>Next ${marks(w)}</span>${then ? `<span>Then ${marks(then)}</span>` : ''}<em>▾</em></p>${notes.map(n => `<p class="note${/^<b>At night/.test(n) ? ' dusk' : ''}">${n}</p>`).join('')}`;
 }
@@ -77,7 +78,7 @@ export class Fold {
     const key = s.edits + '/' + (fc ? this.v.fcKey : ''); if (key === this.key) return; this.key = key;
     if (!this.e) { this.e = el('div', 'mfold live'); root.append(this.e); }
     const line = (pic, name, t, need) => `<p class="${SIGN[t.state][0]}">${pic}<span>${name}</span><b>${t.state === 'weak' ? '' : SIGN[t.state][1] + ' '}${num(t.has)}</b><small>/ ${num(need)}</small></p>`;
-    this.e.innerHTML = s.L.lines ? outlook(s, fc).map((w, i) => i ? `<div class="then"><h4>After that</h4><p class="two"><span>${marks(w)}</span></p>${turnLine(w)}${slid(w, 'sl', '')}</div>` : `<div><h4>Wave ${s.wave + 1}<i>hit / need</i></h4>${w.sorts.map(t => {
+    this.e.innerHTML = s.L.lines ? outlook(s, fc).map((w, i) => i ? `<div class="then"><h4>After that</h4><p class="two"><span>${marks(w)}</span></p>${turnLine(w)}${w.late ? '' : slid(w, 'sl', '')}</div>` : `<div><h4>Wave ${s.wave + 1}<i>hit / need</i></h4>${w.sorts.map(t => {
       return line(who(t.k, 20, t.turn), WORD[t.k], t, w.need);
     }).join('')}${w.night ? line(moon(18), 'night', w.night, w.night.need) : ''}${turnLine(w)}${row(w.order, 15, w.turn)}${slid(w, 'sl', '')}</div>`).join('') : `<div><h4>Wave ${s.wave + 1}</h4><p><span>${preview(s).split('<br>')[0].replace('Next: ', '')}</span></p></div>`;
   }
