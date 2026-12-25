@@ -48,7 +48,7 @@ export const BELL = {
     // Out through his gate, down onto the square of road in front of it. Those who came stand at his sides.
     const bz = B.z, far = G.z + 2.1, close = G.z + 1.15, hz = H.z;
     yield [bot ? .5 : 1.75, u => { const e = ease(clamp(u * 2.4, 0, 1)); B.z = lerp(bz, G.z - .5, e); B.y = Math.abs(Math.sin(e * PI * 2)) * .4; H.z = lerp(hz, far, e); H.y = this.land.y(H.z); }];
-    this.aim(G.x, G.y + 1.5, G.z + 1.1, 22);
+    this.aim(G.x, G.y + 1.5, G.z + (root.clientHeight < 650 ? 2.1 : 1.6), 22); // room below for your number, between the ring and the hint
     // Not before his card is gone and the button is there to be seen: both go by the clock on the wall, not by ours.
     if (!bot) for (let k = 0; k < 150 && root.querySelector('.bossin'); k++) yield [.03];
     if (!bot) yield [.35];
@@ -74,7 +74,7 @@ export const BELL = {
         B.puff = .8;
         this.bits.burst(H.x, H.y + 1, H.z, C.gold, 26, { v: 7, up: 6 });
         if (off) { yield* this.off(a, own, b0); return; }
-        if (deep) { this.h.hint('Once more and you are off the hill. That costs a heart'); this.h.he.className = 'hint live strike rest'; }
+        if (deep) { this.h.hint('One more costs a heart'); this.h.he.className = 'hint live strike rest'; }
         const h0 = H.z;
         if (this.early) { // he jumped at a blow that had not come yet, lands on his nose, and is brushed aside
           yield [.2, u => { H.z = lerp(h0, close + .4, u); H.y = this.land.y(H.z) + Math.sin(u * PI) * .9; H.lean = u; }];
