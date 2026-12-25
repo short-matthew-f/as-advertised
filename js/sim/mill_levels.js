@@ -44,7 +44,7 @@ export const LEVELS = {
   // A/B Test: two versions of the same horde. A wears armour, B is a crowd of paper. The Packer comes down the hook before the first A.
   ab: {
     w: 6, h: 4, merge: 1, lines: 1, start: ['press', 'press', 'bellows'], crew: { gunner: 4 },
-    makes: ['press', 'fletcher'], helps: ['bellows', 'stamp', 'grease'], arrows: ['packer'], team: ['archer'], finale: .45, expects: 20, keep: 80, soft: .4, gauge: [.9, 1.2], kind: .85,
+    makes: ['press', 'fletcher'], helps: ['bellows', 'stamp', 'grease'], arrows: ['packer'], team: ['archer'], finale: .47, expects: 20, keep: 80, soft: .4, gauge: [.9, 1.2], kind: .85,
     gifts: { 1: [5, 'bellows'], 2: [[4, 'press'], [17, 'packer']], 3: [[8, 'grease'], [20, 'press']], 4: [[8, 'bellows'], [20, 'grease']], 5: [[6, 'stamp'], [18, 'grease']] },
     waves: [
       { h: 2.6, L: [G(2.2, 16)] },
@@ -52,7 +52,7 @@ export const LEVELS = {
       { h: 5, a: .6, L: [T(1.2, 26)] },
       { h: 12.5, a: 4, L: [P(7, 19), T(1.1, 17, 21), Q(4, 34)] },
       { h: 13.4, a: 5, L: [T(1.2, 17), Q(5, 8), P(7, 18, 19), T(1.2, 9, 38), Q(5, 46)] },
-      { h: 12, a: 6, L: [BOSS(77, 3), T(1, 18, 2), P(6.5, 18, 22), T(1, 18, 42), P(6.5, 18, 62), Q(5, 14), Q(6, 40), Q(6, 60)] },
+      { h: 12, a: 6, L: [BOSS(71, 3), T(1, 18, 2), P(6.5, 18, 22), T(1, 18, 42), P(6.5, 18, 62), Q(5, 14), Q(6, 40), Q(6, 60)] },
     ],
   },
   // Infinite Scroll: now and then the whole floor slides down one row. What sticks out at the bottom lands in the tray, and one tap
