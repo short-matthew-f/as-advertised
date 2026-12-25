@@ -194,8 +194,8 @@ export class PourSim {
     let left = 0; for (const f of this.foes) left += f.hp; const all = this.lost + this.caught, n = q => Math.max(1, Math.round(q)).toLocaleString('en-US');
     if (this.idle > this.t * .3) return `The cup stood full for ${n(this.idle)} seconds`;
     if (all > 60 && this.lost > all * .33) return `${n(this.lost)} of ${n(all)} balls went into the mouths`;
-    const p = this.plan, need = this.coming / (p.n * BEAT + 5), made = (this.caught - p.had) / (this.t - p.t); // what the wave took, from its first to its last at the fence, and what came
-    if (!this.boss && made < need * .9) return `Wave ${this.wave} takes ${n(need)} a second. You made ${n(made)}`;
+    const p = this.plan, need = (this.coming - p.stock) / (p.n * BEAT + (p.kind === 'wreck' ? 14 : 5)), made = (this.caught - p.had) / (this.t - p.t); // what the wave took on top of what was in the pipe, from its first to its last at the fence, and what came
+    if (!this.boss && made < need * .8) return `Wave ${this.wave} took ${n(need)} a second. You made ${n(made)}`;
     if (why === 'boss') return 'He reached it before you were done with him';
     if (why === 'wreck') return `The Wrecker needed ${n(this.foes.find(f => f.type === 'wreck')?.hp || 1)} more balls`;
     return left > this.stock + 1 ? `He was ${n(left - this.stock)} balls short` : 'He could not shoot them fast enough';
@@ -213,7 +213,7 @@ export class PourSim {
     const n = easy ? Math.min(5, 3 + (w > 0) + (w > 2)) : [2, 3, 4, 4, 5][Math.min(w, 4)], lots = Array.from({ length: n - 1 }, (_, i) => pace * (i ? 4.8 : easy || w ? 4 : 3));
     const kind = easy ? (v < 2 ? '' : v === 5 ? 'wreck' : 'run') : v < 2 ? '' : v % 2 ? 'wreck' : 'run';
     const rush = kind === 'wreck' ? { wreck: own * (easy ? 8 : WRECK), grunt: own * 2.5 } : kind && !easy ? { runner: own * DASH, grunt: own * 2, brute: v > 3 ? own * 2 : 0 } : kind ? { runner: own * REACHES * (v < 3 ? .9 : 1.12), grunt: own * BEHIND, brute: v > 3 ? own * 2 : 0 } : { grunt: own * (easy ? 7.5 : 3.8) };
-    this.coming = Math.round(lots.reduce((a, b) => a + b, 0) + Object.values(rush).reduce((a, b) => a + b, 0)); this.plan = { lots, rush, kind, n, i: 0, at: this.t, since: this.t - 3.5, crowd: 1, t: this.t, had: this.caught };
+    this.coming = Math.round(lots.reduce((a, b) => a + b, 0) + Object.values(rush).reduce((a, b) => a + b, 0)); this.plan = { lots, rush, kind, n, i: 0, at: this.t, since: this.t - 3.5, crowd: 1, t: this.t, had: this.caught, stock: this.stock };
     this.f.gulp = Math.max(25, GULP * this.value * this.cup.max); this.ev.push({ e: 'wave', n: this.wave, size: this.coming, makes: this.makes, kind, last: !this.endless && this.wave === this.waves });
   }
   get left() { let n = 0; for (const f of this.foes) if (!f.boss) n += f.hp; for (const g of this.q) n += g.hp; return n; }
