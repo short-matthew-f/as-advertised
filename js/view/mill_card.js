@@ -43,7 +43,7 @@ const turnLine = w => (w.turn ? `<p class="turn"><b>${TURNS[w.turn].n}</b>${TURN
 export function columns(look) {
   const col = (w, i) => `<div class="mw"><h4>${i ? 'After that' : 'Next'}</h4>${w.sorts.map(t => {
     return `<p class="${SIGN[t.state][0]}">${who(t.k, 24, t.turn)}<span><b>${WORD[t.k] || ''}${t.n > 1 ? `<small>×${t.n}</small>` : ''}</b><s><u style="width:${Math.min(100, Math.round(t.has / w.need * 100))}%"></u></s></span><em><i>hit</i> ${num(t.has)}<small>need ${num(w.need)}</small></em></p>`;
-  }).join('')}${w.night ? `<p class="${SIGN[w.night.state][0]}">${moon(24)}<span><b>night</b><s><u style="width:${Math.min(100, Math.round(w.night.has / w.night.need * 100))}%"></u></s></span><em><i>hit</i> ${num(w.night.has)}<small>need ${num(w.night.need)}</small></em></p>` : ''}${turnLine(w)}${row(w.order, 17, w.turn)}${i && w.late ? '' : slid(w, 'gift', ' class="sl"')}${w.gift ? `<p class="gift"><i style="background:#${COLOUR[w.gift].toString(16).padStart(6, '0')}">➜</i>${MACHINES[w.gift].n} arrives</p>` : ''}</div>`;
+  }).join('')}${w.night ? `<p class="${SIGN[w.night.state][0]}">${moon(24)}<span><b>night</b><s><u style="width:${Math.min(100, Math.round(w.night.has / w.night.need * 100))}%"></u></s></span><em><i>hit</i> ${num(w.night.has)}<small>need ${num(w.night.need)}</small></em></p>${i ? '' : '<p class="turn"><b>At night he takes three machines.</b> Fill the floor again</p>'}` : ''}${turnLine(w)}${row(w.order, 17, w.turn)}${i && w.late ? '' : slid(w, 'gift', ' class="sl"')}${w.gift ? `<p class="gift"><i style="background:#${COLOUR[w.gift].toString(16).padStart(6, '0')}">➜</i>${MACHINES[w.gift].n} arrives</p>` : ''}</div>`;
   return `<h5>Your floor against theirs, each second ▴</h5>${look.map(col).join('')}`;
 }
 

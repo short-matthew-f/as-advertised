@@ -47,6 +47,7 @@ export class Hand {
     this.t = 0; this.far = 0;
     const q = v.onScreen(p); this.gx = q.x - this.x;
     this.gy = q.y - this.y; this.plan = null;
+    const g = v.teach.goal; this.meant = g?.push && g.p === p && !g.turn ? [g.x, g.y] : null; // the hand points on top of others: there they make room at once
     v.pressed(p); v.s.holding = p.id; // a thumb on a machine holds it back from the Algorithm
   }
   move(e) {
@@ -129,7 +130,7 @@ export class Hand {
     // staying in one place means it: only then does what lies there move over
     if (!this.spot || Math.hypot(q[0] - this.spot[0], q[1] - this.spot[1]) > .55) { this.spot = q; this.stay = 0; }
     this.stay += dt;
-    const was = this.plan, twin = v.twin(this.p, this.cx, this.cy), n = twin ? v.s.joins(twin) : v.s.plan(q[0] - c.w / 2, q[1] - c.h / 2, was, this.stay > DEEP);
+    const was = this.plan, twin = v.twin(this.p, this.cx, this.cy), n = twin ? v.s.joins(twin) : v.s.plan(q[0] - c.w / 2, q[1] - c.h / 2, was, this.stay > DEEP || !!this.meant && Math.hypot(q[0] - c.w / 2 - this.meant[0], q[1] - c.h / 2 - this.meant[1]) < .8);
     this.plan = n; this.over = !n && on ? [Math.round(X - c.w / 2), Math.round(Y - c.h / 2)] : null; // where it would lie, if it could
     if (n && (!was || was.x !== n.x || was.y !== n.y || was.type !== n.type || was.r !== n.r)) v.aimed(n, was); else if (!n && was) v.aimed(null, was);
   }
