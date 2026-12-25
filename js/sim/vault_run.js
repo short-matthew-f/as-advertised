@@ -15,8 +15,10 @@ export const DT = 1 / 60, BELLS = 3, STAGES = 3;
 const ORDER = ['gas', 'bombs', 'key', 'slide']; // the order they turn up on the map
 const things = L => [L.fill.some(f => f[0] === 'P') && 'gas', L.bombs && 'bombs', L.key && 'key', L.slide && 'slide'].filter(Boolean);
 export const POOL = BOARDS.map((L, i) => ({ L, i, d: L.d ?? .5, things: things(L) })), USE = POOL.filter(b => !b.L.skip && b.i !== 6 && b.d < 3); // 6 is for the very first vault only: the first idea wins there
-const near = (list, d, r, used) => { // the closest in difficulty that has not been used, with a little variety when there is plenty to choose from
-  const free = list.filter(b => !used.has(b.i)).sort((a, b) => Math.abs(a.d - d) - Math.abs(b.d - d)), b = free[r.i(0, free.length > 12 ? 2 : 0)] || r.pick(list);
+// One of the `among` boards closest in difficulty that have not been used. Always the very closest would bring the same few boards again and again.
+const near = (list, d, r, used, among) => {
+  const free = list.filter(b => !used.has(b.i)).sort((a, b) => Math.abs(a.d - d) - Math.abs(b.d - d));
+  const b = free.length ? free[r.i(0, Math.min(among, free.length) - 1)] : r.pick(list);
   used.add(b.i); return b;
 };
 // How hard a board should be, for this tier, this stage, plain or marked.
@@ -27,6 +29,7 @@ const BELL = 15, NEAR = 5;
 const STRAY = 8; // so many coins come along by themselves with the Magnet
 const FEW = 5;   // less than this is not worth a question: he goes by himself
 export const worth = (b, x, pot) => (b.L.take || 32) * x - b.d * (BELL + pot / 4);
+const PLAIN = 12, MARKED = 8; // so many boards to choose from
 const POT = [0, 40, 85]; // about what somebody has by then
 // The pair is a choice when the marked one is worth something like the plain one, a little more for those who dare. Not when it is four times as much.
 const fair = (plain, marked, stage) => { const w = worth(marked, 2, POT[stage]) / Math.max(8, worth(plain, 1, POT[stage])); return w > .78 && w < 1.8; };
@@ -48,16 +51,22 @@ export function plan(o) {
   if (!tier) return FIRST.map(i => ({ plain: POOL[i], marked: null }));
   const met = ORDER.filter((_, i) => (o.region ?? 0) > i + 1);
   const list = USE.filter(b => !b.L.stay && b.things.every(q => met.includes(q)));
-  // The plain one chooses first: the road everybody can take has to fit.
-  const solid = list.filter(b => worth(b, 1, POT[1]) >= 15);
-  const beside = (p, k) => { const q = list.filter(b => !used.has(b.i) && b !== p && beats(p, b, k)), best = q.filter(b => pair(p, b, k)); return best.length ? best : q; };
+  // The road everybody can take has to be worth it, so the plain one is always a solid one.
+  const solid = list.filter(b => worth(b, 1, POT[1]) >= 15), left = q => q.filter(b => !used.has(b.i));
   for (let k = 0; k < STAGES; k++) {
-    const free = solid.filter(b => !used.has(b.i)), good = free.filter(b => beside(b, k).some(m => pair(b, m, k))), some = good.length ? good : free.filter(b => beside(b, k).length); // only a board that a meaner one can stand beside
-    const p = near(some.length ? some : free, wish(tier, k, false), r, used), fit = beside(p, k), off = b => Math.abs(worth(b, 2, POT[k]) / Math.max(8, worth(p, 1, POT[k])) - 1.2);
-    let m; if (fit.length) m = near(fit, wish(tier, k, true), r, used);
-    else { // nothing fits: the closest there is, and rather one that looks the part
-      const q = list.filter(b => !used.has(b.i) && b.d > p.d), looks = q.filter(b => meaner(b.L, p.L).length && (b.L.odds ?? .5) <= (p.L.odds ?? .5));
-      m = (looks.length ? looks : q).sort((a, b) => off(a) - off(b))[0] || near(list, 2, r, used); used.add(m.i);
+    let p, m;
+    // The marked one is chosen first: few boards are mean enough, and one of those would fit beside nearly every plain one and come every time.
+    for (const rule of [pair, beats]) {
+      const mates = b => left(solid).filter(q => q !== b && rule(q, b, k)), mean = left(list).filter(b => mates(b).length);
+      if (!mean.length) continue;
+      m = near(mean, wish(tier, k, true), r, used, MARKED); p = near(mates(m), wish(tier, k, false), r, used, PLAIN);
+      break;
+    }
+    if (!p) { // nothing fits: the closest there is, and rather one that looks the part
+      p = near(solid, wish(tier, k, false), r, used, PLAIN);
+      const off = b => Math.abs(worth(b, 2, POT[k]) / Math.max(8, worth(p, 1, POT[k])) - 1.2);
+      const q = left(list).filter(b => b.d > p.d), looks = q.filter(b => meaner(b.L, p.L).length && (b.L.odds ?? .5) <= (p.L.odds ?? .5));
+      m = (looks.length ? looks : q).sort((a, b) => off(a) - off(b))[0] || near(list, 2, r, used, 1); used.add(m.i);
     }
     out.push({ plain: p, marked: m });
   }

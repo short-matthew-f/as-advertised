@@ -208,7 +208,7 @@ export class VaultView extends View {
   on_spent(e) {
     if (e.hit || this.s.phase !== 'board') return;
     this.bits.burst(e.x, e.y + this.oy, 1.2, 0x6a6470, 14, { v: 2, up: 3, g: -2, floor: -99, s: 1.5, life: 1.1 });
-    if (this.s.b.husks.some(h => !h.dead)) { this.far = 2; sfx('back'); callout('Missed', 'too far from the husk'); }
+    if (this.s.b.husks.some(h => !h.dead)) { sfx('back'); callout('Missed', 'too far from the husk'); }
   }
   on_crack(e) { sfx('door_burst', { vol: .7 }); const w = this.s.at.L.walls[e.i], m = this.bd.cracks[e.i]; if (m) m.visible = false; for (let q = .1; q < 1; q += .2) this.bits.burst(w[0] + (w[2] - w[0]) * q, w[1] + (w[3] - w[1]) * q + this.oy, .6, 0xe9dcc0, 7, { v: 5, up: 4, floor: -99, s: 1.5 }); }
   on_unlock(e) { sfx('room_lit'); sfx('snap'); callout('Unlocked', '', 'prize'); this.bits.burst(e.x, e.y + this.oy, .8, C.prize, 26, { v: 6, up: 5, floor: -99, glow: .6 }); }
@@ -305,7 +305,7 @@ export class VaultView extends View {
   }
   // A small flame over whoever the gas or the bombs would take if they went off now. Asked eight times a second, and always true.
   burnable(s, dt) {
-    const b = s.b, t = this.time; this.far = Math.max(0, (this.far || 0) - dt);
+    const b = s.b, t = this.time;
     if (b.over || s.phase !== 'board' || !(b.gas || b.things.length)) { this.flames = null; return; }
     if ((this.askIn = (this.askIn || 0) - dt) <= 0 || !this.flames) { this.askIn = .12; this.flames = b.reach(); }
     const f = this.flames, put = (x, y, i) => this.flameC.put(x, y + this.oy, 1.1, Math.sin(t * 5 + i) * .3, 1.5 + Math.sin(t * 11 + i * 2) * .12, 0xffffff, 0, 1 + Math.sin(t * 9 + i) * .14, 0, Math.sin(t * 6 + i) * .1);
