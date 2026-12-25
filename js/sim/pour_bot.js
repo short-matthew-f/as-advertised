@@ -60,7 +60,7 @@ function like(s, x, wait) {
 function pickOne(s, skill, r) {
   const O = s.offer.options; if (s.o.like) { const i = O.findIndex(q => q.id === s.o.like); if (i >= 0) return i; }
   if (!HAND[skill]) return r.i(0, O.length - 1); // (a competent person knows roughly what is good, and likes some things for no reason)
-  const e = skill === 2 ? [.8, 1.25] : [.5, 1.5]; let bi = 0, bv = -1; O.forEach((q, i) => { const k = PIECES[q.id].kind, v = (k === 'cup' ? s.value * 1.3 : k === 'planks' ? s.value * (s.fence.hp < s.fence.max * .5 ? 2 : .9) : s.fit(q.id, undefined, 9).v) * r.r(...e); if (v > bv) { bv = v; bi = i; } }); return bi;
+  const e = skill === 2 ? [.8, 1.25] : [.5, 1.5]; let bi = 0, bv = -1; O.forEach((q, i) => { const k = PIECES[q.id].kind, v = (k === 'cup' ? s.value * 1.5 : k === 'planks' ? s.value * (s.fence.hp < s.fence.max * .5 ? 2 : .9) : s.fit(q.id, undefined, 9).v) * r.r(...e); if (v > bv) { bv = v; bi = i; } }); return bi;
 }
 function where(s, skill, r) {
   const P = s.place.spots, at = s.place.at; s.lift(); if (skill < 1 || skill === 5) return r.chance(.6) ? at : r.pick(P); if (skill === 2 || s.o.like === s.place.id) return s.fit(s.place.id, P, 9).i;

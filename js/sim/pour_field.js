@@ -9,7 +9,7 @@ const G = 21, FASTEST = 11;
 const SOFT = 230, HARD = 350; // past SOFT new balls are worth ten and look it; HARD is never passed
 const LIFE = 9;               // seconds. Nothing gets near this; a ball that did would fall straight through everything
 const PASSES = 2;             // a gate multiplies the same ball at most this often
-const CLOTH = 75, CROWD = 18; // so many a second it can throw, and so many at once. Of a real flood the rest slips past
+const CLOTH = 60, CROWD = 18; // so many a second it can throw, and so many at once. Of a real flood the rest slips past
 const THROWS = 2;             // a trampoline throws the same ball once, and this many throws are the most in all
 const ASIDE = 2.5;            // how hard the swing doors push to either side
 const GEAR = 1, GEARS = 3;  // the slider goes up one for this many seconds of unbroken stream, and so often
@@ -67,7 +67,7 @@ export class Field {
       if (p.kind === 'gate') { gate(key, { ...at, n: s.n, full: s.n, lasts: p.lasts || 1, quick: p.quick || 1, fresh: s.fresh, top: Math.min(MOST, s.n + s.fresh) }); this.drain(this.gates.at(-1)); }
       if (p.kind === 'split') gate(key, { ...at, n: s.n, kind: 'split' });
       if (p.kind === 'hot') gate(key, { ...at, n: 1, kind: 'hot' });
-      if (p.kind === 'pull') { this.pulls.push({ ...at }); gate(key, { ...at, n: 2 }); }
+      if (p.kind === 'pull') { this.pulls.push({ ...at }); gate(key, { ...at, n: 2, pull: 1 }); }
       if (p.kind === 'tramp') {
         // It leans towards the middle of the board. The one in the middle is a dome: left half left, right half right.
         const side = Math.abs(s.x) < .6 ? 0 : -Math.sign(s.x);

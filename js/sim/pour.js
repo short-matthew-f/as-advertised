@@ -19,7 +19,7 @@ const LOCKED = new Set(['funnel', 'hot', 'x5', 'pull']);
 // Every wave ends in one moment, and that is where the danger is: runners, who are at the fence in five seconds, so that only what is already
 // in the pipe can stop them; or the Wrecker, who has to be shot in one go.
 const PAR = [42, 115, 200, 310, 520, 600];        // the last one is him. Endless goes on from there
-const ASKS = [[1, .29], [3, .525], [6, .58], [9, .7], [12, .62]]; // (tier, share)
+const ASKS = [[1, .29], [3, .525], [6, .58], [9, .7], [12, .61]]; // (tier, share)
 const ASK = d => { let i = 1; while (i < ASKS.length - 1 && d > ASKS[i][0]) i++; const [a, u] = ASKS[i - 1], [b, v] = ASKS[i]; return u + (v - u) * clamp((d - a) / (b - a), 0, 1); };
 const RISE = (d, w) => d <= 1 ? [1, .85, .65, .6, .5, .5][Math.min(w, 6) - 1] : [1.15, .74, .65, .84, 1.12, 1.15][Math.min(w, 6) - 1]; // the first level hardly gets harder; the others keep some of it for the end
 const EASE = .85;                                 // lighter for every time you lost here, three times at most, and it says so
@@ -94,7 +94,7 @@ export class PourSim {
   }
   get landing() { return this.pours[0]; }
   // What made a cup so good, in a few words: the three gates that added most, from the top down.
-  recipe(p) { const L = Object.values(p.by || {}).sort((a, b) => b.all - a.all), top = L[0]?.all || 1; return L.slice(0, 3).filter(q => q.all > top * .08).sort((a, b) => b.y - a.y).map(q => '×' + q.n + (q.again > q.all * .3 ? ' twice' : '')).join(', '); }
+  recipe(p) { const L = Object.values(p.by || {}).sort((a, b) => b.all - a.all), top = L[0]?.all || 1; return L.slice(0, 3).filter(q => q.all > top * .08).sort((a, b) => b.y - a.y).map(q => q.w || '×' + q.n + (q.again > q.all * .3 ? ' twice' : '')).join(', '); }
   skip(tap) { const c = this.cup; c.lock--; c.lockT = 1.7; this.ev.push({ e: 'skip', left: c.lock, tap }); if (c.lock <= 0) { c.lock = 0; this.ev.push({ e: 'unlock' }); } }
   listen() {
     const find = b => this.pours.find(p => p.id === b.pour);
@@ -122,7 +122,7 @@ export class PourSim {
       spit: b => this.ev.push({ e: 'spit', x: b.x, v: b.v }),
       gear: (g, d) => { this.gears = Math.max(this.gears, g.n); this.ev.push({ e: 'gear', g, d, n: g.n }); },
       pin: (p, b) => this.ev.push({ e: 'pin', p, n: this.f.pins.filter(q => q.lit).length }),
-      pins: n => this.ev.push({ e: 'pins', n }),
+      pins: n => { this.ev.push({ e: 'pins', n }); if (n) for (const b of this.f.balls) { const p = find(b); if (p) ((p.by ||= {}).pins ||= { y: 6.4, w: 'nine pins', all: 0, again: 0 }).all += b.v / 2; } },
       sign: (s, b) => { s.hp -= b.v; s.hit = this.t; this.ev.push({ e: 'signhit', s, x: b.x, y: b.y }); if (s.hp <= 0 && !s.dead) this.unsign(s); },
       sheet: (p, b) => { p.hp -= b.v; p.hit = this.t; this.ev.push({ e: 'read', p, x: b.x, y: b.y }); if (p.hp <= 0) { p.hp = 0; this.ev.push({ e: 'torn', p }); } },
     };

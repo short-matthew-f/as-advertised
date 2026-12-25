@@ -73,6 +73,7 @@ function board(v, f, dt, t) {
     g.hot = Math.max(0, (g.hot || 0) - dt * 6); const x = f.gx(g), w = g.w, aim = hits.includes(g.key) && !v.ghost, pop = 1 + g.hot * .07 + (g.socket === v.newest ? v.newT * .35 : 0), y = g.y;
     const here = s.place && g.socket === s.place.at, glow = g.hot * (g.kind === 'hot' ? .03 : .05) + (aim ? .03 : 0) + (here ? .05 + .05 * Math.sin(t * 6) : 0);
     if (g.bad) { B(v.part('bad', () => M.badGeo(w)), x, y, 0, pop, glow); B(v.part('badp', () => M.badPane(w), 2, { cast: false, mat: { alpha: .85, glow: 1.1 } }), x, y, .02, pop, glow); const p = v.at(x, y, .55); L.text('÷2', p[0], p[1], p[2], .8 + g.hot * .14, 0xffd0de); continue; }
+    if (g.pull) { if (!v.s.f.signs.some(q => q.g === g.i)) tag(v, '×' + g.n, x, y + .78, .62 + g.hot * .1); continue; } // the magnet itself is drawn below
     if (g.kind === 'gate') {
       // a gate you built is a tank: the pane sinks and the number counts down while a stream runs through it, and both come back when you leave it alone
       const rich = g.fresh && g.rich, N = rich ? g.n : g.full || g.n, lv = g.full > 1 ? clamp(1 - g.wear * g.full / (g.full - 1), 0, 1) : 1, dry = g.full && g.n < 2, id = w + '_' + Math.min(N, 5) + (g.rail ? 'r' : ''); B(v.part('g' + id, () => M.gateGeo(w, N, g.rail)), x, y, 0, pop, glow);
