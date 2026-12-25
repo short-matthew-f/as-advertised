@@ -46,8 +46,7 @@ export class MillView extends View {
     this.band = new Band(s);
     this.build(); this.layout();
     this.hand = new Hand(this); this.teach = new Teach(this);
-    const L = this.s.L;
-    if (L.night || L.all) this.night = new Night(this); if (L.junk || L.all) this.lids = new Lids(this);
+    if (!s.first) { this.night = new Night(this); this.lids = new Lids(this); } // any of the big ones may turn up in any level after the first, with his line or with his pages
     this.gui();
     this.help = 'Drag machines onto the floor and tap to turn them. They work better when the right ones touch. Hold Rush for double speed, and let go before it bursts.';
   }
@@ -242,7 +241,7 @@ export class MillView extends View {
       return { x: x + (to.x - x) * k, z: z + (to.z - z) * k, y: .7 + .08 * Math.sin(this.time * 14), s: .9 };
     }
     if (p.at === 'tray') {
-      const q = this.px.slots[Math.max(0, p.slot)], b = Math.max(c.w, c.h);
+      const q = this.px.slots[Math.max(0, Math.min(p.slot, this.px.n - 1))], b = Math.max(c.w, c.h);
       return { x: q[0], z: q[1], y: 0, s: Math.min(.6, (this.px.sw - 18) / this.px.cell / c.w, 70 / this.px.cell / b) };
     }
     const u = this.night?.pulled(p) || 0; // on his line: it comes loose, little by little
@@ -335,13 +334,13 @@ export class MillView extends View {
       s.pace = Math.min(4, dt / k); // the picture may run slowly, a held thumb does not
       s.update(k * this.band.lock());
     }
+    if (s.places() !== this.px.n) { this.shelf(); this.dressFloor(); } // before anything is told about a machine in a new place
     if (s.ev.length) {
       const ev = s.ev.slice(); s.ev.length = 0;
       for (const e of ev) this.event(e);
     }
     this.soon(this.paused ? 0 : dt);
     this.offerCards();
-    if (s.places() !== this.px.n) { this.shelf(); this.dressFloor(); }
     this.teach.update(dt);
     this.band.update();
     if ((this.hudT = (this.hudT || 0) - dt) <= 0) {
