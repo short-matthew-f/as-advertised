@@ -1,7 +1,7 @@
 // The Mill: a small floor, awkward machines, and an army upstairs with empty hands.
 // Rules only. What happened goes into s.ev; the view turns that into noise and sparks.
 import { Rng, clamp } from '../core/rng.js';
-import { DT, TPS, BEAT, ROLL, FULL_TEMPO, RUSH_TEMPO, TRAY, MACHINES, CREW, FOES, BOSSES, FIELD, makes, helps, arrow } from './mill_data.js';
+import { DT, TPS, BEAT, ROLL, FULL_TEMPO, RUSH_TEMPO, TRAY, MOST, MACHINES, CREW, FOES, BOSSES, FIELD, makes, helps, arrow } from './mill_data.js';
 import { Floor, alike, base, cellsOf, turns, ways, halted, lastPiece, solve } from './mill_floor.js';
 import { Belt, SPEED, EDGE } from './mill_belt.js';
 import { planWaves, makeOffer, applyOption, growFloor, flood, untaught, anyGift } from './mill_waves.js';
@@ -42,7 +42,7 @@ export class MillSim {
     this.seen = { idle: 0, packed: 0, fight: 0, loose: 0, alone: 0, ice: 0, lock: 0, armour: 0, crowd: 0, wait: 0 }; // what really went wrong, second by second
     this.ease = L.kind ? L.kind ** Math.min(3, o.lost || 0) : 1; // whoever has just lost here meets fewer hit points. Same husks, same stars
     const f = this.floor = new Floor(L.w, L.h); f.merge = !!L.merge;
-    f.tray = TRAY; this.belt = new Belt(L.w, L.h); if (L.lines) f.ask = [];
+    f.tray = this.first ? TRAY : MOST; this.belt = new Belt(L.w, L.h); if (L.lines) f.ask = [];
     for (const k in L.crew) this.hire(k, L.crew[k]);
     this.waves = planWaves(this); this.next = this.waves[0]; if (L.lines) this.asks(); this.changed();
     for (const k of L.start) this.deliver(k); if (this.has('hands')) this.hire('gunner');
@@ -77,12 +77,15 @@ export class MillSim {
     }
   }
   freeSlot(skip) {
-    for (let i = 0; i < TRAY; i++) if (!this.floor.p.some(p => p !== skip && p.slot === i && (p.at === 'tray' || (p.at === 'hand' && p.from.at === 'tray')))) return i;
+    for (let i = 0; i < this.floor.tray; i++) if (!this.floor.p.some(p => p !== skip && p.slot === i && (p.at === 'tray' || (p.at === 'hand' && p.from.at === 'tray')))) return i;
     return -1;
   }
+  // How many places the tray shows. Whoever stands in an extra one moves up as soon as there is room.
+  places() { return Math.max(TRAY, ...this.floor.p.map(p => (p.at === 'tray' ? p.slot : p.at === 'hand' && p.from.at === 'tray' ? p.from.slot : -1) + 1)); }
+  close() { for (const p of this.floor.p) if (p.at === 'tray' && p.slot >= TRAY) { const i = this.freeSlot(p); if (i >= 0 && i < p.slot) p.slot = i; } }
   // Anything about the floor has changed: work out again who helps whom and what comes of it.
   changed() {
-    this.edits = (this.edits || 0) + 1; const was = this.st, f = this.floor, st = this.st = f.stats(), mul = this.surge > 0 ? 3 : 1, kinds = {};
+    this.edits = (this.edits || 0) + 1; this.close(); const was = this.st, f = this.floor, st = this.st = f.stats(), mul = this.surge > 0 ? 3 : 1, kinds = {};
     for (const p of f.p) {
       if (p.at !== 'tray') p.slot = -1; else if (p.slot < 0) p.slot = this.freeSlot(p);
       if (p.at === 'floor' && arrow(p.k)) {
@@ -227,7 +230,9 @@ export class MillSim {
     if (gold) { this.golds++; this.boss && thaw(this); }
     const load = this.volley > 0 ? 0 : this.swallow(gold ? 1 : .4), pow = this.blow(h, gold, load);
     this.balls.push({ x: this.thick(), y: .3, r: .7 + .4 * h + Math.min(gold ? .9 : .4, load * .022), gold, load, pow: pow * this.power * (gold && this.has('plate') ? 1.4 : 1), hit: new Set() });
-    if (this.L.lines) { const b = this.balls.at(-1); b.goods = this.st.goods; b.left = h * (gold ? 1 : .55) * (gold && this.has('plate') ? 1.4 : 1) * BALL + load / Math.max(3, this.st.base); }
+    // while the big one is within reach it is thrown at him, and most of it goes through everybody else to get to him
+    const him = this.boss?.hp > 0 && !this.boss.idle && this.boss.y < FIELD.range && this.boss; if (him) this.balls.at(-1).x = him.x;
+    if (this.L.lines) { const b = this.balls.at(-1); b.goods = this.st.goods; b.left = h * (gold ? 1 : .55) * (gold && this.has('plate') ? 1.4 : 1) * BALL + load / Math.max(3, this.st.base); b.his = him ? b.left * .6 : 0; }
     this.ev.push({ e: 'big', gold, h, load, pow: this.balls.at(-1).pow });
   }
   blow(h, gold, load) { return Math.max(3, this.st.base) * (gold ? 1 : .55) * h + load * .35; }
@@ -671,7 +676,7 @@ export class MillSim {
     const g = f.clone(), loose = g.inTray(); let stay = 0;
     if (loose.length) {
       const way = solve(g, this.rng);
-      if (!way && loose.length >= TRAY) { this.last = this.floor.get(loose[0].id); return this.last; } // nowhere to put another one
+      if (!way && loose.length >= f.tray) { this.last = this.floor.get(loose[0].id); return this.last; } // nowhere to put another one
       // If there is no room for what lies in the tray, it may stay there: the gaps are closed without it, so the star is never out of reach.
       if (way) for (const w of way) Object.assign(g.get(w.id), { at: 'floor', x: w.x, y: w.y, r: w.r }); else stay = 1;
     }
@@ -714,7 +719,7 @@ export class MillSim {
         b.hit.add(f.id); const big = f.k === 'boss';
         if (b.left != null) {
           // it is made of what the floor makes, so armour and crowds treat it as they treat the pieces, and everybody it hits uses it up
-          if (b.left <= 0) break; this.wear(b, f);
+          if (big) b.his = 0; if (b.left <= 0) break; this.wear(b, f);
         } else this.hurt(f, b.pow * (big ? 2.2 : 1), { big: 1 });
         if (f.hp > 0 && !big) f.back = .28;
       }
@@ -725,8 +730,8 @@ export class MillSim {
   }
   // b: a ball that is worth b.left seconds of the floor. f takes as many of them as it needs.
   wear(b, f) {
-    const v = Math.max(10, against(b.goods, [{ k: f.k, hp: f.max / this.power, a: f.a / this.power, all: 1 }])) * this.power, secs = Math.min(b.left, f.hp / v);
-    this.hurt(f, secs * v + .01, { big: 1 }); b.left -= secs;
+    const v = Math.max(10, against(b.goods, [{ k: f.k, hp: f.max / this.power, a: f.a / this.power, all: 1 }])) * this.power, secs = Math.min(Math.max(0, b.left - b.his), f.hp / v);
+    if (secs > 0) this.hurt(f, secs * v + .01, { big: 1 }); b.left -= secs;
   }
   waveStep(dt) {
     if (this.phase === 'wave') {

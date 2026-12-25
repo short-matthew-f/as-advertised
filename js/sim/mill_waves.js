@@ -118,7 +118,7 @@ export function makeOffer(s) {
     if (out.length < 3) add(card.hire('gunner', 2));
     return { title, sub: 'Machines go on the floor. Shapes matter', options: r.shuffle(out.slice(0, 3)) };
   }
-  const L = s.L, kinds = new Set(s.crew.map(c => c.k)), used = { fletcher: 'archer', oven: 'baker' }, mate = k => f.p.find(p => p.k === k && !p.cut && (p.lv === 1 || (L.pairs && p.lv === 2))), tray = f.inTray().length < TRAY;
+  const L = s.L, kinds = new Set(s.crew.map(c => c.k)), used = { fletcher: 'archer', oven: 'baker' }, mate = k => f.p.find(p => p.k === k && !p.cut && (p.lv === 1 || (L.pairs && p.lv === 2))), tray = f.inTray().length < TRAY; // more only when it has to be
   const pool = [], n = L.pairs ? 2 : 1;
   const want = (w, o) => { if (o) pool.push([w, o]); };
   // it fits as it is, or once it has joined what it can join. The two of a pair may join each other first, and then your bigger one

@@ -81,11 +81,16 @@ export class MillView extends View {
     this.scaleG = scale;
     px.cellY = Math.abs(this.toPx(0, f.h).y - this.toPx(0, 0).y) / f.h;
     const q = this.toGrid(W / 2, px.tray + 52); px.trayZ = q[1];
-    px.slots = [0, 1, 2].map(i => this.toGrid(S.set.left ? W - 52 - i * 88 : 52 + i * 88, px.tray + 50));
+    this.shelf();
     px.bottom = this.toPx(0, f.h).y;
     this.camera.position.copy(e.position); this.camera.rotation.copy(e.rotation);
     this.rig.follow(0, 0, -1); this.dressFloor();
     root.style.setProperty('--foot', foot + 'px');
+  }
+  // The places of the tray. Three; if there have to be more, all of them get narrower, and nothing is out of sight.
+  shelf() {
+    const px = this.px, W = view.w, n = px.n = this.s.places(), w = px.sw = n > 3 ? 276 / n : 88, a = 8 + w / 2;
+    px.slots = Array.from({ length: n }, (_, i) => this.toGrid(S.set.left ? W - a - i * w : a + i * w, px.tray + 50));
   }
   toPx(gx, gy, y = 0) {
     V3.set(gx - this.s.floor.w / 2, y, gy).applyMatrix4(this.G.matrixWorld).project(this.eye);
@@ -145,7 +150,7 @@ export class MillView extends View {
   }
   dressFloor() {
     // the board, the belt and the shelf: made again when the floor grows
-    const f = this.s.floor, key = f.w + 'x' + f.h + view.w + view.h;
+    const f = this.s.floor, key = [f.w, f.h, view.w, view.h, this.px.n].join();
     if (key === this.floorKey) return; this.floorKey = key;
     const old = this.board;
     if (old) { this.G.remove(old); old.geometry.dispose(); }
@@ -163,9 +168,9 @@ export class MillView extends View {
       k.box(w + 2 * e + .3, .1, .05, K0.trim, { y: -.06, z: q > 0 ? h + e + .26 : -e - .26, r: .02 });
     }
     for (const q of this.px.slots) {
-      const s = 84 / this.px.cell;
-      k.box(s, .12, s * .98, K0.slot, { x: q[0] - w / 2, y: -.24, z: q[1], r: .12 });
-      k.box(s * .88, .04, s * .86, K0.slotIn, { x: q[0] - w / 2, y: -.17, z: q[1], r: .1 });
+      const s = (this.px.sw - 4) / this.px.cell, d = 84 / this.px.cell;
+      k.box(s, .12, d * .98, K0.slot, { x: q[0] - w / 2, y: -.24, z: q[1], r: .12 });
+      k.box(s * .88, .04, d * .86, K0.slotIn, { x: q[0] - w / 2, y: -.17, z: q[1], r: .1 });
     }
     const m = this.board = new T.Mesh(k.geo(), toy()); m.receiveShadow = true;
     this.G.add(m);
@@ -238,7 +243,7 @@ export class MillView extends View {
     }
     if (p.at === 'tray') {
       const q = this.px.slots[Math.max(0, p.slot)], b = Math.max(c.w, c.h);
-      return { x: q[0], z: q[1], y: 0, s: Math.min(.6, 70 / this.px.cell / b) };
+      return { x: q[0], z: q[1], y: 0, s: Math.min(.6, (this.px.sw - 18) / this.px.cell / c.w, 70 / this.px.cell / b) };
     }
     const u = this.night?.pulled(p) || 0; // on his line: it comes loose, little by little
     return { x: p.x + c.w / 2, z: p.y + c.h / 2 - u * .5, y: u && .12 + u * .7, s: 1 };
@@ -259,7 +264,7 @@ export class MillView extends View {
     for (const p of f.p) {
       if (p.at === 'tray') {
         const q = this.px.slots[p.slot], k = this.px.cell;
-        if (q && Math.abs(g[0] - q[0]) * k < 44 && Math.abs(g[1] - q[1]) * k < 48) return p;
+        if (q && Math.abs(g[0] - q[0]) * k < this.px.sw / 2 && Math.abs(g[1] - q[1]) * k < 48) return p;
         continue;
       }
       if (p.at === 'floor') for (const [a, c] of cellsOf(p)) {
@@ -336,6 +341,7 @@ export class MillView extends View {
     }
     this.soon(this.paused ? 0 : dt);
     this.offerCards();
+    if (s.places() !== this.px.n) { this.shelf(); this.dressFloor(); }
     this.teach.update(dt);
     this.band.update();
     if ((this.hudT = (this.hudT || 0) - dt) <= 0) {
@@ -578,6 +584,7 @@ export class MillView extends View {
     for (const p of hit) this.disp(p).wob = 1;
     if (!this.locked) { this.locked = 1; callout('Locked!', hit.length ? 'move the machine off it' : 'nothing fits there now', 'bad'); }
   }
+  on_opened() { sfx('unlock', { vol: .6 }); }
   on_tier(e) {
     sfx('unlock'); sfx('jackpot', { vol: .5 });
     this.shake.add(.5); this.punch(.6);
@@ -811,6 +818,7 @@ export class MillView extends View {
       }
       if (p.lock && on && !s.floor.lids.length) {
         const a = this.centre(p, 1.2); this.labels.text('MOVE', a.x, a.y + Math.sin(t * 8) * .06, a.z, .42, RED);
+        if (s.boss?.open > 0 && s.floor.off.size) this.labels.text('opens in ' + Math.ceil(s.boss.open), a.x, a.y - .42, a.z, .28, COL.me);
       } else if (p.held && on && !p.to?.length) {
         const a = this.centre(p, 1);
         this.labels.text('FULL', a.x, a.y, a.z, .26, COL.me, .8);
