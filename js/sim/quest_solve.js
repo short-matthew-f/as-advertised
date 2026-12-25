@@ -1,5 +1,5 @@
 // The Quest: exact answers. Can this still be won, what is the most you could ring the bell with, and which way is that.
-import { fresh, clear, open, why, asks, step, pick, peek, near, him, has, done, gone, wanted, REWARD, hunting, running } from './quest_rules.js';
+import { fresh, clear, open, why, asks, step, pick, peek, near, him, has, done, gone, wanted, bossNow, REWARD, hunting, running } from './quest_rules.js';
 
 const depth = s => gone(s) + (s.p ? Math.clz32(0) - Math.clz32(s.p) : 0) + (s.hs === 2 ? 1 : 0) + (s.hs2 === 2 ? 1 : 0);
 // Step by step: while somebody hunts you, and while there are two of them, because two who run may still meet, and then one of them is big again.
@@ -35,6 +35,7 @@ export class Search {
   }
   key(s) {
     let k = `${s.a},${s.b},${s.keys},${s.hs}${s.hs2},${s.g}`;
+    if (this.M.snow || this.M.posters) k += `,${s.k}`;
     if (this.M.toll) k += `,${s.p},${s.coins}` + (slim(this.M, s) ? `,${s.n}` : '');
     if (tight(s)) return `${k},${s.at + 64 * (s.h + 1) + 4096 * s.hk + 16384 * s.hold + 65536 * s.c},${s.m},${s.n}` + (s.hs2 ? `,${s.h2},${s.m2},${s.hk2}` : '');
     if (running(s)) k += `,${s.m},${s.m2}` + (this.M.snow ? `,${s.h}` : '');
@@ -100,7 +101,7 @@ export class Search {
       else if (q.k === 'food') food += q.n;
       else if (q.k === 'sword') by *= q.n;
       else if (q.k === 'key') keys++;
-      else if (q.k === 'camp') { two ||= q.gear.includes('two'); spoon ||= q.gear.includes('spoon'); }
+      else if (q.k === 'camp') { food += q.gear.includes('bait') ? q.lunch : 0; two ||= q.gear.includes('two'); spoon ||= q.gear.includes('spoon'); }
       else if (q.k === 'door') { if (q.prize.k === 'food') doors.push(q.prize.n); else if (q.prize.k === 'sword') swords.push(q.prize.n); else baker ||= q.prize.who === 'baker'; }
     }
     if (M.posters) for (let d = 0, i; d < M.posters.length; d++) if ((i = wanted(M, s, d)) >= 0) name += S[i].n * (REWARD - 1);
@@ -156,6 +157,25 @@ export class Search {
     return [...o.reverse(), this.M.gate];
   }
 }
+/* How close can you still get, from a place where nobody can win? Everything that is left is looked at, and the nearest miss is kept, with both numbers
+   from the same moment: against him while he is about (as: 'him'), and otherwise against the boss with everyone left alive (as: 'boss').
+   as: 'road' is somebody big enough whom nothing lets through to the bell. */
+export class Miss extends Search {
+  constructor(M, s, o = { limit: 6000 }) { super(M, s, o); }
+  most() { return Infinity; }
+  ring() { }
+  add(s, from, i) {
+    if (hunting(s)) {
+      const m = Math.max(...[0, 1].map(w => him(s, w)).filter(q => q.on && !q.runs).map(q => q.m));
+      if (!this.near || s.n - m > this.near.n - this.near.m) this.near = { as: 'him', n: s.n, m };
+    } else {
+      const m = bossNow(this.M, s);
+      if (!this.last || s.n - m > this.last.n - this.last.m) this.last = { as: s.n > m ? 'road' : 'boss', n: s.n, m };
+    }
+    super.add(s, from, i);
+  }
+  get found() { return this.last || this.near; }
+}
 export function solve(M, s = fresh(M), o = {}) {
   const q = new Search(M, s, o);
   q.run();
@@ -182,7 +202,7 @@ export function walk(M, route, each = () => { }, s = fresh(M)) {
 export const replay = (M, route, s) => walk(M, route, undefined, s);
 // The same answer by brute force: every step there is, with nothing left out and nothing thought away. Slow, and only here to check the search above.
 export function brute(M, s = fresh(M), limit = 2e6) {
-  const seen = new Set(), line = [s], key = s => [s.n, s.at, s.a, s.b, s.keys, s.coins, s.g, s.p, s.camp, s.pend, s.hs, s.h, s.m, s.hk, s.hs2, s.h2, s.m2, s.hk2, s.hold, s.c].join();
+  const seen = new Set(), line = [s], key = s => [s.n, s.at, s.a, s.b, s.keys, s.coins, s.g, s.p, s.camp, s.pend, s.hs, s.h, s.m, s.hk, s.hs2, s.h2, s.m2, s.hk2, s.hold, s.c, s.k].join();
   let best = 0;
   seen.add(key(s));
   while (line.length) {

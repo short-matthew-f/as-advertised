@@ -1,13 +1,13 @@
 // The Quest: what you see happen. Everything here is a generator that yields [seconds, u => ...] and only plays what the rules have already decided.
 import { C, S, sfx, big, look, callout, bossCard, theme, drive } from './base.js';
-import { clear, him, hunting, running, MATE, wanted } from '../sim/quest.js';
+import { clear, him, hunting, running, value, MATE, wanted } from '../sim/quest.js';
 import { COL } from '../core/fx.js';
 import { clamp, lerp, ease, full, angDiff } from '../core/rng.js';
 import { root } from '../ui/ui.js';
 import { music } from '../core/audio.js';
 import { TWISTS } from '../data/world.js';
 import { THEIRS, MINE } from './quest_models.js';
-import { OK, PINK, CYAN, TWO, HIM, num, fit, say } from './quest_base.js';
+import { OK, PINK, CYAN, NEAR, TWO, HIM, num, fit, say } from './quest_base.js';
 const PI = Math.PI;
 const NAMES = [['The Retargeter', 'He takes a step for every step of yours.'], ['The Lookalike', 'Same coat. Same questions.']];
 
@@ -137,7 +137,8 @@ export const FILM = {
     if (hunting(b)) theme('hunted');
   },
   *walk(res) {
-    const P = res.path, chase = running(P[0]) && P.at(-1).nab, n = P.length - 1;
+    const P = res.path, chase = running(P[0]) && P.at(-1).nab, n = P.length - 1, G = this.g, gave = G.gave, given = G.given;
+    this.walking = true;
     if (chase) { this.chasing = true; drive(1); if (!window.__bot && !(this.time - this.cheered < 2.4)) say('ann_36'); }
     for (let k = 1; k <= n; k++) {
       const a = P[k - 1], b = P[k];
@@ -145,10 +146,58 @@ export const FILM = {
       else if (b.a !== a.a || b.b !== a.b || b.won || b.paid) {
         if (b.won) { yield* this.bellRing(a, b); return; }
         if (b.paid || !clear(this.M, a, b.at)) yield* this.deal(a, b); else yield* this.stride(a, b, hunting(a) ? .3 : .2);
-      } else yield* this.stride(a, b, chase ? Math.max(.13, .2 - k * .008) : hunting(a) ? .3 : running(a) ? .22 : Math.max(.1, .17 - n * .006));
+      } else yield* this.stride(a, b, chase ? Math.max(.13, .2 - k * .008) : hunting(a) ? (k > 3 ? .17 : .3) : running(a) ? .22 : Math.max(.1, .17 - n * .006));
     }
     this.chasing = false;
     if (res.caught) yield* this.grabbed(P.at(-1), res.after);
+    if (given) { // only one thing here was still of any use, so there is nothing to choose
+      sfx('join');
+      callout(given.name, given.text, 'prize');
+      const n = (gave ? gave.from : G.st).n, more = n - P.at(-1).n; // a packed lunch is eaten on the spot
+      if (more > 0) {
+        this.num = n;
+        this.H.puff = 1.4;
+        sfx('munch');
+        this.words.pop('+' + num(more), this.H.x, this.H.y + 3.4, this.H.z, COL.good, 1, { life: 1.2, jit: 0 });
+      }
+      yield [.9];
+    }
+    if (gave) yield* this.giveUp(gave);
+  },
+  // He is gone, and nobody wants to be next. Everybody smaller comes running and hands it over, one after another, faster and faster.
+  *giveUp(gave) {
+    const M = this.M, H = this.H, L = gave.who, n = L.length, gap = Math.min(.17, 1.4 / n), run = .5, len = run + gap * (n - 1), of = k => L.filter(q => M.spots[q.i].k === k), men = of('foe').length, keys = of('key').length, coins = gave.s.coins - gave.from.coins, more = gave.s.n - gave.from.n;
+    this.gone2 = new Set(L.map(q => q.i));
+    this.come = L.map(({ i, sum, n }, k) => { const p = this.at[i]; return { i, k, n, sum, x0: p.x, z0: p.z, x: p.x, z: p.z, w: 0, in: false }; });
+    for (const o of this.poles) if (this.gone2.has(o.i)) o.open = 1;
+    this.aim(H.x * .85, H.y + .7, H.z - 2.2, NEAR * 1.12, 6);
+    if (root.querySelector('.callout')) yield [.7]; // let the last thing that was shouted be read
+    callout(men ? 'The rest give up' : 'He is gone, all yours', [more ? '+' + full(more) : '', keys ? `${keys} key${keys > 1 ? 's' : ''}` : '', coins ? `${coins} coin${coins > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · '), 'prize');
+    sfx('horn', { vol: .35 });
+    yield [.25];
+    yield [len, u => {
+      for (const o of this.come || []) {
+        o.w = clamp((u * len - o.k * gap) / run, 0, 1);
+        const a = o.k * 2.4, e = ease(o.w); // from where they stood to a place around you
+        o.x = lerp(o.x0, H.x + Math.sin(a) * .7, e);
+        o.z = lerp(o.z0, H.z + Math.cos(a) * .5, e);
+        if (o.w < 1 || o.in) continue;
+        o.in = true;
+        const q = M.spots[o.i];
+        this.num = o.sum;
+        H.puff = Math.min(1.6, H.puff + .35);
+        this.bits.burst(H.x, H.y + 1, H.z, q.k === 'foe' ? C.plum : C.gold, 12, { v: 4.5, up: 6 });
+        if (o.n) this.words.pop('+' + num(o.n), H.x + (o.k % 2 ? 1.6 : -1.6), H.y + 2.6, H.z, COL.good, .85, { life: .8, jit: 0 });
+        sfx(q.k === 'foe' ? 'husk_pop' : q.k === 'food' ? 'munch' : 'coin', { vol: .5 });
+        sfx('number_up', { rate: .8 + o.k * .07, vary: 0 });
+      }
+    }];
+    this.num = gave.s.n;
+    this.come = null;
+    this.now = gave.s;
+    this.punch(.4);
+    yield [.35];
+    this.shotAt = null;
   },
   // Somebody or something stands on the spot: up to it, deal with it, then onto its place, and only then do they move.
   *deal(a, b) {

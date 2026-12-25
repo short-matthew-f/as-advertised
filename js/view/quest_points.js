@@ -10,7 +10,8 @@ const I = {
 const v = new T.Vector3();
 export class Pointers {
   // up, down: how high and how low a badge may sit, clear of the counters and the button (measured by the view)
-  constructor(cam) { this.cam = cam; this.m = new Map(); this.up = 112; this.down = 600; }
+  // go(x, z): a badge was tapped, show that place
+  constructor(cam, go) { this.cam = cam; this.go = go; this.m = new Map(); this.up = 112; this.down = 600; }
   begin() { for (const e of this.m.values()) e.want = 0; this.w = root.clientWidth; this.h = root.clientHeight; this.row = []; }
   // col: 'bad' bigger than you, 'good' smaller.
   put(id, icon, x, y, z, n, col) {
@@ -21,7 +22,8 @@ export class Pointers {
     if (!e) {
       const b = el('div', 'qmark live', `<i></i><svg viewBox="0 0 24 24">${I[icon]}</svg><b></b>`);
       root.append(b);
-      e = { b, a: b.firstChild, t: b.lastChild };
+      const q = e = { b, a: b.firstChild, t: b.lastChild };
+      b.addEventListener('pointerdown', x => { x.preventDefault(); x.stopPropagation(); this.go?.(...q.at); });
       this.m.set(id, e);
     }
     let X = Math.max(50, Math.min(this.w - 50, sx)), Y = Math.max(up, Math.min(down, sy));
@@ -32,6 +34,7 @@ export class Pointers {
     [X, Y] = spot;
     this.row.push([X, Y]);
     e.want = 1;
+    e.at = [x, z];
     e.b.style.transform = `translate(${X.toFixed(1)}px,${Y.toFixed(1)}px)`;
     const a = Math.atan2(sy - Y, sx - X || .01), edge = Math.min(46 / Math.abs(Math.cos(a) || .01), 18 / Math.abs(Math.sin(a) || .01)); // the arrow sticks out of the badge, whichever way it points
     e.a.style.transform = `rotate(${a.toFixed(2)}rad) translateX(${(edge - 18).toFixed(1)}px)`;

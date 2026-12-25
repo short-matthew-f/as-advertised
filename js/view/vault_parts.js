@@ -18,14 +18,14 @@ export function boardMesh(B, marked) {
   const cracked = new Set(B.cracks || []), cracks = {};
   B.walls.forEach((q, i) => { if (!cracked.has(i)) bar(k, q, .56, 1.7, C.stoneD, .14); });
   for (const i in B.slide || {}) rail(k, B.pins[i], B.slide[i]);
-  const lips = lipsOf(B); for (const l of lips) if (l.pin < 0) lip(k, l.x, (l.y0 + l.y1) / 2, l.y1 - l.y0);
+  const lips = lipsOf(B); for (const l of lips) if (l.pin < 0) lip(k, l.x, (l.y0 + l.y1) / 2, l.y1 - l.y0, 1, C.stoneD);
   G.add(k.mesh());
   for (const i of cracked) { const m = crackMesh(B.walls[i]); cracks[i] = m; G.add(m); }
   const pins = B.pins.map((p, i) => { const m = B.slide?.[i] ? sliderMesh(p) : pinMesh(p, { x0, x1, y1, mid: cx }, (B.locks || []).includes(i), lips.filter(l => l.pin === i)); G.add(m); return m; });
-  return { G, pins, cracks, x0, x1, y1, cx, w };
+  return { G, pins, cracks, lips, x0, x1, y1, cx, w };
 }
-// The plate that keeps lava on its shelf: dark iron with a brass edge. It goes when its pin goes.
-function lip(k, x, y, h, up = 1) { k.box(.26, h, 1.5, 0x4a4552, { x, y, r: .08 }); k.box(.36, .24, 1.6, C.brass, { x, y: y + up * h / 2, r: .08 }); }
+// The raised end that keeps lava on its shelf. On a pin it is made of the same brass, bent up from it: it goes when the pin goes, and should look like it.
+function lip(k, x, y, h, up = 1, color = C.brass) { k.box(.4, h, 1.3, color, { x, y, r: .1 }); k.ball(.3, color, { x, y: y + up * h / 2, seg: 10, rows: 6 }); k.box(.9, .34, 1.1, color, { x, y: y - up * h / 2 + up * .12, r: .1 }); }
 const len = q => Math.hypot(q[2] - q[0], q[3] - q[1]);
 function bar(k, q, h, d, color, r, o = {}) { k.box(len(q) + h, h, d, color, { x: (q[0] + q[2]) / 2, y: (q[1] + q[3]) / 2, rz: Math.atan2(q[3] - q[1], q[2] - q[0]), r, ...o }); }
 // A wall that a blast will break: pale plaster with a dark zigzag all the way along.
@@ -69,6 +69,17 @@ function rail(k, a, b) {
 export const bombGeo = () => { const k = new Kit(), r = THING.bomb; k.ball(r, 0x2c2833, { seg: 18, rows: 12 }); k.tor(r * .99, .07, C.red, { rx: Math.PI / 2, seg: 22, tseg: 5 }); k.cyl(.24, .28, .22, C.brass, { y: r + .04, seg: 12 }); k.cyl(.06, .06, .34, C.cream, { y: r + .26, rz: .35, seg: 6 }); k.ball(.13, 0xff7a2a, { x: -.07, y: r + .44, seg: 8, rows: 6 }); k.ball(.13, C.white, { x: -.3, y: .34, z: r * .82, seg: 8, rows: 6 }); return k.geo(); };
 export const keyGeo = () => { const k = new Kit(); k.tor(.4, .16, KEY, { x: -.42, seg: 18, tseg: 8 }); k.cyl(.14, .14, 1.15, KEY, { x: .45, rz: Math.PI / 2, seg: 10 }); k.box(.16, .42, .2, KEY, { x: .62, y: -.24, r: .04 }); k.box(.16, .52, .2, KEY, { x: .92, y: -.28, r: .04 }); return k.geo(); };
 export const bellGeo = () => { const k = new Kit(); k.lathe([[0, 1], [.3, .97], [.5, .7], [.56, .2], [.8, -.12], [.82, -.24], [0, -.2]], C.white, { seg: 18, tint: 1, shade: .25 }); k.ball(.2, C.ink, { y: -.3, seg: 10, rows: 6 }); k.tor(.16, .06, C.brass, { y: 1.08, seg: 12, tseg: 5 }); return k.geo(); };
+// Up to three bells in a row over the board, as near the middle as the rings of the top pins and the two x2 signs allow.
+export function bellSpots(bd, n, marked) {
+  const rings = bd.pins.map(m => m.userData).filter(u => u.out && u.ry > bd.y1).map(u => u.rx), want = i => bd.cx + (i - (n - 1) / 2) * 2.5, edge = marked ? 3 : .8;
+  if (!rings.some(x => Array.from({ length: n }, (_, i) => want(i)).some(q => Math.abs(q - x) < 1.8))) return Array.from({ length: n }, (_, i) => want(i));
+  const free = []; for (let x = bd.x0 + edge; x <= bd.x1 - edge; x += .25) if (rings.every(r => Math.abs(r - x) >= 1.8)) free.push(x);
+  let best = null, least = 1e9;
+  const go = (i, from, list, cost) => { if (cost >= least) return; if (i === n) { best = list; least = cost; return; } for (let k = from; k < free.length; k++) if (!i || free[k] - list[i - 1] >= 2) go(i + 1, k + 1, [...list, free[k]], cost + Math.abs(free[k] - want(i))); };
+  go(0, 0, [], 0); return best || Array.from({ length: n }, (_, i) => want(i));
+}
+// A flame no bigger than a head, orange with a pale heart.
+export const flameGeo = () => { const k = new Kit(); k.lathe([[0, -.16], [.3, -.08], [.42, .16], [.36, .42], [.16, .8], [0, 1.15]], 0xff7d1a, { seg: 12 }); k.lathe([[0, -.02], [.2, .14], [.14, .36], [0, .62]], 0xffe88a, { seg: 10, z: .3 }); return k.geo(); };
 export function potMesh() { // an iron belly with a brass rim, on two stout handles
   const k = new Kit(); k.lathe([[0, 0], [1.5, .02], [2.2, .55], [2.5, 1.5], [2.42, 2.4], [2.1, 3], [2.16, 3.2]], 0x3b3444, { seg: 28, shade: .25 }); k.tor(2.18, .22, C.brass, { y: 3.2, rx: Math.PI / 2, seg: 30, tseg: 8 }); k.cyl(2.02, 2.02, .1, C.goldD, { y: 2.72, seg: 24 }); k.tor(2.44, .1, C.brass, { y: 2.2, rx: Math.PI / 2, seg: 28, tseg: 6 });
   for (const s of [-1, 1]) { k.tor(.62, .16, C.brass, { x: s * 2.75, y: 2.3, seg: 16, tseg: 7 }); k.box(.4, .5, .5, 0x2b2532, { x: s * 1.3, y: -.1, r: .1 }); }
@@ -95,7 +106,7 @@ export function boardPic(B, marked) {
   const frame = [x0 - 1.7, -1.7, x1 - x0 + 3.4, y1 + 3.4];
   out.push(`<rect x="${frame[0] + .3}" y="${frame[1] + .3}" width="${frame[2] - .6}" height="${frame[3] - .6}" rx="1" fill="${hex(marked ? 0x9c2f3c : 0x8a5b3a)}"/><rect x="${x0 - .4}" y="-.4" width="${x1 - x0 + .8}" height="${y1 + .8}" fill="${hex(marked ? 0xf6d5c2 : 0xf3dfb8)}"/>`);
   for (const f of B.fill) out.push(`<rect x="${f[1]}" y="${Y(f[4])}" width="${f[3] - f[1]}" height="${f[4] - f[2]}" rx=".5" fill="${hex(TINT[f[0]])}" ${f[0] === 'P' ? 'opacity=".75"' : ''}/>`);
-  for (const l of lipsOf(B)) line([l.x, l.y0, l.x, l.y1], .4, 0x4a4552);
+  for (const l of lipsOf(B)) line([l.x, l.y0, l.x, l.y1], .5, l.pin < 0 ? C.stoneD : C.goldD);
   B.walls.forEach((w, i) => { const c = (B.cracks || []).includes(i); line(w, .6, c ? 0xcdbb92 : C.stoneD); if (c) line(w, .22, C.ink, 'stroke-dasharray=".5 .7"'); });
   for (const i in B.slide || {}) line(B.slide[i], .3, SLIDE, 'stroke-dasharray=".6 .7" opacity=".8"');
   B.pins.forEach((p, i) => line(p, .5, B.slide?.[i] ? SLIDE : (B.locks || []).includes(i) ? 0x1aa99d : C.goldD));

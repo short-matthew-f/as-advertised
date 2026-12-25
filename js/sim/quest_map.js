@@ -24,7 +24,7 @@ const MAPS = {
   },
   // Bars across every road worth having. Two lanes with a bar between them, and he never pays.
   toll: {
-    area: [[0, 9], [4, 7], [9, 1]], him: [1.8, 2.8], share: .5, goal: .9,
+    area: [[0, 9], [4, 7], [9, 1]], him: [1.8, 2.8], share: .5, goal: .9, lunch: 2.8,
     spots: {
       s: [0, 0, 'start'], a: [-1, 1, 'foe', .5], b: [1, 1, 'food', .9], c: [-2, 2, 'chest', 1], m: [0, 2, 'foe', 1.6], d: [2, 2, 'chest', 1], x: [-1, 3, 'block', 3.4], y: [1, 3, 'block', 7],
       h: [0, 4, 'hat'], k: [-2, 4, '?'], j: [2, 4, '?'], l: [-1, 5, '?'], n: [1, 5, '?'], e: [-2, 6, '?'], o: [0, 6, 'block', 2.6], f: [2, 6, '?'], i: [-1, 7, '?'], q: [1, 7, '?'], z: [-2, 8, 'booth'], t: [0, 8, 'block', 6], w: [2, 8, '?'],
@@ -35,7 +35,7 @@ const MAPS = {
   },
   // Roads everywhere, and fewer of them all the time.
   snow: {
-    area: [[0, 12], [4, 8], [9, 1]], him: [2.2, 3.3], share: .5, goal: .9, shuts: 8,
+    area: [[0, 12], [4, 8], [9, 1]], him: [2.2, 3.3], share: .5, goal: .9, shuts: 8, lunch: 2.3,
     spots: {
       s: [0, 0, 'start'], a: [-1, 1, 'foe', .5], b: [1, 1, 'food', .9], c: [-2, 2, 'foe', 1.3], m: [0, 2, 'foe', 2.2], d: [2, 2, 'foe', 1.8], x: [-1, 3, 'block', 4.2], y: [1, 3, 'block', 5.6],
       k: [-2, 4, '?'], h: [0, 4, 'hat'], j: [2, 4, '?'], l: [-1, 5, '?'], n: [1, 5, '?'], e: [-2, 6, '?'], o: [0, 6, '?'], f: [2, 6, '?'], i: [-1, 7, '?'], q: [1, 7, '?'], z: [-2, 8, 'booth'], t: [0, 8, '?'], w: [2, 8, 'door', 'fisher'],
@@ -46,7 +46,7 @@ const MAPS = {
   },
   // A square full of people, and a poster with somebody's name on it.
   wanted: {
-    area: [[0, 10], [4, 12], [9, 1]], him: [1.8, 3], share: .55, goal: .9, posters: 7,
+    area: [[0, 10], [4, 12], [9, 1]], him: [1.8, 3], share: .55, goal: .9, posters: 7, lunch: 1.4,
     spots: {
       s: [0, 0, 'start'], a: [-1, 1, 'foe', .5], b: [1, 1, 'foe', .7], c: [-2, 2, 'food', .8], m: [0, 2, 'foe', 1.7], d: [2, 2, 'foe', 1.2], x: [-1, 3, 'block', 3.6],
       h: [-2, 4, 'hat'], o: [0, 4, '?'], l: [-1, 5, '?'], n: [1, 5, '?'], e: [-2, 6, '?'], q: [0, 6, 'camp'], f: [2, 6, '?'], i: [-1, 7, '?'], j: [1, 7, '?'], k: [-2, 8, '?'], t: [0, 8, '?'], z: [2, 8, 'booth'],
@@ -87,6 +87,8 @@ function lay(name, rng, n0) {
     ids[key] = q.id;
     M.spots.push(q);
   }
+  // A packed lunch is worth about as much as the big sword would be, a little more or a little less: that has to be worked out.
+  for (const q of M.spots) if (q.gear) q.lunch = tenths((M.areas[q.area + 1]?.e || e) * (P.lunch || 1.6) * (.75 + .5 * (M.spots.reduce((a, x) => a + (x.n || 0), 0) * .618 % 1)));
   const roads = t => t ? t.split(' ').map(w => w.split('-').map(x => ids[x])) : [];
   M.roads = roads(P.roads);
   M.ferry = roads(P.ferry);
@@ -120,7 +122,7 @@ const keep = (k, f) => { if (!made.has(k)) { if (made.size > 20) made.clear(); m
 const HOME = { first: 1035, toll: 1142, snow: 1214, wanted: 1335, pair: 1414 };
 export function mapOf(o) {
   return keep([o.tier, o.seed, o.twist, o.layout].join(), () => {
-    const seed = CHOSEN[o.seed] ? o.seed : HOME[o.layout || o.twist || 'first'], c = CHOSEN[seed];
+    const seed = HOME[o.layout || o.twist || 'first'], c = CHOSEN[seed]; // by kind and never by seed: the seed of one kind may happen to be the number of another
     if (c) return makeMap({ ...o, seed: seed + c[0] * 104729, best: c[1], share: c[2], goal: c[3] });
     let M, i = 0;
     do M = makeMap({ ...o, seed: o.seed + i++ * 104729, limit: 5000 }); while (!fair(M) && i < 60 || !M.best);

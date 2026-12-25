@@ -1,4 +1,5 @@
-// Plays the Pour the way a person would. skill 0 pours anywhere, 1 is competent, 2 is sharp.
+// Plays the Pour the way a person would. skill 0 pours anywhere, 1 is competent, 2 is sharp. 3 is the parker: builds sensibly,
+// looks once for the best place after building, puts the thumb down there and never moves it again. He has to do clearly worse than 1.
 // The dotted line on the screen is the same trace the bot reads, so it knows nothing a player cannot see.
 import { Rng } from '../core/rng.js';
 import { REACH, HALF, PIECES } from './pour_data.js';
@@ -7,7 +8,8 @@ export function pourBot(s, skill = 1) {
   const r = s._br ||= new Rng(s.o.seed + 77); // its own dice, so watching a bot does not change the level
   if (s.offer) return s.take(pickOne(s, skill, r));
   if (s.place) { s.spot(where(s, skill, r)); return s.put(); }
-  if (s.cup.lock && !(s.flood > 0)) { if (s.t > (s._tap || 0)) { s._tap = s.t + [.45, .28, .16][skill]; s.hold = false; } else s.hold = s.t > (s._tap || 0) - .08; return; } // tap, tap, tap
+  if (s.cup.lock && !(s.flood > 0)) { if (s.t > (s._tap || 0)) { s._tap = s.t + [.45, .28, .16, .28][skill]; s.hold = false; } else s.hold = s.t > (s._tap || 0) - .08; return; } // tap, tap, tap
+  if (skill === 3) return park(s);
   if (s.t < (s._bt || 0)) return; s._bt = s.t + [.5, .3, .13][skill];
   if (skill < 1) { // wanders about with the thumb down, and forgets to put it down now and then
     if (s.t > (s._w || 0)) { s._w = s.t + r.r(1.2, 3.5); s.aim(r.r(-REACH, REACH)); s._nap = r.chance(.2); }
@@ -21,6 +23,10 @@ export function pourBot(s, skill = 1) {
     s._on = b.x + off;
   }
   s.aim(s._on); s.hold = Math.abs(s.cup.x - s.cup.tx) < .5;
+}
+function park(s) {
+  if (s._pk !== s.picks) { s._pk = s.picks; let b = { v: -1 }; for (let x = -4; x <= 4; x += .5) { let v = 0; for (let w = 0; w < 12; w += 1.5) v += like(s, x, w); if (v > b.v) b = { x, v }; } s._at = b.x; }
+  s.aim(s._at); s.hold = true;
 }
 // Sharp: keeps the stream on the best road while the gates move, and holds back only when it is really worth it.
 function keen(s) {
@@ -45,10 +51,10 @@ function tryOut(s, id, i) { const f = s.f, q = f.sockets[i], was = [q.id, q.n]; 
 function best(s, id) { let b = { i: 0, v: -1 }; for (const i of s.spots(id)) { const v = tryOut(s, id, i); if (v > b.v) b = { i, v }; } return b; }
 function pickOne(s, skill, r) {
   const O = s.offer.options; if (s.o.like) { const i = O.findIndex(q => q.id === s.o.like); if (i >= 0) return i; }
-  if (skill < 2) return r.i(0, O.length - 1);
+  if (skill !== 2) return r.i(0, O.length - 1);
   let bi = 0, bv = -1; O.forEach((q, i) => { const k = PIECES[q.id].kind, v = (k === 'cup' ? s.value * 1.3 : k === 'planks' ? s.value * (s.fence.hp < s.fence.max * .5 ? 2 : .9) : best(s, q.id).v) * r.r(.8, 1.25); if (v > bv) { bv = v; bi = i; } }); return bi;
 }
 function where(s, skill, r) {
-  s.lift(); const P = s.place.spots; if (skill < 1) return r.pick(P); if (skill > 1) return best(s, s.place.id).i;
+  s.lift(); const P = s.place.spots; if (skill < 1) return r.pick(P); if (skill === 2) return best(s, s.place.id).i;
   const a = r.pick(P), b = r.pick(P); return tryOut(s, s.place.id, a) > tryOut(s, s.place.id, b) ? a : b; // looks at two places and takes the better
 }

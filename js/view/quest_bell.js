@@ -1,6 +1,6 @@
 // The Quest: the end. You ring, everyone you left alive walks up and joins him, and then the two of you find out.
 // Who wins was settled when you rang: the numbers are the numbers. What is left to you is his swing: stand in its way at the right moment.
-import { C, sfx, big, look, callout, bossCard, theme } from './base.js';
+import { C, input, sfx, big, look, callout, bossCard, theme } from './base.js';
 import { done, him, left, bossNow, value } from '../sim/quest.js';
 import { COL } from '../core/fx.js';
 import { clamp, lerp, ease, full } from '../core/rng.js';
@@ -16,8 +16,16 @@ export const BELL = {
     this.hit = -9;
     this.lesson('');
     this.hush();
-    this.h.act('Block');
+    this.showMap(false);
+    this.h.action('Block', input);
     this.h.box.classList.add('qend');
+    if (!this.o.endless) { // rung is rung: from here on nothing can take a star away, whatever the numbers do
+      const got = own >= M.goal, clean = this.g.clean;
+      this.sg.classList.toggle('lost', !got);
+      this.sg.classList.toggle('won', got);
+      if (got) this.sg.querySelector('span').innerHTML = `Rang with <b>${full(own)}</b>`;
+      this.cl.classList.toggle('won', clean);
+    }
     yield [.22, this.path(H, null, { x: G.x, z: G.z + .5 }, .3)];
     H.r = PI;
     this.aim(G.x, G.y + 1.8, G.z + .6, 28);
@@ -38,10 +46,10 @@ export const BELL = {
     const bz = B.z, far = G.z + 2.1, close = G.z + 1.15, hz = H.z;
     yield [bot ? .5 : 1.75, u => { const e = ease(clamp(u * 2.4, 0, 1)); B.z = lerp(bz, G.z - .5, e); B.y = Math.abs(Math.sin(e * PI * 2)) * .4; H.z = lerp(hz, far, e); H.y = this.land.y(H.z); }];
     this.aim(G.x, G.y + 1.5, G.z + 1.1, 22);
-    /* Close ones take longer, and are faster. In every round he swings, you stop it, and both of you lose as much as the other has to spare:
-       what is left of you at the end is exactly how close it was. */
+    /* Close ones take longer, and are faster. In every round he swings; stop it, and a slice of his number is yours. Too late, and half of the next
+       slice is spilt on the road: you never lose what you came with, but a block is worth twice as much as a miss, and you see it in the number. */
     const rounds = ratio > 2.2 ? 2 : ratio > 1.3 ? 3 : 4, tempo = ratio > 2.2 ? 1.15 : ratio > 1.3 ? 1 : .88;
-    let blocked = 0;
+    let blocked = 0, mine = own, his = total;
     for (let i = 0; i < rounds; i++) {
       let miss = 0;
       while (!(yield* this.swing(i, tempo * (1 + miss * .3), bot || miss > 1, G))) { // the third time he does it for you
@@ -52,6 +60,7 @@ export const BELL = {
         this.shake.add(.9);
         this.stop(.1);
         this.words.pop('Too ' + (this.early ? 'soon' : 'late'), H.x, H.y + 3, H.z, THEIRS, .9, { life: 1, jit: 0 });
+        if (miss === 1 && !bot) this.words.pop('half is spilt', H.x, H.y + 2.05, H.z, THEIRS, .45, { life: 1.3, jit: 0 }); // under it, clear of your number and of the button
         this.bits.burst(H.x, H.y + 1, H.z, C.gold, 26, { v: 7, up: 6 });
         const h0 = H.z;
         yield [.42, u => { H.z = lerp(h0, far + 3.6, ease(u)); H.y = this.land.y(H.z) + Math.sin(u * PI) * 1.5; H.roll = -u * PI * 2; }];
@@ -59,7 +68,7 @@ export const BELL = {
         yield [.5, u => { H.z = lerp(far + 3.6, far, ease(u)); H.y = this.land.y(H.z) + Math.abs(Math.sin(u * PI * 3)) * .25; }];
       }
       if (!miss && !bot) blocked++;
-      const end = i === rounds - 1, k = (i + 1) / rounds;
+      const end = i === rounds - 1, k = (i + 1) / rounds, slice = end ? his : Math.round(total / rounds), got = miss && !bot ? Math.ceil(slice / 2) : slice;
       sfx('clash', { rate: 1 + i * .12, vary: 0 });
       this.stop(.09 + i * .03);
       this.shake.add(.45 + i * .15);
@@ -74,13 +83,17 @@ export const BELL = {
       sfx(end ? 'boom_small' : 'husk_pop');
       this.shake.add(.5);
       this.bits.burst(G.x, G.y + 1.4, G.z + .6, i % 2 ? THEIRS : C.gold, 30, { v: 8, up: 6, glow: .5 });
-      this.numB = end ? 0 : Math.round(total * (1 - k));
-      this.num = own - Math.round(total * k);
+      this.numB = his -= slice;
+      this.num = mine += got;
+      this.g.spilt += slice - got;
+      H.puff = miss ? .5 : 1.4;
+      this.words.pop('+' + num(got), H.x + 1.2, H.y + 1.2, H.z + 1.4, COL.good, (miss ? .6 : .85) * fit(num(got)), { life: 1, jit: 0 });
+      sfx(miss ? 'number_up' : 'number_big', { rate: 1 + i * .1, vary: 0 });
       B.puff = -.6;
       this.scatter(k);
       if (!end) yield [.24, u => { H.z = lerp(close, far, ease(u)); B.z = lerp(G.z - .25, G.z - .5, ease(u)); H.lean = .4 * (1 - u); B.lean = -.25 * (1 - u); H.y = this.land.y(H.z); }];
     }
-    yield* this.sent(a, b, G, total, own, rounds, blocked);
+    yield* this.sent(a, b, G, total, own, rounds, blocked, mine);
   },
   // Everyone you left alive, one after another, up the road and to his side. His number climbs with every one of them.
   *gather(a, G) {
@@ -167,7 +180,7 @@ export const BELL = {
       this.bits.burst(o.px, this.land.y(o.pz) + 1, o.pz, THEIRS, 14, { v: 5, up: 5 });
     }
   },
-  *sent(a, b, G, total, own, rounds, blocked) {
+  *sent(a, b, G, total, own, rounds, blocked, mine) {
     const H = this.H, B = this.B, spare = own - total, tight = spare / total < .12, r0 = this.g.result(), star = r0.crit?.[2][1];
     sfx('jar_burst');
     sfx('boom_small');
@@ -178,22 +191,21 @@ export const BELL = {
     this.rings.add(G.x, G.z, 7, 0xffffff, .8, G.y + .12);
     this.bits.burst(B.x, G.y + 2, B.z, THEIRS, 90, { v: 11, up: 10 });
     H.lean = 0;
-    if (tight) { callout(`By ${full(spare)}`, 'That is all you had left', 'huge'); sfx('turned'); }
+    if (tight) { callout(`By ${full(spare)}`, 'You were bigger by that much', 'huge'); sfx('turned'); }
     const bx = B.x, b2 = B.z;
     yield [.8, u => { B.x = lerp(bx, bx + 9, u); B.z = lerp(b2, b2 - 8, u); B.y = Math.sin(Math.min(1, u * 1.1) * PI) * 7 - u * 3; B.roll = -u * PI * 5; }];
     B.gone = true;
     sfx('splash');
     if (tight) yield [.5];
     // And everything he had is yours.
-    this.num = own + total;
     H.puff = 2;
     sfx('number_big');
-    this.words.pop('+' + num(total), G.x, G.y + 3, G.z + 1, COL.good, 1.3 * fit(num(total)), { life: 1.3, jit: 0 });
+    this.words.pop('+' + num(mine - own), G.x, G.y + 3, G.z + 1, COL.good, 1.3 * fit(num(mine - own)), { life: 1.3, jit: 0 });
     const neat = blocked === rounds && !window.__bot;
     const pay = blocked * BLOCK * (this.g.un.includes('steady') ? 2 : 1);
     if (neat) this.g.bonus += pay;
     this.won = true;
-    this.h.ab.style.display = 'none';
+    this.h.ab.remove();
     const end = this.o.endless;
     yield [1.15];
     big(end ? 'And on' : 'The hill is yours', (end ? `Map ${this.g.wave + 2} is next` : star ? `Rang with ${full(own)} · star` : `Rang with ${full(own)}`) + (neat ? `<br>Not a scratch: ${pay} coins` : ''));
@@ -204,7 +216,6 @@ export const BELL = {
     yield [1.6, u => { H.y = this.land.y(H.z) + Math.abs(Math.sin(u * PI * 5)) * .6; H.r = PI + ease(Math.min(1, u * 2)) * PI; }];
     if (end) { // the next map is built once you have chosen what to take along
       this.won = this.ending = false;
-      this.h.ab.style.display = '';
       this.g.onward();
       this.onward = true;
     }

@@ -1,6 +1,7 @@
 // Everything on the Quest's map that is not ground: stalls, prizes, blockers, his gate, and the man with the sandwich board.
 import { Kit, C } from '../core/kit.js';
 import { prism } from './props.js';
+import { TOYS } from './models.js';
 export const COAT = 0xb8860f, COAT2 = 0x5f7f8c, HEM = 0x6e1f4c, SHADE = 0x2b1020, BOARD = 0xf3e6c8, MINE = 0xffc23d, THEIRS = 0xff5fa8;
 const F = { flat: 1 }, PI = Math.PI;
 export const build = f => { const k = new Kit(); f(k); return k.geo(); };
@@ -122,7 +123,6 @@ export const DECO = {
   board: k => { for (const s of [-1, 1]) k.box(.1, 1.5, .1, C.woodD, { x: s * .72, y: .75, r: .02 }); k.box(1.6, 1, .08, C.wood, { y: 1.05, r: .02 }); for (const [x, y, c] of [[-.42, 1.2, C.cream], [.08, 1.02, 0xf7e7c0], [.5, 1.2, C.cream], [-.3, .78, 0xf7e7c0]]) k.box(.36, .4, .04, c, { x, y, z: .06, rz: x * .2, ...F }).ball(.09, HEM, { x, y: y + .03, z: .085, sz: .2, seg: 8, rows: 5 }); },
   barrels: k => { for (const [x, z] of [[-.3, 0], [.32, .1], [.02, .5]]) k.lathe([[.22, 0], [.29, .28], [.22, .58], [0, .58]], C.wood, { x, z, seg: 12 }).tor(.27, .02, C.stoneD, { x, y: .18, z, rx: PI / 2, seg: 14, tseg: 4 }).tor(.27, .02, C.stoneD, { x, y: .42, z, rx: PI / 2, seg: 14, tseg: 4 }); },
   // the works
-  funnel: k => { k.lathe([[.1, .3], [.14, .75], [.78, 1.45], [.72, 1.45], [.1, .8]], THEIRS, { seg: 18 }).tor(.76, .05, C.cream, { y: 1.45, rx: PI / 2, seg: 22, tseg: 6 }); for (const s of [0, 1, 2]) k.cyl(.04, .04, 1.25, C.stoneD, { x: Math.cos(s * 2.09) * .55, z: Math.sin(s * 2.09) * .55, y: .6, seg: 6 }); k.ball(.13, C.gold, { y: .16, seg: 9, rows: 6 }); },
   sign: k => { for (const s of [-1, 1]) k.box(.1, 1.1, .1, 0x4a3a58, { x: s * .7, y: .55, r: .02 }); k.box(1.9, .95, .1, 0x32264a, { y: 1.45, r: .03 }).box(1.7, .75, .12, 0xfff1d6, { y: 1.45, r: .02 }).ball(.22, THEIRS, { x: -.45, y: 1.45, z: .06, sz: .2, seg: 12, rows: 6 }).box(.7, .12, .14, 0x32264a, { x: .3, y: 1.6, ...F }).box(.7, .12, .14, 0x32264a, { x: .3, y: 1.32, ...F }); },
   flag: k => { k.cyl(.04, .05, 1.7, C.woodD, { y: .85, seg: 6 }).box(.7, .42, .05, THEIRS, { x: .37, y: 1.42, r: .02 }).box(.16, .16, .06, C.cream, { x: .37, y: 1.42, rz: PI / 4, ...F }); },
 };
@@ -138,6 +138,7 @@ export const GEARS = {
   spoon: k => { k.cyl(.05, .065, 1.15, C.woodL, { y: .58, seg: 8 }).ball(.24, C.woodL, { y: 1.28, sy: 1.25, sz: .45, seg: 12, rows: 8 }).ball(.17, C.woodD, { y: 1.29, z: .07, sy: 1.25, sz: .3, seg: 10, rows: 7 }); },
   two: k => { k.box(.26, 1.25, .07, 0xd8f4f7, { y: 1, r: .02 }).box(.07, 1.2, .09, 0xffffff, { y: 1, ...F }).box(.8, .13, .17, C.gold, { y: .38, r: .03 }).cyl(.06, .06, .42, C.woodD, { y: .16, seg: 8 }).ball(.11, C.gold, { y: -.06, seg: 9, rows: 7 }); },
   bait: PRIZE_HAM,
+  lunch: PRIZE.pie,
   shield: k => { k.cyl(.52, .5, .1, C.wood, { y: .6, rx: PI / 2, seg: 20 }).tor(.52, .06, C.stone, { y: .6, seg: 22, tseg: 6 }).ball(.17, C.brass, { y: .6, z: .07, sz: .5, seg: 12, rows: 8 }); for (const s of [-1, 1]) k.box(.09, .92, .04, C.teal, { x: s * .22, y: .6, z: .06, ...F }); },
 };
 export const MATES = {
@@ -164,3 +165,14 @@ export const posterGeo = () => build(k => { k.box(1.05, 1.3, .05, 0xf7e7c0, { y:
 export const buoyGeo = () => build(k => k.cyl(.2, .26, .3, C.red, { y: .1, seg: 10 }).cyl(.12, .2, .22, C.white, { y: .34, seg: 10 }).ball(.08, C.gold, { y: .5, seg: 7, rows: 5 }));
 export const ringGeo = () => build(k => k.cyl(1.02, 1.1, .07, C.white, { y: .02, seg: 26, tint: 1 }));
 export const flagGeo = () => build(k => k.cyl(.025, .03, .8, C.woodD, { y: .4, seg: 5 }).box(.36, .22, .03, MINE, { x: .19, y: .67, r: .01 }));
+
+// What practice earns, as little pictures for the menus (data/mastery.js), about 1.2 across and centred on 0. There is a shield in the common ones already.
+Object.assign(TOYS, {
+  purse: k => { for (const [x, y, z] of [[-.2, -.12, 0], [.2, .14, .16]]) k.cyl(.36, .36, .1, C.gold, { x, y, z, rx: PI / 2 - .25, ry: .2, seg: 22 }).cyl(.24, .24, .13, C.goldD, { x, y, z, rx: PI / 2 - .25, ry: .2, seg: 18 }); },
+  steady: k => { k.lathe([[0, .5], [.16, .48], [.25, .3], [.3, -.1], [.48, -.36], [.44, -.38], [0, -.3]], C.gold, { seg: 20 }).ball(.11, C.goldD, { y: -.42, seg: 9, rows: 7 }).tor(.1, .035, C.goldD, { y: .58, seg: 14, tseg: 6 }); },
+  deep: k => { k.box(.8, .84, .46, 0xd9704a, { y: -.06, r: .16 }).box(.84, .34, .5, 0xb65334, { y: .26, r: .14 }).box(.46, .3, .14, 0xb65334, { y: -.2, z: .26, r: .06 }).box(.1, .16, .06, C.brass, { y: .1, z: .28, r: .02 }).cyl(.13, .13, .9, C.cream, { y: .55, rz: PI / 2, seg: 14 }); },
+  slow: k => { k.box(.72, .92, .12, 0x7a4a2c, { rz: .12, r: .04 }).box(.62, .82, .14, C.white, { rz: .12, z: .02, r: .02 }); for (const y of [.2, .02, -.16]) k.box(.4, .045, .02, 0x9a84b0, { x: -.02, y, z: .1, rz: .12, ...F }); k.cyl(.05, .05, .8, C.gold, { x: .32, y: -.05, z: .2, rz: -.5, seg: 8 }); },
+  shy: k => { k.box(.98, .68, .1, C.cream, { rz: -.08, r: .04 }).ball(.17, C.red, { y: -.04, z: .07, sz: .4, seg: 12, rows: 8 }); for (const s of [-1, 1]) k.box(.56, .04, .02, C.woodL, { x: s * .23, y: .13, z: .06, rz: s * .62 - .08, ...F }); },
+  whisper: k => { k.ball(.46, C.white, { y: .1, sx: 1.25, sz: .45, seg: 18, rows: 12 }).cone(.16, .4, C.white, { x: -.3, y: -.4, rz: 2.7, sz: .6, seg: 8 }).box(.09, .3, .08, 0xff9d2e, { y: .2, z: .2, r: .03 }).box(.1, .1, .08, 0xff9d2e, { y: -.08, z: .2, r: .03 }); },
+  long: k => { const at = d => ({ x: d * .7, y: d * .7, rz: -PI / 4 }); k.box(.22, 1.1, .07, 0xd8f4f7, { ...at(.2), r: .02 }).box(.06, 1.05, .09, 0xffffff, { ...at(.2), ...F }).box(.6, .12, .16, C.gold, { ...at(-.42), r: .03 }).cyl(.055, .055, .34, C.woodD, { ...at(-.62), seg: 8 }).ball(.1, C.gold, { ...at(-.82), rz: 0, seg: 9, rows: 7 }); },
+});
