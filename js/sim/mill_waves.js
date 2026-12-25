@@ -20,10 +20,10 @@ function stream(s, k, least, secs, more) {
 }
 // A wave out of the table. The others take as much more than a small one as they always do.
 export function written(s, w) {
-  const L = [];
+  const L = [], h = w.h * s.ease;
   for (const [k, n, at, o] of w.L) {
-    if (k === 'boss') L.push({ k, x: 0, at, w: .5, hp: o.hp * w.h, b: w.boss, a: o.a });
-    else L.push(...block(s.rng, k, n, at, { ...o, hp: w.h * FOES[k].hp / FOES.grunt.hp, a: o.a ?? (FOES[k].a ? w.a : 0) }));
+    if (k === 'boss') L.push({ k, x: 0, at, w: .5, hp: o.hp * h, b: w.boss, a: (o.a || 0) * s.ease });
+    else L.push(...block(s.rng, k, n, at, { ...o, hp: h * FOES[k].hp / FOES.grunt.hp, a: (o.a ?? (FOES[k].a ? w.a : 0)) * s.ease }));
   }
   return L.sort((a, b) => a.at - b.at);
 }

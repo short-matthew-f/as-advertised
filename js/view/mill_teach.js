@@ -90,7 +90,7 @@ export class Teach {
     const s = this.s, f = s.floor, loose = f.inTray(), H = this.v.hand;
     if (this.bot || s.over || s.offer) return '';
     const p = this.what;
-    if (p && arrow(p.k) && H.held === p && H.plan && !this.v.forecast()?.per.get(p.id)?.by) return 'Nothing goes in there. Its <b>hole</b> wants a Press beside it';
+    if (p && arrow(p.k) && H.held === p && H.plan && !this.v.forecast()?.per.get(p.id)?.by) return 'Nothing goes in. Its <b>hole</b> wants a Press beside it';
     if (p) { const M = MACHINES[p.k]; return `<b>${p.name || M.n}</b> ${M.t}.`; }
     if (s.rushing && !S.seen.mill_gold) return s.heat < RUSH.gold ? 'Keep holding: everything runs double' : '<b>Now let go</b>';
     if (this.line) return this.line.text;
@@ -112,8 +112,8 @@ export class Teach {
       const q = loose[loose.length - 1], M = MACHINES[q.k];
       return `<b>${M.n}.</b> ${M.t}`;
     }
-    const dry = f.on().find(q => arrow(q.k) && !halted(q) && !s.st.per.get(q.id)?.by); if (dry && this.t % 12 < 7) return `Nothing goes into the <b>${MACHINES[dry.k].n}</b>. Turn its hole to a Press`;
-    const late = f.on().find(q => arrow(q.k) && !halted(q) && s.st.per.get(q.id)?.pass < .8); if (late && this.t % 14 < 5) return `The <b>${MACHINES[late.k].n}</b> is too slow for all that. Bellows help it`;
+    const dry = f.on().find(q => arrow(q.k) && !halted(q) && !s.st.per.get(q.id)?.by); if (dry && this.t % 12 < 7) return `The <b>${MACHINES[dry.k].n}</b> gets nothing. Put its hole by a Press`;
+    const late = f.on().find(q => arrow(q.k) && !halted(q) && s.st.per.get(q.id)?.pass < .8); if (late && this.t % 14 < 5) return `Too slow: put Bellows beside the <b>${MACHINES[late.k].n}</b>`;
     const alone = this.first && !s.boss && !s.st.full && f.on().find(q => helps(q.k) && !s.st.per.get(q.id)?.by);
     if (alone && f.on().some(q => makes(q.k))) return `Put the <b>${MACHINES[alone.k].n}</b> right next to a Press`;
     if (this.first && s.wave === 1 && s.t < 14 && f.on().length === 1 && this.isShort()) return `You make <b>${s.st.total}</b> a second. They need more`;

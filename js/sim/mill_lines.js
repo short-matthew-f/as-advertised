@@ -52,9 +52,10 @@ function empty(s, a) {
 }
 // Lifted, stolen or taken away: everything inside goes onto the belt. What finds no place there stays inside and comes out later.
 export function spill(s, p) {
-  if (p.held && s.belt.put(p.out ?? 0, p.held)) p.held = null;
+  const out = q => { q.sx = p.id; return s.belt.put(p.out ?? 0, q); };
+  if (p.held && out(p.held)) p.held = null;
   if (!arrow(p.k)) return; const L = [...(p.outs || []), ...Object.entries(p.part || {}).map(([k, c]) => ({ k, d: c.d / c.n, fire: c.fire / c.n, n: c.n, w: c.w / c.n, via: c.via })), ...(p.box || [])];
-  p.outs = []; p.part = {}; p.box = L.filter(q => !s.belt.put(p.out ?? 0, q));
+  p.outs = []; p.part = {}; p.box = L.filter(q => !out(q));
 }
 // Joined into o: what was left inside goes with it.
 export function pour(p, o) {

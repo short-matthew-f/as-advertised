@@ -53,12 +53,12 @@ export const TRICKS = {
     }
     if (f.y > NEAR) return false;
     if (f.tier && tier > f.tier && F.off.size) {
-      F.off = new Set(); f.wait = 2.2; f.tier = tier;
+      F.off = new Set(); f.wait = s.L.lines ? 5 : 2.2; f.tier = tier;
       s.changed(); s.ev.push({ e: 'tier', f, tier });
     }
     f.wait = (f.wait ?? 0) - dt; if (f.wait > 0 || F.off.size) return false;
-    // one square under the best machine, the others under whatever else is lying about. One fewer where there are lines: one lock stops a whole line
-    const n = (tier > 3 ? 4 : tier > 1 ? 3 : 2) - (s.L.lines && tier > 1 ? 1 : 0), L = best(s), cells = new Set(), m = F.map();
+    // one square under the best machine, the others under whatever else is lying about. Fewer where there are lines: one lock stops a whole line
+    const n = s.L.lines ? (tier > 3 ? 2 : 1) : tier > 3 ? 4 : tier > 1 ? 3 : 2, L = best(s), cells = new Set(), m = F.map();
     const under = p => { const c = cellsOf(p), [a, b] = s.rng.pick(c); return (p.y + b) * F.w + p.x + a; };
     if (L[0]) cells.add(under(L[0])); if (L[1] && tier > 2) cells.add(under(L[1]));
     for (let i = 0; i < 60 && cells.size < n; i++) cells.add(s.rng.i(0, m.length - 1));

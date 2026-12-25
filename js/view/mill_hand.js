@@ -37,6 +37,7 @@ export class Hand {
     this.pos(e);
     const lid = v.lids?.under(this.x, this.y); // something lies on top: that is what the thumb gets
     if (lid) { this.id = e.pointerId; this.lid = lid; this.x0 = this.x; this.y0 = this.y; return; }
+    if (v.overHome(this.x, this.y)) { this.id = e.pointerId; this.home = true; this.x0 = this.x; this.y0 = this.y; return; } // the place it came from: a tap takes the move back
     const p = v.under(this.x, this.y);
     if (!p) return; this.id = e.pointerId;
     this.p = p; this.up = this.tug = false;
@@ -48,6 +49,7 @@ export class Hand {
   }
   move(e) {
     if (e.pointerId !== this.id) return; this.pos(e);
+    if (this.home) return;
     if (this.lid) { if (this.v.lids.pull(this.lid, this.x - this.x0, this.y - this.y0)) { this.v.s.toss(this.lid.id); this.clear(); } return; }
     this.far = Math.max(this.far, Math.hypot(this.x - this.x0, this.y - this.y0));
     if (!this.up && this.far > (this.tug ? 30 : PULL)) this.take(); if (this.up) this.aim(0);
@@ -63,6 +65,7 @@ export class Hand {
   lift(e) {
     if (e.pointerId !== this.id) return; this.pos(e);
     if (this.lid) { this.v.lids.nudge(this.lid); return this.clear(); }
+    if (this.home) { this.clear(); if (Math.hypot(this.x - this.x0, this.y - this.y0) < TAP * 2) this.v.s.undo(); return; }
     const v = this.v, p = this.p, quick = this.far < TAP && this.t < TAPT;
     if (!this.up) {
       this.clear(); if (quick) v.tapped(p);
@@ -85,14 +88,14 @@ export class Hand {
   clear() {
     if (this.lid) { this.v.lids.let(this.lid); this.lid = null; }
     this.id = null; this.p = null;
-    this.up = false; this.plan = null;
+    this.up = this.home = false; this.plan = null;
     this.v.s.holding = null; this.v.released();
   }
   overTray() { return !this.plan && this.cy > this.v.px.tray - 30; }
   // Called every frame and on every move: where the machine floats and where it would land.
   update(dt) {
     if (this.id === null) return; if (this.v.blocked()) return this.drop();
-    if (this.lid) return;
+    if (this.lid || this.home) return;
     this.t += dt;
     // the Algorithm pulls at it: this thumb is there to hold it down, not to lift it
     if (this.v.s.boss?.line?.id === this.p.id && !this.up) this.tug = true;

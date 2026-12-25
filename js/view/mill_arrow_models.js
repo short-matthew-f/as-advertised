@@ -29,10 +29,11 @@ export function arrowGeo(kind, lv = 1) {
     const [ax, az] = mid(R[i - 1]), [bx, bz] = mid(R[i]), over = ax !== bx;
     k.box(over ? 1 + wide : wide, high, over ? wide : 1 + wide, col, { x: (ax + bx) / 2, y: TOP + high / 2, z: (az + bz) / 2, flat: 1 });
   }
-  // the nose: a big wedge, well over the edge
+  // the nose: a big wedge, a little over the edge, with a rim in the colour of the body: that is whose nose it is
   const [hx, hz] = mid(c.head), [dx, dz] = c.dir, ry = Math.atan2(dx, dz);
-  k.cyl(.62, .62, .1, INK, { x: hx + dx * .14, z: hz + dz * .14, y: TOP + .05, ry, seg: 3 });
-  k.cyl(.47, .5, .2, LANE, { x: hx + dx * .13, z: hz + dz * .13, y: TOP + .12, ry, seg: 3 });
+  k.cyl(.62, .62, .1, INK, { x: hx + dx * .05, z: hz + dz * .05, y: TOP + .04, ry, seg: 3 });
+  k.cyl(.56, .56, .14, DARK[kind], { x: hx + dx * .05, z: hz + dz * .05, y: TOP + .08, ry, seg: 3 });
+  k.cyl(.4, .43, .24, LANE, { x: hx + dx * .05, z: hz + dz * .05, y: TOP + .12, ry, seg: 3 });
   // the hole. The Packer's is an open crate, so one can watch it fill up
   const [tx, tz] = mid(c.tail);
   if (kind === 'packer') {
@@ -46,6 +47,11 @@ export function arrowGeo(kind, lv = 1) {
     k.cyl(.38, .42, .12, DARK[kind], { x: tx, z: tz, y: TOP + .05, seg: 16 });
     k.cyl(.3, .3, .02, HOLE, { x: tx, z: tz, y: TOP + .115, seg: 16 });
     k.tor(.33, .065, 0xe9b13c, { x: tx, z: tz, y: TOP + .12, rx: Math.PI / 2, seg: 18, tseg: 5 });
+  }
+  if (kind === 'packer') { // a wooden gate with two iron straps over the lane: in there the lid goes on
+    const [ax, az] = mid(R[0]), [bx, bz] = mid(R[1]), over = ax !== bx, x = ax + (bx - ax) * .58, z = az + (bz - az) * .58, bar = (l, w, h, y, col, o = 0) => k.box(over ? l : w, h, over ? w : l, col, { x: x + (over ? o : 0), y: TOP + y, z: z + (over ? 0 : o), flat: 1 });
+    bar(.34, .86, .24, .13, INK); bar(.28, .8, .1, .27, C.woodL);
+    for (const o of [-.08, .08]) bar(.05, .84, .12, .28, DARK.packer, o);
   }
   if (kind === 'kiln') { // a grille over the fire, on the way
     const [x, z] = mid(R[R.length >> 1]);
