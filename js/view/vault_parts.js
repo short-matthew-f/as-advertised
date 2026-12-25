@@ -1,7 +1,7 @@
 // Everything the Vault is made of: the board, its pins, the pot, the bells, the shaft wall, and small toys for the cards.
 import { T, Kit, C } from './base.js';
 import { TOYS } from './models.js';
-import { THING } from '../sim/vault.js';
+import { THING, lipsOf } from '../sim/vault.js';
 export const TINT = { L: 0xff5a14, W: 0x3f96f5, G: 0xffb92e, P: 0x9ad62f, S: 0x77787c };
 const NOTE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24]; // a tune that cannot sound wrong
 export const note = i => 2 ** (NOTE[Math.min(NOTE.length - 1, Math.max(0, i | 0))] / 12);
@@ -18,11 +18,14 @@ export function boardMesh(B, marked) {
   const cracked = new Set(B.cracks || []), cracks = {};
   B.walls.forEach((q, i) => { if (!cracked.has(i)) bar(k, q, .56, 1.7, C.stoneD, .14); });
   for (const i in B.slide || {}) rail(k, B.pins[i], B.slide[i]);
+  const lips = lipsOf(B); for (const l of lips) if (l.pin < 0) lip(k, l.x, (l.y0 + l.y1) / 2, l.y1 - l.y0);
   G.add(k.mesh());
   for (const i of cracked) { const m = crackMesh(B.walls[i]); cracks[i] = m; G.add(m); }
-  const pins = B.pins.map((p, i) => { const m = B.slide?.[i] ? sliderMesh(p) : pinMesh(p, { x0, x1, y1, mid: cx }, (B.locks || []).includes(i)); G.add(m); return m; });
+  const pins = B.pins.map((p, i) => { const m = B.slide?.[i] ? sliderMesh(p) : pinMesh(p, { x0, x1, y1, mid: cx }, (B.locks || []).includes(i), lips.filter(l => l.pin === i)); G.add(m); return m; });
   return { G, pins, cracks, x0, x1, y1, cx, w };
 }
+// The plate that keeps lava on its shelf: dark iron with a brass edge. It goes when its pin goes.
+function lip(k, x, y, h, up = 1) { k.box(.26, h, 1.5, 0x4a4552, { x, y, r: .08 }); k.box(.36, .24, 1.6, C.brass, { x, y: y + up * h / 2, r: .08 }); }
 const len = q => Math.hypot(q[2] - q[0], q[3] - q[1]);
 function bar(k, q, h, d, color, r, o = {}) { k.box(len(q) + h, h, d, color, { x: (q[0] + q[2]) / 2, y: (q[1] + q[3]) / 2, rz: Math.atan2(q[3] - q[1], q[2] - q[0]), r, ...o }); }
 // A wall that a blast will break: pale plaster with a dark zigzag all the way along.
@@ -40,11 +43,12 @@ export function ringAt(p, F) {
   return { flip: left, out, at: out ? l + 2.1 : l / 2 };
 }
 // A pin with its ring. A locked one is steel and has a padlock instead.
-function pinMesh(p, F, locked) {
+function pinMesh(p, F, locked, lips = []) {
   const q = new Kit(), dx = p[2] - p[0], dy = p[3] - p[1], l = Math.hypot(dx, dy), color = locked ? STEEL : C.brass, { flip, out, at } = ringAt(p, F), z = out ? 0 : 1.05;
   q.cyl(.2, .2, out ? l + 1.7 : l, color, { x: out ? l / 2 + .75 : l / 2, rz: Math.PI / 2, seg: 10 }); if (!out) q.cyl(.3, .3, 1, color, { x: at, z: .5, rx: Math.PI / 2, seg: 12 }); // the stem that carries the ring q.cone(.2, .4, color, { x: -.28, rz: Math.PI / 2, seg: 10 });
   if (locked) { q.box(1.35, 1.25, .7, KEY, { x: at, z: z + .1, r: .16 }); q.ball(.2, C.ink, { x: at, y: .1, z: z + .46, seg: 8, rows: 6 }); q.box(.12, .4, .1, C.ink, { x: at, y: -.16, z: z + .46, flat: 1 }); q.tor(.4, .12, STEEL, { x: at, y: .66, z, seg: 14, tseg: 6, arc: Math.PI }); for (let i = 0; i < 3; i++) q.box(.24, .52, .52, KEY, { x: l * (.25 + i * .25), r: .08 }); }
   else { if (!out) q.cyl(.6, .6, .12, 0x6b4326, { x: at, z: z - .1, rx: Math.PI / 2, seg: 20 }); q.tor(out ? .62 : .66, .17, C.gold, { x: at, z, seg: 18, tseg: 8 }); }
+  const s = flip ? -1 : 1; for (const l of lips) lip(q, s * (l.x - (flip ? p[2] : p[0])), s * ((l.y0 + l.y1) / 2 - p[1]), l.y1 - l.y0, s); // pins that carry lava lie flat, and run from left to right
   const m = q.mesh();
   m.position.set(flip ? p[2] : p[0], flip ? p[3] : p[1], .25); m.rotation.z = Math.atan2(dy, dx) + (flip ? Math.PI : 0);
   const a = m.rotation.z; m.userData = { bx: m.position.x, by: m.position.y, dx: Math.cos(a), dy: Math.sin(a), rx: m.position.x + Math.cos(a) * at, ry: m.position.y + Math.sin(a) * at, l, locked, out };
@@ -91,6 +95,7 @@ export function boardPic(B, marked) {
   const frame = [x0 - 1.7, -1.7, x1 - x0 + 3.4, y1 + 3.4];
   out.push(`<rect x="${frame[0] + .3}" y="${frame[1] + .3}" width="${frame[2] - .6}" height="${frame[3] - .6}" rx="1" fill="${hex(marked ? 0x9c2f3c : 0x8a5b3a)}"/><rect x="${x0 - .4}" y="-.4" width="${x1 - x0 + .8}" height="${y1 + .8}" fill="${hex(marked ? 0xf6d5c2 : 0xf3dfb8)}"/>`);
   for (const f of B.fill) out.push(`<rect x="${f[1]}" y="${Y(f[4])}" width="${f[3] - f[1]}" height="${f[4] - f[2]}" rx=".5" fill="${hex(TINT[f[0]])}" ${f[0] === 'P' ? 'opacity=".75"' : ''}/>`);
+  for (const l of lipsOf(B)) line([l.x, l.y0, l.x, l.y1], .4, 0x4a4552);
   B.walls.forEach((w, i) => { const c = (B.cracks || []).includes(i); line(w, .6, c ? 0xcdbb92 : C.stoneD); if (c) line(w, .22, C.ink, 'stroke-dasharray=".5 .7"'); });
   for (const i in B.slide || {}) line(B.slide[i], .3, SLIDE, 'stroke-dasharray=".6 .7" opacity=".8"');
   B.pins.forEach((p, i) => line(p, .5, B.slide?.[i] ? SLIDE : (B.locks || []).includes(i) ? 0x1aa99d : C.goldD));

@@ -21,11 +21,28 @@ const SLIDE = 1 / .3; // a sliding pin needs this long to get across
 const ALIVE = ['empty', 'still', 'nostop', 'burnt', 'fell', 'key', 'dropped']; // ways to lose that leave him standing there
 export const THING = { bomb: .82, key: .7 };
 
+// Lava stays on its shelf until somebody pulls the pin that carries it. Where its pile has an open side there is a lip: a plate standing on the shelf,
+// a little higher than what lies on either side of it. A pin takes its lips along. They only hold what is loose: a husk steps over them, he reaches over them.
+export function lipsOf(L) {
+  const out = [], flat = q => Math.abs(q[1] - q[3]) < .01, inside = (v, a, b) => v > Math.min(a, b) - .1 && v < Math.max(a, b) + .1;
+  const all = [...L.walls.map(q => ({ q, pin: -1 })), ...L.pins.map((q, pin) => ({ q, pin, moves: !!L.slide?.[pin] }))];
+  for (const f of L.fill) {
+    if (f[0] !== 'L') continue;
+    const y = f[2] - .4, mid = (f[1] + f[3]) / 2, under = all.find(o => flat(o.q) && Math.abs(o.q[1] - y) < .3 && inside(mid, o.q[0], o.q[2])); if (!under || under.moves) continue; // a slope is meant to pour, and what lies on a sliding pin goes when that goes
+    for (const [x, side] of [[f[1] - .45, -1], [f[3] + .45, 1]]) {
+      if (all.some(o => !flat(o.q) && Math.abs((o.q[0] + o.q[2]) / 2 - x) < .5 && inside(y + .8, o.q[1], o.q[3]))) continue; // a wall or a standing pin is there already
+      const beside = L.fill.filter(g => g !== f && Math.abs(g[2] - f[2]) < .5 && inside(x + side, g[1], g[3])).map(g => g[4]), top = Math.max(f[4], ...beside) + .35;
+      out.push({ pin: under.pin, x: x - side * .08, y0: y, y1: top });
+    }
+  }
+  return out;
+}
+
 export class VaultSim {
   constructor(L) {
     this.L = L; this.t = 0; this.g = [];
     this.pins = L.pins.map((p, i) => ({ i, a: p.slice(0, 2), b: p.slice(2, 4), out: 0, on: true }));
-    this.walls = L.walls;
+    this.walls = L.walls; this.lips = lipsOf(L);
     this.hero = { x: L.hero[0], y: L.hero[1], vy: 0, dead: 0, gold: 0, w: .75, h: 1.7 };
     this.husks = (L.husks || []).map(h => ({ x: h[0], y: h[1], vy: 0, dead: 0, w: .7, h: 1.5, dir: 0 }));
     this.over = 0; this.ev = []; this.pulls = 0; this.idle = 0; this.need = 0; this.ver = 0; this.n = 0; this.burnt = 0; this.fell = 0;
@@ -59,7 +76,7 @@ export class VaultSim {
     c.husks = this.husks.map(h => ({ ...h }));
     c.things = this.things.map(b => ({ ...b }));
     c.broken = [...this.broken];
-    c.ev = []; c._s = null; c._sp = -1;
+    c.ev = []; c._s = c._l = null; c._sp = -1;
     return c;
   }
 
@@ -75,7 +92,7 @@ export class VaultSim {
   // Everything solid right now: walls first, then pins, always in this order.
   segs() {
     if (this._s && this._sp === this.ver) return this._s;
-    this._sp = this.ver;
+    this._sp = this.ver; this._l = this.lips.filter(l => l.pin < 0 || this.pins[l.pin].on).map(l => seg([l.x, l.y0], [l.x, l.y1], .1));
     const walls = this.broken.length ? this.walls.filter((_, i) => !this.broken.includes(i)) : this.walls;
     return this._s = [...walls.map(w => seg([w[0], w[1]], [w[2], w[3]], .28)), ...this.pins.filter(p => p.on).map(p => seg(p.a, p.b, .2))];
   }
@@ -114,7 +131,8 @@ export class VaultSim {
           }
         }
         for (const w of S) hitAll(w, n);
-        if (this.things.length) this.bump(S);
+        for (const w of this._l) hitAll(w, n);
+        if (this.things.length) this.bump([...S, ...this._l]);
       }
     }
     for (let i = 0; i < n; i++) { const p = gs[i]; p.x = X[i]; p.y = Y[i]; p.px = PX[i]; p.py = PY[i]; }
@@ -256,7 +274,7 @@ export class VaultSim {
         for (const p of this.g) {
           const dx = p.x - f.x, dy = p.y - f.y, d = Math.hypot(dx, dy);
           if (d > 1.9 || d < 1e-6 || this.shut(S, f.x, f.y, p.x, p.y)) continue;
-          if (p.t === 'P') { if (d < 1.5) p.lit ??= this.t + .045; } else if (p.t !== 'F') { p.px -= dx / d * .035; p.py -= dy / d * .035; }
+          if (p.t === 'P') { if (d < 1.5) p.lit ??= this.t + .045; } else if (p.t !== 'F') { p.px -= dx / d * .035; if (p.t !== 'L') p.py -= dy / d * .035; } // lava is never thrown up: over a wall it would come out of nowhere
         }
         for (const b of this.things) if (b.k === 'bomb' && Math.hypot(b.x - f.x, b.y - f.y) < b.r + 1.1 && !this.shut(S, f.x, f.y, b.x, b.y)) b.lit = 1;
         this.scorch(S, f.x, f.y, 1);
@@ -332,7 +350,7 @@ export class VaultSim {
       if (d > 5 || d < 1e-6 || this.shut(S, b.x, b.y, p.x, p.y)) continue;
       if (p.t === 'P') p.lit ??= this.t + .03;
       else if (p.t === 'L' && d < 3.4) { p.t = 'S'; p.burnt = 1; } // lava this close is blown to cinders
-      else { const k = .2 * (1 - d / 5); p.px -= dx / d * k; p.py -= dy / d * k + k * .3; }
+      else { const k = .2 * (1 - d / 5); p.px -= dx / d * k; if (p.t !== 'L') p.py -= dy / d * k + k * .3; }
     }
     for (const q of this.things) if (q !== b && q.k === 'bomb' && Math.hypot(q.x - b.x, q.y - b.y) < 5 && !this.shut(S, b.x, b.y, q.x, q.y)) q.lit = 1;
     this.scorch(S, b.x, b.y, 9);

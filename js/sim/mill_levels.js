@@ -37,8 +37,8 @@ export const LEVELS = {
       { h: 4.5, L: [G(2, 28, 0, { side: -1, cols: 3, gap: 1.5 }), G(.6, 28, 0, { side: 1, cols: 1, gap: 1.8 })] },
       { h: 6.5, L: [G(1.8, 28, 0, { side: 1, cols: 3, gap: 1.6 }), S(.6, 20, 4, { side: 1, cols: 2, gap: 3 }), G(.5, 28, 0, { side: -1, cols: 1, gap: 2 })] },
       { h: 9, L: [R(3, 14, 0, { side: -1, cols: 3, gap: 1 }), R(3, 14, 15, { side: 1, cols: 3, gap: 1 }), G(1, 28)] },
-      { h: 9.5, L: [G(2.4, 30), B(3, 4, 6, { side: 1 }), B(2, 14, 6, { side: -1 }), S(.6, 14, 10)] },
-      { h: 9, L: [BOSS(240), G(1.2, 60, 1), R(2.4, 14, 8, { side: 1, cols: 3, gap: 1.2 }), R(2.4, 14, 26, { side: -1, cols: 3, gap: 1.2 }), R(2.4, 14, 44, { side: 1, cols: 3, gap: 1.2 })] },
+      { h: 8.7, L: [G(2.4, 30), B(3, 4, 6, { side: 1 }), B(2, 14, 6, { side: -1 }), S(.6, 14, 10)] },
+      { h: 8.1, L: [BOSS(240), G(1.2, 60, 1), R(2.4, 14, 8, { side: 1, cols: 3, gap: 1.2 }), R(2.4, 14, 26, { side: -1, cols: 3, gap: 1.2 }), R(2.4, 14, 44, { side: 1, cols: 3, gap: 1.2 })] },
     ],
   },
   // Infinite Scroll: every so often the whole floor slides down one row. What sticks out at the bottom lands in the tray.
@@ -50,9 +50,9 @@ export const LEVELS = {
       { h: 3.4, L: [G(2, 30)] },
       { h: 6.5, L: [G(2, 30), R(1.4, 18, 8)] },
       { h: 9.5, L: [G(2.2, 30), S(.8, 20, 6)] },
-      { h: 15.5, L: [R(4, 28), G(1.4, 30), B(3, 6, 8)] },
-      { h: 22, L: [G(2.8, 32), S(1.1, 22, 5), B(5, 5, 5)] },
-      { h: 21.5, L: [BOSS(480), G(2.2, 100, 1), R(2.4, 80, 14)] },
+      { h: 14.4, L: [R(4, 28), G(1.4, 30), B(3, 6, 8)] },
+      { h: 19.8, L: [G(2.8, 32), S(1.1, 22, 5), B(5, 5, 5)] },
+      { h: 20, L: [BOSS(480), G(2.2, 100, 1), R(2.4, 80, 14)] },
     ],
   },
   // Comments Section: they write, and what they write lands on your floor. Swipe it off and it goes back to them.
@@ -63,10 +63,10 @@ export const LEVELS = {
     waves: [
       { h: 4.2, L: [G(2, 30)] },
       { h: 9.6, L: [G(1.8, 30), S(.8, 18, 8)] },
-      { h: 18, L: [G(2, 30), R(2, 20, 6)] },
-      { h: 29, L: [G(1.6, 30), S(1, 20, 4), B(4, 5, 6)] },
-      { h: 43, L: [R(4.5, 30), G(1.4, 32), B(4, 6, 5)] },
-      { h: 32.5, L: [BOSS(480), G(2.2, 100, 1), S(1.2, 60, 14), R(2, 60, 30)] },
+      { h: 20, L: [G(2, 30), R(2, 20, 6)] },
+      { h: 32.5, L: [G(1.6, 30), S(1, 20, 4), B(4, 5, 6)] },
+      { h: 48, L: [R(4.5, 30), G(1.4, 32), B(4, 6, 5)] },
+      { h: 36.5, L: [BOSS(480), G(2.2, 100, 1), S(1.2, 60, 14), R(2, 60, 30)] },
     ],
   },
 };

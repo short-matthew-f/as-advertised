@@ -29,7 +29,7 @@ export const base = (k, lv = 1) => MACHINES[k].lv[lv - 1].c;
 export const cellsOf = p => { const t = turns(p.c); return t[p.r % t.length]; };
 // Not working just now, and why does not matter here: jammed, frozen or locked.
 export const halted = p => p.jam > 0 || p.ice > 0 || !!p.lock;
-export const alike = (a, b) => a.k === b.k && a.lv === b.lv && !a.junk && a.lv < maxLv(a.k) && !a.cut && !b.cut && !(a.ice > 0 || b.ice > 0);
+export const alike = (a, b) => a.k === b.k && a.lv === b.lv && a.lv < maxLv(a.k) && !a.cut && !b.cut && !(a.ice > 0 || b.ice > 0);
 const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
 export class Floor {
@@ -128,7 +128,7 @@ export class Floor {
       made += q.goes * q.n; q.side = this.sideOf(p);
       side[0] += q.side === 1 ? 0 : q.side ? q.rate / 2 : q.rate; side[1] += q.side === 0 ? 0 : q.side === 2 ? q.rate / 2 : q.rate;
     }
-    const left = this.free(m), junk = this.p.some(p => p.at === 'floor' && p.junk), full = !left && !junk && !this.lid.size && !this.p.some(p => p.lock);
+    const left = this.free(m), full = !left && !this.lid.size && !this.p.some(p => p.lock);
     const st = { per, links, left, full, base: total, side, made }; this.sum(st); return st;
   }
   // What it all comes to. With two halves only as much as the half that is worse off can deal with, as the horde leans just now.
@@ -164,7 +164,7 @@ export class Floor {
         if (!free || d < free.cost) free = { type: 'free', moves: [], ...at };
         continue;
       }
-      if (p.junk || hit.some(q => q.junk || q.ice > 0)) continue; // junk is nobody's to push around, and ice holds
+      if (hit.some(q => q.ice > 0)) continue; // ice holds
       if (this.merge && hit.length === 1 && alike(p, hit[0]) && d < 1.1 && (!pair || d < pair.cost)) {
         pair = { type: 'merge', into: hit[0], moves: [], lay: this.grown(p, hit[0], x, y), ...at };
       }
@@ -266,7 +266,6 @@ const turnAt = (p, f) => {
 // Can all these shapes lie on the floor together? Returns places, or null. Gives up after a while: "not that I can see".
 export function pack(f, list, budget = 4000) {
   const W = f.w, n = W * f.h, g = new Array(n).fill(0); f.off.forEach(i => g[i] = -1);
-  for (const p of f.p) if (p.junk && p.at === 'floor') for (const [x, y] of cellsOf(p)) g[(p.y + y) * W + p.x + x] = -1;
   const todo = list.slice().sort((a, b) => b.c.length - a.c.length), need = todo.reduce((a, p) => a + p.c.length, 0), room = g.filter(v => !v).length;
   if (need > room) return null;
   let spare = room - need, left = budget; const out = new Map();
@@ -298,7 +297,7 @@ export function pack(f, list, budget = 4000) {
 }
 // The best floor a search can find with these machines (they may all move). Same rng, same answer.
 export function search(f, rng, o = {}) {
-  const work = f.clone(), mine = work.p.filter(p => !p.junk && (p.at === 'floor' || p.at === 'tray'));
+  const work = f.clone(), mine = work.p.filter(p => p.at === 'floor' || p.at === 'tray');
   let best = null; const score = () => work.rate() + work.on().length * .02;
   for (let run = 0; run < (o.runs ?? 6); run++) {
     if (run || o.fresh) for (const p of mine) p.at = 'tray';
@@ -312,7 +311,7 @@ export function search(f, rng, o = {}) {
       p.at = 'tray'; const t = turns(p.c), r = Math.floor(rng.n() * t.length), c = t[r];
       if (c.w > work.w || c.h > work.h) { undo(was); continue; }
       const x = rng.i(0, work.w - c.w), y = rng.i(0, work.h - c.h), m = work.map(), hit = work.hits(m, c, x, y);
-      if (!hit || hit.some(q => q.junk)) { undo(was); continue; }
+      if (!hit) { undo(was); continue; }
       for (const q of hit) q.at = 'tray'; lay(p, { x, y, r });
       for (const q of [...hit, ...mine.filter(q => q.at === 'tray' && !hit.includes(q))]) {
         const spots = places(work, q); if (spots.length) lay(q, rng.pick(spots));
@@ -341,7 +340,7 @@ export function places(f, p, m = f.map(p)) {
 // otherwise after moving a machine or two. So "the last awkward piece" fits for everybody, however they built.
 // moves counts the machines that have to change places first. null: no such shape was found.
 export function lastPiece(f, rng, min = 3, max = 6) {
-  const g = f.clone(), all = g.p.filter(p => !p.junk && (p.at === 'floor' || p.at === 'tray')), loose = all.filter(p => p.at === 'tray'), k = f.w * f.h - f.off.size - all.reduce((a, p) => a + p.c.length, 0);
+  const g = f.clone(), all = g.p.filter(p => p.at === 'floor' || p.at === 'tray'), loose = all.filter(p => p.at === 'tray'), k = f.w * f.h - f.off.size - all.reduce((a, p) => a + p.c.length, 0);
   if (k < min || k > max) return null;
   const one = () => { const q = g.gaps(); return q.length === 1 && q[0].length === k ? norm(q[0]) : null; };
   if (!loose.length) { const c = one(); if (c) return { c, moves: 0 }; }
@@ -375,7 +374,7 @@ export function lastPiece(f, rng, min = 3, max = 6) {
 // How to get everything that is still in the tray onto the floor, touching as little as possible. A list of places in the order to do them,
 // or null. For the drawn hand, when somebody is stuck, and for the bots.
 export function solve(f, rng) {
-  const g = f.clone(), loose = g.p.filter(p => p.at !== 'floor' && !p.junk), on = g.on().filter(p => !p.junk);
+  const g = f.clone(), loose = g.p.filter(p => p.at !== 'floor'), on = g.on();
   if (!loose.length) return null;
   const home = g.p.map(p => [p, p.at, p.x, p.y, p.r]), reset = () => {
     for (const [p, at, x, y, r] of home) Object.assign(p, { at, x, y, r });
@@ -393,7 +392,7 @@ export function solve(f, rng) {
     }
     reset();
   }
-  const all = pack(f, f.p.filter(q => !q.junk), 20000);
+  const all = pack(f, f.p, 20000);
   return all && [...all].map(([q, s]) => ({ id: q.id, ...s })).filter(s => {
     const q = f.get(s.id);
     return q.at !== 'floor' || q.x !== s.x || q.y !== s.y || q.r !== s.r;

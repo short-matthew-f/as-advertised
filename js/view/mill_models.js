@@ -4,8 +4,8 @@ import { Kit, C } from '../core/kit.js';
 import { TOYS } from './models.js';
 import { MACHINES, SHAPE } from '../sim/mill_data.js';
 
-export const COLOUR = { press: 0xf6ab2e, fletcher: 0x7fae45, oven: 0xf0dcb4, bellows: 0x23a89f, stamp: 0x5c9c48, furnace: 0x5d5358, grease: 0xffe0a0, junk: 0x7a2e57 };
-const DARK = { press: 0xb87415, fletcher: 0x4d7a2c, oven: 0xb08a58, bellows: 0x126a66, stamp: 0x35692b, furnace: 0x33292e, grease: 0xc99a3e, junk: 0x4a1a38 };
+export const COLOUR = { press: 0xf6ab2e, fletcher: 0x7fae45, oven: 0xf0dcb4, bellows: 0x23a89f, stamp: 0x5c9c48, furnace: 0x5d5358, grease: 0xffe0a0 };
+const DARK = { press: 0xb87415, fletcher: 0x4d7a2c, oven: 0xb08a58, bellows: 0x126a66, stamp: 0x35692b, furnace: 0x33292e, grease: 0xc99a3e };
 const STEEL = 0xe9e4d6, BRASS = 0xe9b13c, COPPER = 0xd5703a;
 
 const has = (c, x, y) => c.some(p => p[0] === x && p[1] === y);
@@ -71,10 +71,6 @@ export function machineGeo(kind, c, lv = 1) {
       for (const i of [-1, 0, 1]) k.box(.06, .06, .62, 0x241b20, { x: x + i * .17, z, y: top + .07, flat: 1 });
     }
     if (kind === 'grease') { k.cyl(.22, .28, .16, DARK.grease, { x, z, y: top + .06, seg: 14 }); }
-    if (kind === 'junk') {
-      k.box(.62, .2, .5, 0x9c4a78, { x, z, y: top + .06, ry: q[0] * .7 + .3, r: .05 });
-      k.cyl(.12, .12, .3, 0xc9899f, { x: x + .1, z: z - .1, y: top + .2, rx: 1.1, seg: 8 });
-    }
   }
   for (let i = 1; i < lv; i++) {
     const p = at(H[0], H[1]);
@@ -117,7 +113,6 @@ export function moverGeo(kind, c, lv = 1) {
     k.cyl(.16, .2, .26, C.cream, { x, z, y: .18, seg: 14 });
     k.cone(.13, .34, C.gold, { x, z, y: .46, seg: 10 });
   }
-  if (kind === 'junk') k.box(.05, .05, .05, C.plumD, { x, z, flat: 1 });
   return k.geo();
 }
 export const goodsGeo = { // lying down, nose first, about .4 long
@@ -179,11 +174,11 @@ export function lidGeo(kind, c) {
 // Your people: a marigold body, a teal scarf, and a face. Seen from behind when they fire, from the front when they have nothing to fire.
 export function gunnerGeo() {
   const k = new Kit();
-  k.lathe([[0, 0], [.27, .01], [.3, .06], [.285, .2], [.2, .5], [.13, .6], [0, .62]], 0xd9d9d9, { seg: 12, tint: 1 });
-  k.ball(.25, 0xf6d3a4, { y: .8, seg: 12, rows: 9 });
-  for (const s of [-1, 1]) k.ball(.036, C.ink, { x: s * .09, y: .81, z: .228, seg: 7, rows: 5, sy: 1.25 });
-  k.tor(.17, .05, C.teal, { y: .585, rx: Math.PI / 2, seg: 12, tseg: 5 });
-  k.lathe([[.255, 0], [.262, .05], [.2, .16], [.08, .21], [0, .215]], C.tealD, { y: .87, seg: 12 });
+  k.lathe([[0, 0], [.27, .01], [.3, .06], [.285, .2], [.2, .5], [.13, .6], [0, .62]], 0xd9d9d9, { seg: 11, tint: 1 });
+  k.ball(.25, 0xf6d3a4, { y: .8, seg: 11, rows: 7 });
+  for (const s of [-1, 1]) k.ball(.036, C.ink, { x: s * .09, y: .81, z: .228, seg: 6, rows: 4, sy: 1.25 });
+  k.tor(.17, .05, C.teal, { y: .585, rx: Math.PI / 2, seg: 11, tseg: 4 });
+  k.lathe([[.255, 0], [.262, .05], [.2, .16], [.08, .21], [0, .215]], C.tealD, { y: .87, seg: 11 });
   k.box(.24, .035, .16, C.tealD, { y: .9, z: .27, r: .012 });
   k.box(.3, .3, .14, C.woodD, { y: .36, z: -.27, r: .05 }); return k.geo();
 }

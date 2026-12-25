@@ -72,7 +72,7 @@ const card = {
 };
 // Would it fit if you were willing to move things? The offer never holds only things that cannot.
 export function canFit(s, k, lv = 1) {
-  const f = s.floor, mine = f.p.filter(p => !p.junk);
+  const f = s.floor, mine = f.p;
   return !!pack(f, [...mine, { c: base(k, lv), k, lv }], 6000);
 }
 // Something that comes down the hook in a wave that was not written by hand: whatever fits or joins.
@@ -80,7 +80,7 @@ export function anyGift(s) {
   const has = k => s.floor.p.some(p => p.k === k && p.lv === 1 && !p.cut), L = ['press', 'press', 'bellows', 'bellows', 'stamp'].filter(k => canFit(s, k) || has(k));
   return L.length ? s.rng.pick(L) : 'grease';
 }
-const cells = s => s.floor.p.reduce((a, p) => a + (p.junk ? 0 : p.c.length), 0);
+const cells = s => s.floor.p.reduce((a, p) => a + p.c.length, 0);
 export function makeOffer(s) {
   const r = s.rng, f = s.floor, crowded = s.st.made > s.hands() * .8, title = 'One of these is yours', out = [];
   const add = o => { if (o && !out.some(q => q.id === o.id)) out.push(o); };

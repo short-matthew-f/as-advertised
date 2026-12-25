@@ -45,7 +45,7 @@ export class Land {
   // the square a flag stands on only changes colour: the pole would go round with it
   flip(i, side) { if (i !== this.F.f1.i && i !== this.F.f0.i) this.turn.set(i, { t: 0, side }); this.edges(); }
   // how high something standing here is thrown while the square turns over
-  hop(q) { const f = q && this.turn.get(q.i); return f ? Math.sin(Math.min(1, f.t / FLIP) * Math.PI) * 1.5 : 0; }
+  hop(q) { const f = q && this.turn.get(q.i); return f ? Math.sin(Math.min(1, f.t / FLIP) * Math.PI) ** .7 * 3.4 : 0; } // clear of the square while it turns under them
   // cam: where we look, so that squares a long way off are never sent; off: how far their island still is from ours
   draw(s, dt, time, cam, off, wave) {
     const lk = Math.min(1.25, cam.k), F = this.F, I = this.isle, { tiles, edge, fill, rafts, flag, deco } = this;
@@ -125,18 +125,31 @@ export class Lane {
   }
 }
 
-// Marks on the ground: red where something is about to land. All of them in one draw call.
+// Where something is about to land: a red outline, and a ring in it that closes until it does. Drawn over the people, because
+// it is under a crowd that it matters. All of them in one draw call.
 export class Spots {
   constructor(scene, max = 24) {
-    const g = new T.CircleGeometry(1, 32).rotateX(-Math.PI / 2); this.max = max; this.col = new T.InstancedBufferAttribute(new Float32Array(max * 4), 4).setUsage(T.DynamicDrawUsage); g.setAttribute('ic', this.col);
-    const mat = new T.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: 'attribute vec4 ic;varying vec4 c;void main(){c=ic;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}', fragmentShader: 'varying vec4 c;void main(){gl_FragColor=c;\n#include <colorspace_fragment>\n}' });
-    this.m = new T.InstancedMesh(g, mat, max); this.m.renderOrder = 2; this.m.frustumCulled = false; this.m.visible = false; scene.add(this.m); this.tmp = new T.Color(); this.n = 0;
+    const g = new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), A = n => new T.InstancedBufferAttribute(new Float32Array(max * n), n).setUsage(T.DynamicDrawUsage); this.max = max;
+    g.setAttribute('ic', this.col = A(3)); g.setAttribute('ik', this.k = A(2));
+    const mat = new T.ShaderMaterial({
+      transparent: true, depthWrite: false, depthTest: false,
+      vertexShader: 'attribute vec3 ic;attribute vec2 ik;varying vec3 c;varying vec2 k,p;void main(){c=ic;k=ik;p=position.xz;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}',
+      // k.x: how far the ring has closed, k.y: it has just hit. A dark edge on both sides, so that it reads on any ground
+      fragmentShader: `varying vec3 c;varying vec2 k,p;
+float band(float r,float at,float w){return 1.-smoothstep(w*.7,w,abs(r-at));}
+void main(){float r=length(p);if(r>1.)discard;
+float rim=band(r,.93,.06),ring=band(r,max(.02,.9*(1.-k.x)),.05),dark=max(band(r,.93,.09),band(r,max(.02,.9*(1.-k.x)),.075));
+float a=max(max(rim,ring)*.95,max(dark*.5,.1+.5*k.y));
+gl_FragColor=vec4(mix(c*.25,c,max(max(rim,ring),step(dark,.01))),a);
+#include <colorspace_fragment>
+}` });
+    this.m = new T.InstancedMesh(g, mat, max); this.m.renderOrder = 7; this.m.frustumCulled = false; this.m.visible = false; scene.add(this.m); this.tmp = new T.Color(); this.n = 0;
   }
   begin() { this.n = 0; }
-  put(x, z, r, color, alpha) {
+  put(x, z, r, color, k, hit) {
     const i = this.n; if (i >= this.max) return; this.n++; const a = this.m.instanceMatrix.array, o = i * 16, c = this.tmp.set(color);
-    a.fill(0, o, o + 16); a[o] = a[o + 10] = r; a[o + 5] = a[o + 15] = 1; a[o + 12] = x; a[o + 13] = .17 + i * .004; a[o + 14] = z;
-    this.col.array.set([c.r, c.g, c.b, alpha], i * 4);
+    a.fill(0, o, o + 16); a[o] = a[o + 10] = r; a[o + 5] = a[o + 15] = 1; a[o + 12] = x; a[o + 13] = .2; a[o + 14] = z;
+    this.col.array.set([c.r, c.g, c.b], i * 3); this.k.array.set([k, hit ? 1 : 0], i * 2);
   }
-  end() { this.m.count = this.n; this.m.visible = this.n > 0; this.m.instanceMatrix.needsUpdate = this.col.needsUpdate = true; }
+  end() { this.m.count = this.n; this.m.visible = this.n > 0; this.m.instanceMatrix.needsUpdate = this.col.needsUpdate = this.k.needsUpdate = true; }
 }

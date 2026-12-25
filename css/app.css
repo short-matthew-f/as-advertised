@@ -262,7 +262,7 @@ input[type=range]{width:46%;accent-color:var(--teal);height:28px;touch-action:pa
 /* pop-ups go into the gap between the board and the pot (--vgap, set by the view): the bells and the x2 signs stay free */
 #ui:has(.hud.vt) .toast{top:var(--vgap,62%);width:max-content;max-width:90vw;font-size:15px;padding:9px 14px}
 #ui:has(.hud.vt) .callout{top:var(--vgap,62%)}
-#ui:has(.hud.vd) .callout{top:24%}
+#ui:has(.hud.vd) .callout{top:var(--vgap,72%)}
 #ui:has(.hud.vt) .big{top:var(--vgap,62%);font-size:34px}
 /* the count after a board, line by line */
 .vtally{position:absolute;left:50%;top:var(--vgap,62%);transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:4px 14px;width:min(92vw,380px);pointer-events:none;color:#fff1d6;text-shadow:0 2px 0 #2b1626,0 0 6px #2b1626}
@@ -274,15 +274,13 @@ input[type=range]{width:46%;accent-color:var(--teal);height:28px;touch-action:pa
 #ui:has(.hud.vt):has(.toast) .callout{top:calc(var(--vgap,62%) + 52px)}
 #ui:has(.hud.vt):has(.toast) .hint.vlt{visibility:hidden}
 /* two boards side by side, big enough to read the puzzle before choosing it */
-/* one flat colour behind the header, or the phone blurs it */
-.veil.pick.vault{background:linear-gradient(#071a20e0,#071a20e0) 0 0/100% var(--st) no-repeat,radial-gradient(circle at 50% 45%,#0b2a33b8,#071a20e0) 0 var(--st)/100% calc(100% - var(--st)) no-repeat}
 .pick.vault .picks{width:min(94vw,400px);grid-template-columns:1fr 1fr;gap:14px 10px}
 .pick.vault .picks h2,.pick.vault .picks .psub{grid-column:1/-1}
 .pick.vault .pcard{flex-direction:column;align-items:center;text-align:center;gap:8px;padding:12px 8px 13px}
 .pick.vault .vb{width:100%;height:auto;max-height:38vh;filter:drop-shadow(0 4px 3px #0004)}
 .pick.vault .pcard>span{margin-top:auto}
 .pick.vault .pcard b{font-size:18px}.pick.vault .pcard>span{display:flex;flex-direction:column;align-items:center;gap:4px}.pick.vault .vr{max-width:100%;height:22px}
-.pick.vault .crit{grid-column:1/-1;margin:2px auto 0;font-size:14px}
+.pick.vault .crit{grid-column:1/-1;margin:2px auto 0;font-size:14px}.pick.vault .vnote{grid-column:1/-1;margin:0;text-align:center;font-size:14px;text-wrap:balance}
 .hint.vlt{width:88vw}@media (max-height:720px){.hint.vlt{background:#0b2a33d9;border-radius:14px;padding:6px 8px}} /* on a short screen it lies over the pot */
 .hint.stars3{line-height:1.5}.hint.stars3 .g{vertical-align:-3px}.hint.stars3 span{white-space:nowrap;margin:0 .3em}
 #ui:has(.say) .hint.vlt{bottom:calc(var(--sb) + 46px)} /* the rule stays readable while somebody talks */
@@ -306,6 +304,8 @@ input[type=range]{width:46%;accent-color:var(--teal);height:28px;touch-action:pa
 .act.rv::before{content:"";position:absolute;inset:-10px;border-radius:50%;background:conic-gradient(#fff1a8 calc(var(--m,0)*360deg),#2b162699 0);-webkit-mask:radial-gradient(closest-side,#0000 calc(100% - 10px),#000 calc(100% - 9px));mask:radial-gradient(closest-side,#0000 calc(100% - 10px),#000 calc(100% - 9px))}
 .rvcoach{position:absolute;right:calc(134px + var(--sr));bottom:calc(var(--sb) + 48px);padding:7px 14px;border-radius:99px;background:#1a2f38ee;box-shadow:0 3px 10px #0006;pointer-events:none;font-size:17px;font-weight:900;color:#ffe27a;white-space:nowrap;animation:say-in .3s both}.rvcoach.left{right:auto;left:calc(134px + var(--sl))}.rvcoach[hidden]{display:none}
 .rvgoals{display:flex;justify-content:center;gap:5px;margin-top:6px}.rvgoals b{padding:1px 8px 2px;border-radius:99px;background:#1b3a42d9;font-size:13px;font-weight:700;color:#fff1d6;white-space:nowrap;text-shadow:none}.rvgoals b[hidden]{display:none}.rvgoals .off{opacity:.55;text-decoration:line-through}.rvgoals .t{background:#8d2c52;color:#ffd3e0}
+.rvgoals b.hit{animation:rvhit .5s}@keyframes rvhit{0%,40%{background:#c93a4c;transform:scale(1.14)}}.crit .why{font-weight:600;font-size:13px;opacity:.8}
+.rvcome{position:absolute;left:0;top:0;display:flex;align-items:center;gap:4px;padding:3px 10px 3px 6px;border-radius:12px;background:#7d2c5c;border:3px solid #fff1d6;box-shadow:0 3px 8px #0007;color:#fff;font-size:22px;font-weight:900;line-height:1;pointer-events:none;will-change:transform}.rvcome[hidden]{display:none}
 .rvbar.jolt{animation:rvjolt .5s}@keyframes rvjolt{20%{transform:translateX(-50%) rotate(-2deg) scale(1.08)}50%{transform:translateX(-50%) rotate(1.5deg)}}
 /*@quest*/
 /* who is off the edge: a face, a number, an arrow */
@@ -359,6 +359,7 @@ input[type=range]{width:46%;accent-color:var(--teal);height:28px;touch-action:pa
 .duel.short i{animation:ache .5s infinite alternate}@keyframes ache{to{transform:scale(1.3)}}.duel .hop{animation:bump .25s;display:inline-block}
 /* one place for each kind of message: shouts over the field, help at the foot */
 #ui:has(.hud.ml) .big{top:calc(var(--st) + 74px);font-size:38px}#ui:has(.hud.ml) .callout{top:calc(var(--st) + 82px)}#ui:has(.hud.ml) .big small{font-size:16px;line-height:1.35}
+#ui:has(.hud.ml):has(.callout) .say,#ui:has(.hud.ml):has(.bossin) .say{visibility:hidden} /* the announcer has no caption while something is being shouted */
 #ui:has(.hud.ml) .say,#ui:has(.hud.ml) .say.huge{left:50%;transform:translateX(-50%);bottom:auto;top:calc(var(--st) + 58px);max-width:92vw}#ui:has(.hud.ml) .aid{bottom:auto;top:calc(var(--st) + 58px);max-width:90vw}
 .hint.ml{bottom:calc(var(--foot,28px) - 23px);width:calc(100vw - 20px);font-size:14px;line-height:20px;white-space:nowrap;font-weight:700}.hint.ml b{color:#ffd257}
 .veil.pick.ml .shps{display:flex;gap:4px;justify-content:center;align-items:flex-end;min-height:30px}.veil.pick.ml .shps svg+svg{margin-left:2px}

@@ -173,7 +173,7 @@ export const DRAW = {
       this.boss.put(B.x, y, B.z, B.r + (B.roll || this.closing ? 0 : Math.sin(t * .8) * .12), z, 0xffffff, 0, B.sq, B.lean, B.roll);
       if (!B.roll && this.shownB > 0) {
         const close = this.at[s.at].z < G.z + 8 || this.held;
-        L.text(num(this.shownB), B.x, y + 1.32 * z + .7, B.z, 1.5 * fit(num(this.shownB)), !this.ending && bossNow(M, s) >= s.n ? PINK : OK, 1, this.ending ? 8 : 6.8);
+        L.text(num(this.shownB), B.x, y + 1.32 * z + .7, B.z, 1.5 * fit(num(this.shownB)), !this.ending && bossNow(M, s) >= s.n ? PINK : OK, 1, this.ending ? 8.8 : 6.8); // at the bell nothing that pops up may push it away
         if (more && close && !this.ending && !this.shotAt) L.text(`+${num(more)} coming`, B.x, y + 1.32 * z - .35, B.z + .3, .66, THEIRS, 1, 6);
       }
     }
