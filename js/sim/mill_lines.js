@@ -34,7 +34,7 @@ export function work(s, a, i) {
     for (let j = 0; j < q.n; j++) {
       const c = a.part[q.k] ||= { n: 0, d: 0, fire: 0, w: 0, via: [] };
       c.n++; c.d += q.d; c.fire += q.fire || 0; c.w += q.w || 1; c.via = [...new Set([...c.via, ...q.via])];
-      if (c.n === M.pack) crate(a, q.k, L);
+      if (c.n >= L.pack) crate(a, q.k, L);
     }
     empty(s, a);
   }

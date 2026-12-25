@@ -1,7 +1,7 @@
 // What the Mill tells you, and when. One line at the foot of the screen, one drawn hand, one outline: never two at a time,
 // and never about something that is already done. Whatever you touch says its name and what it does.
 import { S, sfx, callout } from './base.js';
-import { MACHINES, helps, makes, arrow, called } from '../sim/mill_data.js';
+import { MACHINES, helps, makes, arrow, called, tells } from '../sim/mill_data.js';
 import { gainOf } from '../sim/mill_waves.js';
 import { RUSH } from '../sim/mill.js';
 import { alike, cellsOf, ways, halted, solve, places } from '../sim/mill_floor.js';
@@ -92,7 +92,7 @@ export class Teach {
     if (this.bot || s.over || s.offer) return '';
     const p = this.what;
     if (p && arrow(p.k) && H.held === p && H.plan && !this.v.forecast()?.per.get(p.id)?.by) return MACHINES[p.k].roll ? 'It takes only crates: put its hole at a <b>Packer’s nose</b>' : 'Nothing goes in: its <b>hole</b> wants a Press';
-    if (p) { const M = MACHINES[p.k]; return `<b>${p.name || M.n}</b> ${M.t}.`; }
+    if (p) return `<b>${p.name || MACHINES[p.k].n}</b> ${tells(p)}.`;
     if (s.rushing && !S.seen.mill_gold) return s.heat < RUSH.gold ? 'Keep holding: everything runs double' : '<b>Now let go</b>';
     if (this.worse) return `<b>Too weak now:</b> hit ${this.worse[0]} became ${this.worse[1]}${s.home() || s.binned?.join ? '. Tap BACK' : ''}`;
     if (this.line) return this.line.text;
@@ -118,7 +118,7 @@ export class Teach {
       // it can only stand at the nose of a Packer that has something to pack: say what is missing
       if (P?.length && !P.some(p => s.st.per.get(p.id)?.by)) return `<b>${M.n}.</b> First feed the <b>Packer</b>`;
       if (P?.length && this.noSpot === q.id) return `<b>${M.n}.</b> Make room at the <b>Packer’s nose</b>`;
-      return `<b>${M.n}.</b> ${M.t}`;
+      return `<b>${M.n}.</b> ${tells(q)}`;
     }
     const dry = f.on().find(q => arrow(q.k) && !halted(q) && !s.st.per.get(q.id)?.by); if (dry && this.t % 12 < 7) return `The <b>${MACHINES[dry.k].n}</b> gets nothing. ${MACHINES[dry.k].roll ? 'It wants crates' : 'Put its hole by a Press'}`;
     const late = f.on().find(q => arrow(q.k) && !halted(q) && s.st.per.get(q.id)?.pass < .8); if (late && this.t % 14 < 5) return `Too slow: put Bellows beside the <b>${MACHINES[late.k].n}</b>`;
