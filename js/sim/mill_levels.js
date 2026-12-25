@@ -11,7 +11,8 @@ const flow = (k, rate, secs, at = 0, o = {}) => {
   return [k, Math.round(rate * secs), at, { cols, gap: cols / rate, wide: Math.min(.92, 5.2 / cols), ...o }];
 };
 const G = (rate, secs, at, o) => flow('grunt', rate, secs, at, o), R = (rate, secs, at, o) => flow('runner', rate, secs, at, o), S = (rate, secs, at, o) => flow('shield', rate, secs, at, o);
-const B = (n, at, gap = 4, o) => ['brute', n, at, { cols: n > 3 ? 2 : 1, gap, wide: 2.4, ...o }], BOSS = hp => ['boss', 1, 0, { hp }];
+const T = (rate, secs, at, o) => flow('tin', rate, secs, at, o), P = (rate, secs, at, o) => flow('paper', rate, secs, at, o); // armour, paper crowds
+const B = (n, at, gap = 4, o) => ['brute', n, at, { cols: n > 3 ? 2 : 1, gap, wide: 2.4, ...o }], BOSS = (hp, a) => ['boss', 1, 0, { hp, a }];
 
 export const LEVELS = {
   first: { w: 4, h: 4, gauge: [1, 1], start: ['press'], crew: { gunner: 3 }, makes: ['press'], helps: ['bellows', 'stamp', 'grease'] },
@@ -77,6 +78,61 @@ export const OPEN = {
   all: 1, w: 4, h: 4, merge: 1, grow: 1, drum: 1, keep: 90, gauge: [.5, 1], start: ['press', 'press', 'bellows'], crew: { gunner: 4 },
   makes: ['press', 'fletcher', 'oven'], helps: ['bellows', 'stamp', 'furnace', 'grease'], team: ['archer', 'baker'],
 };
+// ---------- the second edition: lines and armour ----------
+// lines: machines with an arrow, armour, crowds, and a forecast that counts what is really done to who is coming. Levels one and two
+// stay as they are. a: the bite that armour takes out of every hit in that wave.
+export const SECOND = {
+  // A/B Test: two versions of the same horde. A wears armour, B is a crowd of paper. The Packer comes down the hook before the first A.
+  ab: {
+    w: 6, h: 4, merge: 1, lines: 1, start: ['press', 'press', 'bellows'], crew: { gunner: 4 },
+    makes: ['press', 'fletcher'], helps: ['bellows', 'stamp', 'grease'], arrows: ['packer'], team: ['archer'], finale: .45, keep: 90, gauge: [.9, 1.6],
+    gifts: { 1: [5, 'bellows'], 2: [[5, 'press'], [17, 'packer']], 3: [[8, 'grease'], [20, 'press']], 4: [[8, 'bellows'], [20, 'grease']], 5: [[6, 'stamp'], [18, 'grease']] },
+    waves: [
+      { h: 2.6, L: [G(2.2, 16)] },
+      { h: 3.2, a: 1.5, L: [P(6, 20), T(.6, 6, 21)] },
+      { h: 5.5, a: 2, L: [T(1.2, 26)] },
+      { h: 16.2, a: 4, L: [P(7, 19), T(1.1, 17, 21)] },
+      { h: 23.4, a: 5, L: [T(1.2, 17), P(7, 18, 19), T(1.2, 9, 38)] },
+      { h: 13.5, a: 6, L: [BOSS(68, 3), T(1, 18, 2), P(6.5, 18, 22), T(1, 18, 42), P(6.5, 18, 62)] },
+    ],
+  },
+  scroll: {
+    w: 5, h: 5, merge: 1, lines: 1, scroll: 15, start: ['press', 'press', 'bellows'], crew: { gunner: 4 },
+    makes: ['press', 'oven'], helps: ['bellows', 'stamp', 'grease'], arrows: ['packer', 'kiln'], team: ['baker'], night: .87, gun: .4, dusk: 24, keep: 90, dark: [P(6, 30), T(1, 30, 3), B(5, 5, 6)], gauge: [.7, .9],
+    gifts: { 1: [5, 'packer'], 2: [[5, 'kiln'], [18, 'press']], 3: [9, 'stamp'], 4: [9, 'press'], 5: [9, 'press'] },
+    waves: [
+      { h: 3.4, L: [G(2.2, 17)] },
+      { h: 2.8, a: 1.5, L: [T(.8, 17), P(6, 16, 19)] },
+      { h: 7.2, a: 2.5, L: [P(6, 17), T(1, 16, 19)] },
+      { h: 13, a: 4, L: [T(1.1, 17), P(7, 17, 20)] },
+      { h: 13, a: 5.5, L: [P(7, 16), T(1.2, 16, 18), B(3, 36, 3)] },
+      { h: 12.8, a: 6, L: [BOSS(220, 3), T(1, 20, 2), P(6, 20, 24), T(1, 20, 46), P(6, 20, 68)] },
+    ],
+  },
+  junk: {
+    w: 5, h: 4, merge: 1, lines: 1, start: ['press', 'press', 'bellows'], crew: { gunner: 4 }, junk: { every: [13, 11, 9, 8, 7, 9], most: 3 }, swell: [2, 4],
+    makes: ['press', 'fletcher', 'oven'], helps: ['bellows', 'stamp', 'grease'], arrows: ['packer', 'kiln'], team: ['archer', 'baker'], night: .78, gun: .4, dusk: 24, keep: 90, dark: [P(6, 30), T(1, 30, 3), B(5, 5, 6)], gauge: [.5, .4],
+    gifts: { 1: [5, 'packer'], 2: [9, 'press'], 3: [[7, 'kiln'], [18, 'press']], 4: [[7, 'stamp'], [18, 'press']], 5: [[7, 'press'], [18, 'grease']] },
+    waves: [
+      { h: 4.2, L: [G(2.2, 17)] },
+      { h: 3.2, a: 1.5, L: [P(6, 17), T(.9, 16, 19)] },
+      { h: 6.3, a: 2.5, L: [T(1.1, 17), P(6, 16, 20)] },
+      { h: 18.9, a: 4, L: [P(7, 17), T(1.1, 16, 19), B(2, 37, 4)] },
+      { h: 35, a: 5.5, L: [T(1.2, 17), P(7.5, 17, 20)] },
+      { h: 26, a: 6, L: [BOSS(130, 3), P(6, 20, 2), T(1, 20, 24), P(6, 20, 46), T(1, 20, 68)] },
+    ],
+  },
+};
+export const OPEN2 = {
+  all: 1, w: 4, h: 4, merge: 1, grow: 1, drum: 1, lines: 1, keep: 90, gauge: [.8, 1.3], start: ['press', 'press', 'bellows'], crew: { gunner: 4 },
+  makes: ['press', 'fletcher', 'oven'], helps: ['bellows', 'stamp', 'grease'], arrows: ['packer', 'kiln'], team: ['archer', 'baker'],
+};
+// Drawn waves of the second edition: armour, crowds, or one after the other, and never the same sort twice running.
+const FORM2 = {
+  a: [() => [T(1.2, 28)], () => [T(1, 28), B(2, 8, 9)], () => [T(1.5, 14), G(1.6, 12, 16)]],
+  p: [() => [P(6, 28)], () => [P(7, 15), S(.8, 14, 14)], () => [P(4, 28), R(1.6, 20, 6)]],
+  ap: [() => [T(1.2, 16), P(7, 15, 18)]], pa: [() => [P(7, 16), T(1.2, 15, 18)]],
+};
 const FORM = [
   () => [G(2, 28), R(1.4, 16, 8)], () => [G(2, 28), S(.8, 18, 6)], () => [R(3.6, 26), G(1.2, 28)], () => [G(1.6, 28), B(3, 6, 7)],
   () => [S(1.5, 24), R(1.8, 18, 6)], () => [G(2.6, 30), B(4, 5, 5)], () => [R(2.6, 26), S(1, 20, 5), B(2, 8, 9)],
@@ -84,6 +140,16 @@ const FORM = [
 // How much a small husk takes in wave i. Quickly at first, as the floor fills up, then steadily: an endless run ends when the floor
 // is full and joined up and they still get tougher.
 const tough = i => 2.2 * 1.4 ** Math.min(i, 5) * 1.33 ** Math.max(0, i - 5);
+const form = (r, i) => {
+  // which sort it opens with goes back and forth, and every other wave or so it turns round in the middle
+  const k = i & 1 ? 'a' : 'p'; return r.pick(FORM2[r.n() < .6 ? (k === 'a' ? 'ap' : 'pa') : k])();
+};
+export function drawn2(r, i, o) {
+  const h = tough(i) * o.k * (o.endless ? 1 : .8), a = 9 * (1 - .76 ** i) * 1.14 ** Math.max(0, i - 5); // sharper machines must not outgrow it
+  if (!i) return { h, L: [G(2.2, 17)] };
+  const boss = o.endless ? i % 5 === 4 : i === o.n - 1;
+  return { h: h * (boss ? .8 : 1), a, boss: boss && o.endless ? ((o.boss ?? 0) + (i - 4) / 5) % 5 : undefined, L: boss ? [BOSS(105, a / 2), T(1, 18, 2), P(6, 16, 22), T(1, 18, 42), P(6, 16, 64)] : form(r, i) };
+}
 export function drawn(r, i, o) {
   if (!i) return { h: tough(0) * o.k, L: [G(2.2, 17)] };
   // endless: one of the five every fifth wave. A day: he comes last

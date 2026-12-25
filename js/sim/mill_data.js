@@ -21,10 +21,16 @@ export const MACHINES = {
   bellows: { n: 'Bellows', t: 'What touches it runs twice as fast', step: 1, lv: [{ c: SHAPE.two, k: 1 }, { c: SHAPE.corner, k: 2 }, { c: SHAPE.tee, k: 3 }] },
   stamp: { n: 'Stamp', t: 'What touches it makes two at a time', twin: 1, lv: [{ c: SHAPE.tee, k: 1 }, { c: SHAPE.ess, k: 2 }, { c: SHAPE.double, k: 3 }] },
   furnace: { n: 'Furnace', t: 'What touches it comes out burning', fire: 1, lv: [{ c: SHAPE.box, k: .5 }, { c: SHAPE.el, k: 1 }, { c: SHAPE.pee, k: 1.5 }] },
+  // Second edition: machines with an arrow. They take what the makers at their tail turn out and hand it on at the head. at: tail square,
+  // head square, which way it looks. cap: pieces a second. pack: so many go into one, k: what a crate hits more than its pieces would.
+  // burn: what every piece that goes through does on top, and armour does not stop fire.
+  packer: { n: 'Packer', t: 'Three go in, one crate comes out', arrow: 1, pack: 3, lv: [{ c: SHAPE.two, at: [[0, 0], [1, 0], [1, 0]], cap: 6, k: 1.25 }, { c: SHAPE.corner, at: [[0, 1], [1, 0], [1, 0]], cap: 14, k: 1.25 }, { c: SHAPE.ess, at: [[0, 1], [2, 0], [1, 0]], cap: 30, k: 1.25 }] },
+  kiln: { n: 'Furnace', t: 'What goes through comes out burning', arrow: 1, lv: [{ c: SHAPE.three, at: [[0, 0], [2, 0], [1, 0]], cap: 3, burn: 2 }, { c: SHAPE.el, at: [[0, 0], [1, 2], [1, 0]], cap: 7, burn: 6 }, { c: SHAPE.pee, at: [[0, 2], [1, 0], [1, 0]], cap: 16, burn: 16 }] },
   grease: { n: 'Grease', t: 'Speeds up what touches it a little', step: 1, lv: [{ c: SHAPE.one, k: .5 }] },
 };
 export const maxLv = k => MACHINES[k].lv.length;
 export const makes = k => !!MACHINES[k].make;
+export const arrow = k => !!MACHINES[k]?.arrow;
 export const helps = k => !!(MACHINES[k].step || MACHINES[k].twin || MACHINES[k].fire);
 
 // Who picks up what. every: ticks between two shots. bag: how many one of them can hold. With a nearly full bag they fire twice as fast,
@@ -42,7 +48,13 @@ export const FOES = {
   shield: { hp: 5, sp: .7, hit: 2, r: .32, s: 1 },
   brute: { hp: 22, sp: .56, hit: 5, r: .5, s: 1.3, num: 1 },
   boss: { hp: 300, sp: .32, hit: 5, r: .85, s: 1.75, num: 1 },
+  // Second edition. a: wears armour (how much is up to the wave). Paper comes in crowds and is hardly worth a shot.
+  tin: { hp: 6, sp: .7, hit: 2, r: .32, s: 1, a: 1 },
+  paper: { hp: .7, sp: 1.05, hit: .8, r: .25, s: .74 },
 };
+// How many one bolt, one pie really gets out of them, measured in real waves (devtools/mill/reach.mjs).
+const NEAR = { grunt: [1.9, 1.5], runner: [1.9, 1.5], shield: [1.9, 1.6], brute: [2.4, 1.6], boss: [1.5, 1.05], tin: [2.6, 1.7], paper: [1.9, 1.4] };
+for (const k in NEAR) FOES[k].near = NEAR[k];
 export const BOSSES = [
   { n: 'Mister Install', line: 'Your belt will restart in 3, 2, 2.', does: 'stomp' },
   { n: 'The Cooldown', line: 'One machine is resting. He insists.', does: 'freeze' },

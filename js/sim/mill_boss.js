@@ -1,10 +1,10 @@
 // What each of the five does to the floor. Every trick is announced (windup), happens once in full view, and can be undone by hand.
 // step(s, f, dt) is called while he is alive and in sight; true means he stands still for it.
-import { SHAPE, makes } from './mill_data.js';
+import { SHAPE, makes, arrow } from './mill_data.js';
 import { cellsOf } from './mill_floor.js';
 import { throwLid } from './mill_lids.js';
 
-const best = (s, skip = () => false) => s.floor.on().filter(p => makes(p.k) && !skip(p)).sort((a, b) => (s.st.per.get(b.id)?.rate || 0) - (s.st.per.get(a.id)?.rate || 0));
+const best = (s, skip = () => false) => s.floor.on().filter(p => (makes(p.k) || arrow(p.k)) && !skip(p)).sort((a, b) => (s.st.per.get(b.id)?.rate || 0) - (s.st.per.get(a.id)?.rate || 0));
 const NEAR = 5.6; // he comes well into the picture before he does anything
 export const REEL = 6; // seconds until he has it, if nobody holds on
 export const TRICKS = {
@@ -57,8 +57,8 @@ export const TRICKS = {
       s.changed(); s.ev.push({ e: 'tier', f, tier });
     }
     f.wait = (f.wait ?? 0) - dt; if (f.wait > 0 || F.off.size) return false;
-    // one square under the best machine, the others under whatever else is lying about
-    const n = tier > 3 ? 4 : tier > 1 ? 3 : 2, L = best(s), cells = new Set(), m = F.map();
+    // one square under the best machine, the others under whatever else is lying about. One fewer where there are lines: one lock stops a whole line
+    const n = (tier > 3 ? 4 : tier > 1 ? 3 : 2) - (s.L.lines && tier > 1 ? 1 : 0), L = best(s), cells = new Set(), m = F.map();
     const under = p => { const c = cellsOf(p), [a, b] = s.rng.pick(c); return (p.y + b) * F.w + p.x + a; };
     if (L[0]) cells.add(under(L[0])); if (L[1] && tier > 2) cells.add(under(L[1]));
     for (let i = 0; i < 60 && cells.size < n; i++) cells.add(s.rng.i(0, m.length - 1));
