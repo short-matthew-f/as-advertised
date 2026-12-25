@@ -14,21 +14,21 @@ export const SIGHT = 2.6; // he waits until he sees the whites of their eyes, an
 
 // What a ball can be. Bits, because a ball can be hot and golden at once.
 export const HOT = 1, COLD = 2, GILT = 4;
-export const MOST = 9; // the best a stacked gate can be
+export const MOST = 9, GROWN = 5; // the best a stacked gate can be, and as far as one grows by itself
 
-// Pieces. kind: how the field treats them. lasts: how much longer it takes to run dry than others. low: only makes sense with something above it. alone: one to a row, two side by side would make a pit.
-// still: cannot ride on a belt.
+// Pieces. kind: how the field treats them. lasts: how much longer it takes to run dry than others. quick: and how much faster it is full again. low: only makes sense with something above it. alone: one to a row, two side by side would make a pit.
+// still: cannot ride on a belt. grow: one more after every wave. fresh: this much more when it has rested all the way. Every card does one thing no other card does, and its text is that thing.
 export const PIECES = {
-  x2: { name: 'Two for one', text: 'Wide, and slow to run dry. Every ball becomes two.', short: '×2', kind: 'gate', n: 2, w: 3, lasts: 3 },
-  x3: { name: 'Three for one', text: 'Narrow, and soon dry. Every ball becomes three.', short: '×3', kind: 'gate', n: 3, w: 1.75 },
-  tramp: { name: 'Trampoline', text: 'Throws balls back up, through your gates again.', short: '', kind: 'tramp', w: 2.5, low: 1 },
-  split: { name: 'Swing doors', text: 'One ball in, four out: two left, two right. Never dry.', short: '×4', kind: 'split', n: 2, w: 2.2 },
-  cup: { name: 'Bigger cup', text: 'Holds 15 more and pours faster.', short: '', kind: 'cup' },
-  planks: { name: 'New planks', text: 'Mends the whole fence and makes it 25 stronger.', short: '', kind: 'planks' },
-  funnel: { name: 'Funnel', text: 'Catches wide, drops narrow. Every tenth ball comes out worth ten.', short: '', kind: 'funnel', w: 3.5, alone: 1, still: 1 },
-  hot: { name: 'Toaster', text: 'Balls come out burning and hit twice as hard.', short: '', kind: 'hot', w: 2.4 },
-  x5: { name: 'Five for one', text: 'Barely wider than a ball or two. Every ball becomes five.', short: '×5', kind: 'gate', n: 5, w: 1.15 },
-  pull: { name: 'Magnet', text: 'Bends every ball that comes near towards itself.', short: '', kind: 'pull', w: 1.2 },
+  x2: { name: 'Two for one', text: 'Grows by one every wave.', short: '×2', kind: 'gate', n: 2, w: 3, lasts: 4, quick: 2.5, grow: 1 },
+  x3: { name: 'Three for one', text: 'Opens at ×6 when rested.', short: '×3', kind: 'gate', n: 3, w: 1.9, quick: 1.35, fresh: 3 },
+  tramp: { name: 'Trampoline', text: 'Up again, through your gates.', short: '', kind: 'tramp', w: 2, low: 1 },
+  split: { name: 'Swing doors', text: 'Four out. Never runs dry.', short: '×4', kind: 'split', n: 2, w: 2.5 },
+  cup: { name: 'Bigger cup', text: '30 more balls, and faster.', short: '', kind: 'cup' },
+  planks: { name: 'New planks', text: 'Fence mended, and 25 stronger.', short: '', kind: 'planks' },
+  funnel: { name: 'Funnel', text: 'Catches wide. Every eighth counts ten.', short: '', kind: 'funnel', w: 3.5, alone: 1, still: 1 },
+  hot: { name: 'Toaster', text: 'Burning balls hit twice as hard.', short: '', kind: 'hot', w: 2.4 },
+  x5: { name: 'Five for one', text: 'Tiny gate, five for one.', short: '×5', kind: 'gate', n: 5, w: 1.15 },
+  pull: { name: 'Magnet', text: 'Draws balls in, doubles them.', short: '×2', kind: 'pull', n: 2, w: 1.2 },
 };
 
 // Who walks in. hp in plain balls.
@@ -46,7 +46,7 @@ export const BOSSES = [
   { id: 'install', name: 'Mister Install', line: 'He would like to put a sign on that.' },
   { id: 'cooldown', name: 'The Cooldown', line: 'Your balls are ready in 4 hours.' },
   { id: 'pass', less: .75, name: 'The Battle Pass', line: 'A share of everything. Forever.' },
-  { id: 'algorithm', name: 'The Algorithm', line: 'It leans towards what you like.' },
+  { id: 'algorithm', less: 1.3, name: 'The Algorithm', line: 'It leans towards what you like.' },
   { id: 'terms', name: 'Terms & Conditions', line: 'Pouring constitutes agreement.' },
 ];
 
@@ -57,11 +57,11 @@ const ROWS = [[-2.3, 8.8], [2.3, 8.8], [-2.55, 3.75], [0, 3.75], [2.55, 3.75]];
 export const BOARDS = {
   plain: { goal: 9000, keg: 45000, rails: [SLIDER], sockets: ROWS },
   // a pin lights when it is hit; when all are lit, everything in the air doubles
-  pins: { goal: 7000, keg: 45000, par: .92, rails: [{ ...SLIDER, stay: 2.1 }], sockets: ROWS, pins: [[-2.75, 7.5], [-.95, 7.5], [.95, 7.5], [2.75, 7.5], [-3.55, 5.1], [-1.75, 5.1], [0, 5.1], [1.75, 5.1], [3.55, 5.1]] },
+  pins: { goal: 7000, keg: 35000, par: .92, rails: [{ ...SLIDER, stay: 2.1 }], sockets: ROWS, pins: [[-2.75, 7.5], [-.95, 7.5], [.95, 7.5], [2.75, 7.5], [-3.55, 5.1], [-1.75, 5.1], [0, 5.1], [1.75, 5.1], [3.55, 5.1]] },
   // (par: what a decent player makes on this board, next to the plain one) the right half of the tray builds the fence, and feeds the gun only once the fence is full
-  halves: { goal: 7000, keg: 40000, rails: [{ ...SLIDER, stay: 2 }], sockets: ROWS, halves: 1 },
+  halves: { goal: 7000, keg: 25000, rails: [{ ...SLIDER, stay: 2 }], sockets: ROWS, halves: 1 },
   // the lower row rides to and fro
-  belt: { goal: 10000, keg: 60000, rails: [{ ...SLIDER, stay: 2 }], sockets: ROWS.map((s, i) => i > 1 ? [s[0] * .9, s[1], { far: .95, beat: 7 }] : s) },
+  belt: { goal: 10000, keg: 35000, rails: [{ ...SLIDER, stay: 2 }], sockets: ROWS.map((s, i) => i > 1 ? [s[0] * .9, s[1], { far: .95, beat: 7 }] : s) },
   // somebody else's gate, between the cup and yours
-  divide: { goal: 7000, keg: 40000, par: .85, rails: [{ ...SLIDER, stay: 2 }, { n: .5, w: 2.5, x: 0, y: 7.55, far: 2.9, beat: 8.2, bad: 1 }], sockets: ROWS },
+  divide: { goal: 7000, keg: 25000, par: .85, rails: [{ ...SLIDER, stay: 2 }, { n: .5, w: 2.5, x: 0, y: 7.55, far: 2.9, beat: 8.2, bad: 1 }], sockets: ROWS },
 };

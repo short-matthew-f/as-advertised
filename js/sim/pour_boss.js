@@ -4,10 +4,11 @@ import { clamp } from '../core/rng.js';
 import { BOSSES, FLOODFLOW, FENCE, CUP, FLOW, SWAP } from './pour_data.js';
 
 const FIRST = d => d <= 1 ? 13 : 16 + d * .3; // seconds of ordinary pouring that his first half takes
-const SECOND = d => 4.6 + Math.max(0, d - 6) * .4; // and seconds of the barrel for his second: on the last levels it is a near thing
+const SECOND = d => d <= 1 ? 4.6 : 7; // and seconds of the barrel for his second: from the second level on it is a near thing
 const BARREL = FLOODFLOW / (CUP / (CUP / FLOW + SWAP)) * .8;
 const TIRED = 18;
 const STAG = 1.1, SHOW = 6; // how long he reels, and the least his second half lasts after that
+const WALK = 5.5, BLOW = 6; // seconds from his roar to the fence once the barrel runs: about as long as a decent player needs for him, so that he gets there half the time. And what each blow takes
 const HOLD = 1.5;    // where he stops during the first half
 
 export function bossIn(s) {
@@ -29,7 +30,7 @@ export function bossHurt(s, b, d) {
   if (b.stage === 1) { crack(s, b); return 0; }
   b.hp = 0; b.dead = 1; s.boss = null; s.pops++; calm(s);
   s.ev.push({ e: 'bossdead', x: b.x, z: b.z, b }); s.q.length = 0; for (const f of s.foes) if (f !== b && !f.dead) s.pop(f);
-  s.flood = Math.min(s.flood, 2.4); s.state = 'won'; s.rest = Math.max(1.5, s.flood + 1.6); // the barrel may run dry, and what is in the air may land
+  s.state = 'won'; s.rest = 1.5; s.undo = null; if (!(s.flood > 0)) s.close(); // the barrel runs dry and what is in the air lands: it all counts for the star
   return 0;
 }
 // Take down everything he hung up, locked, tilted or unrolled.
@@ -38,7 +39,7 @@ function calm(s) { for (const q of [...s.f.signs]) s.unsign(q); if (s.toll) { s.
 // Halfway. He is knocked back into the barrel.
 function crack(s, b) {
   calm(s); b.stage = 2; b.st = 'stagger'; b.tm = 0; b.due = 0; const gold = s.d <= 1 ? 2.2 : 1, make = s.pace * BARREL * gold; // what the barrel should bring in each second
-  b.max = b.hp = make * SECOND(s.d) * (b.less || 1); // (less: he helps himself to half of what you make, so he needs fewer of his own)
+  b.max = b.hp = make * SECOND(s.d) * Math.sqrt(b.less || 1); // (less: how much he takes by himself. The Battle Pass eats half of what you make; the Algorithm's field makes the most)
   s.flood = s.floodFor; s.close(); s.cup.swap = 0; s.ev.push({ e: 'flood' });
   for (let i = 0; i < 4; i++) s.group('grunt', make * .8, s.t + .6 + i * 2, { most: 34 }); // and everybody he knows comes with him
   s.q.sort((a, c) => a.at - c.at);
@@ -48,12 +49,12 @@ function crack(s, b) {
 export function bossStep(s, b, dt) {
   if (b.stage === 1 && !b.late && b.seen > (s.endless ? 60 : 110)) { b.late = 1; s.ev.push({ e: 'late' }); }
   b.moving = 0; const to = b.stage === 1 && !b.late ? HOLD : FENCE + 1.35; if (b.stage > 1) b.tm += dt;
-  if (b.st === 'stagger') { b.x = Math.min(4.2, b.x + 1.2 * dt * Math.max(0, 1 - b.tm)); if (b.tm > STAG) { b.st = 'fight'; s.ev.push({ e: 'roar' }); } return; }
+  if (b.st === 'stagger') { b.x = Math.min(4.2, b.x + 1.2 * dt * Math.max(0, 1 - b.tm)); if (b.tm > STAG) { b.st = 'fight'; b.from = b.x; s.ev.push({ e: 'roar' }); } return; }
   if (b.st === 'fight') b.seen += dt;
-  const sp = b.stage === 1 && b.x > 3.6 ? 1.9 : b.late && b.stage === 1 ? .4 : b.stage === 1 ? .12 : clamp((b.x - to) / 9, .3, .55); // he arrives about when the barrel runs out
+  const sp = b.stage === 1 && b.x > 3.6 ? 1.9 : b.late && b.stage === 1 ? .4 : b.stage === 1 ? .12 : Math.max(.2, (b.from - to) / WALK);
   if (b.x > to) { b.x -= sp * dt; b.moving = 1; }
   if (b.st === 'in') { if (b.x < 5) { b.st = 'fight'; s.ev.push({ e: 'roar' }); } return; }
-  if (b.x <= FENCE + 1.4 && (b.slam += dt) > 1.3) { b.slam = 0; s.ev.push({ e: 'slam' }); b.slams = (b.slams || 0) + 1; s.gnaw(11 * 1.15 ** Math.max(0, b.slams - 6), 'boss'); if (s.over) return; }
+  if (b.x <= FENCE + 1.4 && (b.slam += dt) > 1.3) { b.slam = 0; s.ev.push({ e: 'slam' }); b.slams = (b.slams || 0) + 1; s.gnaw(BLOW * 1.15 ** Math.max(0, b.slams - 8), 'boss'); if (s.over) return; }
   if (b.stage > 1) return;
   if ((b.adds -= dt) <= 0) { b.adds = 5; // his tricks cost you balls; those who come with him know that
     s.group(b.i % 2 ? 'runner' : 'grunt', s.pace * 1.3, s.t, { most: 24 }); s.q.sort((a, c) => a.at - c.at); }
@@ -67,7 +68,7 @@ const TRICKS = {
     if (s.f.signs.length) return 2;
     const g = [...s.f.gates].filter(g => (g.kind === 'gate' || g.kind === 'split') && !g.bad).sort((a, c) => c.seen * (c.n - 1) - a.seen * (a.n - 1))[0]; if (!g) return 5;
     const hp = Math.round(16 + s.value * .6), q = { g: g.i, hp, max: hp, tip: s.rng.chance(.5) ? 1 : -1, t: s.t, hit: -9 };
-    s.f.signs.push(q); s.ev.push({ e: 'sign', s: q }); return 8.5;
+    s.f.signs.push(q); s.undo = null; s.ev.push({ e: 'sign', s: q }); return 8.5;
   },
   // He puts a clock on your cup. It runs by itself, but tapping is quicker, as always.
   cooldown(s, b) { if (s.cup.lock) return 2; s.cup.lock = 4; s.cup.lockT = 1.7; s.ev.push({ e: 'lock' }); return 8; },
