@@ -81,15 +81,16 @@ export const OPEN = {
 // ---------- the second edition: lines and armour ----------
 // lines: machines with an arrow, armour, crowds, and a forecast that counts what is really done to who is coming. Levels one and two
 // stay as they are. a: the bite that armour takes out of every hit in that wave.
+// until: the first ones in armour wait for this machine to have something to do.
 export const SECOND = {
   // A/B Test: two versions of the same horde. A wears armour, B is a crowd of paper. The Packer comes down the hook before the first A.
   ab: {
     w: 6, h: 4, merge: 1, lines: 1, start: ['press', 'press', 'bellows'], crew: { gunner: 4 },
     makes: ['press', 'fletcher'], helps: ['bellows', 'stamp', 'grease'], arrows: ['packer'], team: ['archer'], finale: .45, keep: 90, gauge: [.9, 1.6],
-    gifts: { 1: [5, 'bellows'], 2: [[5, 'press'], [17, 'packer']], 3: [[8, 'grease'], [20, 'press']], 4: [[8, 'bellows'], [20, 'grease']], 5: [[6, 'stamp'], [18, 'grease']] },
+    gifts: { 1: [5, 'bellows'], 2: [[4, 'press'], [11, 'packer']], 3: [[8, 'grease'], [20, 'press']], 4: [[8, 'bellows'], [20, 'grease']], 5: [[6, 'stamp'], [18, 'grease']] },
     waves: [
       { h: 2.6, L: [G(2.2, 16)] },
-      { h: 3.2, a: 1.5, L: [P(6, 20), T(.6, 6, 21)] },
+      { h: 3.2, a: 1.5, until: 'packer', L: [P(6, 20), T(.6, 6, 21)] },
       { h: 5.5, a: 2, L: [T(1.2, 26)] },
       { h: 16.2, a: 4, L: [P(7, 19), T(1.1, 17, 21)] },
       { h: 23.4, a: 5, L: [T(1.2, 17), P(7, 18, 19), T(1.2, 9, 38)] },
@@ -102,7 +103,7 @@ export const SECOND = {
     gifts: { 1: [5, 'packer'], 2: [[5, 'kiln'], [18, 'press']], 3: [9, 'stamp'], 4: [9, 'press'], 5: [9, 'press'] },
     waves: [
       { h: 3.4, L: [G(2.2, 17)] },
-      { h: 2.8, a: 1.5, L: [T(.8, 17), P(6, 16, 19)] },
+      { h: 2.8, a: 1.5, until: 'kiln', L: [P(6, 14), T(.6, 10, 15), P(6, 10, 27)] },
       { h: 7.2, a: 2.5, L: [P(6, 17), T(1, 16, 19)] },
       { h: 13, a: 4, L: [T(1.1, 17), P(7, 17, 20)] },
       { h: 13, a: 5.5, L: [P(7, 16), T(1.2, 16, 18), B(3, 36, 3)] },

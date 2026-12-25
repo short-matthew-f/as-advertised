@@ -1,7 +1,7 @@
 // The thumb on the floor of the Mill. Press a machine and it answers at once; pull and it floats clear above the thumb;
 // let go and it lands where the bright outline is, or goes back. A tap turns it. It cannot be lost: every way of losing touch puts it back.
 // Its own listeners, not input.js: that one reports a cancelled touch the same way as a finger lifted on purpose.
-import { cellsOf, turns } from '../sim/mill_floor.js';
+import { cellsOf, ways } from '../sim/mill_floor.js';
 import { view } from '../core/engine.js';
 
 // px before a press is a drag; seconds after which holding still lifts it; a tap may wander this far and last this long
@@ -9,7 +9,7 @@ const PULL = 9, SLOW = .26, TAP = 14, TAPT = .45;
 const DEEP = .38; // seconds over one spot before a machine that lies there makes room
 const CLEAR = 42; // px between the thumb and the lowest edge of what it holds
 
-const turnable = p => turns(p.c).length > 1;
+const turnable = p => ways(p).length > 1;
 export class Hand {
   constructor(v) {
     this.v = v; this.id = null;

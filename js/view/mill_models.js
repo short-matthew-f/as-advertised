@@ -4,14 +4,14 @@ import { Kit, C } from '../core/kit.js';
 import { TOYS } from './models.js';
 import { MACHINES, SHAPE } from '../sim/mill_data.js';
 
-export const COLOUR = { press: 0xf6ab2e, fletcher: 0x7fae45, oven: 0xf0dcb4, bellows: 0x23a89f, stamp: 0x5c9c48, furnace: 0x5d5358, grease: 0xffe0a0 };
-const DARK = { press: 0xb87415, fletcher: 0x4d7a2c, oven: 0xb08a58, bellows: 0x126a66, stamp: 0x35692b, furnace: 0x33292e, grease: 0xc99a3e };
+export const COLOUR = { press: 0xf6ab2e, fletcher: 0x7fae45, oven: 0xf0dcb4, bellows: 0x23a89f, stamp: 0x5c9c48, furnace: 0x5d5358, grease: 0xffe0a0, packer: 0x4b93d8, kiln: 0x75616a };
+export const DARK = { press: 0xb87415, fletcher: 0x4d7a2c, oven: 0xb08a58, bellows: 0x126a66, stamp: 0x35692b, furnace: 0x33292e, grease: 0xc99a3e, packer: 0x27578c, kiln: 0x3a2b31 };
 const STEEL = 0xe9e4d6, BRASS = 0xe9b13c, COPPER = 0xd5703a;
 
 const has = (c, x, y) => c.some(p => p[0] === x && p[1] === y);
 export const boxOf = c => ({ w: Math.max(...c.map(p => p[0])) + 1, h: Math.max(...c.map(p => p[1])) + 1 });
 // One rounded slab over all the squares, without seams.
-function slab(k, c, y, h, size, color, o = {}) {
+export function slab(k, c, y, h, size, color, o = {}) {
   const { w, h: d } = boxOf(c), at = (x, z) => ({ x: x + .5 - w / 2, z: z + .5 - d / 2, y: y + h / 2 }), pad = 1 - size;
   for (const [x, z] of c) {
     k.box(size, h, size, color, { ...at(x, z), r: o.r ?? .13, shade: o.shade || 0 });
@@ -197,7 +197,7 @@ export function cannonGeo() {
 
 // ---------- pictures for the cards ----------
 const shape = { press: SHAPE.corner, fletcher: SHAPE.three, oven: SHAPE.box, bellows: SHAPE.two, stamp: SHAPE.tee, furnace: SHAPE.box, grease: SHAPE.one };
-const join = (k, g) => {
+export const join = (k, g) => {
   const p = g.attributes.position, n = g.attributes.normal, c = g.attributes.color, t = g.attributes.aTint, b = k.p.length / 3;
   k.p.push(...p.array); k.n.push(...n.array);
   k.c.push(...c.array); k.t.push(...t.array);

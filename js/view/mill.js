@@ -2,7 +2,8 @@
 // straight down on. Goods go up, trouble comes down. The rules are in sim/mill.js; the thumb is in mill_hand.js.
 import { View, T, Kit, C, toy, Crowd, input, S, sfx, big, damp, look, callout, bossCard, drive } from './base.js';
 import { MillSim, millBot, MACHINES, CREW, FOES, BOSSES, FIELD, FULL_TEMPO, DT, RUSH } from '../sim/mill.js';
-import { alike, cellsOf, halted, turns, solve } from '../sim/mill_floor.js';
+import { alike, cellsOf, halted, turns, ways } from '../sim/mill_floor.js';
+import { arrow, makes } from '../sim/mill_data.js';
 import { EDGE } from '../sim/mill_belt.js';
 import { machineGeo, moverGeo, goodsGeo, iceGeo, lockGeo, gunnerGeo, gunGeo, COLOUR, boxOf } from './mill_models.js';
 import { Hand } from './mill_hand.js';
@@ -18,16 +19,20 @@ import { Teach } from './mill_teach.js';
 import { lookOf, SIDE } from './mill_looks.js';
 import { Night } from './mill_night.js';
 import { Lids } from './mill_lids.js';
+import { Goods } from './mill_goods.js';
+import { Hits } from './mill_hits.js';
+import { waves, who, WORD } from './mill_card.js';
+import { arrowGeo, crateGeo, tinGeo, paperGeo, route } from './mill_arrow_models.js';
 
 const FOV = 34, PITCH = 36 * Math.PI / 180, TILT = 36 * Math.PI / 180, TAN = Math.tan(FOV * Math.PI / 360);
-const HUSK = { grunt: 0x8a3463, runner: 0xb0486f, shield: 0x5b3f7a, brute: 0x6b2447 }, RED = 0xff7a9c, GOLD = 0xffcf4d;
+const HUSK = { grunt: 0x8a3463, runner: 0xb0486f, shield: 0x5b3f7a, brute: 0x6b2447, tin: 0x8a3463, paper: 0xffd3df }, RED = 0xff7a9c, GOLD = 0xffcf4d;
 const BUL = '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M7 11c0-5 3-8 5-9 2 1 5 4 5 9z" fill="#e07a3e"/><path d="M7 11h10v9H7z" fill="#ffc23d"/><path d="M6 19h12v3H6z" fill="#c98413"/></svg>', HSK = '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 22c0-7 3-20 8-20s8 13 8 20z" fill="#a8477a"/><circle cx="9.200" cy="10" r="2" fill="#2b1626"/><circle cx="14.800" cy="10" r="2" fill="#2b1626"/></svg>';
 // What is special about a level, said once at its start.
 const RULE = {
-  pairs: ['Two of everything!', 'Drop one on the other: they join'], ab: ['Two halves!', 'Left feeds A, right feeds B'],
+  pairs: ['Two of everything!', 'Drop one on the other: they join'], ab: ['A or B?', 'A wears armour, B is paper'],
   scroll: ['It scrolls!', 'Every so often the floor slides down'], junk: ['They comment!', 'Swipe what they write off your floor'],
 };
-const ONE = [[0, 0]], HOT = new T.Color(), HOT2 = new T.Color(0xff8a5c);
+const GEO = { boss: f => bossGeo(f.b), tin: tinGeo, paper: paperGeo }, ONE = [[0, 0]], HOT = new T.Color(), HOT2 = new T.Color(0xff8a5c);
 const V3 = new T.Vector3(), V4 = new T.Vector3(), RAY = new T.Ray(), INV = new T.Matrix4();
 
 export class MillView extends View {
@@ -102,12 +107,12 @@ export class MillView extends View {
     this.slats = new Crowd(G, K().box(.4, .035, .07, C.white, tint).geo(), 90, { cast: false, recv: true });
     this.edge = new Crowd(G, K().box(1.07, .05, .085, C.white, tint).geo(), 90, glow);
     this.fillC = new Crowd(G, K().box(1, .03, 1, C.white, tint).geo(), 30, { cast: false, mat: { glow: 1, alpha: .4 } });
-    this.chev = new Crowd(G, K().box(.2, .05, .075, C.white, { x: .05, z: .055, ry: .75, ...tint }).box(.2, .05, .075, C.white, { x: .05, z: -.055, ry: -.75, ...tint }).geo(), 60, glow);
+    this.chev = new Crowd(G, K().box(.2, .05, .075, C.white, { x: .05, z: .055, ry: .75, ...tint }).box(.2, .05, .075, C.white, { x: .05, z: -.055, ry: -.75, ...tint }).geo(), 140, glow);
     // All machines throw their shadows through these plain blocks: one draw call instead of one for each kind and size. Nobody sees the blocks.
     this.shade = new Crowd(G, K().box(.9, .42, .9, C.white, { y: .25, flat: 1 }).geo(), 110); this.shade.m.material = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); // its own: crowds share theirs
-    this.goods = {}; this.bags = new Crowd(sc, goodsGeo.shot(), 130, { cast: false });
+    this.goods = new Goods(this); this.strike = new Hits(this); this.crates = new Crowd(sc, crateGeo(), 40, { cast: false }); this.bags = new Crowd(sc, goodsGeo.shot(), 130, { cast: false });
     // people and husks stand on a plain dark disc: real shadows of a hundred of them would cost as much as all the rest
-    this.discs = new Crowd(sc, K().cyl(.5, .5, .01, C.white, { seg: 10, ...tint }).geo(), 140, { cast: false, mat: { glow: 1, alpha: .3 } });
+    this.discs = new Crowd(sc, K().cyl(.5, .5, .01, C.white, { seg: 10, ...tint }).geo(), 220, { cast: false, mat: { glow: 1, alpha: .3 } });
     this.crewC = new Crowd(sc, gunnerGeo(), 16, { cast: false });
     this.guns = new Crowd(sc, gunGeo(), 16, { cast: false });
     this.plank = new Crowd(sc, K().box(.4, .62, .16, C.white, { y: .31, r: .05, tint: 1, shade: .2 }).geo(), 26, { recv: true });
@@ -171,7 +176,7 @@ export class MillView extends View {
     h.pill('w', 'wave', s.endless ? '1' : '1/' + s.waves.length);
     h.pill('s', 'shield', '100');
     h.p.s.e.insertAdjacentHTML('beforeend', s.endless ? '' : `<em>${s.L.keep || ''}</em>`);
-    const d = this.duel = el('div', 'pill duel', `${BUL}<span><b class="you">0</b><small>make</small></span><i>&lt;</i><span><b class="they">0</b><small>need</small></span>${HSK}`);
+    const d = this.duel = el('div', 'pill duel', `${BUL}<span><b class="you">0</b><small>${s.L.lines ? 'do' : 'make'}</small></span><i>&lt;</i><span><b class="they">0</b><small>need</small></span>${HSK}`);
     if (s.L.halves) { d.classList.add('ab'); d.innerHTML = [0, 1].map(i => `<span><u style="background:#${SIDE[i].c.toString(16).padStart(6, '0')}">${SIDE[i].n}</u><b class="you">0</b><i>&lt;</i><b class="they">0</b></span>`).join(''); }
     h.box.append(d);
     this.youE = d.querySelector('.you');
@@ -192,8 +197,10 @@ export class MillView extends View {
     this.h.p.s.e.classList.toggle('lost', s.low < (s.L.keep || 50));
     if (s.L.halves) return this.hudHalves(n);
     // what is really fired, not what the floor could make: if the gunners are too few, it says so under the number
-    const must = s.need(), has = s.fired(), you = n(has.total), they = n(must), short = +you < +they, of = has.hands ? 'of ' + n(s.made()) : 'make';
+    const must = s.need(), has = s.fired(), you = n(has.total), they = n(must), short = +you < +they, of = s.L.lines ? 'do' : has.hands ? 'of ' + n(s.made()) : 'make';
     if (of !== this.ofT) { this.ofE.textContent = this.ofT = of; this.duel.classList.toggle('hands', !!has.hands); }
+    // with lines the husk beside it is the one that your floor finds hardest just now
+    if (s.L.lines) { const t = s.floor.ask.map(t => [s.does([t]), t.k]).sort((a, b) => a[0] - b[0])[0]?.[1] || 'grunt'; if (t !== this.sortT) { this.sortT = t; this.duel.querySelector('svg:last-child').outerHTML = who(t, 22); } }
     if (you !== this.youT) { this.youE.textContent = this.youT = you; this.bump(this.youE); }
     if (they !== this.theyT) this.theyE.textContent = this.theyT = they;
     if (short !== this.isShort) { // the sign between the two says it: too little, or enough
@@ -221,7 +228,8 @@ export class MillView extends View {
     // one instanced crowd for each kind, size and shape
     const k = p.k + p.lv + (p.cut ? p.c.join('_') : ''); let q = this.sets.get(k);
     if (!q) {
-      q = { body: new Crowd(this.G, machineGeo(p.k, p.c, p.lv), 6, { cast: false }), mover: new Crowd(this.G, moverGeo(p.k, p.c, p.lv), 6, { cast: false }) };
+      if (arrow(p.k)) q = { body: new Crowd(this.G, arrowGeo(p.k, p.lv), 8, { cast: false }) }; // all in one piece: draw calls are dear
+      else q = { body: new Crowd(this.G, machineGeo(p.k, p.c, p.lv), 6, { cast: false }), mover: new Crowd(this.G, moverGeo(p.k, p.c, p.lv), 6, { cast: false }) };
       this.sets.set(k, q);
     }
     return q;
@@ -283,7 +291,7 @@ export class MillView extends View {
     return b;
   }
   pressed(p) {
-    const d = this.disp(p); this.beforeLift = this.s.st.total;
+    const d = this.disp(p); this.beforeLift = this.s.st.total; this.wasThen = this.s.st;
     this.teach.touched(p); d.sq = .6;
     d.hit = .5; sfx('tap', { vol: .25, rate: 1.2 });
   }
@@ -297,13 +305,13 @@ export class MillView extends View {
   tapped(p) { this.s.turn(p.id); }
   // as it is turned now
   fitsNow(p) {
-    const T1 = turns(p.c), m = this.s.floor.map(), c = T1[p.r % T1.length];
+    const m = this.s.floor.map(), c = cellsOf(p);
     for (let y = 0; y < 6; y++) for (let x = 0; x < 6; x++) if (this.s.floor.clear(m, c, x, y)) return true;
     return false;
   }
   turnHeld() {
     const p = this.hand.held; if (!p) return;
-    p.r = (p.r + 1) % turns(p.c).length; this.hand.plan = null;
+    p.r = (p.r + 1) % ways(p).length; this.hand.plan = null;
     this.hand.aim(0); sfx('flip', { vol: .4, rate: 1.3 });
   }
 
@@ -374,7 +382,7 @@ export class MillView extends View {
     this.ask(s);
     const v = o && root.querySelector('.veil.pick:not(.ml)');
     if (!v) return;
-    v.classList.add('ml');
+    v.classList.add('ml'); if (o.look) v.querySelector('h2').insertAdjacentHTML('afterend', waves(o.look));
     v.querySelectorAll('.pcard').forEach((b, i) => {
       // The choice counts at once, while the cards are still closing: whoever reaches for the new machine straight away gets it.
       b.addEventListener('click', () => {
@@ -383,7 +391,7 @@ export class MillView extends View {
         this.choosing = false; s.take(i);
       });
       const k = o.options[i].do?.machine, n = o.options[i].do?.n || 1;
-      if (k) b.querySelector('span').insertAdjacentHTML('beforebegin', '<div class="shps">' + shapePic(MACHINES[k].lv[0].c, COLOUR[k], n > 1 ? .7 : 1).repeat(n) + '</div>');
+      if (k) b.querySelector('span').insertAdjacentHTML('beforebegin', '<div class="shps">' + shapePic(k, n > 1 ? .7 : 1).repeat(n) + '</div>');
     });
   }
 
@@ -442,7 +450,10 @@ export class MillView extends View {
     this.bits.burst(a.x, a.y, a.z, C.gold, 22, { glow: .8, floor: -99 }); this.labels.pop('Sharper', a.x, a.y + .4, a.z, GOLD, .5, { life: 1.1, up: .5 });
   }
   on_stow() { sfx('snap', { vol: .5, rate: .8 }); }
+  on_into(e) { this.goods.into(e); if (arrow(e.p.k)) this.disp(e.p).kick = 1; }
+  on_pass(e) { this.disp(e.p).kick = 1; this.band.help(e.p.k, this.s.now); }
   on_turn(e) {
+    if (e.p.at === 'floor' && (arrow(e.p.k) || makes(e.p.k))) this.turnShow = { p: e.p, t: 1.8 };
     this.teach.turned(e.p); this.disp(e.p).sq = .5; sfx('flip', { vol: .5 }); }
   on_stuck(e) {
     this.disp(e.p).wob = 1; sfx('snap', { vol: .4, rate: .7 });
@@ -469,7 +480,7 @@ export class MillView extends View {
     this.band.shot(e.i, e.big, n);
     this.bits.burst(c.x - .1, .62, this.crewZ(c) - .75, 0xffe08a, 2, { v: 1.2, up: .6, s: .7, life: .13, glow: 1, g: 0 });
   }
-  on_tick(e) { this.bits.burst(e.x, .6, -e.y, 0xffc65a, 1, { v: 2, up: 2, s: .5, life: .25, glow: .7 }); }
+  on_tick(e) { this.strike.tick(e); }
   on_hit(e) {
     const f = e.f;
     this.labels.pop('-' + Math.max(1, Math.round(e.d)), f.x, f.s * 1.05 + .4, -f.y, COL.good, f.k === 'boss' ? .5 : .38, { up: .8, life: .5, jit: 1 });
@@ -687,9 +698,11 @@ export class MillView extends View {
   draw(dt, k) {
     this.dt = dt;
     this.labels.begin();
-    this.lamps(dt); this.beltNow();
-    this.machines(dt); this.outlines();
-    this.helpers(); this.greet(dt); this.people(dt);
+    const own = [this.goods, this.edge, this.fillC, this.chev]; for (const q of own) q.begin();
+    this.lamps(dt); this.goods.belt();
+    this.machines(dt); this.goods.under(dt); this.goods.waiting();
+    this.outlines(); this.helpers();
+    for (const q of own) q.end(); this.greet(dt); this.people(dt);
     this.trouble(dt); this.wallNow(dt);
   }
   // One lamp on the frame for every square in use. All of them lit is the thing to aim for.
@@ -723,40 +736,9 @@ export class MillView extends View {
     if (used !== this.usedWas) { this.usedT = .5; this.usedWas = used; }
     this.usedT = Math.max(0, (this.usedT || 0) - dt);
   }
-  beltNow() {
-    const s = this.s, f = s.floor, B = s.belt, S1 = this.slats, half = f.w / 2;
-    // cut the corners a little: goods swing round, they do not snap
-    const U = u => {
-      const a = B.at(u - .22), b = B.at(u + .22);
-      return [(a[0] + b[0]) / 2 - half, (a[1] + b[1]) / 2, Math.atan2(b[0] - a[0], b[1] - a[1])];
-    };
-    S1.begin();
-    for (const g of Object.values(this.goods)) g.begin();
-    for (let i = 0; i < B.n; i++) {
-      const [x, z, r] = U(B.u(i)), q = B.slots[i];
-      S1.put(x, -.035, z, r, 1, s.st.full ? 0xa07a3a : this.LK.slat);
-      if (!q) continue;
-      const g = this.goods[q.k] ||= fresh(new Crowd(this.G, goodsGeo[q.k](), 220, { cast: false })), a = Math.max(0, q.air) / .3, hop = Math.sin(a * Math.PI) * .9;
-      let px = x, pz = z;
-      if (a > 0) {
-        const w = f.get(q.sx);
-        if (w) {
-          const o = this.disp(w); px = x + (o.x - half - x) * a;
-          pz = z + (o.z - z) * a;
-        }
-      }
-      const n = Math.min(4, q.n);
-      for (let j = 0; j < n; j++) {
-        const o = (j - (n - 1) / 2) * .19;
-        g.put(px + Math.cos(r) * o, .08 + hop, pz - Math.sin(r) * o, r + Math.PI, q.d > 2 ? 1.4 : 1.12, q.side == null ? 0xffffff : SIDE[q.side].goods, a > 0 ? .05 : 0);
-      }
-    }
-    S1.end();
-    for (const g of Object.values(this.goods)) g.end();
-  }
   machines(dt) {
     const s = this.s, f = s.floor, H = this.hand, t = this.time, half = f.w / 2, rush = s.rushing ? s.heat : 0;
-    for (const q of this.sets.values()) { q.body.begin(); q.mover.begin(); }
+    for (const q of this.sets.values()) { q.body.begin(); q.mover?.begin(); }
     this.shade.begin(); this.iceC.begin(); if (this.aim) this.aim.t -= dt;
     this.warnT = (this.warnT || 0) - dt;
     for (const p of f.p) {
@@ -770,7 +752,7 @@ export class MillView extends View {
       } else {
         d.vy = 0; d.y = damp(d.y, w.y, 22, dt);
       }
-      const all = turns(p.c).length * Math.PI / 2, off = ((-p.r * Math.PI / 2 - d.r) % all + all * 1.5) % all - all / 2;
+      const all = ways(p).length * Math.PI / 2, off = ((-p.r * Math.PI / 2 - d.r) % all + all * 1.5) % all - all / 2;
       d.r += off * (1 - Math.exp(-20 * dt));
       d.sq = damp(d.sq, 0, 9, dt); d.kick = damp(d.kick || 0, 0, 11, dt);
       d.wob = Math.max(0, d.wob - dt * 3); d.hit = Math.max(0, d.hit - dt * 4);
@@ -790,7 +772,7 @@ export class MillView extends View {
         else if (p.k === 'bellows') st = on && this.s.st.per.get(p.id)?.by ? .62 + .5 * d.kick : .55 + .1 * Math.sin(t * 2);
         else if (p.k === 'furnace') st = .8 + .3 * Math.abs(Math.sin(t * 9 + p.id));
         else st = 1 + d.kick * .15;
-      q.mover.put(x, d.y + (.44 + lift) * d.s * sq, d.z, d.r, d.s, tint, hot, st);
+      q.mover?.put(x, d.y + (.44 + lift) * d.s * sq, d.z, d.r, d.s, tint, hot, st);
       if (p.ice > 0) {
         for (const [a, b] of cellsOf(p)) this.iceC.put(p.x + a + .5 - half, .02, p.y + b + .5, ((p.id + a * 2 + b) % 4) * Math.PI / 2, 1 + d.hit * .06, 0xbfeaff, d.hit * .5, .5 + .17 * p.ice);
         const c = this.centre(p, 1.15); this.labels.text('TAP ' + p.ice, c.x, c.y + Math.sin(t * 8) * .06, c.z, .44, 0xdff6ff);
@@ -809,7 +791,7 @@ export class MillView extends View {
       }
       if (p.lock && on && !s.floor.lids.length) {
         const a = this.centre(p, 1.2); this.labels.text('MOVE', a.x, a.y + Math.sin(t * 8) * .06, a.z, .42, RED);
-      } else if (p.held && on) {
+      } else if (p.held && on && !p.to?.length) {
         const a = this.centre(p, 1);
         this.labels.text('FULL', a.x, a.y, a.z, .26, COL.me, .8);
       }
@@ -817,9 +799,9 @@ export class MillView extends View {
     const mine = s.boss?.mine;
     if (mine) {
       const a = this.night.held(s.boss), q = this.set(mine), y = a.y + Math.sin(t * 4) * .1;
-      q.body.put(a.x, y, a.z, t * .8, 1.1, 0xffffff, 0, 1); q.mover.put(a.x, y + .5, a.z, t * .8, 1.1, 0xffffff, 0, 1);
+      q.body.put(a.x, y, a.z, t * .8, 1.1, 0xffffff, 0, 1); q.mover?.put(a.x, y + .5, a.z, t * .8, 1.1, 0xffffff, 0, 1);
     }
-    for (const q of this.sets.values()) { q.body.end(); q.mover.end(); }
+    for (const q of this.sets.values()) { q.body.end(); q.mover?.end(); }
     this.shade.end(); this.iceC.end(); this.locks(dt); this.night?.update(dt);
   }
   // His padlocks: a shadow first, then they drop on the square, and they fly off when the tier breaks.
@@ -833,8 +815,7 @@ export class MillView extends View {
     L.end();
   }
   outlines() {
-    const H = this.hand, plan = H.plan, E = this.edge, F = this.fillC, tip = !H.held && this.teach.spot();
-    E.begin(); F.begin();
+    const H = this.hand, plan = H.plan, tip = !H.held && this.teach.spot();
     if (this.warnT > 0) for (const i of this.warned) this.outline(ONE, i % this.s.floor.w, Math.floor(i / this.s.floor.w), RED, this.time % .3 < .15);
     const left = this.s.slideT;
     if (left < 4 && this.s.phase === 'wave' && !this.s.night) {
@@ -845,23 +826,21 @@ export class MillView extends View {
     if (H.held && plan?.type === 'merge') {
       // the next size is another shape: this is how it will lie, or how it would, if there were room
       const l = plan.lay, into = plan.into, name = MACHINES[into.k].n + ' ' + (into.lv + 1), g = this.toGrid(H.cx, H.cy + cellsOf(H.p).h / 2 * this.px.cellY + 12, 1), a = this.world(g[0], 1, g[1]);
-      if (l.at === 'floor') this.outline(turns(l.c)[l.r], l.x, l.y, 0x7df3e6, 1);
-      else if (into.at === 'floor') { const q = this.s.floor.nearly(H.p, into); this.outline(turns(q.c)[q.r], q.x, q.y, RED, 1, .62); }
+      if (l.at === 'floor') this.outline(ways({ k: into.k, lv: into.lv + 1, c: l.c })[l.r], l.x, l.y, 0x7df3e6, 1);
+      else if (into.at === 'floor') { const q = this.s.floor.nearly(H.p, into); this.outline(ways({ k: into.k, lv: into.lv + 1, c: q.c })[q.r], q.x, q.y, RED, 1, .62); }
       this.labels.text(l.at === 'floor' || into.at !== 'floor' ? name : 'no room for ' + name, l.at === 'floor' ? a.x : clamp(a.x, -1.1, 1.1), a.y, a.z, l.at === 'floor' || into.at !== 'floor' ? .4 : .34, l.at === 'floor' || into.at !== 'floor' ? 0x7df3e6 : RED);
     } else if (H.held && plan) {
-      this.outline(turns(H.p.c)[plan.r % turns(H.p.c).length], plan.x, plan.y, 0xfff2b0, 1);
+      this.outline(cellsOf(H.p), plan.x, plan.y, 0xfff2b0, 1);
       for (const v of plan.moves) if (v.at === 'floor') {
-        const T1 = turns(v.p.c); this.outline(T1[v.r % T1.length], v.x, v.y, 0x5fe0c8, 0);
+        this.outline(cellsOf({ ...v.p, r: v.r }), v.x, v.y, 0x5fe0c8, 0);
       }
     } else if (H.held && H.over) {
       this.outline(cellsOf(H.p), H.over[0], H.over[1], RED, 1, .62); // over the floor, but not like this
     } else if (H.held && H.p.from.at === 'floor') {
-      const T1 = turns(H.p.c);
-      this.outline(T1[H.p.from.r % T1.length], H.p.from.x, H.p.from.y, 0xa88a70, 0);
+      this.outline(cellsOf({ ...H.p, r: H.p.from.r }), H.p.from.x, H.p.from.y, 0xa88a70, 0);
     }
     if (tip) this.outline(tip.c, tip.x, tip.y, 0xffd45e, this.time % 1 < .6);
     this.lids?.draw(this.paused || this.choosing ? 0 : this.dt);
-    E.end(); F.end();
   }
   outline(c, x, y, color, fill, high = 0) { // high: above the machines, for what would lie on top of them
     const f = this.s.floor, E = this.edge, F = this.fillC, on = (a, b) => c.some(q => q[0] === a && q[1] === b), up = high + .08 + .015 * Math.sin(this.time * 9);
@@ -874,10 +853,22 @@ export class MillView extends View {
       if (!on(a + 1, b)) E.put(X + .5, up, Z, Math.PI / 2, 1, color);
     }
   }
+  // What this drop does to each sort that is still to come in this wave: [[kind, more or less a second]], or null if one number will do.
+  bySort(fc) {
+    const s = this.s, L = s.census(s.foes, s.phase === 'wave' ? s.queue : s.next || []).filter(t => t.k !== 'boss').sort((a, b) => b.n - a.n).slice(0, 2); if (L.length < 2 || !this.wasThen?.goods) return null;
+    const was = this.liftWas ? this.wasThen : { goods: [] }, D = L.map(t => [t.k, s.does([t], fc) - (was.goods.length ? s.does([t], was) : 0)]).filter(q => Math.abs(q[1]) >= .05);
+    return D.length ? D : null;
+  }
+  // Lines: what is there anyway, or, for whatever is in the hand or has just been turned, what would come of it.
+  lines(fc) {
+    const s = this.s, H = this.hand, T1 = this.turnShow;
+    if (fc) { const f = fc.floor, plan = H.plan, p = f.get(plan.type === 'merge' ? plan.into.id : H.p.id); return this.goods.links(fc, f, p, 1.42); }
+    if (T1 && (T1.t -= this.dt) > 0 && T1.p.at === 'floor' && !H.held) return this.goods.links(s.st, s.floor, T1.p, .8);
+    this.goods.links(s.st, s.floor, null);
+  }
   // Who helps whom: little arrows across the shared edge, and how much more it comes to. Shown for the drop you are about to make, too.
   helpers() {
     const s = this.s, fc = this.forecast(), st = fc || s.st, f = s.floor, Ch = this.chev, half = f.w / 2, t = this.time;
-    Ch.begin();
     for (const l of st.links) {
       const [x, y] = l.at, side = Number.isInteger(x), c = cellsOf(l.to), cx = l.to.x + c.w / 2, cy = l.to.y + c.h / 2, near = c.map(([a, b]) => [l.to.x + a + .5, l.to.y + b + .5]).sort((a, b) => Math.hypot(a[0] - x, a[1] - y) - Math.hypot(b[0] - x, b[1] - y))[0] || [cx, cy];
       const dx = side ? Math.sign(near[0] - x) : 0, dz = side ? 0 : Math.sign(near[1] - y), col = l.from.k === 'bellows' || l.from.k === 'grease' ? 0xaffff4 : l.from.k === 'stamp' ? 0xe4ff9a : 0xffa24a;
@@ -886,11 +877,13 @@ export class MillView extends View {
         Ch.put(x - half + dx * q * .8, .66, y + dz * q * .8, side ? (dx > 0 ? 0 : Math.PI) : (dz > 0 ? -Math.PI / 2 : Math.PI / 2), 1.5 * Math.min(1, 4 * u, 4 * (1 - u)), col);
       }
     }
-    Ch.end();
+    this.lines(fc);
     if (fc) {
       // the only number that matters while you hold something
       const d = fc.total - (this.liftWas ?? 0), H = this.hand, g = this.toGrid(H.cx, H.cy - cellsOf(H.p).h / 2 * this.px.cellY - 20, 1), a = this.world(g[0], 1, g[1]);
-      if (Math.abs(d) >= .05) this.labels.text((d > 0 ? '+' : '-') + fmt1(Math.abs(d)), a.x, a.y, a.z, .52, d > 0 ? GOLD : RED);
+      const two = s.L.lines && this.bySort(fc); // with two sorts about, one number for both would hide the choice
+      if (two) two.forEach(([k, v], i) => { const b = this.world(clamp(g[0], .9, f.w - .9), 1, g[1] - i * .44); this.labels.text(WORD[k] + ' ' + (v > 0 ? '+' : '-') + fmt1(Math.abs(v)), b.x, b.y, b.z, .4, v > 0 ? GOLD : RED); });
+      else if (Math.abs(d) >= .05) this.labels.text((d > 0 ? '+' : '-') + fmt1(Math.abs(d)), a.x, a.y, a.z, .52, d > 0 ? GOLD : RED);
     }
     for (const p of f.p) if (p.at === 'floor' && MACHINES[p.k].make && !halted(p) && s.boss?.line?.id !== p.id) {
       const q = st.per.get(p.id); if (!q) continue;
@@ -939,9 +932,10 @@ export class MillView extends View {
     }
     P.end();
     const S2 = this.shotsC, Bl = this.balls;
-    S2.begin(); Bl.begin();
+    S2.begin(); Bl.begin(); this.crates.begin(); this.strike.draw(this.paused || this.choosing ? 0 : dt, S2.put.bind(S2));
     for (const q of s.shots) {
       const u = q.t / q.T, a = Math.atan2(q.f.x - q.x0, q.f.y - q.y0);
+      if (q.crate) { this.crates.put(q.x, .55 + Math.sin(u * Math.PI) * .5, -(q.y ?? 0) - .5 * (1 - u), u * 7, 1.15, q.fire ? 0xff9a4a : 0xffd27a, 0, 1, u * 5); continue; }
       S2.put(q.x, .62 + (q.k === 'pie' ? Math.sin(u * Math.PI) * 2 : 0), -(q.y ?? 0) - .5 * (1 - u), Math.PI - a, q.k === 'gun' ? 1.5 + Math.min(1.8, q.d / 30) : q.d > 2 ? 1.6 : 1, q.fire ? 0xff9a4a : 0xffe58a);
     }
     const big = s.balls[s.balls.length - 1];
@@ -955,7 +949,7 @@ export class MillView extends View {
       Bl.put(b.x, b.r * .8, -b.y, 0, b.r * 1.7, b.gold ? 0xffc23d : 0x8b9296, b.gold ? .15 : 0, 1, -b.y * 1.4);
       if (b.gold) this.bits.burst(b.x, .2, -b.y + .4, C.gold, 1, { v: 1, up: 2, glow: 1, life: .4 });
     }
-    S2.end(); Bl.end();
+    S2.end(); Bl.end(); this.crates.end();
   }
   // He swells up, goes white, and then there is confetti where he was.
   lastOf(dt) {
@@ -975,7 +969,7 @@ export class MillView extends View {
     this.lastOf(dt);
     for (const f of s.foes) {
       if (f.hp <= 0) continue;
-      const q = this.foes[f.k === 'boss' ? 'boss' + f.b : f.k] ||= fresh(new Crowd(this.scene, f.k === 'boss' ? bossGeo(f.b) : husk(f.k), { boss: 1, grunt: 90 }[f.k] || 40, { cast: f.k === 'boss' || f.k === 'brute' })), bang = f.at0 && f.at > .85 ? .25 : 0;
+      const q = this.foes[f.k === 'boss' ? 'boss' + f.b : f.k] ||= fresh(new Crowd(this.scene, GEO[f.k]?.(f) || husk(f.k), { boss: 1, grunt: 90, paper: 130 }[f.k] || 40, { cast: f.k === 'boss' || f.k === 'brute' })), bang = f.at0 && f.at > .85 ? .25 : 0;
       f.walk = (f.walk ?? f.w * 9) + live * (f.mv || f.idle ? f.sp * 2.4 : 1);
       if (f.k === 'boss') {
         const jump = f.B.does === 'stomp', w = f.act > 0 ? 1.5 - f.act : 0, up = jump && w > 0 && w < .95 ? Math.sin(w / .95 * Math.PI) * 1.5 : 0, sq = !jump && f.act > 0 ? 1 + .16 * Math.sin(Math.min(1, w) * Math.PI / 2) * (w < 1 ? 1 : 2 - w * 1.2) : f.act > 0 && w > .95 ? 1 - .35 * Math.max(0, 1 - (w - .95) * 4) : 1;
@@ -985,7 +979,8 @@ export class MillView extends View {
         continue;
       }
       if (f.k !== 'brute') this.discs.put(f.x + .07, .04, -f.y + bang - .05, 0, f.s * .78, 0x101a10);
-      q.hop(f.x, -f.y + bang, 0, f.s, HUSK[f.k], f.walk, f.mv || f.idle, f.fl * .6, 0, bang * 1.6);
+      q.hop(f.x, -f.y + bang, 0, f.s, HUSK[f.k], f.walk, f.mv || f.idle, f.fl * (f.clang ? .12 : .6), // what bounces off does not light him up
+        0, bang * 1.6);
       if (f.k === 'brute') this.number(f, f.s * 1.3 + .2, .55);
     }
     for (const q of Object.values(this.foes)) q.end();
@@ -998,7 +993,13 @@ const fmt1 = v => (Math.round(v * 10) / 10).toString();
 // Why it went wrong, in words, from what the rules counted. Never a guess.
 export const WHY = { jam: 'A machine stood still. Tap it to start it again', loose: 'A machine was left off the floor', alone: 'A helper was touching nothing', packed: 'The belt was packed. You needed more people', rush: 'You never let the Rush go in the gold', slow: 'The floor did not make enough',
   ice: 'The ice was left on. Three taps break it', lock: 'A machine stood on a padlock. Move it off', side: 'One side ran short while the other had plenty', lid: 'You left their comments lying on the floor. Swipe them off', stolen: 'He had your best machine. Hold on to it next time' };
-const shapePic = (c, color, s = 1) => {
-  const { w, h } = boxOf(c), n = Math.max(w, h, 2), k = 60 / Math.max(3, n) * s;
-  return `<svg class="shp" viewBox="0 0 ${w * k + 2} ${h * k + 2}" width="${w * k + 2}" height="${h * k + 2}">${c.map(([x, y]) => `<rect x="${x * k + 1.5}" y="${y * k + 1.5}" width="${k - 1}" height="${k - 1}" rx="4" fill="#${color.toString(16).padStart(6, '0')}" stroke="#2b1626" stroke-width="2"/>`).join('')}</svg>`;
+// Its shape in squares. One with an arrow shows its hole and its nose here too: that is where people meet them first.
+const shapePic = (kind, s = 1) => {
+  const c = ways({ k: kind, lv: 1, c: MACHINES[kind].lv[0].c })[0], { w, h } = boxOf(c), n = Math.max(w, h, 2), k = 60 / Math.max(3, n) * s, at = ([x, y]) => [(x + .5) * k + 1, (y + .5) * k + 1];
+  let on = '', wide = 0;
+  if (arrow(kind)) {
+    const L = route(c).map(at), [tx, ty] = L[0], [hx, hy] = L[L.length - 1], a = Math.atan2(c.dir[1], c.dir[0]) * 180 / Math.PI; wide = k * .2;
+    on = `<path d="M${L.map(q => q.join()).join('L')}" stroke="#2b1626" stroke-width="${k * .4}"/><path d="M${L.map(q => q.join()).join('L')}" stroke="#fff1d6" stroke-width="${k * .24}"/><circle cx="${tx}" cy="${ty}" r="${k * .3}" fill="#140b12" stroke="#e9b13c" stroke-width="2.500"/><path transform="translate(${hx} ${hy}) rotate(${a})" d="M${-k * .16} ${-k * .42}L${k * .62} 0L${-k * .16} ${k * .42}z" fill="#fff1d6" stroke="#2b1626" stroke-width="2.500" stroke-linejoin="round"/>`;
+  }
+  return `<svg class="shp" viewBox="0 0 ${w * k + 2 + wide} ${h * k + 2}" width="${w * k + 2 + wide}" height="${h * k + 2}">${c.map(([x, y]) => `<rect x="${x * k + 1.5}" y="${y * k + 1.5}" width="${k - 1}" height="${k - 1}" rx="4" fill="#${COLOUR[kind].toString(16).padStart(6, '0')}" stroke="#2b1626" stroke-width="2"/>`).join('')}${on}</svg>`;
 };

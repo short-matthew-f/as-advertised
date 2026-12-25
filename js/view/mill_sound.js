@@ -16,7 +16,8 @@ const REC = {
   oven: { hz: 890, v: .55, d: .35, up: [24, 27, 22, 29] },
   stamp: { hz: 590, v: .5, d: .18, up: [17, 15, 19, 22] },
   bellows: { hz: 2800, v: .6, d: .3, up: [44, 46, 43, 48] },
-  furnace: { hz: 520, v: .6, d: .4, up: [15, 12, 17, 19] },
+  packer: { as: 'stamp', hz: 590, v: .42, d: .18, up: [3, 5, 0, 7] }, // lower than the Stamp: a lid going on
+  kiln: { as: 'furnace', hz: 520, v: .4, d: .4, up: [15, 12, 17, 19] },
 };
 let noise = null, bus = null; // bus: the whole band a little down, so that the loud end still has somewhere to go
 
@@ -119,7 +120,7 @@ export class Band {
     const X = this.at(i); if (!X || !this.gap('h' + k, .07)) return;
     if (k === 'grease') { if (this.room(X, .06, 0)) this.tone(X, S(24), .06, 'sine', .05); return; }
     if (REC[k] && this.hit(X, k, i, 0, .8)) return;
-    this.hiss(X, .15, k === 'furnace' ? 260 : k === 'bellows' ? 620 : 1900, .18, { a: .02 });
+    this.hiss(X, .15, k === 'kiln' ? 260 : k === 'bellows' ? 620 : 1900, .18, { a: .02 });
   }
   shot(i, big, n) {
     const X = this.at(i); if (!X || !this.gap('s', .034) || !this.room(X, .08, 0)) return;

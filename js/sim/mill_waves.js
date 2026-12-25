@@ -47,7 +47,7 @@ export function planWaves(s) {
 // ---------- one of three ----------
 // Who comes next, in words, and whether the floor is up to it.
 export function preview(s) {
-  const L = s.next; if (!L) return ''; if (s.L.lines) return preview2(s, L);
+  const L = s.next; if (!L || s.L.lines) return ''; // with lines there are pictures instead: outlook()
   const n = { brute: 0, shield: 0 }; let few = 0, boss = 0;
   for (const g of L) if (g.k === 'boss') boss = 1; else if (g.k in n) n[g.k]++; else few++;
   const who = boss ? BOSSES[L.find(g => g.k === 'boss').b ?? s.o.boss ?? s.o.region ?? 0].n : [few && few + ' of them', n.shield && n.shield + ' with shields', n.brute && n.brute + (n.brute > 1 ? ' big ones' : ' big one')].filter(Boolean).join(', ');
@@ -59,17 +59,18 @@ export function preview(s) {
   }
   return `Next: ${who}<br>You ${has.hands ? 'can fire' : 'make'} ${f(has.total)}. They need ${f(s.need(L, []))}`;
 }
-// The second edition shows the next two waves, in the order in which they come, and what this floor really does to the first of them.
-const SORT = { tin: 'in armour', paper: 'of paper', shield: 'with shields', brute: 'big ones' };
-function preview2(s, L) {
-  const who = w => {
-    const n = new Map(), first = w.find(g => g.k === 'boss'); for (const g of w) if (g !== first) { const k = SORT[g.k] || 'of them'; n.set(k, (n.get(k) || 0) + 1); }
-    return [first && BOSSES[first.b ?? s.o.boss ?? s.o.region ?? 0].n, ...[...n].map(([k, v]) => v + ' ' + (v < 2 && k === 'big ones' ? 'big one' : k))].filter(Boolean).join(', ');
-  };
-  s.asks(); const f = v => v < 9.95 ? Math.round(v * 10) / 10 : Math.round(v), then = s.waves[s.wave + 1], has = s.fired();
-  return `Next: ${who(L)}<br>You do ${f(has.total)} a second to them. They need ${f(s.need(L, []))}` + (Array.isArray(then) ? `<br>After that: ${who(then)}` : '');
+// The next two waves, sort by sort in the order in which they come: how many, and what this floor does to them every second.
+// need is one number for the whole wave, the same that the bar shows: if the floor is up to every sort, it is up to the wave.
+export function outlook(s) {
+  s.asks(); const g = [s.L.gifts?.[s.wave + 1] || []].flat(2).filter(arrow).find(k => !s.floor.p.some(p => p.k === k));
+  return [s.next, s.waves[s.wave + 1]].filter(Array.isArray).map((w, i) => ({
+    need: s.need(w, []), gift: i ? null : g,
+    sorts: s.census([], w).map(t => ({ k: t.k, n: t.n, has: s.does([t]), name: t.k === 'boss' ? BOSSES[w.find(q => q.k === 'boss').b ?? s.o.boss ?? s.o.region ?? 0].n : '' })),
+  }));
 }
 const MANY = { press: 'Presses', fletcher: 'Bolt cutters', oven: 'Pie ovens', bellows: 'Bellows', stamp: 'Stamps', furnace: 'Furnaces', kiln: 'Furnaces', packer: 'Packers', grease: 'cans of Grease' };
+// A new sort of machine comes down the hook first. After that it may be on the cards.
+const met = s => (s.L.arrows || []).filter(k => !s.L.waves || s.known.has(k));
 const card = {
   machine: (s, k, tag, n = 1) => ({ id: k, name: n > 1 ? 'Two ' + MANY[k] : MACHINES[k].n, text: MACHINES[k].t, toy: 'mill_' + k, tag, do: { machine: k, n } }),
   hire: (k, n, tag) => ({ id: 'crew_' + k, name: n > 1 ? 'Two ' + CREW[k].n.toLowerCase() + 's' : CREW[k].n, text: k === 'drummer' ? 'Wants nothing. Everything runs faster to the beat' : 'Two more to shoot. Their bags are full', toy: 'mill_crew', tag, do: { crew: k, n } }),
@@ -128,7 +129,7 @@ export function makeOffer(s) {
   if (tray) {
     for (const k of L.makes) if ((!used[k] || kinds.has(used[k])) && ok(k)) want(3, card.machine(s, k, join(k), n));
     for (const k of L.helps) if (ok(k)) want(k === 'grease' ? 1 : 2, card.machine(s, k, join(k), n));
-    for (const k of L.arrows || []) if (ok(k)) want(f.p.some(p => p.k === k) ? 2.5 : 4, card.machine(s, k, join(k), n));
+    for (const k of met(s)) if (ok(k)) want(f.p.some(p => p.k === k) ? 2.5 : 4, card.machine(s, k, join(k), n));
     if (s.crew.length < 14) for (const k of L.team || []) if (!kinds.has(k) && canFit(s, { archer: 'fletcher', baker: 'oven' }[k])) want(2, card.team(k, L.halves ? 2 : 1));
   }
   if (L.grow && (f.w < 6 || f.h < 6)) want(s.st.left < 3 ? 4 : 1.5, card.grow());
@@ -154,7 +155,7 @@ export function makeOffer(s) {
   if (out.length < 3 && best) add(card.sharp(best));
   if (out.length < 3 && !kinds.has('drummer')) add(card.hire('drummer', 1));
   if (out.length < 3 && s.crew.length < 14) add(card.hire('gunner', 2));
-  return { title, sub: preview(s), options: r.shuffle(out) };
+  return { title, sub: preview(s), look: L.lines ? outlook(s) : null, options: r.shuffle(out) };
 }
 export function growFloor(s) {
   const f = s.floor; if (f.w <= f.h && f.w < 6) f.w++; else f.h++;

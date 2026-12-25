@@ -89,8 +89,8 @@ export class Night {
     const fly = clamp(this.t / 1.1, 0, 1), e = fly * fly * (3 - 2 * fly), g = v.G.worldToLocal(V.set(0, .9, 0)).clone();
     if (fly < 1) for (const q of this.parts) {
       const c = v.set(q.p), half = v.s.floor.w / 2, x = q.d.x - half + (g.x - q.d.x + half) * e, y = q.d.y + (g.y - q.d.y) * e + Math.sin(fly * Math.PI) * 1.4, z = q.d.z + (g.z - q.d.z) * e;
-      c.body.begin(); c.mover.begin(); // these kinds may have nothing else on the floor
-      c.body.put(x, y, z, q.d.r + fly * 5 + q.i, 1 - .55 * e, 0xffffff, fly * .4, 1); c.body.end(); c.mover.end();
+      c.body.begin(); c.mover?.begin(); // these kinds may have nothing else on the floor
+      c.body.put(x, y, z, q.d.r + fly * 5 + q.i, 1 - .55 * e, 0xffffff, fly * .4, 1); c.body.end(); c.mover?.end();
     }
     if (fly >= 1 && !this.gun.visible) {
       this.gun.visible = true; this.born = 0;

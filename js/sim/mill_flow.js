@@ -28,7 +28,7 @@ export const LEAST = .25;
 export const bite = (d, a) => a ? Math.max(d - a, d * LEAST) : d;
 
 // How it settles down when everything has been running for a while.
-// goods: what arrives on the belt every second: [{ k, d, n, fire, crate }]. In per: to (who takes it), cap, load and pass (1: keeps up).
+// goods: what arrives on the belt every second: [{ k, d, n, fire, crate, last }], last: the machine with an arrow that it comes out of. In per: to (who takes it), cap, load and pass (1: keeps up).
 export function flow(f, m, per) {
   const line = f.p.filter(p => p.at === 'floor' && arrow(p.k)), goods = [], S = [], pass = new Map(), load = new Map();
   for (const a of line) {
@@ -62,7 +62,7 @@ export function flow(f, m, per) {
     for (const s of S) if (sum.has(s.p)) s.share = s.v / sum.get(s.p);
   }
   for (const s of S) {
-    const g = { p: s.p, k: s.k, d: s.d, n: through(s), fire: 0, crate: 0 };
+    const g = { p: s.p, k: s.k, d: s.d, n: through(s), fire: 0, crate: 0, last: s.way.at(-1).id };
     for (const a of s.way) {
       const M = MACHINES[a.k], L = level(a);
       if (M.pack) { g.d *= M.pack * L.k; g.fire *= M.pack; g.crate = 1; } else g.fire += L.burn;

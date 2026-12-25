@@ -3,12 +3,13 @@
 import { MACHINES, TPS, arrow } from './mill_data.js';
 import { halted } from './mill_floor.js';
 
+export const PASS = .45; // seconds from the hole to the belt
 const WAIT = 36; // ticks after which a crate that is not full goes out as it is
 const room = a => Math.max(6, MACHINES[a.k].lv[a.lv - 1].cap);
 export const inside = p => (p.box || []).reduce((n, q) => n + q.n, 0);
 // p hands q over: into a line or onto the belt. False: it has to keep it for now.
 export function send(s, p, q) {
-  const to = (p.to || []).filter(a => !q.via?.includes(a.id)); if (!to.length) return !!s.belt.put(p.out, q);
+  const to = (p.to || []).filter(a => !q.via?.includes(a.id)); if (!to.length) return !!s.belt.put(p.out, q) && land(p, q);
   const i = p.whose = (p.whose || 0) + 1;
   for (let k = 0; k < to.length; k++) {
     const a = to[(i + k) % to.length]; a.box ||= [];
@@ -18,6 +19,8 @@ export function send(s, p, q) {
   }
   return false;
 }
+// q lies on the belt and came out of p. Through an arrow machine it takes a moment longer, so that one can see it come out at the nose.
+function land(p, q) { q.sx = p.id; if (arrow(p.k)) q.air = PASS; return true; }
 // One tick of one machine with an arrow.
 export function work(s, a, i) {
   a.box ||= []; a.part ||= {}; a.outs ||= [];

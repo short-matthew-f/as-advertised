@@ -31,9 +31,9 @@ export class MillSim {
     this.twist = o.twist; this.un = o.un;
     this.endless = !!o.endless;
     this.first = d < 3 && !this.endless && !LEVELS[o.twist];
-    const two = o.edition === 2; // the second edition (lines and armour) stays behind this until it has pictures
+    const two = o.edition !== 1;
     const L = this.L = this.first ? LEVELS.first : (two && SECOND[o.twist]) || LEVELS[o.twist] || (two ? OPEN2 : OPEN);
-    Object.assign(this, { ev: [], t: 0, acc: 0, clock: 0, over: 0, ids: 1, wave: 0, wt: 0, phase: 'wait', rest: 0, wall: 100, low: 100, pops: 0, offer: null, hand: null, foes: [], shots: [], balls: [], crew: [], queue: [], parcels: [] });
+    Object.assign(this, { ev: [], t: 0, acc: 0, clock: 0, over: 0, ids: 1, wave: 0, wt: 0, phase: 'wait', rest: 0, wall: 100, low: 100, pops: 0, offer: null, hand: null, foes: [], shots: [], balls: [], crew: [], queue: [], parcels: [], known: new Set() });
     Object.assign(this, { rushing: false, heat: 0, cool: 0, surge: 0, surgeAt: 0, volley: 0, fury: 0, fulls: 0, shifts: 0, jams: 0, golds: 0, best: 0, boss: null });
     this.pace = 1; // how much faster the thumb's time runs than ours: the picture may be in slow motion, a held thumb is not
     this.seen = { idle: 0, packed: 0, fight: 0, loose: 0, alone: 0, ice: 0, lock: 0, side: 0 }; // what really went wrong, second by second
@@ -59,7 +59,7 @@ export class MillSim {
   deliver(k, lv, o = {}) {
     const p = this.machine(k, lv, o.c); if (o.hit) p.hit = o.hit;
     if (o.r) p.r = o.r % ways(p).length; if (o.name) p.name = o.name;
-    this.parcels.push(p); this.unpack();
+    this.known.add(k); this.parcels.push(p); this.unpack();
     return p;
   }
   unpack() {
@@ -139,7 +139,7 @@ export class MillSim {
     // what the floor would make if it were dropped like this
     if (!q) return this.st;
     const f = this.floor.clone(), p = f.get(this.hand.id), m = { ...q, into: q.into && f.get(q.into.id), moves: (q.moves || []).map(v => ({ ...v, p: f.get(v.p.id) })) };
-    f.put(p, m); return f.stats();
+    f.put(p, m); return Object.assign(f.stats(), { floor: f });
   }
   put(q) {
     const p = this.hand; if (!p || !q) return this.back();
@@ -295,15 +295,23 @@ export class MillSim {
   // Second edition: who the floor is measured against. In a wave everybody in sight and whoever comes in the next seconds, in between
   // the whole next wave. So the same floor is worth more or less, depending on who walks up to it.
   asks(soon = 8) {
-    const on = this.phase === 'wave', T = {}, add = (k, hp, max, a = 0) => {
+    const on = this.phase === 'wave', L = (on ? this.queue : this.next?.slice(this.shown || 0)) || [];
+    this.floor.ask = this.census(this.foes, on ? L.filter(g => g.at - this.wt < soon) : L); this.floor.can = this.cans();
+    if (this.st?.goods) this.st.total = this.does(this.floor.ask);
+  }
+  // Those in sight and those still to come, sort by sort: how many, what one of them takes on average, and what they have together.
+  // Counted in what our machines do without the island's help. The boss counts half: he walks behind the others.
+  census(foes, queue) {
+    const T = {}, add = (k, hp, max, a = 0) => {
       const t = T[k] ||= { k, hp: 0, a, all: 0, n: 0 }; t.hp += max; t.n++; t.all += hp * (k === 'boss' ? .5 : 1); t.a = Math.max(t.a, a);
     };
-    for (const f of this.foes) if (f.hp > 0) add(f.k, f.hp, f.max, f.a);
-    for (const g of (on ? this.queue : this.next?.slice(this.shown || 0)) || []) if (!on || g.at - this.wt < soon) add(g.k, g.hp, g.hp, g.a);
+    for (const f of foes) if (f.hp > 0) add(f.k, f.hp, f.max, f.a);
+    for (const g of queue) add(g.k, g.hp, g.hp, g.a);
     const L = Object.values(T); for (const t of L) { t.hp /= t.n * this.power; t.all /= this.power; t.a /= this.power; }
-    this.floor.ask = L; this.floor.can = this.cans();
-    if (this.st?.goods) this.st.total = against(this.st.goods, L, this.floor.can) * (this.st.full ? FULL_TEMPO : 1);
+    return L;
   }
+  // What this floor (or the one of a forecast) and these people really do to those sorts every second.
+  does(ask, st = this.st) { return against(st.goods, ask, this.cans()) * (st.full ? FULL_TEMPO : 1); }
   // What a shot really takes off f. In the first edition: all of it.
   gets(q, f) { return q.k === 'gun' || !this.L.lines ? q.d : bite(q.d, f.a) + (q.fire || 0); }
   reach(c, dt) {
@@ -437,7 +445,7 @@ export class MillSim {
     }
     f.inc -= q.inc ?? q.d; let left = q.d;
     if (f.hp > 0) {
-      this.ev.push({ e: 'tick', x: f.x, y: f.y });
+      this.ev.push({ e: 'tick', x: f.x, y: f.y, f, q, lost: f.a ? 1 - this.gets(q, f) / (q.d + (q.fire || 0)) : 0, spare: q.crate ? q.d / Math.max(.01, f.hp) : 0 }); // lost: what armour kept out. spare: how much too big a crate was
       left = q.k === 'bolt' ? q.d : q.crate ? 0 : q.d - f.hp - (f.a || 0); this.hurt(f, q.d, q);
     }
     q.n = (q.n || 0) + 1;
@@ -700,7 +708,7 @@ export class MillSim {
   }
   waveStep(dt) {
     if (this.phase === 'wave') {
-      this.wt += dt;
+      this.wt += dt; this.lesson(dt);
       while (this.queue.length && this.queue[0].at <= this.wt) this.spawn(this.queue.shift());
       // something comes down the hook in the middle of a wave: [seconds, machine], or several of them
       const gifts = [this.L.all ? [9, anyGift] : (this.first ? GIFTS : this.L.gifts)?.[this.wave] || []].flat(2), g = this.sent[0] === this.wave ? this.sent[1] : 0;
@@ -721,6 +729,13 @@ export class MillSim {
       this.wall = Math.min(100, this.wall + 15); this.phase = 'offer';
       this.offer = makeOffer(this); if (!this.offer) this.beginWave();
     }
+  }
+  // The first ones in armour do not come before the machine that is meant for them has something to do, or has been there for a while.
+  lesson(dt) {
+    const k = this.L.waves?.[this.wave - 1]?.until; if (!k || this.learnt) return;
+    const mine = [...this.floor.p, ...this.parcels].filter(p => p.k === k); if (mine.length) this.had = (this.had || 0) + dt;
+    if (this.had > 16 || this.wt > 60 || mine.some(p => p.at === 'floor' && this.st.per.get(p.id)?.by)) { this.learnt = 1; return; }
+    const i = this.queue.findIndex(g => g.a); if (i >= 0 && this.queue[i].at - this.wt < 1) for (const g of this.queue.slice(i)) g.at += dt;
   }
   take(i) {
     const o = this.offer?.options[i]; if (!o) return;

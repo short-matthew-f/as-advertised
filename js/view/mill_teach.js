@@ -1,15 +1,16 @@
 // What the Mill tells you, and when. One line at the foot of the screen, one drawn hand, one outline: never two at a time,
 // and never about something that is already done. Whatever you touch says its name and what it does.
 import { S, sfx, callout } from './base.js';
-import { MACHINES, helps, makes } from '../sim/mill_data.js';
+import { MACHINES, helps, makes, arrow } from '../sim/mill_data.js';
 import { gainOf } from '../sim/mill_waves.js';
 import { RUSH } from '../sim/mill.js';
-import { alike, cellsOf, turns, solve, places } from '../sim/mill_floor.js';
+import { alike, cellsOf, ways, halted, solve, places } from '../sim/mill_floor.js';
 import { Rng } from '../core/rng.js';
 import { root, el } from '../ui/ui.js';
 
 const HAND = '<svg viewBox="0 0 74 74" width="74" height="74"><path d="M27 8c4 0 6 3 6 7v18l18 4c6 1 9 5 8 11l-3 17H31L15 46c-3-4 1-9 6-7l1 1V15c0-4 1-7 5-7z" fill="#fff" stroke="#2b1626" stroke-width="3" stroke-linejoin="round"/></svg>';
 
+const LINE = { packer: ['Three in, one out!', 'a crate goes through armour'], kiln: ['Fire!', 'armour does not stop it'] };
 export class Teach {
   constructor(v) {
     this.v = v;
@@ -33,6 +34,8 @@ export class Teach {
   placed(e) {
     const p = e.p, v = this.v, M = MACHINES[p.k]; this.goal = null;
     if (this.new === p) this.new = null;
+    // it has something to do: say what comes of it, once for each sort
+    for (const a of this.s.floor.on()) if (arrow(a.k) && !S.seen['mill_' + a.k] && this.s.st.per.get(a.id)?.by) { S.seen['mill_' + a.k] = 1; callout(...LINE[a.k], 'prize'); }
     if (e.links > 0) {
       const a = v.centre(p, 1.2);
       if (!S.seen.mill_touch || this.first) {
@@ -87,6 +90,7 @@ export class Teach {
     const s = this.s, f = s.floor, loose = f.inTray(), H = this.v.hand;
     if (this.bot || s.over || s.offer) return '';
     const p = this.what;
+    if (p && arrow(p.k) && H.held === p && H.plan && !this.v.forecast()?.per.get(p.id)?.by) return 'Nothing goes in there. Its <b>hole</b> wants a Press beside it';
     if (p) { const M = MACHINES[p.k]; return `<b>${p.name || M.n}</b> ${M.t}.`; }
     if (s.rushing && !S.seen.mill_gold) return s.heat < RUSH.gold ? 'Keep holding: everything runs double' : '<b>Now let go</b>';
     if (this.line) return this.line.text;
@@ -101,12 +105,15 @@ export class Teach {
     if (s.night && loose.length) return 'Fill the floor again: <b>the belt feeds the gun</b>';
     const jam = f.p.find(q => q.jam > 0); if (jam) return 'Tap the machine that stopped';
     if (this.pair()) return 'Drop it <b>onto the other one</b>: they join';
+    if (this.goal?.line) return this.goal.turn ? '<b>Tap</b> it: it turns' : `Put its <b>hole</b> next to a Press`;
     if (this.goal?.lesson) return '<b>Tap</b> it: it turns';
-    if (s.last && s.last.at === 'tray') return turns(s.last.c).length > 1 && f.fits(s.last.c) && !this.v.fitsNow(s.last) ? '<b>Make it fit.</b> Tap it to turn it' : '<b>Make it fit.</b> You may move the others';
+    if (s.last && s.last.at === 'tray') return ways(s.last).length > 1 && f.fits(s.last.c) && !this.v.fitsNow(s.last) ? '<b>Make it fit.</b> Tap it to turn it' : '<b>Make it fit.</b> You may move the others';
     if (loose.length) {
       const q = loose[loose.length - 1], M = MACHINES[q.k];
       return `<b>${M.n}.</b> ${M.t}`;
     }
+    const dry = f.on().find(q => arrow(q.k) && !halted(q) && !s.st.per.get(q.id)?.by); if (dry && this.t % 12 < 7) return `Nothing goes into the <b>${MACHINES[dry.k].n}</b>. Turn its hole to a Press`;
+    const late = f.on().find(q => arrow(q.k) && !halted(q) && s.st.per.get(q.id)?.pass < .8); if (late && this.t % 14 < 5) return `The <b>${MACHINES[late.k].n}</b> is too slow for all that. Bellows help it`;
     const alone = this.first && !s.boss && !s.st.full && f.on().find(q => helps(q.k) && !s.st.per.get(q.id)?.by);
     if (alone && f.on().some(q => makes(q.k))) return `Put the <b>${MACHINES[alone.k].n}</b> right next to a Press`;
     if (this.first && s.wave === 1 && s.t < 14 && f.on().length === 1 && this.isShort()) return `You make <b>${s.st.total}</b> a second. They need more`;
@@ -128,6 +135,7 @@ export class Teach {
     const s = this.s, f = s.floor;
     if (this.bot || s.over || this.v.hand.id !== null) return null;
     const two = this.pair(); if (two && this.idle > .8) return { p: two.p, c: cellsOf(two.q), x: two.q.x, y: two.q.y, r: two.q.r, join: 1 };
+    const arr = this.arrowLesson(); if (arr) return arr;
     if (!this.first) return null;
     if (s.phase === 'wait') {
       const p = f.inTray()[0];
@@ -139,11 +147,11 @@ export class Teach {
       if (sig !== this.sig) { this.sig = sig; this.way = solve(f, new Rng(7)); }
       const q = this.way?.[0], p = q && f.get(q.id);
       this.helping = true; // whoever has waited once does not have to wait again for the next step
-      if (p) return { p, c: turns(p.c)[q.r], x: q.x, y: q.y, r: q.r, turn: q.r !== p.r };
+      if (p) return { p, c: ways(p)[q.r], x: q.x, y: q.y, r: q.r, turn: q.r !== p.r };
     }
     // The first time that turning is worth something: the hand taps, and the outline shows how it would lie.
     const n = this.new;
-    if (!this.hasTurned && !s.last && s.wave > 1 && n?.at === 'tray' && this.idle > .6 && turns(n.c).length > 1) {
+    if (!this.hasTurned && !s.last && s.wave > 1 && n?.at === 'tray' && this.idle > .6 && ways(n).length > 1) {
       const sig = 't' + n.id + f.on().map(p => [p.id, p.x, p.y].join()).join(';');
       if (sig !== this.tsig) { this.tsig = sig; this.turnTo = this.better(n); }
       if (this.turnTo && this.turnTo.r !== n.r) return { p: n, ...this.turnTo, turn: true, lesson: true };
@@ -158,7 +166,21 @@ export class Teach {
       const v = g.stats().links.length + g.gaps().length * -.1;
       if (v > .3 && (!b || v > b.v)) b = { v, ...q };
     }
-    return b && { p, c: turns(p.c)[b.r], x: b.x, y: b.y, r: b.r };
+    return b && { p, c: ways(p)[b.r], x: b.x, y: b.y, r: b.r };
+  }
+  // The first machine of each sort with an arrow: where it would have something to do, and which way round.
+  arrowLesson() {
+    const s = this.s, f = s.floor, p = s.L.lines && f.p.find(q => arrow(q.k) && !S.seen['mill_' + q.k] && (q.at === 'tray' || !s.st.per.get(q.id)?.by)); if (!p || this.idle < 1.1) return null;
+    const sig = p.id + '.' + p.r + f.on().map(q => [q.id, q.x, q.y, q.r].join()).join(';');
+    if (sig !== this.asig) {
+      this.asig = sig; this.aspot = null; const g = f.clone(), c = g.get(p.id);
+      for (const q of places(g, c)) {
+        Object.assign(c, { at: 'floor', ...q }); const st = g.stats(); if (!st.per.get(c.id).by) continue;
+        const v = st.total - (q.r === p.r ? 0 : .8) - Math.hypot(q.x - f.w / 2, q.y - f.h / 2) * .02;
+        if (!this.aspot || v > this.aspot.v) this.aspot = { v, ...q };
+      }
+    }
+    const b = this.aspot; return b && { p, c: ways(p)[b.r], x: b.x, y: b.y, r: b.r, turn: b.r !== p.r, line: 1 };
   }
   // Would another way round do more? Then where, and how it lies there.
   better(p) {
@@ -167,7 +189,7 @@ export class Teach {
     for (const c of places(g, q)) {
       if (c.r === p.r) continue;
       Object.assign(q, { at: 'floor', ...c }); const v = g.rate();
-      q.at = 'tray'; if (v > bs) { bs = v; b = { c: turns(p.c)[c.r], ...c }; }
+      q.at = 'tray'; if (v > bs) { bs = v; b = { c: ways(p)[c.r], ...c }; }
     }
     return b;
   }
