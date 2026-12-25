@@ -130,7 +130,9 @@ export function boothGeo() { const k = new Kit(), w = TRAY - .1; k.box(w, .34, 1
 // The lock on the cup: a hoop, a clock, two bars.
 export function lockGeo() { const k = new Kit(); for (const y of [-.25, .3]) k.tor(.74, .07, C.plum, { y, rx: Math.PI / 2, seg: 20, tseg: 6 }); for (let i = 0; i < 6; i++) k.box(.1, .8, .1, C.plum, { x: Math.cos(i * 1.047) * .74, z: Math.sin(i * 1.047) * .74, y: 0, r: .02 }); k.cyl(.52, .52, .16, 0xffe3ec, { z: .86, rx: Math.PI / 2, seg: 22 }); k.tor(.52, .08, 0x6b2447, { z: .88, seg: 22, tseg: 6 }); return k.geo(); }
 export const fillGeo = () => new Kit().box(1, .15, .05, C.gold, { flat: 1 }).geo();
-export const ringGeo = () => new Kit().tor(.36, .075, C.brass, { seg: 18, tseg: 6 }).cyl(.33, .33, .06, 0x0c2a30, { rx: Math.PI / 2, seg: 16, z: -.04 }).geo();
+// Where something can be built: a raised plate with a plus on it. (It used to be a brass ring with a dark middle, and everybody took it for a hole.)
+export const ringGeo = () => new Kit().box(.98, .72, .1, C.brass, { r: .05 }).box(.86, .6, .06, 0x7fae8c, { z: .045, flat: 1 }).box(.4, .11, .05, C.cream, { z: .08, flat: 1 }).box(.11, .4, .05, C.cream, { z: .08, flat: 1 }).geo();
+export const ramGeo = () => { const k = new Kit(); k.cyl(.27, .27, 2, 0x8f5c33, { rz: Math.PI / 2, seg: 10 }); for (const x of [-.35, .5]) k.cyl(.3, .3, .16, C.brass, { x, rz: Math.PI / 2, seg: 10 }); k.box(.5, .72, .72, 0x4a4450, { x: -1.15, r: .1 }); k.cone(.3, .4, C.cream, { x: -1.55, rz: Math.PI / 2, seg: 8 }); return k.geo(); }; // points along -x, at the fence
 export const haloGeo = () => new Kit().tor(.56, .08, C.white, { seg: 24, tseg: 5, tint: 1 }).geo();
 export function signGeo() { // one unit wide, stretched to the gate it hangs in front of
   const k = new Kit(); k.box(1, .86, .16, C.plum, { r: .05 }); k.box(.94, .74, .06, 0xffe3ec, { z: .08, flat: 1 }); return k.geo();
