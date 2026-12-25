@@ -7,6 +7,7 @@ import { view } from '../core/engine.js';
 // px before a press is a drag; seconds after which holding still lifts it; a tap may wander this far and last this long
 const PULL = 9, SLOW = .26, TAP = 14, TAPT = .45;
 const DEEP = .38; // seconds over one spot before a machine that lies there makes room
+const AGAIN = 1.2, NEAR = 30; // so soon after a tap, and so close to it, another one means the same machine, wherever the turn has put it
 const CLEAR = 42; // px between the thumb and the lowest edge of what it holds
 
 const turnable = p => ways(p).length > 1;
@@ -37,8 +38,9 @@ export class Hand {
     this.pos(e);
     const lid = v.lids?.under(this.x, this.y); // something lies on top: that is what the thumb gets
     if (lid) { this.id = e.pointerId; this.lid = lid; this.x0 = this.x; this.y0 = this.y; return; }
-    if (v.overHome(this.x, this.y)) { this.id = e.pointerId; this.home = true; this.x0 = this.x; this.y0 = this.y; return; } // the place it came from: a tap takes the move back
-    const p = v.under(this.x, this.y);
+    const l = this.last, again = l && l.p.at !== 'hand' && v.s.floor.p.includes(l.p) && v.time - l.t < AGAIN && Math.hypot(this.x - l.x, this.y - l.y) < NEAR;
+    if (!again && v.overHome(this.x, this.y)) { this.id = e.pointerId; this.home = true; this.x0 = this.x; this.y0 = this.y; return; } // the place it came from: a tap takes the move back
+    const p = again ? l.p : v.under(this.x, this.y);
     if (!p) return; this.id = e.pointerId;
     this.p = p; this.up = this.tug = false;
     this.x0 = this.x; this.y0 = this.y;
@@ -68,19 +70,20 @@ export class Hand {
     if (this.home) { this.clear(); if (Math.hypot(this.x - this.x0, this.y - this.y0) < TAP * 2) this.v.s.undo(); return; }
     const v = this.v, p = this.p, quick = this.far < TAP && this.t < TAPT;
     if (!this.up) {
-      this.clear(); if (quick) v.tapped(p);
+      this.clear(); if (quick) this.tapped(p);
       return;
     }
     // lifted a hair by accident: that was a tap
     if (quick) {
       v.s.back(); this.clear();
-      v.tapped(p); return;
+      this.tapped(p); return;
     }
     this.aim(0); const q = this.plan, tray = this.overTray(), over = this.over, g = v.toGrid(this.x, this.y);
     this.clear();
     if (tray) return v.s.stow(); if (q) return v.s.put(q);
     v.s.back(); v.missed(p, over || g[1] > 0 ? turnable(p) ? '<b>No room there.</b> Tap it to turn it' : '<b>No room there.</b> Try another place' : 'Let go <b>over the floor</b>');
   }
+  tapped(p) { this.last = { p, x: this.x, y: this.y, t: this.v.time }; this.v.tapped(p); }
   drop() {
     if (this.id === null) return; if (this.up) this.v.s.back();
     this.clear();

@@ -267,10 +267,11 @@ export class MillView extends View {
     }
     return b;
   }
-  // On a free square of the place that something has just been moved away from?
+  // On a free square of the place that something has just been moved away from? Not within the outline of the machine itself: that touch is for it.
   overHome(x, y) {
     const h = this.s.home(), g = h && this.toGrid(x, y), a = h && Math.floor(g[0]), b = h && Math.floor(g[1]), f = this.s.floor;
-    return !!h && a >= 0 && b >= 0 && a < f.w && b < f.h && h.c.some(([u, v]) => h.x + u === a && h.y + v === b) && !f.map()[b * f.w + a];
+    if (!h) return false; const c = cellsOf(h.p); if (a >= h.p.x && b >= h.p.y && a < h.p.x + c.w && b < h.p.y + c.h) return false;
+    return a >= 0 && b >= 0 && a < f.w && b < f.h && h.c.some(([u, v]) => h.x + u === a && h.y + v === b) && !f.map()[b * f.w + a];
   }
   // Its twin right under it, on the floor or in the tray: then they join.
   twin(p, cx, cy) {

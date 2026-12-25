@@ -262,16 +262,17 @@ export class Floor {
     Object.assign(p, { at: 'floor', x: q.x, y: q.y, r: q.r }); return p;
   }
   // A quarter turn where it lies. It may shuffle one square over to make room, and skips a turn that cannot be done.
+  // Turns one after another go round the point where the first began: otherwise four taps would walk it across the floor.
   turned(p) {
     const T = ways(p), n = T.length; if (n < 2) return null;
-    const c = cellsOf(p), m = this.map(p), cx = p.x + c.w / 2, cy = p.y + c.h / 2;
+    const c = cellsOf(p), m = this.map(p), pin = p.pin?.at === [p.x, p.y, p.r].join() ? p.pin : { x: p.x + c.w / 2, y: p.y + c.h / 2 };
     for (let i = 1; i < n; i++) {
       const r = (p.r + i) % n, t = T[r]; let b = null;
       for (let y = 0; y + t.h <= this.h; y++) for (let x = 0; x + t.w <= this.w; x++) {
-        const d = Math.hypot(x + t.w / 2 - cx - .01, y + t.h / 2 - cy - .02);
+        const d = Math.hypot(x + t.w / 2 - pin.x - .01, y + t.h / 2 - pin.y - .02);
         if (d < 1.2 && (!b || d < b.d) && this.clear(m, t, x, y)) b = { d, x, y, r };
       }
-      if (b) return b;
+      if (b) return { ...b, pin: { x: pin.x, y: pin.y, at: [b.x, b.y, b.r].join() } };
     }
     return null;
   }

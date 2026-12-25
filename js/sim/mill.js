@@ -209,7 +209,7 @@ export class MillSim {
       const q = this.floor.turned(p);
       if (!q) { this.ev.push({ e: ways(p).length < 2 ? 'round' : 'stuck', p }); return false; }
       this.keep(p, { x: p.x, y: p.y, r: p.r }, []);
-      Object.assign(p, { x: q.x, y: q.y, r: q.r }); this.changed();
+      Object.assign(p, { x: q.x, y: q.y, r: q.r, pin: q.pin }); this.changed();
     } else p.r = (p.r + 1) % ways(p).length;
     this.turned = true; this.ev.push({ e: 'turn', p }); return true;
   }
