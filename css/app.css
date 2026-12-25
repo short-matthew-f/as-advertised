@@ -403,5 +403,5 @@ input[type=range]{width:46%;accent-color:var(--teal);height:28px;touch-action:pa
 .act.mrush .cd{display:none}.act.mrush::before{content:"";position:absolute;inset:-9px;border-radius:50%;background:conic-gradient(var(--c,#ff8a3c) calc(var(--m,0)*360deg),#0000 0),conic-gradient(#2b1626b0 0 53%,#ffd257 53% 100%);-webkit-mask:radial-gradient(closest-side,#0000 calc(100% - 9px),#000 calc(100% - 8px));mask:radial-gradient(closest-side,#0000 calc(100% - 9px),#000 calc(100% - 8px))}
 .act.mrush.going{background:#ff7a2e;color:#fff;box-shadow:0 5px 0 #a8420f,0 0 30px #ff9a4a}.act.mrush.hot{--c:#ffc23d;background:radial-gradient(circle at 50% 30%,#fff0a8,#ffb92e 75%);box-shadow:0 5px 0 #a8720f,0 0 34px #ffd257;color:#5a2408;font-size:18px;animation:rushready .14s infinite alternate}
 .act.mrush.rest::before{background:conic-gradient(#8fd8cf calc(var(--m,0)*360deg),#2b1626b0 0)}.act.mrush.rest{background:linear-gradient(0deg,#7a5b35 calc(var(--b,0)*100%),#4a3a42 0);color:#fff1d680;box-shadow:0 5px 0 #1c1019}
-.act.mrush.no{animation:rushno .22s}
 .act.mrush.arrive{animation:rusharrive .55s cubic-bezier(.2,1.5,.4,1)}.act.mrush.hot.arrive{animation:rushready .14s infinite alternate}
+.act.mrush.no{animation:rushno .22s}

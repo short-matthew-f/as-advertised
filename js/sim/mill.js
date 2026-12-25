@@ -848,7 +848,7 @@ export class MillSim {
       }
       if (this.last && !this.flooded && this.t - this.last.born > 17) this.sendFlood(22); // he does not wait for ever
       if (!this.queue.length && !this.foes.length) {
-        this.phase = 'rest'; this.rest = 1.1;
+        this.phase = 'rest'; this.rest = 1.1; if (this.wave < this.waves.length) this.wall = Math.min(100, this.wall + 15); // before the cards are found: what is needed against the big one hangs on it
         this.turning = turnAhead(this); this.deal = null; this.next = this.ahead();
         const grow = this.first ? this.wave === 2 : !!this.L.swell?.includes(this.wave); // the floor gets bigger, and there is room to breathe again
         this.ev.push({ e: 'clear', w: this.wave, grow });
@@ -856,7 +856,7 @@ export class MillSim {
       }
     } else if (this.phase === 'rest' && (this.dealOn(), !this.hand) && (this.rest -= dt) <= 0) {
       if (this.wave >= this.waves.length) return this.won();
-      this.wall = Math.min(100, this.wall + 15); this.phase = 'offer';
+      this.phase = 'offer';
       while (this.turning) this.dealOn(); // hardly ever
       const D = this.deal; if (D?.got && D.laid === this.laid) { this.rng.s = D.got.dice; this.offer = D.got.offer; } else this.offer = makeOffer(this, true);
       this.deal = null; if (!this.offer) this.then();

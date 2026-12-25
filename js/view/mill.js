@@ -537,8 +537,8 @@ export class MillView extends View {
     if (bin && !this.binB) { const b = this.binB = this.small(bin.join ? 'BACK' : 'get it back', () => s.unscrap()); b.of = bin; b.classList.add('back'); }
     // the number of the card that was taken, or that this floor is too weak: a tap, and the hand shows how
     const how = bin || this.hand.held || this.paused || this.ended || this.veil?.isConnected ? '' : this.teach.how(); if (how !== this.howT) { this.howT = how; this.howB?.remove(); this.howB = how ? this.small(how, () => this.teach.call()) : null; }
-    const on = !bin && !how && !!s.L.scroll && !this.ended && !this.veil && (s.phase === 'plan' ? s.L.scroll[s.wave] : s.slideT < 12) && !this.hand.held && canRise(s); if (!on) { this.upB?.remove(); this.upB = null; return; }
-    this.upB ||= this.small('▲ all up', () => s.rise());
+    const on = !bin && !!s.L.scroll && !this.ended && !this.veil && (s.phase === 'plan' ? s.L.scroll[s.wave] : s.slideT < 12) && !this.hand.held && canRise(s); if (!on) { this.upB?.remove(); this.upB = null; return; }
+    this.upB ||= this.small('▲ all up', () => s.rise()); this.upB.style[S.set.left ? 'left' : 'right'] = this.howB ? this.howB.offsetWidth + 18 + 'px' : ''; // both may be wanted at once
   }
   small(text, f) {
     const b = el('button', 'mup on live', text); root.append(b); b.style.top = this.px.tray - 44 + 'px'; if (S.set.left) b.classList.add('left');
