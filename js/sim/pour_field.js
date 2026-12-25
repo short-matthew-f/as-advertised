@@ -19,6 +19,7 @@ const DRIES = 4, LASTS = 9, FILLS = 7, FILLSLOW = 3, REST = 1, DENSE = .12; // s
 const LONG = 1.2, LOW = .8;
 const CHEWS = 4;              // seconds a full mouth stays shut; what falls on it hops into the tray
 const NAP = 5;                // seconds the pins stay down after they have paid out
+const GO = .05;               // a ball falls for about as long as the slider needs to get to the ring, so the ring calls when it leaves and not before
 const GRACE = 1.6, COOL = .45; // it forgives a gap this long (a new cup, a move), then loses one every so often
 // Where in the mouth of the cup each ball leaves. A fixed table, not dice.
 const LIP = [0, .5, -.5, .25, -.25, .75, -.75, .12, -.62, .62, -.12, .88, -.38, .38, -.88, 0];
@@ -84,8 +85,8 @@ export class Field {
     if (g.seq) { const P = g.stay + g.move, k = Math.floor(t / P), u = t - k * P, L = g.seq.length, a = g.seq[k % L]; if (u <= g.stay) return a; const q = (u - g.stay) / g.move; return a + (g.seq[(k + 1) % L] - a) * q * q * (3 - 2 * q); }
     return g.far ? g.x + g.far * Math.sin(t * 6.2832 / g.beat) : g.x;
   }
-  // Where the slider goes next and after that, and in how many seconds it leaves.
-  next(g, t = this.t) { const P = g.stay + g.move, k = Math.floor(t / P), u = t - k * P; return { x: g.seq[(k + 1) % g.seq.length], then: g.seq[(k + 2) % g.seq.length], in: g.stay - u }; }
+  // Where the slider goes next and after that, and in how many seconds it leaves. go: a ball poured on the next ring now lands in it.
+  next(g, t = this.t) { const P = g.stay + g.move, k = Math.floor(t / P), u = t - k * P; return { x: g.seq[(k + 1) % g.seq.length], then: g.seq[(k + 2) % g.seq.length], in: g.stay - u, go: g.stay - u < GO }; }
   get live() { return this.balls.length; }
 
   // One ball leaves the cup. i: how many left before it in this pour.
