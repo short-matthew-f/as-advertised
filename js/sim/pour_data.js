@@ -14,7 +14,7 @@ export const SIGHT = 2.6; // he waits until he sees the whites of their eyes, an
 
 // What a ball can be. Bits, because a ball can be hot and golden at once.
 export const HOT = 1, COLD = 2, GILT = 4;
-export const MOST = 9, GROWN = 6; // the best a stacked gate can be, and as far as one grows by itself
+export const MOST = 9, GROWN = 5; // the best a stacked gate can be, and as far as one grows by itself
 
 // Pieces. kind: how the field treats them. lasts: how much longer it takes to run dry than others. quick: and how much faster it is full again. low: only makes sense with something above it. alone: one to a row, two side by side would make a pit.
 // still: cannot ride on a belt. grow: one more after every wave. fresh: this much more when it has rested all the way. Every card does one thing no other card does, and its text is that thing.
@@ -23,7 +23,7 @@ export const PIECES = {
   x3: { name: 'Three for one', text: 'Opens at ×6 when rested.', short: '×3', kind: 'gate', n: 3, w: 1.9, quick: 1.35, fresh: 3 },
   tramp: { name: 'Trampoline', text: 'Up again, through your gates.', short: '', kind: 'tramp', w: 2, low: 1 },
   split: { name: 'Swing doors', text: 'Four out. Never runs dry.', short: '×4', kind: 'split', n: 2, w: 2.5 },
-  cup: { name: 'Bigger cup', text: '25 more balls, and faster.', short: '', kind: 'cup' },
+  cup: { name: 'Bigger cup', text: '30 more balls, and faster.', short: '', kind: 'cup' },
   planks: { name: 'New planks', text: 'Fence mended, and 25 stronger.', short: '', kind: 'planks' },
   funnel: { name: 'Funnel', text: 'Catches wide. Every tenth counts ten.', short: '', kind: 'funnel', w: 3.5, alone: 1, still: 1 },
   hot: { name: 'Toaster', text: 'Burning balls hit twice as hard.', short: '', kind: 'hot', w: 2.4 },

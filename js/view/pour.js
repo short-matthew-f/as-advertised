@@ -62,7 +62,7 @@ export class PourView extends View {
   constructor(o) {
     super(o, { fov: FOV, near: 58, far: 150, labels: 500, bits: 300 });
     const s = this.s = new PourSim(o); this.first = !S.seen.pour && !o.endless; this.newRule = S.seen['pour_' + s.twist] ? '' : s.twist;
-    this.help = 'Hold to pour, slide to aim. What lands in the tray is what he shoots. Stay on the slider and it climbs from ×3 to ×6. Leave it and it falls back. The gates you build run dry while you pour on them, and slowly fill up when you leave them: keep a full one for the Wrecker.';
+    this.help = 'Hold to pour, slide to aim. What lands in the tray is what he shoots. Stay on the slider and it climbs from ×3 to ×6. Leave it and it falls back. The gates you build run dry while you pour on them, and slowly fill up when you leave them: keep a full one for the Wrecker. A piece you have just put down can be moved until the cup is empty.';
     this.light({ size: 15, map: 1024, dir: [-5, 14, 7] }); this.rig.follow(0, -3, 3); this.addSea({ y: -15, size: 300, far: 190 });
     this.look = { focus: .5, band: .46, soft: .2, blur: .5, vig: .24 };
     this.C2 = { x: 0, y: 0, d: 0 }; D.build(this);

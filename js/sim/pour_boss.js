@@ -68,7 +68,7 @@ const TRICKS = {
     if (s.f.signs.length) return 2;
     const g = [...s.f.gates].filter(g => (g.kind === 'gate' || g.kind === 'split') && !g.bad).sort((a, c) => c.seen * (c.n - 1) - a.seen * (a.n - 1))[0]; if (!g) return 5;
     const hp = Math.round(16 + s.value * .6), q = { g: g.i, hp, max: hp, tip: s.rng.chance(.5) ? 1 : -1, t: s.t, hit: -9 };
-    s.f.signs.push(q); s.ev.push({ e: 'sign', s: q }); return 8.5;
+    s.f.signs.push(q); s.undo = null; s.ev.push({ e: 'sign', s: q }); return 8.5;
   },
   // He puts a clock on your cup. It runs by itself, but tapping is quicker, as always.
   cooldown(s, b) { if (s.cup.lock) return 2; s.cup.lock = 4; s.cup.lockT = 1.7; s.ev.push({ e: 'lock' }); return 8; },

@@ -272,7 +272,7 @@ export class PourSim {
     const p = PIECES[id]; if (p.kind === 'cup' || p.kind === 'planks') return [];
     return this.f.sockets.filter(s => (!s.id && !(p.low && s.y > 6) && !(p.still && s.far) && !(p.alone && this.f.sockets.some(q => q.id === id && Math.abs(q.y - s.y) < 1))) || (s.id && p.kind === 'gate' && PIECES[s.id].kind === 'gate' && s.n + p.n <= MOST)).map(s => s.i);
   }
-  useful(id) { return this.has(id) && (id === 'cup' ? this.picks > 0 && this.cup.max < 110 : id === 'planks' ? this.picks > 0 && (this.fence.hp < this.fence.max * .75 || (this.endless && this.picks > 3)) : this.spots(id).length > 0); }
+  useful(id) { return this.has(id) && (id === 'cup' ? this.picks > 0 && this.cup.max < 100 : id === 'planks' ? this.picks > 0 && (this.fence.hp < this.fence.max * .75 || (this.endless && this.picks > 3)) : this.spots(id).length > 0); }
   choose() {
     const r = this.rng, pool = Object.keys(PIECES).filter(id => this.useful(id)), out = [];
     const add = id => { if (id && pool.includes(id) && !out.includes(id) && out.length < 3) out.push(id); };
@@ -285,7 +285,7 @@ export class PourSim {
   }
   take(i) {
     const o = this.offer; if (!o) return; this.offer = null; const id = (o.options[i] || o.options[0]).id, c = this.cup, w = this.fence; this.took = id; this.ev.push({ e: 'took', id });
-    if (id === 'cup') { c.max += 25; c.flow += 8; c.n = c.max; c.swap = 0; this.close(); }
+    if (id === 'cup') { c.max += 30; c.flow += 12; c.n = c.max; c.swap = 0; this.close(); }
     if (id === 'planks') { w.max += 25; w.hp = Math.max(w.hp, w.max); }
     if (id === 'cup' || id === 'planks') { this.ev.push({ e: 'built', id }); return this.go(); }
     const spots = this.spots(id), free = spots.filter(i => !this.f.sockets[i].id);
@@ -298,7 +298,7 @@ export class PourSim {
   }
   // Until the cup is empty it can still be moved: only the balls show whether it was a good place.
   back() {
-    const u = this.undo; if (!u || this.busy || this.over || this.flood > 0) return; this.undo = null; this.f.sockets[u.at].put(u.was); this.f.build();
+    const u = this.undo; if (!u || this.busy || this.over || this.flood > 0 || this.f.signs.length) return; this.undo = null; this.f.sockets[u.at].put(u.was); this.f.build();
     this.place = { id: u.id, spots: u.spots, at: -1, again: 1 }; this.spot(u.at);
   }
   // It goes straight onto the board, so you see it standing there; until you say so it can still go somewhere else.
