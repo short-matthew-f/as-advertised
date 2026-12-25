@@ -207,8 +207,8 @@ export class QuestView extends View {
       const i = wanted(M, s), j = wanted(M, s, 1);
       t = `${i >= 0 ? `Wanted for ×${REWARD}: ${B(value(M, s, i))}` : 'Nobody wanted'}${j >= 0 ? ` · ${toPaste(s)} more taken: ${B(value(M, s, j))}` : ''}`;
     } else if (M.him.length > 1) { // what the two of them are worth, one by one or in one coat
-      if (napping(s)) t = running(s) ? `Let them meet: ${B(num(s.m + s.m2))}, and he pays double` : `Catch him, and the ${B(num(s.m2))} wakes up`;
-      else if (s.two && (s.hs === 1 || s.hs2 === 1)) t = `Two in one coat: he pays double, ${B(num(pays(s, s.hs === 1 ? 0 : 1)))}`;
+      if (napping(s)) t = running(s) ? `If they meet: ${B(num(s.m + s.m2))}, paid double` : `Catch him, and the ${B(num(s.m2))} wakes up`;
+      else if (s.two && (s.hs === 1 || s.hs2 === 1)) t = `Two in one coat: he pays ${B(num(pays(s, s.hs === 1 ? 0 : 1)))}`;
     }
     if (this.ruleWas === t && this.ruleBox === this.rule) return;
     this.ruleWas = t;
@@ -314,7 +314,7 @@ export class QuestView extends View {
     for (const q of ways) q.full = q.tag; // with a thumb on the place it is said all the same
     for (const q of ways) if (q.tag?.he && (turn || !bad.includes(q))) q.tag = q.tag.short || null;
     if (turn) for (const q of good) q.tag = { t: `he ${num(after(q))}`, c: OK, he: after(q), good: 1 };
-    else for (const q of bad.sort((a, b) => a.p.path.length - b.p.path.length).slice(MOST)) q.tag = q.tag.short || null; // the nearest are enough
+    else for (const q of bad.sort((a, b) => b.tag.he - a.tag.he || a.p.path.length - b.p.path.length).slice(MOST)) q.tag = q.tag.short || null; // the worst ones: no number has to mean that he gets less
   }
   tagOf(s, p) {
     const o = p.after, a = [him(s, 0), him(s, 1)], b = [him(o, 0), him(o, 1)];
@@ -356,8 +356,9 @@ export class QuestView extends View {
     if (this.taught && this.time - this.taughtAt < 1.2 && !this.again.has(this.taught)) { // nobody can have read that: say it once more
       this.again.add(this.taught);
       delete S.seen['q_' + this.taught];
+      if (this.also) delete S.seen['q_' + this.also];
     }
-    this.taught = '';
+    this.taught = this.also = '';
     this.lesson('');
     this.hush();
     this.pan.go = true;
@@ -597,13 +598,22 @@ export class QuestView extends View {
   // Said once, the first time it matters, and never two at a time.
   teach() {
     const G = this.g, s = this.now, M = this.M, see = this.see, ask = see.findIndex(q => q.kind === 'ask' && q.p.ask === 'pay');
-    if (root.querySelector('.toast') || this.h.ht) return;
+    // The small numbers below the rings are drawn only from the moment they have been explained (quest_draw.js).
+    const he = see.filter(q => q.tag?.he).sort((a, b) => a.p.path.length - b.p.path.length)[0], key = he?.tag.good ? 'tagok' : 'tag';
+    if (root.querySelector('.toast')) return;
+    if (this.h.ht) { // his introduction is still up, and there they are already: one sentence more
+      if (!he || S.seen['q_' + key] || !['him', 'woke'].includes(this.taught)) return;
+      this.lesson(`${this.h.ht} <b class="${he.tag.good ? 'ok' : 'bad'}">he ${num(he.tag.he)}</b> below a ring: what he will have if you go there.`);
+      S.seen['q_' + key] = 1;
+      this.also = key;
+      return;
+    }
     const E = this.E, q = him(s, E.w);
     if (!G.tells && !this.o.endless && this.once('alone', 'From here on no ring says where the dead ends are. Look at what he will have, and think ahead: <b>three undos</b> are free, and each goes back to before the last thing you took.')) return;
     if (G.tells && see.some(q => q.dead && q.kind !== 'road') && this.once('dead', 'A <b class="dim">broken ring</b> is a dead end: from there nobody can win any more. Tap it and I say why.')) return;
-    // The small words below the rings are drawn only from the moment they have been explained (quest_draw.js).
-    const he = see.find(q => q.tag?.he), late = see.some(q => q.kind === 'late');
-    if ((he || late) && this.once('tag', he?.tag.good ? `<b>he ${num(he.tag.he)}</b> in green: go there, and he gets no further than ${num(he.tag.he)}. Everywhere else he eats more.` : he ? `<b class="bad">he ${num(he.tag.he)}</b> below a ring: go there, and he eats enough on the way to have ${num(he.tag.he)}.` : '<b class="bad">He eats it</b>: he gets there before you do.')) return;
+    if (he?.tag.good && this.once('tagok', `<b class="ok">he ${num(he.tag.he)}</b> in green: go there, and he gets no further than ${num(he.tag.he)}. Everywhere else he eats more.`)) return;
+    if (he && !he.tag.good && this.once('tag', `<b class="bad">he ${num(he.tag.he)}</b> below a ring: go there, and he eats enough on the way to have ${num(he.tag.he)}. Where there is no number, he gets less.`)) return;
+    if (see.some(q => q.kind === 'late') && this.once('late', '<b class="bad">He eats it</b>: he gets there before you do.')) return;
     if (napping(s) && running(s) && this.once('two', `He runs to the one who sleeps. Catch him now for <b>${num(s.m)}</b>, and the other wakes up. Or let them meet: then there is one of <b>${num(s.m + s.m2)}</b>, and he <b>pays double</b>.`)) return;
     if (s.hs === 0 && M.hat >= 0 && see[M.hat].kind === 'go' && this.once('hat', `A hat makes you bigger: <b>+${num(M.spots[M.hat].n)}</b>. But look at one hat, and somebody follows you about.`)) return;
     if (running(s) && !hunting(s) && q.on) { // never told to tap somebody you cannot get at
