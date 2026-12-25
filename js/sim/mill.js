@@ -21,15 +21,18 @@ export const SLIDE = 6; // seconds before the floor slides in which it says so
 // Where there are lines the Rush is a rare thing and a big one, so that it matters whom it is kept for: a golden ball is worth so many
 // seconds of what the floor makes and everything it takes from the belt, up to a limit. It is there at the start of every wave, and then
 // again after RARE seconds (after LESS, if it was let go too early).
-const BALL = 3, FULL = 6, RARE = 14, LESS = 8, ONE = .35; // ONE: a single ball takes no more than this share of a big one, or he would be gone in one blow
+const BALL = 3, FULL = 6, RARE = 14, LESS = 8, ONE = .45, REST = .3; // a ball takes this share of a big one in full, and of what goes beyond it only a part: he never goes in one blow, and a better floor always does more to him
+const GROWS = .45; // the big one for a better floor: see girth()
 const AID = 5; // seconds of the floor that people really get out of one, measured with devtools/mill/sign.mjs: what is needed counts them in
 // seconds to full heat, where the gold begins, when it bursts, rest afterwards
 const DEAL = 64; // floors looked at in one step, about a thousandth of a second
 const SCARE = 2.2; // so near to the wall come the quick ones of level two
 export const RUSH = { up: 2.3, gold: .64, blow: 1.2, cool: 3.4, quick: 2.2 };
+const LET = .75; // where people let go: soon after it has turned gold
 const ROW = .75; // so far in front of or behind the first one is still the same row
 const rolls = q => q.crate === 2 && q.k === 'shot';
 const worth = q => (q.d + (q.fire || 0)) * q.n; // of one thing on the belt
+export const shown = v => (v < 9.95 ? Math.round(v * 10) / 10 : Math.round(v)); // the way a number is written everywhere
 const PHASE = [0, .5, .25, .75, .125, .625, .375, .875]; // so that machines take turns instead of all going at once
 
 // seconds until it is at the wall
@@ -249,26 +252,38 @@ export class MillSim {
       return;
     }
     this.rushing = false; const h = this.heat;
-    this.heat = 0; if (h < .2) return this.ev.push({ e: 'puff' });
+    this.heat = 0; if (h < .2) { this.before = null; return this.ev.push({ e: 'puff' }); }
     const gold = h >= RUSH.gold, rare = this.L.lines && !this.night, wind = this.has('wind') ? .6 : 1;
     this.cool = rare ? (gold ? RARE : LESS) * wind : (gold ? RUSH.quick * wind : RUSH.cool) * (this.night ? .4 : 1); this.coolOf = rare ? this.cool : RUSH.cool;
     if (gold) { this.golds++; this.boss && thaw(this); }
-    const load = this.volley > 0 && !this.L.lines ? 0 : this.swallow(gold ? 1 : .4), plain = this.blow(h, gold, load);
-    this.balls.push({ x: this.thick(), y: .3, r: .7 + .4 * h + Math.min(gold ? .9 : .4, load * .022), gold, load, pow: plain * this.power * (gold && this.has('plate') ? 1.4 : 1), hit: new Set() });
+    const load = this.volley > 0 && !this.L.lines ? 0 : this.swallow(gold ? 1 : .4), b = this.ball(h, gold, load); this.balls.push(b); this.before = null;
+    this.ev.push({ e: 'big', gold, h, load, pow: this.L.lines ? this.strike(b) : b.pow, poor: this.L.lines && this.covered() && this.shot(1, b.goods) < .6 * this.shot(1, this.bare().goods) });
+  }
+  // The ball that would go if the button were let go at heat h with so much on the belt.
+  ball(h, gold, load) {
+    const b = { x: this.thick(), y: .3, r: .7 + .4 * h + Math.min(gold ? .9 : .4, load * .022), gold, load, pow: this.blow(h, gold, load) * this.power * (gold && this.has('plate') ? 1.4 : 1), hit: new Set() }; if (!this.L.lines) return b;
     // while the big one is within reach it is thrown at him, and most of it goes through everybody else to get to him
-    const him = this.L.lines && this.boss?.hp > 0 && !this.boss.idle && this.boss.y < FIELD.range && this.boss; if (him) this.balls.at(-1).x = him.x;
-    if (this.L.lines) {
-      // a comment that lands while the button is held takes nothing away: it could not be seen coming
-      const b = this.balls.at(-1), one = [this.st.goods, this.before || []].map(g => this.shot(1, g)); b.goods = one[1] > one[0] ? this.before : this.st.goods;
-      b.left = this.secs(h, gold, load); b.his = him ? b.left * .6 : 0; b.pow = this.shot(b.left, b.goods);
-    }
-    const pow = this.balls.at(-1).pow; this.ev.push({ e: 'big', gold, h, load, pow: this.lands(pow), poor: this.L.lines && this.covered() && pow < .6 * this.shot(this.secs(h, gold, load), this.bare().goods) });
+    const him = this.boss?.hp > 0 && !this.boss.idle && this.boss.y < FIELD.range && this.boss; if (him) b.x = him.x;
+    // a comment that lands while the button is held takes nothing away: it could not be seen coming
+    const now = this.st.goods, was = this.before; b.goods = was && this.shot(1, was) > this.shot(1, now) ? was : now;
+    b.left = this.secs(h, gold, load); b.his = him ? b.left * .6 : 0; return b;
+  }
+  // What this ball would take from those who are there, all of them together: the same rules as in ballStep(). It is what the button says.
+  // soon: seconds until it goes. By then they are nearer, and the floor has shot some of them.
+  strike(b, soon = 0) {
+    const q = { ...b }, hp = new Map(), T = soon + FIELD.len / 9, near = f => !f.idle && f.y - f.sp * T < FIELD.range; let sum = 0, shot = soon ? this.does(this.floor.ask || []) * this.power * soon * RUSH_TEMPO : 0;
+    if (soon) for (const f of [...this.foes].sort((a, b) => a.y - b.y)) if (f.k !== 'boss' && !f.idle && f.y - f.sp * soon < FIELD.range && shot > 0) { hp.set(f, Math.max(0, f.hp - shot)); shot -= f.hp; }
+    const give = f => { const has = hp.get(f) ?? f.hp - (f.k === 'boss' ? 0 : (f.inc || 0) + (f.burn || 0)); // what is in the air already gets there first
+      if (!(q.left > 0) || !(has > 0)) return; const [secs, d] = this.share(q, f, has); q.left -= secs; hp.set(f, has - d); sum += d; };
+    // whoever comes into sight while it is still rolling walks right into it
+    const late = this.queue.filter(g => g.at - this.wt < T).map(g => { const F = FOES[g.k], hp = this.girth(g) ?? F.hp * this.hard(); return { ...g, y: FIELD.len, hp, max: hp, a: g.a || 0, r: F.r, sp: F.sp * (g.sp || 1) }; });
+    for (const f of [...this.foes, ...late].filter(f => !f.idle && Math.abs(f.x - q.x) < q.r + f.r).sort((a, b) => a.y - b.y)) { if (f.k === 'boss') q.his = 0; give(f); }
+    for (const f of this.foes) if (near(f)) give(f);
+    return sum;
   }
   // Where there are lines: how many seconds of the floor's work one ball is worth, and what that does to those who are there.
   secs(h, gold, load) { return h * (gold ? 1 : .55) * (gold && this.has('plate') ? 1.4 : 1) * BALL + Math.min(FULL, load / Math.max(3, this.st.base)); }
   shot(secs, goods = this.st.goods) { return Math.max(10, against(goods, this.floor.ask || [])) * this.power * secs; }
-  // What is said about a ball: with nobody there but the big one, no more than one ball may take of him.
-  lands(pow) { const f = this.boss; return f?.hp > 0 && !f.idle && f.y < FIELD.range && this.foes.length === 1 ? Math.min(pow, (f.from || f.max) * ONE, f.hp) : pow; }
   // Does a comment or a page lie on the floor? And what the floor does without it: a number that jumps to nothing and back says less than one that stays.
   covered() { return this.floor.lids.some(q => q.on); }
   bare() {
@@ -277,17 +292,18 @@ export class MillSim {
     return this.bareSt.st;
   }
   blow(h, gold, load) { return Math.max(3, this.st.base) * (gold ? 1 : .55) * h + load * .35; }
-  // How hard it would hit if it were held into the gold now: that is the reason to wait for a full belt.
+  // What it would take from them if it were held into the gold now: that is the reason to wait for a full belt. While it is held: if it were let go now.
   promise() {
-    const load = this.volley > 0 && !this.L.lines ? 0 : this.belt.slots.reduce((a, q) => a + (q ? worth(q) : 0), 0);
-    if (this.L.lines) return this.lands(this.shot(this.secs(1, true, load), this.rushing && this.before ? [this.before, this.st.goods].sort((a, b) => this.shot(1, b) - this.shot(1, a))[0] : this.st.goods));
-    return this.blow(1, true, load) * this.power * (this.has('plate') ? 1.4 : 1);
+    const held = this.rushing, gold = !held || this.heat >= RUSH.gold, load = this.volley > 0 && !this.L.lines ? 0 : this.loaded(gold ? 1 : .4).reduce((a, i) => a + worth(this.belt.slots[i]), 0);
+    const b = this.ball(held ? this.heat : LET, gold, load); return this.L.lines ? this.strike(b, held ? 0 : RUSH.up * LET) : b.pow;
   }
+  // How strong it is, whoever may be there.
+  might() { return this.L.lines ? this.shot(this.secs(1, true, this.loaded(1).reduce((a, i) => a + worth(this.belt.slots[i]), 0))) : this.promise(); }
+  loaded(share) { const L = []; this.belt.slots.forEach((q, i) => { if (q && !(q.air > 0)) L.push(i); }); return L.slice(0, Math.round(L.length * share)); }
   // The big shot is made of what lies on the belt just then, so nothing that was made too much is made for nothing.
   swallow(share) {
-    const L = []; this.belt.slots.forEach((q, i) => { if (q && !(q.air > 0)) L.push(i); });
     let sum = 0;
-    for (const i of L.slice(0, Math.round(L.length * share))) {
+    for (const i of this.loaded(share)) {
       const q = this.belt.slots[i]; sum += worth(q);
       this.belt.slots[i] = null; this.ev.push({ e: 'load', i, q });
     }
@@ -296,7 +312,7 @@ export class MillSim {
   // In the first level it comes when the bellows have been running for a moment, so that the first wave has something to hold on to.
   rushOn() { return !this.first || this.wave > 1 || (this.wave === 1 && this.wt > 7); }
   burst() {
-    this.rushing = false; this.heat = 0;
+    this.rushing = false; this.heat = 0; this.before = null;
     this.cool = 2.5; this.jams++;
     const L = this.floor.on().filter(p => makes(p.k) && !halted(p));
     const p = L.length ? this.rng.pick(L) : null;
@@ -327,6 +343,8 @@ export class MillSim {
       q.row = m > 6 ? i % 2 : 0; q.off = (i * 5) % 16;
     });
   }
+  // Too weak for who is coming? By the numbers as they are written: 25 against 25 is enough.
+  short() { return shown(this.tops()) < shown(this.need()); }
   // The number at the top.
   tops() { return this.L.lines && this.worst && !this.night ? this.worst.hit : this.fired().total; }
   // What really leaves the wall each second. A floor can make more than its gunners can fire; the rest rides round on the belt.
@@ -457,7 +475,7 @@ export class MillSim {
   }
   spawn(g, idle) {
     const F = FOES[g.k], hp = g.hp ?? F.hp * this.hard();
-    const f = { id: this.ids++, k: g.k, x: g.x, y: idle ? 6.7 + (g.at || 0) * .5 : FIELD.len + (g.y || 0), hp, max: hp, inc: 0, sp: F.sp * (g.sp || 1), hit: F.hit * (g.k === 'boss' || this.wave < 4 ? 1 : this.L.soft || 1), r: F.r, s: F.s, w: g.w ?? this.rng.n(), idle: !!idle, at: .6, fl: 0, burn: 0, back: 0, a: g.a || 0 };
+    const f = { id: this.ids++, k: g.k, x: g.x, y: idle ? 6.7 + (g.at || 0) * .5 : FIELD.len + (g.y || 0), hp, max: hp, inc: 0, sp: F.sp * (g.sp || 1), hit: F.hit * (g.k === 'boss' || this.wave < 3 ? 1 : this.L.soft || 1), r: F.r, s: F.s, w: g.w ?? this.rng.n(), idle: !!idle, at: .6, fl: 0, burn: 0, back: 0, a: g.a || 0 };
     if (g.wet || g.pop || g.row) Object.assign(f, { wet: g.wet, pop: g.pop, row: g.row, near: g.near, s: F.s * (g.big || 1) });
     if (g.dash) { f.dash = g.dash; f.hit = .8; }
     this.foes.push(f); if (g.k === 'tin') cameIn(this);
@@ -535,7 +553,7 @@ export class MillSim {
   }
   // He takes everything of his with him: ice, padlocks, pages, and what he stole.
   fallen(f) {
-    if (this.over) return; const F = this.floor; F.off.clear();
+    if (this.over) return; const F = this.floor; F.off.clear(); this.duel = this.t - (f.met ?? this.t);
     F.lids = F.lids.filter(q => q.kind !== 'page'); F.cover();
     thaw(this); this.changed();
     if (f.mine) { this.give(f.mine); f.mine = null; }
@@ -736,17 +754,18 @@ export class MillSim {
   // Who would fall next time.
   sliding() { return this.floor.on().filter(p => p.y + cellsOf(p).h >= this.floor.h); }
   // How much the big one takes. The level says it, and what a floor is expected to do to him by then. Floors differ by far more than that: for a
-  // better one he is bigger, but only by the square root, so that he does not melt and a better floor is still worth it.
+  // better one he is bigger, but much more slowly (GROWS), so that he does not melt and a better floor is still worth it.
   girth(g) {
     const E = this.L.expects; if (g.k !== 'boss' || !E || g.sure) return g.hp;
     const now = this.does([{ k: 'boss', hp: g.hp / this.power, a: (g.a || 0) / this.power, all: 1, n: 1 }], this.bare()) / this.beat(); // a drummer is yours, and does not make him stronger
-    return g.hp * Math.max(1, Math.sqrt(now / E));
+    return g.hp * Math.max(1, (now / E) ** GROWS);
   }
   // Settled when the wave before him is over: the number on the last cards is his real one, and all that is built from then on counts in full.
   settle() { const g = Array.isArray(this.next) && this.next.find(g => g.k === 'boss'); if (g && !g.sure) { g.hp = this.girth(g); g.sure = 1; } }
   // Together they last about as long as they need to the wall, and never less than until they are close to it.
   dash(f) { f.hp = f.max = Math.max(f.hp, this.fired().total * this.power * (FIELD.range - FIELD.wall) / f.sp * .8 / f.dash); f.dash = -1; }
   bossStep(f, dt) {
+    if (f.y < FIELD.range) f.met ??= this.t; // from here on the clock runs that the result shows
     if (this.L.night && !this.night && f.hp < f.max * this.L.night && !(f.act > 0)) nightfall(this, f);
     if (this.L.finale && !this.soon && !this.last && f.hp < f.max * this.L.finale && f.did) this.soon = .8;
     return TRICKS[f.B.does]?.(this, f, dt);
@@ -834,10 +853,12 @@ export class MillSim {
     this.balls = L.filter(b => b.y < FIELD.len + 1);
   }
   // b: a ball that is worth b.left seconds of the floor. f takes as many of them as it needs.
-  wear(b, f) {
-    const v = Math.max(10, against(b.goods, [sortOf(f, this.power)])) * this.power, him = f.k === 'boss', most = him ? (b.most ??= (f.from || f.max) * ONE) / v : 1e9, secs = Math.min(Math.max(0, b.left - b.his), f.hp / v, most);
-    if (him) b.most -= secs * v;
-    if (secs > 0) this.hurt(f, secs * v + .01, { big: 1 }); b.left -= secs;
+  wear(b, f) { const [secs, d] = this.share(b, f, f.hp); if (secs > 0) { this.hurt(f, d + .01, { big: 1 }); b.got = (b.got || 0) + d; } b.left -= secs; }
+  // How many seconds of it go into f, who has hp left, and what they do to him. b.raw: what the big one had of this ball already.
+  share(b, f, hp) {
+    const v = (b.does ??= {})[f.k + f.max + '/' + f.a + (f.pop || '') + (f.wet || '')] ??= Math.max(10, against(b.goods, [sortOf(f, this.power)])) * this.power, own = Math.max(0, b.left - b.his); if (f.k !== 'boss') { const secs = Math.min(own, hp / v); return [secs, secs * v]; }
+    const full = (f.from || f.max) * ONE, sum = x => Math.min(x, full) + Math.max(0, x - full) * REST, was = b.raw || 0, d = sum(was + own * v) - sum(was); b.raw = was + own * v;
+    return d > hp ? [own * hp / d, hp] : [own, d];
   }
   waveStep(dt) {
     if (this.phase === 'wave') {
@@ -926,6 +947,7 @@ export class MillSim {
   result() {
     if (this.over < 0 && this.L.lines) this.how ||= this.reason();
     const win = this.over > 0, a = win && this.low >= (this.L.keep || 50), b = win && (this.L.night ? !!this.night?.full : this.fulls > 0), keep = this.L.keep || 50;
-    return { win, stars: win ? 1 + a + b : 0, crit: [['Hold the wall', win], [keep > 50 ? 'Keep the wall above ' + keep : 'Keep the wall above half', a], [this.L.night ? 'Fill the floor again at night' : 'Fill every square', b]], why: win ? '' : this.how?.why || this.why(), how: win ? null : this.how, pops: this.pops, coins: Math.round(this.pops * .16 + this.wave * 4), bonus: win ? 4 + this.golds + (b ? 5 : 0) : 0, wave: this.wave, facts: [{ k: 'floor', t: 'Best floor', v: Math.round(this.best * 10) / 10, s: this.best.toFixed(1) + ' a second' }, { k: 'golds', t: 'Perfect rushes', v: this.golds }] };
+    return { win, stars: win ? 1 + a + b : 0, crit: [['Hold the wall', win], [keep > 50 ? 'Keep the wall above ' + keep : 'Keep the wall above half', a], [this.L.night ? 'Fill the floor again at night' : 'Fill every square', b]], why: win ? '' : this.how?.why || this.why(), how: win ? null : this.how, pops: this.pops, coins: Math.round(this.pops * .16 + this.wave * 4), bonus: win ? 4 + this.golds + (b ? 5 : 0) : 0, wave: this.wave, facts: [{ k: 'floor', t: 'Best floor', v: Math.round(this.best * 10) / 10, s: this.best.toFixed(1) + ' a second' }, { k: 'golds', t: 'Perfect rushes', v: this.golds }, ...(win && this.duel && Object.values(LEVELS).includes(this.L) ? [{ k: 'boss' + (1 + Object.values(LEVELS).indexOf(this.L)), // a record for each level: they are not the same size
+      t: 'The boss', v: Math.round(this.duel), s: Math.round(this.duel) + ' s', low: 1 }] : [])] };
   }
 }

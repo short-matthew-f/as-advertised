@@ -4,6 +4,8 @@ import { view } from '../core/engine.js';
 import { cellsOf } from '../sim/mill_floor.js';
 import { MACHINES, arrow } from '../sim/mill_data.js';
 import { outlook, preview } from '../sim/mill_waves.js';
+import { ruins } from '../sim/mill_reach.js';
+import { shown } from '../sim/mill.js';
 import { TURNS } from '../sim/mill_turns.js';
 import { turnOf } from '../sim/mill_flow.js';
 import { COLOUR } from './mill_models.js';
@@ -26,7 +28,7 @@ const over = {
 const pair = '<path d="M7 15h11" stroke="#c2185b" stroke-width="3.500"/>';
 export const who = (k, size = 24, turn = '') => `<svg viewBox="0 0 24 24" width="${size}" height="${size}">${turn === 'row' && k !== 'boss' ? `<g transform="translate(-2.500 3.500) scale(.78)">${pic[k]}</g><g transform="translate(8 3.500) scale(.78)">${pic[k]}</g>${pair}` : (pic[k] || pic.grunt) + (k === 'boss' && turn !== 'wet' ? '' : over[turn] || '')}</svg>`;
 const WORD = { grunt: 'plain', runner: 'quick', shield: 'shields', brute: 'big', tin: 'armour', paper: 'paper', boss: 'boss' };
-const num = v => v < 9.95 ? Math.round(v * 10) / 10 : Math.round(v);
+const num = shown;
 // The order in which they come, where a sort comes back later: whoever takes a machine away too early finds out here.
 const row = (L, size, turn) => (L && L.length > new Set(L).size ? `<p class="ord">${L.map(k => who(k, size, turn)).join('<i>›</i>')}</p>` : '');
 // Its name and four words, on the card two waves ahead.
@@ -54,11 +56,11 @@ export function brief(look, night) {
 // if another sort comes off worse. r: undefined as long as it is being worked out.
 export function doing(o, r) {
   if (o.do.grow) return ''; if (!r) return '<i class="no">…</i>';
-  const line = (a, b, t) => `<i class="${num(b) < num(a) ? 'less' : ''}">${t ? who(t.k, 18, t.turn) : ''}${num(a)} ➜ <b>${num(b)}</b></i>`;
+  const acts = r.acts > 1 && !r.dud ? `<i class="mv">in ${r.acts} moves</i>` : '', line = (a, b, t) => `<i class="${num(b) < num(a) ? 'less' : ''}">${t ? who(t.k, 18, t.turn) : ''}${num(a)} ➜ <b>${num(b)}</b></i>`;
   if (r.need) return `<i>need ${num(r.need[0])} ➜ <b>${num(r.need[1])}</b></i>`; if (r.dud) return '<i class="no">not this wave</i>';
-  if (!r.sorts.length) return line(r.was, r.v);
+  if (!r.sorts.length) return line(r.was, r.v) + acts;
   const L = [...r.sorts].sort((a, b) => a.from - b.from), up = t => num(t.to) - num(t.from), most = [...L].sort((a, b) => up(b) - up(a))[0], first = up(L[0]) > 0 ? L[0] : most, worse = L.filter(t => t !== first && up(t) < 0).sort((a, b) => up(a) - up(b))[0];
-  return line(first.from, first.to, first) + (worse ? line(worse.from, worse.to, worse) : '');
+  return line(first.from, first.to, first) + (worse ? line(worse.from, worse.to, worse) : '') + acts;
 }
 
 // The same, folded small, for as long as time stands still: it counts along with everything that is moved, also with what is in the hand.
@@ -79,7 +81,8 @@ export class Fold {
 export class Drop {
   constructor(v) { this.v = v; }
   show(fc) {
-    const H = this.v.hand, join = fc && H.plan?.type === 'merge', L = fc ? (join ? this.joined(fc) : this.sorts(fc)) : []; if (!L.length) { this.e?.remove(); this.e = null; this.text = ''; return; }
+    // from and to in full for a join, and for every drop that makes the floor clearly weaker where it is weakest
+    const H = this.v.hand, bad = fc && this.v.s.L.lines && ruins(this.v.s, this.v.wasThen, fc), join = bad || (fc && H.plan?.type === 'merge'), L = !fc ? [] : bad ? [{ ...bad, d: -1, short: true }] : join ? this.joined(fc) : this.sorts(fc); if (!L.length) { this.e?.remove(); this.e = null; this.text = ''; return; }
     const text = L.map(q => `<span class="${q.d > 0 ? 'up' : q.short ? 'low' : 'less'}">${who(q.k, 22, q.turn)}${join ? `${num(q.from)} ➜ ${num(q.to)}` : (q.d > 0 ? '+' : '−') + num(Math.abs(q.d))}</span>`).join('');
     if (!this.e) { this.e = el('div', 'dropn live'); root.append(this.e); }
     if (text !== this.text) { this.e.innerHTML = this.text = text; this.w = this.e.offsetWidth; }

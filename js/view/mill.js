@@ -1,8 +1,8 @@
 // The Mill on screen: a field at the top, your people on a low wall, and behind them the factory, a tilted tray you can nearly look
 // straight down on. Goods go up, trouble comes down. The rules are in sim/mill.js; the thumb is in mill_hand.js.
 import { View, T, Kit, C, toy, Crowd, input, S, sfx, big, damp, look, callout, bossCard, drive } from './base.js';
-import { MillSim, millBot, MACHINES, CREW, FOES, BOSSES, FIELD, FULL_TEMPO, DT, RUSH, SLIDE } from '../sim/mill.js';
-import { alike, cellsOf, halted, turns, ways } from '../sim/mill_floor.js';
+import { MillSim, millBot, MACHINES, CREW, FOES, BOSSES, FIELD, FULL_TEMPO, DT, RUSH, SLIDE, shown } from '../sim/mill.js';
+import { alike, cellsOf, halted, places, turns, ways } from '../sim/mill_floor.js';
 import { arrow, makes, called } from '../sim/mill_data.js';
 import { EDGE } from '../sim/mill_belt.js';
 import { machineGeo, moverGeo, goodsGeo, iceGeo, lockGeo, gunnerGeo, gunGeo, COLOUR, boxOf } from './mill_models.js';
@@ -212,7 +212,8 @@ export class MillView extends View {
     const has = s.fired(), of = s.L.lines ? 'hit' : has.hands ? 'of ' + n(s.made()) : 'make', L = this.shown;
     // The two numbers and the sign between them are read off together, once a second in a wave and at once when the floor is changed, so
     // that the sign never says anything else than the numbers beside it and still does not flicker.
-    if (!L || s.phase !== 'wave' || s.edits !== L.edits || this.time - L.at > 1) this.shown = { at: this.time, edits: s.edits, you: n(s.tops()), they: n(s.need()) };
+    // When the last one has fallen they stay as they are until the cards come: the next wave is measured against somebody else.
+    if (!L || (s.phase !== 'rest' && (s.phase !== 'wave' || s.edits !== L.edits || this.time - L.at > 1))) this.shown = { at: this.time, edits: s.edits, you: n(s.tops()), they: n(s.need()) };
     const { you, they } = this.shown, short = +you < +they, sign = short ? '<' : +you > +they ? '>' : '=';
     if (of !== this.ofT) { this.ofE.textContent = this.ofT = of; this.duel.classList.toggle('hands', !!has.hands); }
     // with lines the husk beside it is the one that your floor finds hardest just now
@@ -391,7 +392,7 @@ export class MillView extends View {
     }
     if (!on && this.h.ab) { this.h.ab.remove(); this.h.ab = null; }
     if (!on) return;
-    const b = this.h.ab, hot = s.heat >= RUSH.gold, fresh = input.act && !this.actWas; this.actWas = input.act;
+    const b = this.h.ab, hot = s.heat >= RUSH.gold, fresh = input.actHit || (input.act && !this.actWas); this.actWas = input.act; // a quick tap may be over before the next picture
     if (fresh && !plan && s.cool > .3 && !bot) { b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); sfx('snap', { vol: .5, rate: .6 }); } // not yet: it shakes its head
     b.classList.toggle('go', plan); if (!plan) b.classList.remove('bin');
     if (plan) {
@@ -400,7 +401,7 @@ export class MillView extends View {
       // that this floor is too weak
       if (this.edSpare !== s.edits) { this.edSpare = s.edits; this.nSpare = spare(s).length; }
       const p = this.hand.held, bin = p && canScrap(s, p), left = this.nSpare; b.classList.toggle('bin', !!p);
-      this.h.act(p ? (bin ? 'Scrap<small>hold here</small>' : 'Keep<small>your only one</small>') : `Go<small>${left ? left + ' not placed' : s.L.lines && s.tops() < s.need() ? 'too weak yet' : 'wave ' + (s.wave + 1)}</small>`);
+      this.h.act(p ? (bin ? 'Scrap<small>hold here</small>' : 'Keep<small>your only one</small>') : `Go<small>${left ? left + ' not placed' : s.L.lines && s.short() ? 'too weak yet' : 'wave ' + (s.wave + 1)}</small>`);
       b.classList.remove('going', 'hot', 'rest', 'brim'); b.style.setProperty('--m', bin ? Math.min(1, this.hand.bin / BIN) : 0); b.style.setProperty('--b', 0);
       if (fresh && !bot && s.go()) { this.pressed0 = true; sfx('horn', { vol: .5 }); } return;
     }
@@ -411,13 +412,14 @@ export class MillView extends View {
     b.classList.toggle('hot', s.rushing && hot);
     b.classList.toggle('rest', !s.rushing && s.cool > 0);
     // it fills up like the belt does, and says how hard it would hit now: a full belt is worth waiting for
-    const full = s.belt.count() / s.belt.n, hit = s.promise();
-    this.hits ??= 0; if (Math.abs(hit - this.hits) > this.hits * .07 + .4 && this.time > (this.hitT || 0)) { this.hits = hit; this.hitT = this.time + .3; } // calm enough to read
-    const at = this.hits, n = at < 20 ? Math.round(at) : Math.round(at / 5) * 5;
+    const full = s.belt.count() / s.belt.n;
+    // calm enough to read; while it is held it counts along, because what stands there when it is let go is what lands
+    if (this.time > (this.hitT || 0) || this.hits == null) { const h = s.rushing; this.hitT = this.time + (h ? 0 : .3); const hit = s.promise(); if (this.hits == null || Math.abs(hit - this.hits) > this.hits * (h ? .03 : .07) + .4) this.hits = hit; }
+    const n = round(this.hits), says = n ? 'hits ' + n : 'nobody near';
     b.style.setProperty('--b', full.toFixed(2)); b.classList.toggle('brim', !s.rushing && !s.cool && full > .8);
     // a comment on a machine that matters: the Rush is worth little as long as it lies there, and the button is the place to say so
     const poor = s.L.lines && !s.night && s.covered() && s.shot(1) < .6 * s.shot(1, s.bare().goods); b.classList.toggle('poor', !!poor && !s.rushing && !s.cool);
-    this.h.act(s.rushing ? (hot ? 'Let go!' : 'Hold') : s.cool > 0 ? `Rush<small>in ${Math.ceil(s.cool)}</small>` : `Rush<small>${poor ? 'only' : 'hits'} ${n}</small>`);
+    this.h.act(s.rushing ? `${hot ? 'Let go!' : 'Hold'}<small>${says}</small>` : s.cool > 0 ? `Rush<small>in ${Math.ceil(s.cool)}</small>` : `Rush<small>${poor ? says.replace('hits', 'only') : says}</small>`);
     if (s.rushing) this.band.hold(s.heat, RUSH); else if (this.band.bell || this.band.pot) this.band.letGo();
   }
   // The cards stand at the top, so that the floor they are meant for stays in sight. Each shows its shape in squares.
@@ -657,11 +659,12 @@ export class MillView extends View {
   on_rush() { sfx('charge', { rate: 1.3, vol: .6 }); }
   on_puff() { sfx('back', { vol: .3, rate: .7 }); }
   on_big(e) {
+    if (this.hits && Math.abs(e.pow - this.hits) < this.hits * .1) e.pow = this.hits; // the number that stood on the button a moment ago, as long as it is true
     this.band.boom(e.gold, e.load);
     this.shake.add(e.gold ? .5 : .25);
     this.punch(e.gold ? .5 : .2);
     this.bits.burst(0, .8, -1.1, e.gold ? C.gold : 0xd9cfc0, e.gold ? 26 : 12, { v: 3, up: 2, glow: e.gold ? 1 : 0, s: 1.1, vz: -4 });
-    this.byRush(e.poor ? 'Covered: only ' + Math.round(e.pow) : e.gold ? 'Perfect! ' + Math.round(e.pow) : e.h < RUSH.gold * .6 ? 'Too early' : 'Almost', e.gold && !e.poor);
+    this.byRush(e.poor ? 'Covered: only ' + round(e.pow) : e.gold ? (round(e.pow) ? 'Perfect! ' + round(e.pow) : 'Nobody there') : e.h < RUSH.gold * .6 ? 'Too early' : 'Almost', e.gold && !e.poor);
     this.size = e.load;
     this.teach.rushed(e);
   }
@@ -721,7 +724,7 @@ export class MillView extends View {
   on_hook(e) { this.night.hook(e); }
   on_snap(e) { this.night.snap(e); }
   on_stolen(e) { this.night.stolen(e); }
-  on_dropped(e) { this.night.dropped(e); }
+  on_dropped(e) { this.night.dropped(e); this.teach.fell = e.p; }
   on_theirs(e) {
     sfx('shot_mortar', { vol: .45 });
     this.bits.burst(e.f.x, e.f.s * .8, -e.f.y + 1, 0xff7a9c, 8, { v: 2, up: 1, vz: 9, glow: 1, s: .9, life: .4 });
@@ -939,7 +942,7 @@ export class MillView extends View {
         this.labels.text('TAP', a.x, a.y + Math.sin(t * 8) * .06, a.z, .42, RED);
       }
       if (p.lock && on && !s.floor.lids.length) {
-        const a = this.centre(p, 1.2); this.labels.text('MOVE', a.x, a.y + Math.sin(t * 8) * .06, a.z, .42, RED);
+        const a = this.centre(p, 1.2); this.labels.text(this.teach.movable(p) ? 'MOVE' : 'LOCKED', a.x, a.y + Math.sin(t * 8) * .06, a.z, .42, RED);
         if (s.boss?.open > 0 && s.floor.off.size) this.labels.text('opens in ' + Math.ceil(s.boss.open), a.x, a.y - .42, a.z, .28, COL.me);
       } else if (p.held && on && !p.to?.length) {
         const a = this.centre(p, 1);
@@ -1158,6 +1161,7 @@ const fmt1 = v => (Math.round(v * 10) / 10).toString();
 export const WHY = { jam: 'A machine stood still. Tap it to start it again', loose: 'A machine was left off the floor', alone: 'A helper was touching nothing', packed: 'The belt was packed. You needed more people', rush: 'You never let the Rush go in the gold', slow: 'The floor did not make enough',
   ice: 'The ice was left on. Three taps break it', lock: 'A machine stood on a padlock. Move it off', lid: 'You left their comments lying on the floor. Swipe them off', stolen: 'He had your best machine. Hold on to it next time' };
 // Where there are lines the reason has numbers, the ones that stood at the top, and one thing to do about it.
+const round = v => (v < 20 ? Math.round(v) : Math.round(v / 5) * 5); // what a ball takes, on the button and when it goes
 const NAME = { grunt: 'The crowd', runner: 'The quick ones', shield: 'The shields', brute: 'The big ones', tin: 'Armour', paper: 'Paper' }, STOP = { ice: 'under ice', lock: 'locked', lid: 'under their comments', jam: 'at a standstill', stolen: 'on his line' };
 const TURNED = { wet: ['The wet ones', 'Rain puts fire out. Crates and plain hits work'], pop: ['The balloons', 'A crate pops one. Three bullets pop three'], row: ['The long row', 'A barrel rolls all of them over'] };
 const WHO = { ...NAME, tin: 'The armoured ones', paper: 'The paper ones', boss: 'The big one' };

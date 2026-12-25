@@ -172,7 +172,7 @@ function rush(s, skill, b, dt) {
   // where it is rare, whoever knows that keeps it until there are enough of them to be worth it, or until somebody is close
   if (s.L.lines && !s.night && lv) {
     let there = 0, close = false; for (const f of s.foes) if (!f.idle && f.y < FIELD.range) { there += f.hp; if (f.y < 3.2) close = true; }
-    if (!close && there < s.promise() * (lv > 1 ? .8 : b.keep ??= b.r.r(0, .45))) return;
+    if (!close && there < s.might() * (lv > 1 ? .8 : b.keep ??= b.r.r(0, .45))) return;
     b.keep = null;
   }
   b.wait = [6, 2.4, .25][lv];

@@ -4,12 +4,13 @@
 //   makes, helps, team: what may be on the cards · finale: how much health he has left when the last machine comes
 //   lines: machines with an arrow, armour, crowds, and a forecast that counts what is really done to who is coming. arrows: which of them
 //   night, gun, dusk: see mill_night.js · kind: after a loss everybody there takes so much less, and so does their armour, up to three times over
-//   soft: how hard they knock from wave four on, all but the boss. Where some get through in every other wave, it must not be the end
+//   soft: how hard they knock from wave three on, all but the boss. Where some get through in every other wave, it must not be the end
 //   expects: what a floor does to the boss each second, by the time the last cards are dealt. If yours does more he is bigger, but only by the
-//   square root of it (see girth() in mill.js): he does not melt so soon, and a better floor is still through with him sooner (devtools/mill/pays.mjs)
+//   0.45th power of it (see girth() in mill.js): he does not melt so soon, and a better floor is through with him clearly sooner (devtools/mill/pays.mjs)
 //   mop: the last few of a wave run, so that nobody has to wait for them
 //   gauge: how much of the horde's strength, and of the boss's, the guns themselves have to deal with (see need() in mill.js)
 // The first wave is a short one: there is little to decide yet, and something comes down the hook early in it.
+// A machine with an arrow comes after a second Press: with only one it would take in all that there is, and the floor would do less than before.
 // A wave: h is what one small husk takes, a the bite that armour takes out of every hit, L says who comes: [kind, how many, from second,
 // how they walk]. until: the first ones in armour wait for this machine to have something to do.
 // flow: so many a second for so long. The rows get wider as there are more of them.
@@ -49,7 +50,7 @@ export const LEVELS = {
     waves: [
       { h: 2.6, L: [G(2.2, 16)] },
       { h: 3.2, a: .5, until: 'packer', L: [P(6, 20), T(.6, 6, 21)] },
-      { h: 5, a: .6, L: [T(1.2, 26)] },
+      { h: 15.5, a: .6, L: [T(1.2, 26)] }, // the test on the way: tougher than the next one, but in thin armour. In half of all games somebody gets to the wall
       { h: 12.5, a: 4, L: [P(7, 19), T(1.1, 17, 21), Q(4, 34)] },
       { h: 13, a: 5, L: [T(1.2, 17), Q(5, 8), P(7, 18, 19), T(1.2, 9, 38), Q(5, 46)] },
       { h: 11.2, a: 6, L: [BOSS(77, 3), T(1, 18, 2), P(6.5, 18, 22), T(1, 18, 42), P(6.5, 18, 62), Q(5, 14), Q(6, 40), Q(6, 60)] },
@@ -61,21 +62,21 @@ export const LEVELS = {
   scroll: {
     w: 5, h: 5, merge: 1, lines: 1, scroll: [[10], [40], [7, 32], [32], [7], [30, 76]], start: ['press', 'press', 'bellows'], crew: { gunner: 4 },
     makes: ['press', 'fletcher'], helps: ['bellows', 'stamp', 'grease'], arrows: ['packer', 'kiln'], team: ['archer'], finale: .6, expects: 18, keep: 80, soft: .3, gauge: [.9, 1.2], kind: .85,
-    gifts: { 1: [5, 'stamp'], 2: [[5, 'kiln'], [18, 'press']], 3: [[5, 'packer'], [20, 'grease']], 4: [[9, 'press'], [20, 'bellows']], 5: [[17, 'press'], [28, 'grease']] },
+    gifts: { 1: [5, 'stamp'], 2: [[4, 'press'], [17, 'kiln']], 3: [[5, 'grease'], [19, 'packer']], 4: [[9, 'press'], [20, 'bellows']], 5: [[17, 'press'], [28, 'grease']] },
     waves: [
       { h: 2.6, L: [G(2.2, 17)] },
       { h: 2.8, a: .5, until: 'kiln', L: [P(6, 14), T(.6, 10, 15), P(6, 10, 27)] },
-      { h: 5.5, a: .7, L: [P(6, 17), T(1, 16, 19)] },
+      { h: 24, a: .7, L: [P(6, 17), T(1, 16, 19)] }, // the test on the way
       { h: 7.2, a: 4, L: [T(1.1, 17), Q(6, 12, 2.1), P(7, 17, 20)] },
-      { h: 7.8, a: 5.5, L: [P(7, 16), T(1.2, 16, 18), Q(5, 20, 3), Q(5, 34, 3)] },
-      { h: 9, a: 5, L: [BOSS(108, 3), T(1, 20, 2), P(6, 20, 24), T(1, 20, 46), P(6, 20, 68), Q(6, 14, 3)] },
+      { h: 7, a: 5.2, L: [P(7, 16), T(1.2, 16, 18), Q(5, 20, 3), Q(5, 34, 3)] },
+      { h: 8.5, a: 5, L: [BOSS(108, 3), T(1, 20, 2), P(6, 20, 24), T(1, 20, 46), P(6, 20, 68), Q(6, 14, 3)] },
     ],
   },
   // Comments Section: they write, and what they write lands on your floor. Swipe it off and it goes back to them. Everything is on.
   junk: {
     w: 5, h: 4, merge: 1, lines: 1, start: ['press', 'press', 'bellows'], crew: { gunner: 4 }, junk: { every: [13, 11, 9, 8, 7, 9], most: 3 }, swell: [2, 4],
     makes: ['press', 'fletcher', 'oven'], helps: ['bellows', 'stamp', 'grease'], arrows: ['packer', 'kiln', 'cooper'], team: ['archer', 'baker'], night: .6, gun: .4, dusk: 50, keep: 80, soft: .4, dark: [P(6, 30), T(1, 30, 3), B(4, 5, 7)], gauge: [.6, .9], kind: .85,
-    gifts: { 1: [5, 'grease'], 2: [[5, 'packer'], [14, 'press']], 3: [[7, 'kiln'], [18, 'press']], 4: [[7, 'cooper'], [18, 'press']], 5: [[7, 'stamp'], [18, 'press']] },
+    gifts: { 1: [5, 'grease'], 2: [[4, 'press'], [15, 'packer']], 3: [[7, 'kiln'], [18, 'press']], 4: [[7, 'cooper'], [18, 'press']], 5: [[7, 'stamp'], [18, 'press']] },
     waves: [
       { h: 4.2, L: [G(2.2, 17)] },
       { h: 3.2, a: 1.5, L: [P(6, 17), T(.9, 16, 19)] },
