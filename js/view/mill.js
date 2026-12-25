@@ -21,7 +21,8 @@ import { Night } from './mill_night.js';
 import { Lids } from './mill_lids.js';
 import { Goods } from './mill_goods.js';
 import { Hits } from './mill_hits.js';
-import { waves, who, Drop } from './mill_card.js';
+import { outlook, preview } from '../sim/mill_waves.js';
+import { waves, columns, who, Drop, Fold } from './mill_card.js';
 import { arrowGeo, crateGeo, barrelGeo, tinGeo, paperGeo, route } from './mill_arrow_models.js';
 
 const FOV = 34, PITCH = 36 * Math.PI / 180, TILT = 36 * Math.PI / 180, TAN = Math.tan(FOV * Math.PI / 360);
@@ -51,7 +52,8 @@ export class MillView extends View {
     this.help = 'Drag machines onto the floor and tap to turn them. They work better when the right ones touch. Hold Rush for double speed, and let go before it bursts.';
   }
   blocked() {
-    return this.paused || this.choosing || this.ended || this.dead || !!this.s.over || !!this.s.offer || (window.__bot != null && window.__bot !== 0);
+    const s = this.s; // while the cards are up the floor can be looked at and changed, except in the first level
+    return this.paused || this.ended || this.dead || !!s.over || (s.first && (this.choosing || !!s.offer)) || (window.__bot != null && window.__bot !== 0);
   }
 
   // ---------- where everything is on the screen, worked out from the screen itself ----------
@@ -194,7 +196,8 @@ export class MillView extends View {
     this.wallWas = s.wall;
     this.h.p.s.e.classList.toggle('lost', s.low < (s.L.keep || 50));
     // what is really fired, not what the floor could make: if the gunners are too few, it says so under the number
-    const must = s.need(), has = s.fired(), you = n(has.total), they = n(must), short = +you < +they, of = s.L.lines ? 'hit' : has.hands ? 'of ' + n(s.made()) : 'make';
+    // while they wait: against the sort of the next wave that this floor finds hardest, the same number as on the folded card
+    const must = s.need(), has = s.fired(), you = n(s.phase === 'plan' && s.L.lines ? Math.min(...s.floor.ask.map(t => s.does([t])), 1e9) : has.total), they = n(must), short = +you < +they, of = s.L.lines ? 'hit' : has.hands ? 'of ' + n(s.made()) : 'make';
     if (of !== this.ofT) { this.ofE.textContent = this.ofT = of; this.duel.classList.toggle('hands', !!has.hands); }
     // with lines the husk beside it is the one that your floor finds hardest just now
     if (s.L.lines) { const t = s.floor.ask.map(t => [s.does([t]), t.k]).sort((a, b) => a[0] - b[0])[0]?.[1] || 'grunt'; if (t !== this.sortT) { this.sortT = t; this.duel.querySelector('svg:last-child').outerHTML = who(t, 22); this.bump(this.duel.querySelector('svg:last-child')); } }
@@ -319,7 +322,7 @@ export class MillView extends View {
   update(dt) {
     const s = this.s, k = this.tick(dt), bot = window.__bot != null && window.__bot !== 0;
     input.mode = 'tap';
-    this.hand.update(k);
+    this.hand.update(!this.paused && (s.offer || s.phase === 'plan') ? dt : k); // the thumb goes on while time stands still
     if (this.ended && this.h.ab) { this.h.ab.remove(); this.h.ab = null; input.act = false; }
     if (k > 0 && !this.ended) {
       if (bot) millBot(s, window.__bot, k, window.__style);
@@ -346,17 +349,25 @@ export class MillView extends View {
   }
   // The one button. It is not there until it means something.
   button(bot) {
-    const s = this.s, on = s.rushOn() && s.phase !== 'wait' && !s.over;
+    const s = this.s, plan = s.phase === 'plan' && !s.over, on = s.offer ? false : plan ? s.ready() : s.rushOn() && s.phase !== 'wait' && !s.over;
     if (on && !this.h.ab) {
-      const b = this.h.action('Rush', input);
+      const b = this.h.action(plan ? 'Go' : 'Rush', input);
       b.classList.add('mrush', 'arrive');
       input.act = false;
       sfx('charge', { vol: .4 });
     }
     if (!on && this.h.ab) { this.h.ab.remove(); this.h.ab = null; }
     if (!on) return;
-    if (!bot) s.rush(!!input.act);
-    const b = this.h.ab, hot = s.heat >= RUSH.gold;
+    const b = this.h.ab, hot = s.heat >= RUSH.gold, fresh = input.act && !this.actWas; this.actWas = input.act;
+    b.classList.toggle('go', plan);
+    if (plan) {
+      // the same button says Go while time stands still. Only a new press counts, and that press does not go on as a Rush
+      const left = s.floor.inTray().length; this.h.act(`Go<small>${left ? left + ' not placed' : 'wave ' + (s.wave + 1)}</small>`);
+      b.classList.remove('going', 'hot', 'rest', 'brim'); b.style.setProperty('--m', 0); b.style.setProperty('--b', 0);
+      if (fresh && !bot && s.go()) { this.pressed0 = true; sfx('horn', { vol: .5 }); } return;
+    }
+    if (!input.act) this.pressed0 = false;
+    if (!bot) s.rush(!!input.act && !this.pressed0);
     b.style.setProperty('--m', s.rushing ? Math.min(1, s.heat / RUSH.blow) : s.cool > 0 ? 1 - s.cool / RUSH.cool : 0);
     b.classList.toggle('going', s.rushing);
     b.classList.toggle('hot', s.rushing && hot);
@@ -373,9 +384,14 @@ export class MillView extends View {
   offerCards() {
     const s = this.s, o = s.offer;
     this.ask(s);
+    this.veil?.classList.toggle('held', !!this.hand.held);
+    if (o && this.h.ab) { this.h.ab.remove(); this.h.ab = null; input.act = false; } // nothing to press but the cards
+    if (o && this.veil?.isConnected && s.edits !== this.looked) { // the floor was changed under the cards: they count along
+      this.looked = s.edits; const w = this.veil.querySelector(o.look ? '.mws' : '.psub'); if (w) w.innerHTML = o.look ? columns(outlook(s)) : preview(s);
+    }
     const v = o && root.querySelector('.veil.pick:not(.ml)');
     if (!v) return;
-    v.classList.add('ml'); if (o.look) v.querySelector('h2').insertAdjacentHTML('afterend', waves(o.look));
+    this.looked = s.edits; this.veil = v; v.classList.add('ml'); if (!s.first) this.peek(v); if (o.look) v.querySelector('h2').insertAdjacentHTML('afterend', waves(o.look));
     v.querySelectorAll('.pcard').forEach((b, i) => {
       // The choice counts at once, while the cards are still closing: whoever reaches for the new machine straight away gets it.
       b.addEventListener('click', () => {
@@ -386,6 +402,15 @@ export class MillView extends View {
       const k = o.options[i].do?.machine, n = o.options[i].do?.n || 1;
       if (k) b.querySelector('span').insertAdjacentHTML('beforebegin', '<div class="shps">' + shapePic(k, n > 1 ? .7 : 1).repeat(n) + '</div>');
     });
+  }
+
+  // The floor under the cards can be used. Where they lie over it, one tap folds them away, another one brings them back.
+  peek(v) {
+    v.classList.add('open'); const b = el('button', 'peek on', 'Floor'); v.querySelector('.picks').append(b);
+    b.onclick = () => { sfx('tap'); b.textContent = v.classList.toggle('away') ? 'Cards' : 'Floor'; };
+  }
+  on_plan(e) {
+    if (e.w > 1) this.teach.once('plan', 'Time stands still until you press <b>Go</b>', 6);
   }
 
   // ---------- what just happened ----------
@@ -875,7 +900,7 @@ export class MillView extends View {
         Ch.put(x - half + dx * q * .8, .66, y + dz * q * .8, side ? (dx > 0 ? 0 : Math.PI) : (dz > 0 ? -Math.PI / 2 : Math.PI / 2), 1.5 * Math.min(1, 4 * u, 4 * (1 - u)), col);
       }
     }
-    this.lines(fc); if (s.L.lines) (this.drop ||= new Drop(this)).show(fc);
+    this.lines(fc); if (s.L.lines) (this.drop ||= new Drop(this)).show(fc); (this.fold ||= new Fold(this)).show(fc);
     if (fc) {
       // the only number that matters while you hold something
       const d = fc.total - (this.liftWas ?? 0), H = this.hand, g = this.toGrid(H.cx, H.cy - cellsOf(H.p).h / 2 * this.px.cellY - 20, 1), a = this.world(g[0], 1, g[1]);

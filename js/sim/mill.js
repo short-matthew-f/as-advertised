@@ -47,7 +47,7 @@ export class MillSim {
     this.waves = planWaves(this); this.next = this.waves[0]; if (L.lines) this.asks(); this.changed();
     for (const k of L.start) this.deliver(k); if (this.has('hands')) this.hire('gunner');
     if (this.has('stock')) for (let i = 0; i < this.belt.n; i += 3) this.belt.slots[i] = { k: 'shot', d: 1, n: 1, air: 0 }; // every third place: enough to begin with
-    this.line();
+    this.line(); if (!this.first) this.planning();
     this.sent = [0, 0]; // the wave that got something down the hook last, and how many times
     this.ev.length = 0; this.ev.push({ e: 'deliver', p: f.p[0] });
   }
@@ -82,7 +82,7 @@ export class MillSim {
   }
   // Anything about the floor has changed: work out again who helps whom and what comes of it.
   changed() {
-    const was = this.st, f = this.floor, st = this.st = f.stats(), mul = this.surge > 0 ? 3 : 1, kinds = {};
+    this.edits = (this.edits || 0) + 1; const was = this.st, f = this.floor, st = this.st = f.stats(), mul = this.surge > 0 ? 3 : 1, kinds = {};
     for (const p of f.p) {
       if (p.at !== 'tray') p.slot = -1; else if (p.slot < 0) p.slot = this.freeSlot(p);
       if (p.at === 'floor' && arrow(p.k)) {
@@ -154,7 +154,7 @@ export class MillSim {
     if (f.at === 'floor' && !same) this.shifts++; this.changed();
     this.unpack();
     this.ev.push({ e: q.type === 'merge' ? 'merge' : 'place', p: o, same, out: on && o.at === 'tray', moves: q.moves, links: this.st.links.length - was, new: f.at === 'tray' });
-    if (!this.began) this.start(); return o;
+    if (!this.began && this.first) this.start(); return o;
   }
   back() {
     const p = this.hand; if (!p) return null;
@@ -217,7 +217,7 @@ export class MillSim {
   rush(on) {
     if (on === this.rushing || this.over) return;
     if (on) {
-      if (this.cool > 0 || this.phase === 'wait' || !this.rushOn()) return;
+      if (this.cool > 0 || this.phase === 'wait' || this.phase === 'plan' || !this.rushOn()) return;
       this.rushing = true; this.ev.push({ e: 'rush' });
       return;
     }
@@ -392,6 +392,18 @@ export class MillSim {
     return f;
   }
   hard() { return this.d < 3 ? 1 : 1 + (this.d - 2) * .16; } // for waves that are made up as we go
+  // Before every wave but those of the first level time stands still, until somebody says Go: nothing runs, nothing is used up, and
+  // everything can be moved, turned, joined and put away. The forecast is for the wave that waits.
+  planning() {
+    this.phase = 'plan'; if (this.L.lines) this.asks();
+    this.changed(); this.ev.push({ e: 'plan', w: this.wave + 1 });
+  }
+  // Not with an empty floor at the very beginning: that would only be a slip of the thumb.
+  ready() { return this.phase === 'plan' && !this.over && (this.began || this.floor.on().some(p => makes(p.k))); }
+  go() {
+    if (!this.ready()) return false; if (this.hand) this.back();
+    this.ev.push({ e: 'go' }); if (this.began) this.beginWave(); else this.start(); return true;
+  }
   start() {
     this.began = true; this.beginWave();
     for (const f of this.foes) f.idle = false;
@@ -417,7 +429,7 @@ export class MillSim {
   // What has to leave the wall every second so that nobody in this wave gets to it. The cards and the bar both show exactly this.
   // First everything they have, divided by the time there is; then L.gauge brings that down to what it really takes, because the Rush
   // and the thrown comments do a part of it: [of the horde, of the boss], measured with devtools/mill/fit.mjs.
-  need(L = this.phase === 'wave' ? this.queue : this.next || [], foes = this.foes) {
+  need(L = this.phase === 'wave' ? this.queue : this.next || [], foes = this.phase === 'plan' ? [] : this.foes) {
     const wt = this.phase === 'wave' ? this.wt : 0, A = [], [few, him] = this.L.gauge; let sum = 0, n = 0;
     for (const f of foes) if (f.k !== 'boss') A.push([far(f.y, f.sp), f.hp]);
     for (const g of L) if (g.k !== 'boss') A.push([g.at - wt + far(FIELD.len, FOES[g.k].sp * (g.sp || 1)), g.hp ?? FOES[g.k].hp * this.hard()]);
@@ -489,11 +501,11 @@ export class MillSim {
     this.acc += dt;
     while (this.acc >= DT - 1e-9) {
       this.acc -= DT; this.step();
-      if (this.offer) { this.acc = 0; break; }
+      if (this.offer || this.phase === 'plan') { this.acc = 0; break; }
     }
   }
   step() {
-    if (this.offer) return; this.t += DT;
+    if (this.offer || this.phase === 'plan') return; this.t += DT;
     const dt = DT, B = this.belt;
     if (this.over) { this.balls.length = 0; return; }
     if (this.surge > 0 && (this.surge -= dt) <= 0) { this.surge = 0; this.changed(); }
@@ -737,7 +749,7 @@ export class MillSim {
     } else if (this.phase === 'rest' && !this.hand && (this.rest -= dt) <= 0) {
       if (this.wave >= this.waves.length) return this.won();
       this.wall = Math.min(100, this.wall + 15); this.phase = 'offer';
-      this.offer = makeOffer(this); if (!this.offer) this.beginWave();
+      this.offer = makeOffer(this); if (!this.offer) this.then();
     }
   }
   // The first ones in armour do not come before the machine that is meant for them has something to do, or has been there for a while.
@@ -750,8 +762,9 @@ export class MillSim {
   take(i) {
     const o = this.offer?.options[i]; if (!o) return;
     this.offer = null; applyOption(this, o);
-    this.ev.push({ e: 'took', o }); this.beginWave();
+    this.ev.push({ e: 'took', o }); this.then();
   }
+  then() { if (this.first) this.beginWave(); else this.planning(); }
 
   // ---------- how it went ----------
   why() {
