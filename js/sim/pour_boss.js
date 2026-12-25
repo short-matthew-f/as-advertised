@@ -1,31 +1,37 @@
 // He comes last. Every boss reaches down into the field in his own way, and always shows it before he can be beaten.
 // Two halves: at half he is knocked into the barrel, and for ten seconds everything you built runs at once.
+// How much he takes is settled by the level alone (s.pace), the same at every try: whoever built better is rid of him sooner, and further from the fence.
 import { clamp } from '../core/rng.js';
 import { BOSSES, FLOODFLOW, FENCE, CUP, FLOW, SWAP } from './pour_data.js';
 
-const FIRST = d => d <= 1 ? 13 : 16 + d * .3; // seconds of ordinary pouring that his first half takes
-const SECOND = d => d <= 1 ? 4.6 : 7; // and seconds of the barrel for his second: from the second level on it is a near thing
+const FIRST = s => s.d > 1 ? 16 + s.d * .3 : s.endless ? 13 : 58; // seconds of ordinary pouring that his first half takes (on the first level people come to him with ten times what the level asks for)
+const SECOND = s => s.d > 1 ? 7.7 : s.endless ? 5 : 18; // and seconds of the barrel for his second: from the second level on it is a near thing
 const BARREL = FLOODFLOW / (CUP / (CUP / FLOW + SWAP)) * .8;
 const TIRED = 18;
-const STAG = 1.1, SHOW = 6; // how long he reels, and the least his second half lasts after that
-const WALK = 5.5, BLOW = 6; // seconds from his roar to the fence once the barrel runs: about as long as a decent player needs for him, so that he gets there half the time. And what each blow takes
+const STAG = 1.1, SHOW = 3; // how long he reels, and the least each half lasts after that: he has to be seen, no more. What he cannot feel in that time is not shot at him, but kept
+const WALK = 8, BLOW = 6; // seconds from his roar to the fence once the barrel runs, for somebody who was slow with his first half; and what each blow takes
+const PACE = 2.8 / WALK;  // so this is how fast he walks, whoever threw him
+const SWIFT = 5, LATE = 20, FAR = 4.7; // and that is what a fast first half is for: whoever has him halfway in so many seconds throws him to the end of the shelf, twice as far from the fence. From LATE on he only reels
+export const FLIGHT = .85; // seconds he is in the air
 const HOLD = 1.5;    // where he stops during the first half
 
 export function bossIn(s) {
   const id = ((s.o.boss ?? s.o.region ?? 0) + s.round) % 5, B = BOSSES[id];
-  const hp = s.pace * FIRST(s.d) * (B.less || 1), b = { ...B, boss: 1, n: id, type: 'boss', x: 7.4, z: -1.5, hp, max: hp, due: 0, fl: 0, r: 1.1, size: 3, stage: 1, st: 'in', atk: 1, adds: 3, slam: 0, fed: 0, seen: 0, ph: 0, i: 0 };
+  const hp = s.pace * FIRST(s) * (B.less || 1), b = { ...B, boss: 1, n: id, type: 'boss', x: 7.4, z: -1.5, hp, max: hp, due: 0, fl: 0, r: 1.1, size: 3, stage: 1, came: s.t, quick: 0, st: 'in', atk: 1, adds: 3, slam: 0, fed: 0, seen: 0, ph: 0, i: 0 };
   s.boss = b; s.foes.push(b); s.ev.push({ e: 'boss', b });
 }
 // 0..1 for the bar: each half of it is one half of the fight, however long that half is.
 export const bossBar = b => b.stage === 1 ? .5 + .5 * b.hp / b.max : .5 * b.hp / b.max;
 
+// Nobody goes down before we have seen what he does.
+const least = b => b.max * (1 - (b.stage > 1 ? b.tm - STAG : b.seen) / SHOW);
+// What he can feel right now. More than that is not worth shooting at him.
+export const bossRoom = b => b.hp - Math.max(0, least(b) - b.max * .06);
 // Gives back what was more than he could feel; that goes on to whoever stands around him.
 export function bossHurt(s, b, d) {
   if (b.st !== 'fight' || b.hp <= 0) return d;
   if (b.stage === 1 && b.seen > TIRED) d *= 1 + (b.seen - TIRED) / TIRED; // the longer he has stood in it, the more it hurts: nobody wants to watch the same thing for a minute
-  // nobody goes down before we have seen what he does, and the barrel gets its moment however well you have built
-  const least = b.stage > 1 ? b.max * (1 - (b.tm - STAG) / SHOW) : b.max * (1 - b.seen / 7), was = b.hp;
-  b.hp = Math.max(Math.min(was, least), was - d); b.fl = 1; d -= was - b.hp;
+  const was = b.hp; b.hp = Math.max(Math.min(was, least(b)), was - d); b.fl = 1; d -= was - b.hp;
   if (b.hp > 0) return d;
   if (b.stage === 1) { crack(s, b); return 0; }
   b.hp = 0; b.dead = 1; s.boss = null; s.pops++; calm(s);
@@ -39,7 +45,8 @@ function calm(s) { for (const q of [...s.f.signs]) s.unsign(q); if (s.toll) { s.
 // Halfway. He is knocked back into the barrel.
 function crack(s, b) {
   calm(s); b.stage = 2; b.st = 'stagger'; b.tm = 0; b.due = 0; const gold = s.d <= 1 ? 2.2 : 1, make = s.pace * BARREL * gold; // what the barrel should bring in each second
-  b.max = b.hp = make * SECOND(s.d) * Math.sqrt(b.less || 1); // (less: how much he takes by himself. The Battle Pass eats half of what you make; the Algorithm's field makes the most)
+  b.max = b.hp = make * SECOND(s) * Math.sqrt(b.less || 1); // (less: how much he takes by himself. The Battle Pass eats half of what you make; the Algorithm's field makes the most)
+  b.quick = clamp((LATE - (s.t - b.came)) / (LATE - SWIFT), 0, 1); b.x0 = b.x; b.x1 = Math.max(Math.min(4.2, b.x + .6), b.x + .6 + (FAR - b.x - .6) * b.quick);
   s.flood = s.floodFor; s.close(); s.cup.swap = 0; s.ev.push({ e: 'flood' });
   for (let i = 0; i < 4; i++) s.group('grunt', make * .8, s.t + .6 + i * 2, { most: 34 }); // and everybody he knows comes with him
   s.q.sort((a, c) => a.at - c.at);
@@ -49,9 +56,9 @@ function crack(s, b) {
 export function bossStep(s, b, dt) {
   if (b.stage === 1 && !b.late && b.seen > (s.endless ? 60 : 110)) { b.late = 1; s.ev.push({ e: 'late' }); }
   b.moving = 0; const to = b.stage === 1 && !b.late ? HOLD : FENCE + 1.35; if (b.stage > 1) b.tm += dt;
-  if (b.st === 'stagger') { b.x = Math.min(4.2, b.x + 1.2 * dt * Math.max(0, 1 - b.tm)); if (b.tm > STAG) { b.st = 'fight'; b.from = b.x; s.ev.push({ e: 'roar' }); } return; }
+  if (b.st === 'stagger') { const u = Math.min(1, b.tm / (b.quick ? FLIGHT : 1)); b.x = b.x0 + (b.x1 - b.x0) * u * (2 - u); if (b.quick > 0 && !b.down && u === 1) { b.down = 1; s.ev.push({ e: 'thud', b }); } if (b.tm > STAG) { b.st = 'fight'; b.from = b.x; s.ev.push({ e: 'roar' }); } return; }
   if (b.st === 'fight') b.seen += dt;
-  const sp = b.stage === 1 && b.x > 3.6 ? 1.9 : b.late && b.stage === 1 ? .4 : b.stage === 1 ? .12 : Math.max(.2, (b.from - to) / WALK);
+  const sp = b.stage === 1 && b.x > 3.6 ? 1.9 : b.late && b.stage === 1 ? .4 : b.stage === 1 ? .12 : Math.min(PACE, Math.max(.2, (b.from - to) / WALK));
   if (b.x > to) { b.x -= sp * dt; b.moving = 1; }
   if (b.st === 'in') { if (b.x < 5) { b.st = 'fight'; s.ev.push({ e: 'roar' }); } return; }
   if (b.x <= FENCE + 1.4 && (b.slam += dt) > 1.3) { b.slam = 0; s.ev.push({ e: 'slam' }); b.slams = (b.slams || 0) + 1; s.gnaw(BLOW * 1.15 ** Math.max(0, b.slams - 8), 'boss'); if (s.over) return; }

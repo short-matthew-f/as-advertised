@@ -225,28 +225,28 @@ export class Field {
   // Follow one ball from the cup into the future. Gates multiply what it stands for instead of making more balls.
   // Returns what arrives in the tray, when, and the road it took.
   trace(x, o = {}) {
-    const T = o.time || 4.5, t0 = this.t + (o.wait || 0), road = o.road ? [] : null, hits = [];
+    const T = o.time || 4.5, t0 = this.t + (o.wait || 0), road = o.road ? [] : null, fork = [], hits = []; let from = 0;
     let got = 0, lost = 0, lostR = 0, land = 0, right = 0, pins = 0, first = null;
     const list = [{ ...this.ball(x, TOP, 0, -3.2), w: 1 }]; this.ids--;
     for (let n = 0; n < list.length && n < 24; n++) {
       const b = list[n];
       for (let t = t0 + b.age; b.age < T;) {
         t += DT; this.fly(b, t, 0); if (b.gone) break;
-        if (road && !n && Math.round(b.age / DT) % 5 === 0) road.push(b.x, b.y);
+        if (road && n < 2 && Math.round(b.age / DT) % 5 === 0) (n ? fork : road).push(b.x, b.y); // (the second one is what the first swing doors throw to the other side)
         for (const g of this.gates) {
           if ((b.py - g.y) * (b.y - g.y) > 0 || b.py === b.y || Math.abs(b.x - this.gx(g, t)) > g.w / 2) continue;
           const at = 4 ** g.i, u = Math.floor(b.used / at) % 4; if (u >= PASSES) continue;
           b.used += at; if (!hits.includes(g.key)) hits.push(g.key); first ||= b.stopped ? null : g;
           if (g.kind === 'hot') { if (!(b.k & HOT)) { b.k |= HOT; b.w *= 2; } continue; }
           if (g.kind === 'big') { b.w *= 1 + 9 / g.every; continue; }
-          if (g.kind === 'split') { const c = { ...b, vx: ASIDE, vy: 1.5, w: b.w * g.n / 2 }; b.vx = -ASIDE; b.vy = 1.5; b.w *= g.n / 2; list.push(c); continue; }
+          if (g.kind === 'split') { const d = b.to || -1, c = { ...b, to: -d, vx: -d * ASIDE, vy: 1.5, w: b.w * g.n / 2 }; b.vx = d * ASIDE; b.vy = 1.5; /* the first one always goes left, the second always right */ b.w *= g.n / 2; list.push(c); if (road && !n) from ||= road.length / 2; continue; }
           b.w *= g.n; if (!g.bad) b.vx *= .6;
         }
         if (b.y < .7) { if (Math.abs(b.x) < TRAY) { got += b.w; if (b.x > 0) right += b.w; land = Math.max(land, b.age); break; } if (b.y < -.2) { lost += b.w; if (b.x > 0) lostR += b.w; break; } }
       }
       pins += (b.pins || 0) * b.w;
     }
-    return { got, lost, lostR, land, right, pins, road, hits, first, stopped: list[0].stopped };
+    return { got, lost, lostR, land, right, pins, road, fork, from, hits, first, stopped: list[0].stopped };
   }
   // What this field is worth to somebody who aims well: the best third of all places to stand, over a few moments. The slider counts one gear up, and your gates are as full as they usually are.
   worth(n = 13, times = [.4, 4.1, 8.2, 12.6, 16.1]) {

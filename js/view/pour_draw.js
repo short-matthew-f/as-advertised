@@ -8,6 +8,7 @@ import { huskGeo, shadeGeo } from './bridge_models.js';
 import { husk } from '../core/kit.js';
 import { scenery } from './props.js';
 import * as M from './pour_models.js';
+import { FLIGHT } from '../sim/pour_boss.js';
 import { LEAN } from './pour.js';
 
 export const FC = { grunt: 0x8a3463, runner: 0xb0486f, brute: 0x6b2447, wreck: 0xc22f55 };
@@ -51,6 +52,8 @@ const LIPY = M.LIP;
 const kindTint = (k, v) => k & HOT ? 0xff8f45 : k & COLD ? 0xa9e8fb : k & GILT ? 0xffd23d : v >= 100 ? HUGE : v >= 10 ? BIG : 0xfffaf0;
 const size = v => v >= 100 ? 2.6 : v >= 10 ? 1.75 : 1;
 
+const SIGN = .7; // so long before it goes, the slider leans the way it will go
+const MID = 1.9; // half as tall as a boss: he turns over around his belly
 export function draw(v, dt, k) {
   const s = v.s, f = v.ghost || s.f, t = v.time, L = v.labels;
   for (const c of v.parts.values()) c.begin(); L.begin(); v.balls.begin(); v.shads.begin(); v.dots.begin(); v.halos.begin(); v.rings2.begin();
@@ -76,16 +79,17 @@ function board(v, f, dt, t) {
     if (g.pull) { if (!v.s.f.signs.some(q => q.g === g.i)) tag(v, '×' + g.n, x, y + .78, .62 + g.hot * .1); continue; } // the magnet itself is drawn below
     if (g.kind === 'gate') {
       // a gate you built is a tank: the pane sinks and the number counts down while a stream runs through it, and both come back when you leave it alone
-      const rich = g.fresh && g.rich, N = rich ? g.n : g.full || g.n, lv = g.full > 1 ? clamp(1 - g.wear * g.full / (g.full - 1), 0, 1) : 1, dry = g.full && g.n < 2, id = w + '_' + Math.min(N, 5) + (g.rail ? 'r' : ''); B(v.part('g' + id, () => M.gateGeo(w, N, g.rail)), x, y, 0, pop, glow);
-      if (lv > .03) B(v.part('p' + w, () => M.paneGeo(w), 6, { cast: false, mat: { alpha: .82, glow: 1.15 } }), x, y - .3 * (1 - lv), .02, pop * lv ** (1 / 3), glow * 1.3, 0, M.tone(N), lv ** (2 / 3)); // (a crowd squashes: this keeps the width)
+      const rich = g.fresh && g.rich, N = rich ? g.n : g.full || g.n, lv = g.full > 1 ? clamp(1 - g.wear * g.full / (g.full - 1), 0, 1) : 1, dry = g.full && g.n < 2, to = g.heats && !s.place && !f.still && f.next(g), bye = to && to.in > 0 && to.in < SIGN ? 1 - to.in / SIGN : 0, e = to ? Math.sign(to.x - x) : 0, X = x - e * bye * .2 + bye * Math.sin(t * 46) * .035, roll = -e * bye * .16, id = w + '_' + Math.min(N, 5) + (g.rail ? 'r' : ''); B(v.part('g' + id, () => M.gateGeo(w, N, g.rail)), X, y, 0, pop, glow + bye * .06, roll); if (g.heats) v.bye = bye;
+      if (lv > .03) B(v.part('p' + w, () => M.paneGeo(w), 6, { cast: false, mat: { alpha: .82, glow: 1.15 } }), X, y - .3 * (1 - lv), .02, pop * lv ** (1 / 3), glow * 1.3, roll, M.tone(N), lv ** (2 / 3)); // (a crowd squashes: this keeps the width)
       // the slider on its way down: it pales and shivers before it loses anything, and its lights go out one by one
       const cold = g.heats && g.heat >= .5 && !v.ghost ? clamp((f.t - g.last - .45) / .9, 0, 1) : 0; if (g.heats) v.cold = cold;
-      if (!v.s.f.signs.some(q => q.g === g.i)) tag(v, dry ? 'Dry' : '×' + g.n, x + cold * Math.sin(t * 38) * .05, y, dry ? .56 : (rich ? 1.02 + .05 * Math.sin(t * 7) : .8) + g.hot * .14 + (aim ? .06 : 0) + (g.heats ? (g.n - g.base) * .08 - cold * .1 : 0), dry ? 0xff9dbb : rich ? 0xffe03a : cold ? mix(0xfff8e6, 0x8fcdff, cold) : lv < .95 ? 0xffe27a : 0xfff8e6);
+      if (!v.s.f.signs.some(q => q.g === g.i)) tag(v, dry ? 'Dry' : '×' + g.n, X + cold * Math.sin(t * 38) * .05, y, dry ? .56 : (rich ? 1.02 + .05 * Math.sin(t * 7) : .8) + g.hot * .14 + (aim ? .06 : 0) + (g.heats ? (g.n - g.base) * .08 - cold * .1 : 0), dry ? 0xff9dbb : rich ? 0xffe03a : cold ? mix(0xfff8e6, 0x8fcdff, cold) : lv < .95 ? 0xffe27a : 0xfff8e6);
       if (g.fresh && !v.ghost) for (let i = 0; i < 5; i++) { const on = g.charge * 5 > i + .02; v.dots.put(...v.at(x + (i - 2) * .24, y - .42, .42), 0, on ? 1.1 : .7, on ? 0xffd23d : 0x274a50); } // five lights: when all are on it opens at double
       if (g.heats) { // how warm it is, and where it goes next
         for (let i = 0; i < 9; i++) v.dots.put(...v.at(x + (i - 4) * .22, y - .4, .42), 0, i < g.heat * 3 ? 1.15 : .7, i < g.heat * 3 ? (cold ? mix(0xffe27a, 0x8fcdff, cold) : g.n > 4 ? 0xffa23a : 0xffe27a) : 0x274a50);
         const q = f.next(g), P = (n, X, up, size, col) => { const p = v.at(X, y + up, .5); L.text(n, p[0], p[1], p[2], size, col); }; // its next two stops, always
         if (!s.place) { const u = q.go ? 1 : 0, turn = Math.abs(q.then - x) < 1; B(v.halos, q.x, y, .1, .66 + u * .5 + (u ? Math.sin(t * 14) * .06 : 0), 0, 0, 0xffd45a); if (Math.abs(q.x - x) > 1) P('1', q.x, 0, .5 + u * .14, 0xffe27a); if (!turn && q.in > 0) B(v.halos, q.then, y, .05, .5, 0, 0, 0x7d7352); if (q.in > 0) P('2', q.then, turn ? .74 : 0, .38, 0xc9bd92); }
+        if (bye) for (let i = 1; i < 6; i++) { const on = i <= bye * 5 + 1; v.dots.put(...v.at(x + e * (w / 2 + .1) + (q.x - x - e * (w / 2 + .1)) * i / 6, y, .3), 0, on ? 1.35 : .8, on ? 0xffd45a : 0x7d7352); } // and a row of lights comes on, one by one, up to the ring. When they run, it goes
         if (q.go && !s.place && Math.abs(q.x - x) > w / 2 + .5) { const e = Math.sign(q.x - x); for (let i = 1; i < 6; i++) v.dots.put(...v.at(x + e * (w / 2 + .1) + (q.x - x - e * (w / 2 + .1)) * ((i / 6 + t * .9) % 1), y, .3), 0, 1.1, 0xffd45a); }
       }
     }
@@ -106,7 +110,7 @@ function board(v, f, dt, t) {
     const X = f.gx(q), lit = s.place?.spots.includes(q.i), here = lit && q.i === s.place.at; if (!q.id) B(v.rings2, X, q.y, -.4, lit ? 1.12 : 1, lit ? .06 + .06 * Math.sin(t * 5 + q.i) : 0);
     if (lit && !here) {
       const p = .5 + .5 * Math.sin(t * 5 + q.i); B(v.halos, X, q.y, .8, (q.id ? 1.25 : 1) + p * .16, 0, 0, 0xffd45a);
-      if (q.id) { const p = v.at(X, q.y + .86, .9); L.text('makes ×' + (q.n + PIECES[s.place.id].n), p[0], p[1], p[2], .5, 0xffe27a); }
+      if (q.id) { const p = v.at(X, q.y + .86, .9); const P = PIECES[s.place.id], n = q.n + P.n, f = Math.max(q.fresh, P.fresh || 0); L.text(f && n < MOST ? 'rested ×' + Math.min(MOST, n + f) : 'makes ×' + n, p[0], p[1], p[2], .5, 0xffe27a); } // (what opens at more when it has rested already shows that number now)
     } else if (s.place && !here && q.id && PIECES[q.id].kind === 'gate' && PIECES[s.place.id].kind === 'gate') { const p = v.at(X, q.y + .8, .9); L.text('Max', p[0], p[1], p[2], .46, 0xffd0de); }
   }
   // nine pins: brass while they sleep, gold when hit, and down in the board for a while after they have paid
@@ -138,8 +142,9 @@ function tag(v, str, x, y, size, col = 0xfff8e6) { const p = v.at(x, y, .55); v.
 // The dotted line: where the next ball would go, as far as the first bounce or two.
 function line(v, f, t) {
   const s = v.s; v.road = null; if (s.over || s.state === 'won' || v.choosing || s.cup.lock > 0) return;
-  const c = s.cup, r = v.road = f.trace(c.x, { road: 1, time: 3.2 }), P = r.road, n = Math.min(P.length / 2, 26), gone = r.got < r.lost;
-  for (let i = 1; i < n; i++) { const u = (i + (t * 7) % 1), a = Math.floor(u) * 2, q = u % 1; if (a + 3 >= P.length) break; const x = P[a] + (P[a + 2] - P[a]) * q, y = P[a + 1] + (P[a + 3] - P[a + 1]) * q; if (y > TOP - .5) continue; v.dots.put(...v.at(x, y, .35), 0, 1.1 - i * .024, gone ? 0xff7fa6 : 0xffe9a8); }
+  const c = s.cup, r = v.road = f.trace(c.x, { road: 1, time: 3.2 }), P = r.road, gone = r.got < r.lost, F = r.fork;
+  const dots = (P, from) => { for (let i = 1 - (from > 0); i + from < 26; i++) { const u = (i + (t * 7) % 1), a = Math.floor(u) * 2, q = u % 1; if (a + 3 >= P.length) break; const x = P[a] + (P[a + 2] - P[a]) * q, y = P[a + 1] + (P[a + 3] - P[a + 1]) * q; if (y > TOP - .5) continue; v.dots.put(...v.at(x, y, .35), 0, 1.1 - (i + from) * .024, gone ? 0xff7fa6 : 0xffe9a8); } };
+  dots(P, 0); if (F.length) dots(F, r.from); // swing doors throw to both sides, and so does the line
 }
 
 function balls(v, f, k) {
@@ -184,12 +189,12 @@ function tray(v, dt, t) {
   // which half does what. Beside a booth, and once the fence is full, the other half is ammunition too, and it says so
   const toll = s.toll, half = s.board.halves, fullF = s.fence.hp >= s.fence.max * OVER - 2;
   if (half || toll) for (const x of [-1, 1]) { if (toll?.side === x || (toll && !half && !toll.on)) continue; const mend = half && x > 0 && !toll?.on && !fullF, e = v.at(x * 1.5, 1.5, .4), w = mend ? 'Fence' : half && x > 0 && !toll ? 'He shoots too' : 'He shoots'; L.text(w, e[0], e[1], e[2], (w.length > 10 ? .34 : .42) + (toll?.on ? .06 + .03 * Math.sin(t * 7) : 0), mend ? 0xa9dcff : 0xffe27a); }
-  // both ways to the third star, from the start; while the barrel runs only that one counts
-  const u2 = v.at(1.79, -.27, 1.15), d2 = v.at(1.79, -.74, 1.15), lit = s.starred ? 0xffe27a : 0xfff1d6; L.text(v.fl ? 'Barrel' : 'Cup ★' + num(s.goal), u2[0], u2[1], u2[2], v.fl ? .33 : .34 + v.starT * .2, v.fl ? 0xffffff : lit); L.text(v.fl ? '★' + s.keg / 1000 + 'K' : 'Barrel ★' + s.keg / 1000 + 'K', d2[0], d2[1], d2[2], v.fl ? .43 + v.starT * .3 : .31, lit);
+  // one star, two ways to it, from the start; while the barrel runs only that one counts, and once it is won neither
+  const u2 = v.at(1.79, -.27, 1.15), d2 = v.at(1.79, -.74, 1.15), m2 = v.at(1.9, -.5, 1.15), lit = 0xfff1d6; if (s.starred) L.text('★ Won', m2[0], m2[1], m2[2], .42 + v.starT * .12, 0xffe27a); else { L.text(v.fl ? 'Barrel' : '★ Cup ' + num(s.goal), u2[0], u2[1], u2[2], v.fl ? .33 : .34, v.fl ? 0xffffff : lit); L.text(v.fl ? '★ ' + s.keg / 1000 + 'K' : 'or barrel ' + s.keg / 1000 + 'K', d2[0], d2[1], d2[2], v.fl ? .43 : .31, lit); }
 }
 // ---------- the pipe: what he has left, topmost first ----------
 function pipe(v, dt) {
-  const s = v.s, P = v.path, full = clamp(1 - Math.exp(-s.stock / 130), 0, 1), rate = s.stock >= 1 && s.foes.length ? clamp((s.rate || 9) / 60, .25, 3) : .06; v.flowT = (v.flowT + dt * rate * 4) % 1;
+  const s = v.s, P = v.path, full = clamp(1 - Math.exp(-s.stock / 130), 0, 1), rate = s.jam ? 0 : s.stock >= 1 && (s.foes.length || s.sale) ? clamp((s.rate || 9) / 60, .25, 3) : .06; v.flowT = (v.flowT + dt * rate * 4) % 1;
   const n = Math.round(62 * full); let run = 0, left = s.queue[0]?.n || 0; const per = Math.max(1, s.stock / Math.max(1, n));
   for (let i = 0; i < n; i++) { // from his end downwards, in the order he will fire them
     while (left < i * per && run < s.queue.length - 1) left += s.queue[++run].n; const u = 1 - (i + 1 - v.flowT) / 63; if (u < 0) break; const q = P[Math.floor(u * 120)], r = P[Math.min(120, Math.floor(u * 120) + 1)], m = u * 120 % 1;
@@ -223,19 +228,21 @@ function upstairs(v, dt, k, t) {
     q.t += dt; q.vy -= 19 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.r += q.w * dt; if (q.y < -.6 || q.t > 1.3) continue; (F[q.type] || F.brute).put(q.x, q.y, q.z, q.ph * 5, q.s * Math.min(1, (1.4 - q.t) * 2), FC[q.type], clamp(.8 - q.t * 4, 0, .8), 1, q.r, q.r * .6); v.fly[j++] = q;
   } v.fly.length = j;
   // him
-  const b = s.boss; if (b) { if (!v.bossC) v.bossC = new Crowd(v.scene, bossGeo(b.n), 1); v.bossC.begin(); v.roarT = Math.max(0, (v.roarT || 0) - dt); const sh = v.roarT > 0 ? Math.sin(t * 50) * .05 : b.fl > .3 ? Math.sin(t * 44) * .035 : 0; v.bossC.hop(b.x + sh, b.z, -.85, b.size * (1 + v.roarT * .12), 0xffffff, t * 1.7, b.moving, b.fl * .035, 0, b.st === 'stagger' ? -.35 : b.slam > 1.05 ? .3 : 0); v.bossC.end(); } else if (v.bossC) { v.bossC.begin(); v.bossC.end(); }
+  const b = s.boss; if (b) { if (!v.bossC) v.bossC = new Crowd(v.scene, bossGeo(b.n), 1); v.bossC.begin(); v.roarT = Math.max(0, (v.roarT || 0) - dt); const sh = v.roarT > 0 ? Math.sin(t * 50) * .05 : b.fl > .3 ? Math.sin(t * 44) * .035 : 0; const air = b.st === 'stagger' && b.quick ? Math.min(1, b.tm / FLIGHT) : 1, a = -6.283 * air * (b.quick > .3 ? 1 : 0) - .35 * (b.quick ? 1 : 0); if (air < 1) v.bossC.put(b.x - MID * Math.sin(a) * Math.sin(-.85), MID + Math.sin(Math.PI * air) * (.5 + 2.2 * b.quick) - MID * Math.cos(a), b.z - MID * Math.sin(a) * Math.cos(-.85), -.85, b.size, 0xffffff, .12 * (1 - air), 1, a); else v.bossC.hop(b.x + sh, b.z, -.85, b.size * (1 + v.roarT * .12), 0xffffff, t * 1.7, b.moving, b.fl * .035, 0, b.st === 'stagger' ? -.35 : b.slam > 1.05 ? .3 : 0); v.bossC.end(); } else if (v.bossC) { v.bossC.begin(); v.bossC.end(); }
   // the fence: six planks, and it loses them one at a time
   const up = Math.ceil(6 * w.hp / w.max), hit = clamp(1 - (s.t - w.hit) * 3, 0, 1); if (v.up == null) v.up = up; if (up < v.up) for (let i = up; i < v.up; i++) v.fallen.push({ i, t: 0 }); if (up > v.up) v.fallen = v.fallen.filter(q => q.i >= up); v.up = up; v.fix = Math.max(0, v.fix - dt * 1.6);
   for (let i = 0; i < 6; i++) { const z = -.18 - i * DEEP / 6; if (i < up) v.planks.put(FENCE - .12 + i * .1, 0, z - .1, 0, 1.12, 0xffffff, hit * .5 * ((i * 3 + Math.floor(t * 12)) % 2) + v.fix * .4, 1, 0, Math.sin(t * 34 + i * 2) * .1 * hit); }
   for (const q of v.fallen) { q.t += dt; const a = Math.min(1.5, q.t * 5); v.planks.put(FENCE - .12 + q.i * .1 - .2, .06, -.28 - q.i * DEEP / 6, 0, 1.05, 0xffffff, 0, 1, 0, a); }
   // Nobody, and the thing he fires
   v.recoil = Math.max(0, v.recoil - dt * 12); const hose = s.stock > 120, tgt = s.shots.at(-1)?.to, aim = tgt ? Math.atan2(-(tgt.z - GUN[2]), tgt.x - GUN[0]) : 0; v.aimA = damp(v.aimA || 0, clamp(aim, -.6, .6), 14, dt);
-  v.gun.rotation.set(0, v.aimA, .06 + v.recoil * .1); v.gun.position.set(GUN[0] - v.recoil * (hose ? .16 : .1), GUN[1], GUN[2]); v.gun.scale.setScalar(1.45 + (hose ? .12 * Math.abs(Math.sin(t * 30)) : 0));
+  v.gun.rotation.set(0, v.aimA, .06 + v.recoil * .1); v.gun.position.set(GUN[0] - v.recoil * (hose ? .16 : .1), GUN[1], GUN[2]); v.gun.scale.setScalar(1.45 + (s.jam ? .1 + .3 * clamp(s.jam.p, 0, 1) + .05 * Math.sin(t * 34) : hose ? .12 * Math.abs(Math.sin(t * 30)) : 0));
   v.hatT = Math.max(0, (v.hatT || 0) - dt); const won = v.cheer && !v.gone2, dead = s.over < 0, jump = won ? Math.abs(Math.sin(t * 7)) * .7 : 0;
   v.hero.put(HERO[0] - v.recoil * .06, jump, HERO[1], won ? .15 : dead ? .2 : .85, 2.05, 0xffc23d, 0, hose && s.shots.length ? 1 + Math.sin(t * 38) * .03 : 1 + Math.sin(t * 2.4) * .015, dead ? -1.2 : v.hatT > .3 ? .35 : -.05 * v.recoil);
-  if (!v.panel && !dead) { const e = s.stock < 1, w = e ? 'Empty' : fmt(s.stock), X = Math.max(HERO[0] + .1, -5.1 + w.length * .19); L.text('Ammo', Math.max(X, -4.55), 3.5, HERO[1], .34, e ? COL.bad : 0xffe27a); L.text(w, X, 2.95, HERO[1], e ? .52 + .05 * Math.sin(t * 9) : .66, e ? COL.bad : COL.white); }
+  if (!v.panel && !dead) { const sold = s.sale && s.stock < 1, e = s.stock < 1 && !sold, w = sold ? 'Sold' : e ? 'Empty' : fmt(s.stock), X = Math.max(HERO[0] + .1, -5.1 + w.length * .19); L.text(s.jam ? 'Stuck!' : 'Ammo', Math.max(X, -4.55), 3.5, HERO[1], s.jam ? .42 + .05 * Math.sin(t * 12) : .34, e || s.jam ? COL.bad : 0xffe27a); L.text(w, X, 2.95, HERO[1], e ? .52 + .05 * Math.sin(t * 9) : .66, e ? COL.bad : COL.white); }
   // shots: the very balls you caught
   const mx = GUN[0] + 1.75 * Math.cos(v.aimA), mz = GUN[2] - 1.75 * Math.sin(v.aimA);
+  if (s.jam) F.runner.put(mx - .1 + Math.sin(t * 23) * .05, 1.02, mz, Math.sin(t * 17) * .25, 1.6, FC.grunt, .03 + .03 * Math.sin(t * 12), 1, 0, -1.15 + Math.sin(t * 19) * .16); // he sticks out of it and struggles
+  if (s.sale && s.stock > 0) { v.recoil = 1; v.bits.burst(mx, 1.4, mz, 0xffc845, 3, { v: 3, up: 11, vx: 4, life: 1, s: 1.5, glow: .5 }); }
   for (const q of s.shots) { const u = clamp(q.t / q.T, 0, 1), to = q.to, h = to.boss ? 2.6 : .6 * (to.size || 1), x = mx + (to.x - mx) * u, z = mz + (to.z - mz) * u, y = 1.2 + (h - 1.2) * u + Math.sin(u * Math.PI) * (.3 + (q.j ??= Math.random()) * .5), zz = z + (q.j - .5) * 1.1 * Math.sin(u * Math.PI); if (q.hat) v.hats.put(x, y + .4, z, t * 16, 1.5, 0xffffff); else v.balls.put(x, y, zz, 0, q.v >= 10 ? 1.7 : 1.05, kindTint(q.k, q.v), .12); }
   if (v.recoil > .7) v.bits.burst(mx, 1.25, mz, 0xffe27a, 1, { v: 1.5, up: 1.5, vx: 3, life: .25, s: hose ? 1.3 : .7, glow: .8 });
   // the barrel that feeds the cup, until it does not
