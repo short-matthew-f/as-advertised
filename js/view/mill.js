@@ -17,6 +17,8 @@ import { root, el } from '../ui/ui.js';
 import { Band } from './mill_sound.js';
 import { Teach } from './mill_teach.js';
 import { lookOf, GROUND } from './mill_looks.js';
+import { Turned } from './mill_turned.js';
+import { TURNS } from '../sim/mill_turns.js';
 import { Night } from './mill_night.js';
 import { Lids } from './mill_lids.js';
 import { Goods } from './mill_goods.js';
@@ -116,7 +118,7 @@ export class MillView extends View {
     this.fillC = new Crowd(G, K().box(1, .03, 1, C.white, tint).geo(), 30, { cast: false, mat: { glow: 1, alpha: .4 } });
     this.chev = new Crowd(G, K().box(.2, .05, .075, C.white, { x: .05, z: .055, ry: .75, ...tint }).box(.2, .05, .075, C.white, { x: .05, z: -.055, ry: -.75, ...tint }).geo(), 140, glow);
     // All machines throw their shadows through these plain blocks: one draw call instead of one for each kind and size. Nobody sees the blocks.
-    this.shade = new Crowd(G, K().box(.9, .42, .9, C.white, { y: .25, flat: 1 }).geo(), 110); this.shade.m.material = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); // its own: crowds share theirs
+    this.turned = new Turned(this); this.shade = new Crowd(G, K().box(.9, .42, .9, C.white, { y: .25, flat: 1 }).geo(), 110); this.shade.m.material = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); // its own: crowds share theirs
     this.goods = new Goods(this); this.strike = new Hits(this); this.crates = new Crowd(sc, crateGeo(), 40, { cast: false }); this.rolling = new Crowd(sc, barrelGeo(), 24); this.bags = new Crowd(sc, goodsGeo.shot(), 130, { cast: false });
     // people and husks stand on a plain dark disc: real shadows of a hundred of them would cost as much as all the rest
     this.discs = new Crowd(sc, K().cyl(.5, .5, .01, C.white, { seg: 10, ...tint }).geo(), 220, { cast: false, mat: { glow: 1, alpha: .3 } });
@@ -210,7 +212,7 @@ export class MillView extends View {
     const { you, they } = this.shown, short = +you < +they, sign = short ? '<' : +you > +they ? '>' : '=';
     if (of !== this.ofT) { this.ofE.textContent = this.ofT = of; this.duel.classList.toggle('hands', !!has.hands); }
     // with lines the husk beside it is the one that your floor finds hardest just now
-    if (s.L.lines) { const t = s.worst?.k || 'grunt'; if (t !== this.sortT && this.shown.at === this.time) { this.sortT = t; this.duel.querySelector('svg:last-child').outerHTML = who(t, 22); this.bump(this.duel.querySelector('svg:last-child')); } }
+    if (s.L.lines) { const t = s.worst?.k || 'grunt', turn = s.worst?.turn || ''; if (t + turn !== this.sortT && this.shown.at === this.time) { this.sortT = t + turn; this.duel.querySelector('svg:last-child').outerHTML = who(t, 22, turn); this.bump(this.duel.querySelector('svg:last-child')); } }
     if (you !== this.youT) { this.youE.textContent = this.youT = you; this.bump(this.youE); }
     if (they !== this.theyT) this.theyE.textContent = this.theyT = they;
     this.duel.classList.toggle('covered', s.L.lines && s.covered());
@@ -224,7 +226,7 @@ export class MillView extends View {
   coming() {
     const s = this.s, L = s.L.lines && s.phase === 'wave' && !s.night && !s.over ? s.later().slice(0, 4) : [], need = +this.shown.they, key = L.map(q => q.k + (q.hit < need ? '-' : '+')).join(); if (key === this.comeKey) return;
     this.comeKey = key; if (!L.length) { this.comeE?.remove(); this.comeE = null; return; } if (!this.comeE) { this.comeE = el('div', 'mcome live'); root.append(this.comeE); }
-    this.comeE.innerHTML = '<small>then</small>' + L.map(q => `<i class="${q.hit < need ? 'low' : 'ok'}">${who(q.k, 19)}<b>${q.hit < need ? 'weak' : '✓'}</b></i>`).join('');
+    this.comeE.innerHTML = '<small>then</small>' + L.map(q => `<i class="${q.hit < need ? 'low' : 'ok'}">${who(q.k, 19, q.turn)}<b>${q.hit < need ? 'weak' : '✓'}</b></i>`).join('');
   }
   bump(e) {
     e.classList.remove('hop'); void e.offsetWidth;
@@ -616,7 +618,9 @@ export class MillView extends View {
   on_wave(e) {
     if (this.teach.line?.key === 'plan') this.teach.line = null; // time does not stand still any more
     this.run = 0; if (RULE[this.o.twist]?.[2] === e.w) this.after(1.5, () => this.rule()); // some rules are only about somebody who is not there yet
-    if (e.w > 1 && !e.last && !e.boss) { big('Wave ' + e.w, this.s.endless ? '' : 'of ' + e.of); sfx('horn', { vol: .6 }); }
+    const turn = TURNS[this.s.waves[e.w - 1]?.turn], say = turn && `${turn.n}: ${turn.t}`;
+    if (e.w > 1 && !e.last && !e.boss) { big('Wave ' + e.w, say || (this.s.endless ? '' : 'of ' + e.of)); sfx('horn', { vol: .6 }); }
+    else if (turn) this.after(3.4, () => callout(turn.n, turn.t));
   }
   on_clear(e) {
     if (!e.grow && !root.querySelector('.bossin')) callout('Clear!', '', 'prize'); sfx('confirm');
@@ -1094,7 +1098,7 @@ export class MillView extends View {
   }
   trouble(dt) {
     const s = this.s, live = this.paused || this.choosing ? 0 : dt;
-    for (const q of Object.values(this.foes)) q.begin();
+    for (const q of Object.values(this.foes)) q.begin(); this.turned.begin();
     this.lastOf(dt);
     for (const f of s.foes) {
       if (f.hp <= 0) continue;
@@ -1103,16 +1107,16 @@ export class MillView extends View {
       if (f.k === 'boss') {
         const jump = f.B.does === 'stomp', w = f.act > 0 ? 1.5 - f.act : 0, up = jump && w > 0 && w < .95 ? Math.sin(w / .95 * Math.PI) * 1.5 : 0, sq = !jump && f.act > 0 ? 1 + .16 * Math.sin(Math.min(1, w) * Math.PI / 2) * (w < 1 ? 1 : 2 - w * 1.2) : f.act > 0 && w > .95 ? 1 - .35 * Math.max(0, 1 - (w - .95) * 4) : 1;
         q.put(f.x, up + Math.abs(Math.sin(f.walk * 1.2)) * .12, -f.y, 0, f.s, 0xffffff, f.fl * .3, sq, 0, Math.sin(f.walk * 1.2) * .06);
-        this.number(f, f.s * .5 + up + Math.max(0, 1 - f.y / 3.4) * f.s * .95, .8); // at the wall it moves up to his forehead, so that it never hides the gunners
+        this.turned.draw(f, up); this.number(f, f.s * .5 + up + Math.max(0, 1 - f.y / 3.4) * f.s * .95, .8); // at the wall it moves up to his forehead, so that it never hides the gunners
         if (f.tier) this.labels.text('tier ' + f.tier, f.x, f.s * .5 + up + .62, -f.y, .42, COL.me);
         continue;
       }
-      if (f.k !== 'brute') this.discs.put(f.x + .07, .04, -f.y + bang - .05, 0, f.s * .78, 0x101a10);
+      if (f.k !== 'brute') this.discs.put(f.x + .07, .04, -f.y + bang - .05, 0, f.s * (f.wet ? 1.15 : .78), this.turned.puddle(f) || 0x101a10); this.turned.draw(f);
       q.hop(f.x, -f.y + bang, 0, f.s, HUSK[f.k], f.walk, f.mv || f.idle, f.fl * (f.clang ? .12 : .6), // what bounces off does not light him up
         0, bang * 1.6);
       if (f.k === 'brute') this.number(f, f.s * 1.3 + .2, .55);
     }
-    for (const q of Object.values(this.foes)) q.end();
+    for (const q of Object.values(this.foes)) q.end(); this.turned.end();
     this.discs.end();
   }
   dispose() { this.hand.dispose(); super.dispose(); }
@@ -1124,11 +1128,12 @@ export const WHY = { jam: 'A machine stood still. Tap it to start it again', loo
   ice: 'The ice was left on. Three taps break it', lock: 'A machine stood on a padlock. Move it off', lid: 'You left their comments lying on the floor. Swipe them off', stolen: 'He had your best machine. Hold on to it next time' };
 // Where there are lines the reason has numbers, the ones that stood at the top, and one thing to do about it.
 const NAME = { grunt: 'The crowd', runner: 'The quick ones', shield: 'The shields', brute: 'The big ones', tin: 'Armour', paper: 'Paper' }, STOP = { ice: 'under ice', lock: 'locked', lid: 'under their comments', jam: 'at a standstill', stolen: 'on his line' };
+const TURNED = { wet: ['The wet ones', 'Rain puts fire out. Crates and plain hits work'], pop: ['The balloons', 'A crate pops one. Three bullets pop three'], row: ['The long row', 'A barrel rolls all of them over'] };
 const told = (q, s) => {
   const n = v => v < 9.95 ? Math.round(v * 10) / 10 : Math.round(v), many = ['', 'One machine was ', 'Two machines were ', 'Three machines were '], him = q.k === 'boss';
   if (STOP[q.why]) return [`${many[Math.min(3, q.n)] || many[1]}${STOP[q.why]}`, `You hit ${n(q.hit)}, not ${n(q.free)}`];
-  const M = k => MACHINES[k].n, tip = { loose: q.p && `The ${M(q.p.k)} in your tray would have made it ${n(q.with)}`, armour: 'Pack the bullets, or burn them', crowd: 'Small shots do more here than crates', wait: q.slow && `The ${M(q.slow)} was too slow. Bellows beside it`, slow: q.packed ? 'The belt was full: too few gunners' : !q.golds ? 'Hold Rush into the gold, then let go' : '' }[q.why];
-  return [`${him ? s.boss?.B?.n || 'The big one' : NAME[q.k] || 'They'}: you hit ${n(q.hit)}, ${him ? 'he' : 'they'} needed ${n(q.need)}`, tip || ''];
+  const M = k => MACHINES[k].n, tip = { loose: q.p && `The ${M(q.p.k)} in your tray would have made it ${n(q.with)}`, armour: q.turn === 'wet' ? 'Pack the bullets. Rain puts fire out' : 'Pack the bullets, or burn them', crowd: 'Small shots do more here than crates', wait: q.slow && `The ${M(q.slow)} was too slow. Bellows beside it`, turn: TURNED[q.turn]?.[1], slow: q.packed ? 'The belt was full: too few gunners' : !q.golds ? 'Hold Rush into the gold, then let go' : '' }[q.why];
+  return [`${him ? s.boss?.B?.n || 'The big one' : TURNED[q.turn]?.[0] || NAME[q.k] || 'They'}: you hit ${n(q.hit)}, ${him ? 'he' : 'they'} needed ${n(q.need)}`, tip || ''];
 };
 // Its shape in squares. One with an arrow shows its hole and its nose here too: that is where people meet them first.
 const shapePic = (kind, s = 1) => {

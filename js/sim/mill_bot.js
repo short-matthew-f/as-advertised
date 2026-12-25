@@ -206,6 +206,7 @@ function taste(s, style) {
   const pay = (st, ask) => against(st.goods, ask, can) * (st.full ? 4 / 3 : 1);
   if (style === 'packed') return f => { const st = f.stats(), k = st.goods.reduce((v, g) => v + (g.crate ? g.n * 3 : 0), 0) / Math.max(.01, st.goods.reduce((v, g) => v + g.n * (g.crate ? 3 : 1), 0)); return pay(st, TIN(a)) * (.2 + .8 * k); };
   if (style === 'rolled') return f => { const st = f.stats(), k = st.goods.reduce((v, g) => v + (g.crate === 2 ? g.n * 6 : 0), 0) / Math.max(.01, st.goods.reduce((v, g) => v + g.n * [1, 3, 6][g.crate], 0)); return pay(st, CROWD(h)) * (.2 + .8 * k); };
+  if (style === 'burning') return f => { const st = f.stats(), k = st.goods.reduce((v, g) => v + (g.fire ? g.n * (g.crate ? 3 : 1) : 0), 0) / Math.max(.01, st.made); return pay(st, TIN(a)) * (.2 + .8 * Math.min(1, k)); };
   if (style === 'loose') return f => { const st = f.stats(), k = st.goods.reduce((v, g) => v + (g.crate || g.fire ? g.n * (g.crate ? 3 : 1) : 0), 0) / Math.max(.01, st.made); return pay(st, CROWD(h)) * (1 - .8 * Math.min(1, k)); };
   if (style === 'makers' || style === 'helpers') return f => { const st = f.stats(); return pay(st, [TIN(a)[0], CROWD(h)[0]]); };
   if (style === 'between') { const ask = sorts(s, L.map(g => ({ ...g, hp: g.hp / s.power, a: (g.a || 0) / s.power }))); return f => { const st = f.stats(); return pay(st, ask); }; }
@@ -251,7 +252,7 @@ function rethink(s, b, lv, style, r, loose, take) {
 }
 function pick(s, skill, r, style) {
   const L = s.offer.options; if (style === 'person') style = undefined; if (skill < .5) return Math.floor(r.n() * L.length);
-  const first = { makers: k => makes(k), helpers: k => helps(k), packed: k => arrow(k), rolled: k => arrow(k) }[style], want = first && L.findIndex(o => o.do.machine && first(o.do.machine));
+  const first = { makers: k => makes(k), helpers: k => helps(k), packed: k => arrow(k), rolled: k => arrow(k), burning: k => k === 'kiln' }[style], want = first && L.findIndex(o => o.do.machine && first(o.do.machine));
   if (want >= 0 && want != null) return want;
   // otherwise: what is best against the next wave, and the one after it
   const asks = [s.next, s.waves[s.wave + 1]].filter(Array.isArray).map(w => sorts(s, w)), worth = style && style !== 'rebuild' ? taste(s, style) : null;
@@ -272,6 +273,6 @@ function pick(s, skill, r, style) {
   return b;
 }
 function sorts(s, w) {
-  const T = {}; for (const g of w) { const t = T[g.k] ||= { k: g.k, hp: 0, a: 0, all: 0, n: 0 }; t.hp += g.hp; t.n++; t.all += g.hp * (g.k === 'boss' ? .5 : 1); t.a = Math.max(t.a, g.a || 0); }
+  const T = {}; for (const g of w) { const t = T[g.k] ||= { k: g.k, hp: 0, a: 0, all: 0, n: 0 }; t.hp += g.hp; t.n++; t.all += g.hp * (g.k === 'boss' ? .5 : 1); t.a = Math.max(t.a, g.a || 0); if (g.wet) t.wet = 1; if (g.pop) t.pop = g.pop; if (g.row) t.near = g.near; }
   return Object.values(T).map(t => ({ ...t, hp: t.hp / t.n }));
 }

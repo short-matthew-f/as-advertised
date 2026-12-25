@@ -13,7 +13,11 @@ export class Hits {
   }
   tick(e) {
     const v = this.v, f = e.f, q = e.q, z = -e.y, top = f ? f.s * .8 : .6; if (!f) return;
-    if (e.lost > .3 && !q.crate) {
+    if (f.wet && q.fire) { v.bits.burst(f.x, top, z + .3, 0xe8f4ff, 3, { v: 1, up: 3, s: .8, life: .6, g: -1 }); this.word('fizzle', 'fizzled', f.x, f.s * 1.35, z, 0xbfe4ff); }
+    if (f.pop) {
+      v.bits.burst(f.x, f.s * 1.5, z, 0xff4f86, 5, { v: 3, up: 2, s: .6, life: .35 }); sfx('husk_pop', { vol: .3, rate: 1.8, gap: .05 });
+      if (q.crate) this.word('one', 'just one', f.x, f.s * 1.9, z, 0xff9dbb, 3);
+    } else if (e.lost > .3 && !q.crate) {
       // up and away it goes, spinning
       const side = Math.random() < .5 ? -1 : 1; if (this.fly.length < 24) this.fly.push({ x: f.x, y: top, z: z + .3, vx: side * (1.6 + Math.random() * 1.6), vy: 4 + Math.random() * 1.5, vz: 2.2 + Math.random(), t: 0, fire: q.fire });
       v.bits.burst(f.x, top, z + .32, SPARK, 2, { v: 2, up: 2, s: .45, life: .2, glow: 1 }); f.clang = 1;

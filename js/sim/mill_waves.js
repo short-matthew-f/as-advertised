@@ -3,15 +3,15 @@ import { FIELD, MACHINES, CREW, FOES, BOSSES, FULL_TEMPO, TPS, makes, helps, arr
 import { drawn } from './mill_levels.js';
 import { base, pack, places, turns, joinAll, alike, search } from './mill_floor.js';
 import { Rng } from '../core/rng.js';
-import { against } from './mill_flow.js';
+import { against, turnOf } from './mill_flow.js';
 import { roomFor } from './mill_yard.js';
 
 // A block of husks walking in rows: n of them, cols wide.
 function block(r, k, n, at, o = {}) {
   const c = o.cols ?? 5, gap = o.gap ?? .78, L = [];
   for (let i = 0; i < n; i++) {
-    const row = Math.floor(i / c), left = Math.min(c, n - row * c), x = ((i % c) - (left - 1) / 2) * (o.wide ?? .92) + r.r(-.16, .16) + (o.x || 0);
-    L.push({ k, x: Math.max(-2.7, Math.min(2.7, x)), at: at + row * gap + r.r(0, .22), w: r.n(), sp: o.sp, hp: o.hp, a: o.a });
+    const row = Math.floor(i / c), left = Math.min(c, n - row * c), loose = o.neat ? 0 : 1, x = ((i % c) - (left - 1) / 2) * (o.wide ?? .92) + r.r(-.16, .16) * loose + (o.x || 0);
+    L.push({ k, x: Math.max(-2.7, Math.min(2.7, x)), at: at + row * gap + r.r(0, .22) * loose, w: o.neat ? (r.n(), .5) : r.n(), sp: o.sp, hp: o.hp, a: o.a, ...(o.mark || {}) });
   }
   return L;
 }
@@ -21,12 +21,15 @@ function stream(s, k, least, secs, more) {
   const rate = Math.min(6, Math.max(least, k * Math.min(s.st.total, s.hands()))), cols = Math.max(4, Math.min(8, Math.round(rate * 2.4))), gap = cols / rate;
   return [...block(s.rng, 'grunt', cols * Math.round(secs / gap), 0, { cols, gap, hp: 1, wide: Math.min(.92, 5.2 / cols) }), ...more];
 }
+// What makes the turned ones different (see mill_turns.js): wet, so many balloons, hand in hand.
+const mark = (o, hp) => (o.wet ? { wet: 1 } : o.pop ? { pop: hp / o.pop, big: o.big } : o.row ? { row: 1, near: ROW, big: o.big } : null);
+export const ROW = [1.9, 1.4, 8]; // how many of a long row a bolt, a pie and a barrel get (devtools/mill/reach.mjs)
 // A wave out of the table. The others take as much more than a small one as they always do.
 export function written(s, w) {
   const L = [], h = w.h * s.ease;
   for (const [k, n, at, o] of w.L) {
-    const from = L.length; if (k === 'boss') L.push({ k, x: 0, at, w: .5, hp: o.hp * h, b: w.boss, a: (o.a || 0) * s.ease });
-    else L.push(...block(s.rng, k, n, at, { ...o, hp: h * FOES[k].hp / FOES.grunt.hp, a: (o.a ?? (FOES[k].a ? w.a : 0)) * s.ease }));
+    const from = L.length; if (k === 'boss') L.push({ k, x: 0, at, w: .5, hp: o.hp * h, b: w.boss, a: (o.a || 0) * s.ease, ...(o.wet ? { wet: 1 } : {}) });
+    else { const hp = h * FOES[k].hp / FOES.grunt.hp * (o.much || 1); L.push(...block(o.dice || s.rng, k, n, at, { ...o, hp, a: (o.a ?? (FOES[k].a ? w.a : 0)) * s.ease, mark: mark(o, hp) })); }
     if (L[from]) L[from].lead = 1; // the first of a group: that is how the cards know the order
   }
   return L.sort((a, b) => a.at - b.at);
@@ -45,7 +48,7 @@ export function planWaves(s) {
   ];
   // endless and the daily one: made up as it goes, from the seed
   const n = s.endless ? 80 : 6, k = s.endless ? 1 : .85 + d * .04;
-  return Array.from({ length: n }, (_, i) => written(s, drawn(r, i, { n, k, endless: s.endless, boss: s.o.boss })));
+  s.plain = []; return Array.from({ length: n }, (_, i) => written(s, s.plain[i] = drawn(r, i, { n, k, endless: s.endless, boss: s.o.boss })));
 }
 
 // ---------- one of three ----------
@@ -65,10 +68,10 @@ export const order = w => w.filter(g => g.lead).map(g => g.k).filter((k, i, L) =
 // need is one number for the whole wave, the same that the bar shows: if the floor is up to every sort, it is up to the wave.
 // st: another floor than the one that is there, for the drop that is being thought about.
 export function outlook(s, st) {
-  if (!st) s.asks(); const g = [s.L.gifts?.[s.wave + 1] || []].flat(2).filter(arrow).find(k => !s.floor.p.some(p => p.k === k));
+  if (!st) s.asks(); const g = [s.L.gifts?.[s.wave + 1] || s.sends?.[s.wave + 1] || []].flat(2).filter(arrow).find(k => !s.floor.p.some(p => p.k === k));
   return [s.next, s.waves[s.wave + 1]].filter(Array.isArray).map((w, i) => ({
-    need: s.need(w, []), order: order(w), gift: i ? null : g, slides: s.L.scroll?.[s.wave + i]?.length || 0,
-    sorts: s.census([], w).map(t => ({ k: t.k, n: t.n, has: s.does([t], st || s.st), name: t.k === 'boss' ? BOSSES[w.find(q => q.k === 'boss').b ?? s.o.boss ?? s.o.region ?? 0].n : '' })),
+    need: s.need(w, []), turn: w.turn, order: order(w), gift: i ? null : g, slides: s.L.scroll?.[s.wave + i]?.length || 0,
+    sorts: s.census([], w).map(t => ({ k: t.k, n: t.n, turn: turnOf(t), has: s.does([t], st || s.st), name: t.k === 'boss' ? BOSSES[w.find(q => q.k === 'boss').b ?? s.o.boss ?? s.o.region ?? 0].n : '' })),
   }));
 }
 // What a card would do to this floor as it lies, against each sort of the next wave (before the levels with lines: what the floor makes).
@@ -89,7 +92,7 @@ export function effect(s, o) {
     if (!b) { r.room = false; break; }
     if (b.m) { f.put(p, { type: 'merge', into: b.m.q, lay: b.m.lay }); r.joins = true; } else Object.assign(p, { at: 'floor', ...b.q });
   }
-  const st = f.stats(); r.sorts = T.map((t, i) => ({ k: t?.k, n: t?.n || 0, from: was[i], to: does(st, t, can) * (d.power || 1) })); return r;
+  const st = f.stats(); r.sorts = T.map((t, i) => ({ k: t?.k, turn: t ? turnOf(t) : '', n: t?.n || 0, from: was[i], to: does(st, t, can) * (d.power || 1) })); return r;
 }
 // The same question for a machine that does nothing as the floor lies, or has no room: what could it do if things were moved? The best floor
 // that can be laid with it against the best one without it, looked for a little at a time, one call for each, because it costs a phone some work.
@@ -111,7 +114,7 @@ export class Deep {
     if (!q) { this.bare = this.best(f).v; return true; }
     const [o, i] = q; for (let j = 0; j < (o.do.n || 1); j++) { const p = s.machine(o.do.machine); s.ids--; p.id = -1 - j; p.at = 'tray'; f.p.push(p); } if (f.merge) joinAll(f);
     const { v, st } = this.best(f), does = (t, st) => against(st.goods, [t], this.can) * (st.full ? FULL_TEMPO : 1), now = s.floor.clone().stats();
-    this.out[i] = v > this.bare * 1.04 ? this.ask.map(t => ({ k: t.k, n: t.n, from: does(t, now), to: does(t, st) })) : null; return true;
+    this.out[i] = v > this.bare * 1.04 ? this.ask.map(t => ({ k: t.k, turn: turnOf(t), n: t.n, from: does(t, now), to: does(t, st) })) : null; return true;
   }
 }
 const MANY = { press: 'Presses', fletcher: 'Bolt cutters', oven: 'Pie ovens', bellows: 'Bellows', stamp: 'Stamps', kiln: 'Furnaces', packer: 'Packers', cooper: 'Barrel makers', grease: 'cans of Grease' };
@@ -143,6 +146,7 @@ function fitsJoined(s, k, n) {
 export function sharpen(f, id) { const p = f.get(id); if (p) p.sharp = (p.sharp || 1) * 1.25; }
 // Something that comes down the hook in a wave that was not written by hand: whatever fits or joins.
 export function anyGift(s) {
+  if (s.sends?.[s.wave] && !s.floor.p.some(p => p.k === s.sends[s.wave])) return s.sends[s.wave]; // the one that the next wave but one asks for
   // the two with an arrow come early, so that there is something to turn round
   const first = { 1: 'packer', 3: 'kiln' }[s.wave]; if (s.L.arrows?.includes(first) && canFit(s, first)) return first;
   const has = k => s.floor.p.some(p => p.k === k && p.lv === 1 && !p.cut), L = ['press', 'press', 'bellows', 'bellows', 'stamp', ...met(s).filter(k => !MACHINES[k].roll)].filter(k => canFit(s, k) || has(k));
@@ -172,7 +176,7 @@ export function makeOffer(s) {
   const want = (w, o) => { if (o) pool.push([w, o]); };
   // it fits as it is, or once it has joined what it can join. The two of a pair may join each other first, and then your bigger one
   // On a floor that is nearly full nobody takes it all apart for one more: there it has to fit as it lies, or join what is there
-  const ok = k => (L.lines && s.st.left < 4 ? roomFor(f, s.probe(k)) : canFit(s, k) || (L.merge && k !== 'grease' && fitsJoined(s, k, n)));
+  const free = s.sends?.[s.wave + 1], ok = k => k !== free && (L.lines && s.st.left < 4 ? roomFor(f, s.probe(k)) : canFit(s, k) || (L.merge && k !== 'grease' && fitsJoined(s, k, n)));
   const join = k => { const p = L.merge && k !== 'grease' && mate(k); return p ? 'joins ' + MACHINES[k].n + ' ' + p.lv : ''; };
   if (tray) {
     for (const k of L.makes) if ((!used[k] || kinds.has(used[k])) && ok(k)) want(3, card.machine(s, k, join(k), n));

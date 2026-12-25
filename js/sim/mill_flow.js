@@ -35,6 +35,7 @@ export function behind(f, m, p) {
 }
 // What gets past armour a: every hit loses the same bite, and something always gets through.
 export const LEAST = .25;
+const ONE = [1.9, 1.5, 1, 1];
 export const bite = (d, a) => a ? Math.max(d - a, d * LEAST) : d;
 
 // How it settles down when everything has been running for a while.
@@ -86,13 +87,19 @@ export function flow(f, m, per) {
   return { goods };
 }
 
+export const turnOf = t => (t.wet ? 'wet' : t.pop ? 'pop' : t.row ? 'row' : '');
+// One of them, as the forecast counts them. power: what the island's help adds to every hit.
+export const sortOf = (f, power, hp = f.max ?? f.hp) => ({ k: f.k, hp: hp / power, a: (f.a || 0) / power, all: 1, wet: f.wet, pop: f.pop && f.pop / power, near: f.near, row: f.row });
 // What one piece takes off somebody of this sort, all in all. t: { k, hp, a }.
 // A loose shot that has something left over goes on to the next one, a crate bursts on the one it hits, a barrel rolls on as long as they fall. Bolts and pies reach several.
+// The turned ones (see mill_turns.js): wet: fire does nothing. pop: so much for every hit, however hard. near: their own reach.
 export function does(g, t) {
-  const hit = bite(g.d, t.a) + g.fire; if (g.k === 'shot' && !g.crate && !g.fire) return hit;
-  if (g.k === 'shot' && g.crate === 2) return hit < t.hp ? hit : t.hp * FOES[t.k].near[2];
+  if (t.wet && g.fire) return does({ ...g, fire: 0 }, t);
+  if (t.pop) return t.pop * (t.near || ONE)[g.k === 'bolt' ? 0 : g.k === 'pie' ? 1 : g.crate === 2 ? 2 : 3];
+  const near = t.near || FOES[t.k].near, hit = bite(g.d, t.a) + g.fire; if (g.k === 'shot' && !g.crate && !g.fire) return hit;
+  if (g.k === 'shot' && g.crate === 2) return hit < t.hp ? hit : t.hp * near[2];
   const each = t.hp / Math.ceil(t.hp / hit - 1e-6); // so many hits it takes, and the last one is rarely needed whole
-  return g.k === 'shot' ? each : each * FOES[t.k].near[g.k === 'bolt' ? 0 : 1];
+  return g.k === 'shot' ? each : each * near[g.k === 'bolt' ? 0 : 1];
 }
 // What is really done every second to this horde by people who can fire only so many of each kind. ask: [{ k, hp, a, all }],
 // all: what they have together. They are dealt with one after the other, so the slowest sort counts for as long as it takes.
