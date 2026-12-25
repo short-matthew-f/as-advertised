@@ -311,9 +311,10 @@ export class QuestView extends View {
     const ways = this.see.filter(q => q.p?.after && !q.p.caught && q.kind !== 'road'), low = Math.min(...ways.map(after));
     const bad = ways.filter(q => q.tag?.he >= low * CLEARLY), good = ways.filter(q => !bad.includes(q));
     const turn = bad.length > 3 && good.length < bad.length && good.every(q => !q.tag || q.tag.he) && !good.some(q => !hunting(q.p.after));
+    for (const q of ways) q.full = q.tag; // with a thumb on the place it is said all the same
     for (const q of ways) if (q.tag?.he && (turn || !bad.includes(q))) q.tag = q.tag.short || null;
     if (turn) for (const q of good) q.tag = { t: `he ${num(after(q))}`, c: OK, he: after(q), good: 1 };
-    else for (const q of bad.sort((a, b) => a.p.path.length - b.p.path.length).slice(MOST)) q.tag = q.tag.short || null; // the nearest are enough; for the others, a thumb on the place still says it
+    else for (const q of bad.sort((a, b) => a.p.path.length - b.p.path.length).slice(MOST)) q.tag = q.tag.short || null; // the nearest are enough
   }
   tagOf(s, p) {
     const o = p.after, a = [him(s, 0), him(s, 1)], b = [him(o, 0), him(o, 1)];
