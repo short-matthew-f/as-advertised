@@ -335,7 +335,7 @@ input[type=range]{width:46%;accent-color:var(--teal);height:28px;touch-action:pa
 .hud.qs.qend .rbtn[aria-label=Undo],.hud.qs.qend .rbtn[aria-label=Hint],.hud.qs.qend .rbtn[aria-label=Map]{visibility:hidden}
 .tgoals .stargoal.won{background:#ffc23d;color:#2b1626}.tgoals .stargoal.won b{color:#2b1626}.tgoals .stargoal.won svg path{fill:#2b1626}
 .pcard.nowhere{box-shadow:0 6px 0 #8f8399,0 14px 24px #0006;background:linear-gradient(#e9e2ea,#cfc3d8)}.pcard.nowhere em{background:#5d5166}.pcard.nowhere img{opacity:.6}
-@media(max-width:380px){.hud.qs{gap:3px}}
+@media(max-width:380px){.hud.qs{gap:3px}}@media(max-width:350px){.hud.qs{left:calc(6px + var(--sl));right:calc(6px + var(--sr));gap:2px}.hud.qs .rbtn{width:36px}.hud.qs .pill{padding:0 7px 0 5px;gap:3px;font-size:14px}}
 #ui:has(.hud.qs):has(.act.left) .hint.strike{left:128px;right:20px}#ui:has(.hud.qs):has(.strike) .say{display:none}
 /* how many undos are still free */
 .hud.qs .rbtn{position:relative}.hud.qs .rbtn em{position:absolute;right:-3px;top:0;min-width:17px;height:17px;padding:0 3px;border-radius:9px;background:#fff1d6;color:#2b1626;font:900 12px/17px inherit;font-family:inherit;font-style:normal;text-align:center}.hud.qs .rbtn em .g{display:block;margin:1px auto 0}
