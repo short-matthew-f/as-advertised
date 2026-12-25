@@ -1,6 +1,6 @@
 // The Quest: players made of habits. They tap the same spots you do, with only so much patience for undoing.
 import { Rng } from '../core/rng.js';
-import { open, tapWay, pick, near, him, hunting, running, shut } from './quest_rules.js';
+import { open, tapWay, pick, near, him, hunting, running, napping, shut } from './quest_rules.js';
 
 export const PATIENCE = [4, 10, 24], STUBBORN = 3; // undos before they put the phone down, and extra ones for a star
 // What there is to tap: every spot at the edge of the cleared road, and him when he runs.
@@ -43,7 +43,7 @@ export class QuestBot {
     if (this.skill === 2 && !g.o.endless && this.star > 0 && g.hist.length && g.plan().n < M.goal) { this.star--; return this.back(g); }
     const all = options(M, s).filter(q => !q.p.why && !no.includes(q.i)), can = all.filter(q => !q.p.caught && (q.i !== M.gate || this.ready(M, s)));
     if (this.skill === 0) return this.drift(g, all);
-    if (hunting(s)) for (const q of strolls(M, s)) if (!q.p.why && !q.p.caught && !no.includes(q.i)) can.push({ ...q, stroll: 1 });
+    if (hunting(s) || this.skill > 1 && running(s) && napping(s)) for (const q of strolls(M, s)) if (!q.p.why && !q.p.caught && !no.includes(q.i)) can.push({ ...q, stroll: 1 });
     if (!can.length) return this.back(g);
     for (const q of can) q.w = this.like(M, s, q) + this.r.r(0, this.skill > 1 ? .25 : .7) - (q.stroll ? .15 * this.paced : 0); // nobody paces up and down for ever
     can.sort((a, b) => b.w - a.w);
@@ -70,7 +70,7 @@ export class QuestBot {
   ready(M, s) { return !options(M, s).some(q => q.i !== M.gate && !q.p.why && M.spots[q.i].k !== 'key' && M.spots[q.i].k !== 'chest'); }
   like(M, s, { i, p, stroll }) {
     if (i === M.gate) return 9;
-    if (isHim(s, i)) return 6;
+    if (isHim(s, i)) return napping(s) && this.skill > 1 ? 1.5 : 6; // the sharp one thinks about letting him run to the other: together they pay twice
     const q = M.spots[i], g = hunting(p.after) ? gap(M, p.after) : 9, fear = g < 3 ? (3 - g) * 1.6 : 0;
     if (stroll) return .1 + (g > gap(M, s) ? .5 : 0) - fear;
     if (running(p.after) && !hunting(p.after)) return 3 - (q.k === 'sword' ? 1.2 : 0); // this one turns him round
@@ -115,11 +115,11 @@ export class QuestBot {
     if (r.r !== 'ok' || r.caught) this.bad.set(at, [...(this.bad.get(at) || []), i]);
     else this.last = { at, i, up: this.last };
   }
-  regret() {
+  regret(taps = 1) { // the game says at once when something is lost, so it was the last tap; but an undo takes back all of them since the last thing taken
     const l = this.last;
     if (!l) return;
     this.bad.set(l.at, [...(this.bad.get(l.at) || []), l.i]);
-    this.last = l.up;
+    while (taps-- > 0 && this.last) this.last = this.last.up;
   }
   back(g) {
     if (this.left-- <= 0 || !g.hist.length) return { do: 'quit' };
@@ -135,8 +135,7 @@ export function playStep(g, b) {
     const at = b.where(g.st);
     b.note(at, a.i, g.tap(a.i, a.sure));
   } else {
-    g.undo();
-    b.regret();
+    b.regret(g.undo());
   }
   return true;
 }

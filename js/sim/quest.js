@@ -1,6 +1,6 @@
 // The Quest: a hero worth 3, a road up the hill, and somebody enormous at the top of it. The game itself.
 // Rules are in quest_rules.js, exact answers in quest_solve.js, map making in quest_map.js, players in quest_bot.js.
-import { CHEW, fresh, tapWay, pick, fall, clear, open, near, hunting, him, bossNow, value, wanted, yields, clock, useful, cards, LUNCH, GEAR, HAVE } from './quest_rules.js';
+import { CHEW, fresh, tapWay, napping, pick, fall, clear, open, near, hunting, him, bossNow, value, wanted, yields, clock, useful, cards, LUNCH, GEAR, HAVE } from './quest_rules.js';
 import { Search, Miss, solve, walk, PICK, CATCH } from './quest_solve.js';
 import { reason } from './quest_proof.js';
 import { mapOf, bankMap, LAYOUTS } from './quest_map.js';
@@ -84,7 +84,7 @@ export class QuestGame {
   }
   // The houses that will stay shut if this one takes your last key. None: nothing to think about.
   lastKey(i) {
-    const M = this.M, s = this.st, rest = M.spots[i].k === 'door' && !clear(M, s, i) && s.keys === 1 ? M.spots.filter((q, j) => q.k === 'door' && j !== i && !clear(M, s, j)) : [];
+    const M = this.M, s = this.st, rest = M.spots[i].k === 'door' && !clear(M, s, i) && s.keys === 1 ? M.spots.filter((q, j) => q.k === 'door' && j !== i && !clear(M, s, j) && (q.prize.k !== 'mate' || useful(M, s, q.prize.who))) : []; // nobody mourns a friend who is of no use any more
     return rest.length ? rest : null;
   }
   // At a camp: one of three, and then on. Answered with take(i).
@@ -125,16 +125,20 @@ export class QuestGame {
     this.st = o.next(i);
     this.rest();
   }
-  // A fall stays counted, everything else comes back.
+  /* Back to before the last thing you took, however much you have walked about since: that is where the mistake was. A fall stays counted,
+     everything else comes back. Returns how many taps that were; undone: what it was that you took. */
   undo() {
-    if (this.over || this.offer || !this.hist.length) return false;
-    this.st = this.hist.pop();
+    if (this.over || this.offer || !this.hist.length) return 0;
+    let taps = 0, was, now;
+    do { now = was || this.st; was = this.hist.pop(); taps++; } while (this.hist.length && was.k === now.k && was.n === now.n && was.p === now.p);
+    this.undone = { was, now, i: now.at, nab: was.k === now.k && now.n > was.n, fall: now.n < was.n, walk: was.k === now.k && was.n === now.n && was.p === now.p };
+    this.st = was;
     this.undos++;
     if (this.o.endless && this.undos > FREE) {
       this.falls++;
       if (this.lives <= 0) this.over = -1;
     }
-    return true;
+    return taps;
   }
   // On the endless road there is no star, so there any way that wins is good enough.
   searchFrom() { return new Search(this.M, this.st, this.o.endless ? { enough: 1 } : {}); }
@@ -179,7 +183,7 @@ export class QuestGame {
   // A tap that throws the map away: you could still win, and after it nobody could.
   dead(p) { return !!p.after && !p.caught && !p.after.won && this.fate(p.after) === false && this.fate(this.st); }
   // What was worked out about a map once is kept with the map: after an undo the answer is there at once.
-  key(s) { return [s.n, s.at, s.a, s.b, s.keys, s.coins, s.g, s.p, s.pend, s.camp, s.hs, s.h, s.m, s.hk, s.hs2, s.h2, s.m2, s.hk2, s.hold, s.c, s.k].join(); }
+  key(s) { return [s.n, s.at, s.a, s.b, s.keys, s.coins, s.g, s.p, s.pend, s.camp, s.hs, s.h, s.m, s.hk, s.hs2, s.h2, s.m2, s.hk2, s.hold, s.c, s.k, s.two].join(); }
   known() { const p = this.M.memo?.get(this.key(this.st)); return p ? this.planned = { ...p, st: this.st } : null; }
   keep(q) {
     this.planned = { st: this.st, n: q.best, route: q.route(), work: q.count };
@@ -196,7 +200,9 @@ export class QuestGame {
     const M = this.M, was = this.hist.at(-1), now = this.planned, old = was && M.memo?.get(this.key(was)), tapped = this.last;
     if (!old?.n || !now?.n || now.st !== this.st || old.n <= now.n || tapped?.was !== was) return null;
     const d = old.n - now.n, line = [], thing = (s, i, nab) => ({ i, nab, k: M.spots[i].k, wanted: wanted(M, s) === i, v: M.spots[i].k === 'foe' ? value(M, s, i) : 0 });
-    walk(M, old.route, (p, s) => { if (p.after.nab || !clear(M, s, p.after.at)) line.push(thing(s, p.after.at, p.after.nab)); }, was);
+    let meet = 0; // on the better way the two of them met, and now they cannot any more
+    walk(M, old.route, (p, s) => { meet ||= p.path.some(x => x.swal); if (p.after.nab || !clear(M, s, p.after.at)) line.push(thing(s, p.after.at, p.after.nab)); }, was);
+    if (meet && tapped.nab && napping(was)) return { d, meet };
     const at = line.findIndex(q => tapped.nab ? q.nab === tapped.nab : !q.nab && q.i === tapped.i), card = old.route.find(r => r <= PICK(0) && r > CATCH(0));
     if (at === 0 && tapped.card !== undefined && PICK(0) - card !== tapped.card) return { d, card: M.spots[tapped.i].gear[PICK(0) - card] };
     /* Of all that came before it, the one that mattered most: a poster, then a sword, then a house or him. Otherwise the next thing on
@@ -239,7 +245,7 @@ export class QuestGame {
     if (this.o.endless) return { wave: this.wave, win: false, stars: 0, bonus: 0, facts: [{ k: 'maps', t: 'Maps in a row', v: this.wave }] };
     return {
       win, n: s.n, clean, stars: win ? 1 + (clean ? 1 : 0) + (near ? 1 : 0) : 0, bonus: s.coins + (this.bonus || 0),
-      crit: [['Beat him', win], ['No falls, no hints, no more than three undos', clean], [`Get to ${M.goal.toLocaleString('en')} or more (you ${win ? 'had' : 'have'} ${s.n.toLocaleString('en')}${this.most ? ', best possible ' + this.most.toLocaleString('en') : ''})`, near]],
+      crit: [['Beat him', win], ['No falls, no hints, no more than three undos', clean], [`Ring with ${M.goal.toLocaleString('en')} or more (you ${win ? 'had' : 'have'} ${s.n.toLocaleString('en')}${this.most ? ', best possible ' + this.most.toLocaleString('en') : ''})`, near]],
       facts: [{ k: 'number', t: 'Biggest number', v: win ? s.n + bossNow(M, s) - this.spilt : null }, { k: 'catch', t: 'Biggest catch', v: Math.max(s.cat, win ? bossNow(M, s) : 0) || null }],
     };
   }

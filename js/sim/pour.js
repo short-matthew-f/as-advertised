@@ -2,7 +2,7 @@
 // Rules only; the view turns s.ev into noise. The field (balls, gates, springs) is in pour_field.js, the five bosses in pour_boss.js.
 import { Rng, clamp } from '../core/rng.js';
 import { Field, DT } from './pour_field.js';
-import { BOARDS, PIECES, FOES, ROOM, BOSSES, CUP, FLOW, SWAP, FLOOD, FLOODFLOW, REACH, FENCE, DOOR, SIGHT, DEEP, HOT, MOST } from './pour_data.js';
+import { BOARDS, PIECES, FOES, ROOM, BOSSES, CUP, FLOW, SWAP, FLOOD, FLOODFLOW, REACH, FENCE, DOOR, SIGHT, DEEP, HOT, MOST, SWING, SMASH, BACK, CRASH, OVER, MEND } from './pour_data.js';
 import { bossIn, bossStep, bossHurt } from './pour_boss.js';
 export { Field, DT } from './pour_field.js';
 export * from './pour_data.js';
@@ -13,15 +13,19 @@ const LOCKED = new Set(['funnel', 'hot', 'x5', 'pull']);
 
 // ---------- difficulty. All of it is measured with tools/sim_pour.mjs; change one, run that again ----------
 // The horde is not on a timetable. It is cut to what the board you have built can make: REF of its worth is what a decent player gets
-// out of it. Your own output only counts as a floor, so that nobody strolls through. The last lot of every wave is a rush, and that one
-// is cut to your own output on purpose: it is meant to reach the fence.
+// out of it. Your own output only counts as a floor, so that nobody strolls through. Every wave ends in one moment, and that is where the danger is:
+// runners, who are at the fence in five seconds, so that only what is already in the pipe can stop them; or the Wrecker, who takes one good cup.
+// The moment is cut to what you have been making so far on purpose: it is meant to get to the fence now and then.
 const OWN = .55;
-const REF = d => d <= 1 ? .25 : Math.min(1.45, .66 + d * .085);
-const RUSH = (d, q) => d <= 1 ? .6 + .56 * q : .87 + d * .027 + Math.max(0, d - 6) * .035; // how much of your own output the rush asks for. q: how good you are, 0 to 1
+const HARD = 1.42, REF = d => d <= 1 ? .25 : Math.min(HARD, .86 + d * .055);
+const RUSH = (d, q) => d <= 1 ? .66 + .56 * q : Math.min(1.36, 1.02 + d * .038); // how much of your own output the moment asks for. q: how good you are, 0 to 1
+const FLOOR = .55;                                // but at least this much of what the rest of the wave is measured by
+const DASH = 10, WRECK = 12;                       // seconds of that output in the runners, and in him
 const PATCH = d => d <= 1 ? 35 : 0;              // what he hammers back on after a wave, once it is down to two thirds: small bites stay to be seen
-const BEST = d => d <= 1 ? 1.2 : .9;                              // but never more than this share of the board: whoever is better than that is simply better
+const BEST = d => d <= 1 ? 1.6 : 1.7;                              // but never more than this share of the board: whoever is better than that is simply better
 const REACHES = 6.2, BEHIND = 5;                  // seconds until runners bite, seconds of husks behind them
 const USUAL = [4, 4, 5.4, 7.6, 10, 16, 20], BUILT = .7, JUMP = 1.8; // what a field is usually worth by wave. Build better than that and part of it is yours to keep, and one very good pick counts in full only a wave later
+const LOOKS = 18;
 const GULP = .1;                                  // a mouth takes this share of a really good cup, then it has to chew
 const LANES = 6, GAP = .56, BEAT = 4.4;
 
@@ -42,8 +46,9 @@ export class PourSim {
   }
   has(id) { return !LOCKED.has(id) || !this.o.un || this.o.un.includes(id); }
   get busy() { return !!(this.offer || this.place); } // the clock stands still while you choose
-  // the third star: one cup of balls that became this many
-  get goal() { return this.o.goal ?? (this.d <= 1 ? 1500 : this.board.goal); }
+  // the third star: one cup of balls that became this many, or, for a second chance at the very end, a barrel that did
+  get goal() { return this.o.goal ?? (this.d <= 1 ? 2500 : this.board.goal); }
+  get keg() { return this.d <= 1 ? 15000 : this.board.keg; }
   get supply() { const c = this.cup; return c.max / (c.max / c.flow + SWAP); } // balls a second, thumb down all the time
 
   // ---------- the player ----------
@@ -93,11 +98,12 @@ export class PourSim {
         const p = find(b), side = b.x > 0 ? 1 : -1;
         if (this.toll?.on && this.toll.side === side) { if (p) p.lost += b.v; this.lost += b.v; const B = this.boss; if (B && B.fed < B.max * .4) { const k = Math.min(b.v * .3 * this.power, B.max - B.hp); B.hp += k; B.fed += k; } return this.ev.push({ e: 'toll', x: b.x, v: b.v }); }
         if (p) p.out += b.v; this.caught += b.v; this.inst = (this.inst || 0) + b.v * (b.k & HOT ? 2 : 1);
-        const w = this.fence, mend = this.board.halves && side > 0 && !this.toll?.on && w.hp < w.max * 1.5; // beside a booth, and once the fence is as high as it goes, that half shoots too
-        if (mend) w.hp = Math.min(w.max * 1.5, w.hp + b.v * 24 / (this.cup.max * this.value * .6));
+        const w = this.fence, mend = this.board.halves && side > 0 && !this.toll?.on && w.hp < w.max * OVER; // beside a booth, and once the fence is as high as it goes, that half shoots too
+        if (mend) w.hp = Math.min(w.max * OVER, w.hp + b.v * MEND / (this.cup.max * this.value * .6));
         else { this.stock += b.v; const q = this.queue.at(-1); if (q && q.k === b.k) q.n += b.v; else this.queue.push({ k: b.k, n: b.v }); }
         this.ev.push({ e: 'catch', id: b.pour, x: b.x, v: b.v, k: b.k, n: p?.out || 0, flood: p?.flood, mend });
-        if (p && !p.flood) { this.best = Math.max(this.best, p.out); if (!this.starred && p.out >= this.goal) { this.starred = true; this.ev.push({ e: 'star' }); } }
+        if (p && !p.flood) { this.best = Math.max(this.best, p.out); }
+        if (p && !this.starred && p.out >= (p.flood ? this.keg : this.goal)) { this.starred = true; this.ev.push({ e: 'star', flood: p.flood }); }
       },
       lose: b => { const p = find(b); if (p) p.lost += b.v; this.lost += b.v; this.ev.push({ e: 'lost', x: b.x, v: b.v }); },
       gate: (g, b, n) => this.ev.push({ e: 'gate', g, x: b.x, y: b.y, n, v: b.v }),
@@ -168,9 +174,11 @@ export class PourSim {
     const L = this.foes; L.sort((a, b) => a.x - b.x || a.id - b.id); const end = this.ends ||= new Float64Array(LANES + 1); end.fill(-99); let bite = 0;
     for (const f of L) {
       f.fl = Math.max(0, f.fl - dt * 7); if (f.boss) continue;
-      const stop = Math.max(FENCE + .25 + f.r, end[f.lane] + (f.type === 'brute' ? 1.1 : GAP));
+      const stop = Math.max(FENCE + .25 + f.r, end[f.lane] + (f.type === 'brute' || f.type === 'wreck' ? 1.1 : GAP));
       f.at = f.x <= FENCE + .32 + f.r; f.moving = f.x > stop + .01;
       if (f.moving) f.x = Math.max(stop, f.x - (f.x > SIGHT - .3 ? Math.max(f.sp, 2.5) : f.sp) * dt); if (f.at) bite += f.bite; end[f.lane] = f.x;
+      if (f.at && f.type === 'wreck' && (f.swing = (f.swing || 0) + dt) > SWING) { f.swing = 0; f.x += BACK; f.hits = (f.hits || 0) + 1; this.ev.push({ e: 'smash', f, k: SMASH }); this.gnaw(SMASH, 'wreck'); if (this.over) return; }
+      if (f.at && f.type === 'runner' && (f.swing = (f.swing || 0) + dt) > CRASH) { this.ev.push({ e: 'crash', f }); this.pop(f); this.gnaw(FOES.runner.crash, 'fence'); if (this.over) return; }
     }
     if (this.boss) bossStep(this, this.boss, dt);
     if (bite) this.gnaw(bite * dt, 'fence');
@@ -186,6 +194,7 @@ export class PourSim {
     if (this.idle > this.t * .3) return `The cup stood full for ${n(this.idle)} seconds`;
     if (all > 60 && this.lost > all * .33) return `${n(this.lost)} of ${n(all)} balls went into the mouths`;
     if (why === 'boss') return 'He reached it before you were done with him';
+    if (why === 'wreck') return `The Wrecker needed ${n(this.foes.find(f => f.type === 'wreck')?.hp || 1)} more balls`;
     return need > this.stock + 1 ? `He was ${n(need - this.stock)} balls short` : 'He could not shoot them fast enough';
   }
 
@@ -198,10 +207,12 @@ export class PourSim {
   // How many are coming is settled before the first of them shows, and it is said out loud. It goes by the board you have built (and a little by what you
   // have been making of it); nothing you do during the wave changes it, so a full pipe is really yours.
   start() {
-    const w = this.wave++; this.state = 'wave'; const top = this.full * BEST(this.d), m = Math.min(this.made, top), own = Math.max(this.yard, m * RUSH(this.d, m / top)) * this.climb, n = Math.min(5, 3 + (w > 0) + (w > 2)), v = w + 1;
-    const lots = Array.from({ length: n - 1 }, (_, i) => this.pace * this.climb * (i ? 4.8 : 4)), rush = v < 2 ? { grunt: own * 7.5 } : { runner: own * REACHES * (v < 3 ? .9 : 1.12), grunt: own * BEHIND, brute: v > 3 ? own * 2 : 0 };
-    this.coming = Math.round(lots.reduce((a, b) => a + b, 0) + Object.values(rush).reduce((a, b) => a + b, 0)); this.plan = { lots, rush, n, i: 0, at: this.t, since: this.t - 3.5, crowd: 1 };
-    this.f.gulp = Math.max(25, GULP * this.value * this.cup.max); this.ev.push({ e: 'wave', n: this.wave, size: this.coming, last: !this.endless && this.wave === this.waves });
+    const w = this.wave++, v = w + 1, easy = this.d <= 1; this.state = 'wave'; const top = this.full * BEST(this.d), m = Math.min(this.made, top), own = Math.max(this.yard * (easy ? 1 : FLOOR), m * RUSH(this.d, m / top)) * this.climb;
+    const n = easy ? Math.min(5, 3 + (w > 0) + (w > 2)) : [2, 3, 4, 4, 5][Math.min(w, 4)], lots = Array.from({ length: n - 1 }, (_, i) => this.pace * this.climb * (i ? 4.8 : easy || w ? 4 : 3));
+    const kind = easy ? (v < 2 ? '' : v === 5 ? 'wreck' : 'run') : v < 2 ? '' : v % 2 ? 'wreck' : 'run';
+    const rush = kind === 'wreck' ? { wreck: own * (easy ? 8 : WRECK), grunt: own * 2.5 } : kind && !easy ? { runner: own * DASH, grunt: own * 2, brute: v > 3 ? own * 2 : 0 } : kind ? { runner: own * REACHES * (v < 3 ? .9 : 1.12), grunt: own * BEHIND, brute: v > 3 ? own * 2 : 0 } : { grunt: own * (easy ? 7.5 : 3.8) };
+    this.coming = Math.round(lots.reduce((a, b) => a + b, 0) + Object.values(rush).reduce((a, b) => a + b, 0)); this.plan = { lots, rush, kind, n, i: 0, at: this.t, since: this.t - 3.5, crowd: 1 };
+    this.f.gulp = Math.max(25, GULP * this.value * this.cup.max); this.ev.push({ e: 'wave', n: this.wave, size: this.coming, kind, last: !this.endless && this.wave === this.waves });
   }
   get left() { let n = 0; for (const f of this.foes) if (!f.boss) n += f.hp; for (const g of this.q) n += g.hp; return n; }
   feed() {
@@ -214,17 +225,18 @@ export class PourSim {
     }
     this.q.sort((a, b) => a.at - b.at); p.i++; p.since = this.t; p.at = this.t + BEAT; p.crowd = this.left;
   }
-  // Everybody at once. The first wave only gets close; after that the front of it gets to the fence.
+  // The moment. The first wave only gets close; after that the front of it gets to the fence, unless you were ready.
   rush(w) {
-    const r = this.plan.rush, t = this.t; this.ev.push({ e: 'rush', w });
-    if (r.runner) this.group('runner', r.runner, t, { most: 24 }); this.group('grunt', r.grunt, t + (w < 2 ? 0 : .5));
+    const { rush: r, kind } = this.plan, t = this.t; this.ev.push({ e: 'rush', w, kind });
+    if (r.wreck) this.group('wreck', r.wreck, t, { most: 1 });
+    if (r.runner) this.group('runner', r.runner, t, { most: 24 }); this.group('grunt', r.grunt, t + (r.wreck ? 1.6 : w < 2 ? 0 : .5));
     if (r.brute) this.group('brute', r.brute, t + 1);
   }
   // A crowd worth hp balls, walking in as a block.
   group(type, hp, at, o = {}) {
     const T = FOES[type], most = type === 'brute' ? 2 : type === 'runner' ? 18 : 60, n = clamp(Math.round(hp / T.hp), 1, o.most || most), each = Math.max(hp / n, T.hp * .6);
     for (let i = 0; i < n; i++) {
-      const lane = type === 'brute' ? [2, 4][i % 2] : i % LANES, row = type === 'brute' ? i * 1.2 : Math.floor(i / LANES);
+      const lane = type === 'wreck' ? 3 : type === 'brute' ? [2, 4][i % 2] : i % LANES, row = type === 'brute' ? i * 1.2 : Math.floor(i / LANES);
       this.q.push({ at: at + (type === 'brute' ? i * .5 : 0), type, lane, back: row * GAP * 1.08 + this.rng.r(0, .16), z: -DEEP + .3 + (lane + .5) * DEEP / LANES + this.rng.r(-.07, .07), hp: each, pace: 1 });
     }
   }
@@ -232,7 +244,7 @@ export class PourSim {
   // ---------- the shape of a run: wave, choose, place, wave ... him ----------
   course(dt) {
     if (this.flood > 0) { this.flood -= dt; if (this.flood <= 0) { this.flood = 0; this.close(); this.cup.n = this.cup.max; this.cup.swap = 0; if (this.boss) this.ev.push({ e: 'dry' }); } }
-    if (this.state === 'rest') { this.rest -= dt; if (this.rest <= 0) { if (this.wave >= this.waves * (this.round + 1)) { this.state = 'boss'; bossIn(this); } else this.start(); } return; }
+    if (this.state === 'rest') { this.measure(); this.rest -= dt; if (this.rest <= 0) { while (this.gauge) this.measure(); if (this.wave >= this.waves * (this.round + 1)) { this.state = 'boss'; bossIn(this); } else this.start(); } return; }
     if (this.state === 'wave' && this.plan.i >= this.plan.n && !this.foes.length && !this.q.length) { this.state = 'clear'; this.rest = .75; this.ev.push({ e: 'clear', wave: this.wave });
       const w = this.fence, k = Math.min(PATCH(this.d), w.max - w.hp); if (k >= 1 && w.hp < w.max * .66) { w.hp += k; this.ev.push({ e: 'patch', k }); } return; }
     if (this.state === 'clear') { this.rest -= dt; if (this.rest <= 0) this.choose(); }
@@ -248,7 +260,7 @@ export class PourSim {
     const p = PIECES[id]; if (p.kind === 'cup' || p.kind === 'planks') return [];
     return this.f.sockets.filter(s => (!s.id && !(p.low && s.y > 6) && !(p.still && s.far) && !(p.alone && this.f.sockets.some(q => q.id === id && Math.abs(q.y - s.y) < 1))) || (s.id && p.kind === 'gate' && PIECES[s.id].kind === 'gate' && s.n + p.n <= MOST)).map(s => s.i);
   }
-  useful(id) { return this.has(id) && (id === 'cup' ? this.picks > 0 && this.cup.max < 85 : id === 'planks' ? this.picks > 0 && (this.fence.hp < this.fence.max * .7 || this.endless || (this.d > 1 && this.picks > 2)) : this.spots(id).length > 0); }
+  useful(id) { return this.has(id) && (id === 'cup' ? this.picks > 0 && this.cup.max < 85 : id === 'planks' ? this.picks > 0 && (this.fence.hp < this.fence.max * .75 || (this.endless && this.picks > 3)) : this.spots(id).length > 0); }
   choose() {
     const r = this.rng, pool = Object.keys(PIECES).filter(id => this.useful(id)), out = [];
     const add = id => { if (id && pool.includes(id) && !out.includes(id) && out.length < 3) out.push(id); };
@@ -275,13 +287,19 @@ export class PourSim {
   lift() { const p = this.place; if (p.at < 0) return; const q = this.f.sockets[p.at]; [q.id, q.n] = p.was; p.at = -1; this.f.build(); }
   put() { const p = this.place; if (!p) return; this.place = null; this.ev.push({ e: 'built', id: p.id, at: p.at, stacked: !!p.was[0] }); this.go(); }
   set(f, i, id) { const s = f.sockets[i], p = PIECES[id]; if (s.id) s.n += p.n; else { s.id = id; s.n = p.n || 1; } f.build(); }
-  go() { const was = this.value * this.supply; this.value = Math.min(this.f.worth(), this.value * JUMP); this.made *= (this.value * this.supply / was) ** .6; this.state = 'rest'; this.rest = .5; }
+  go() { this.gauge = { was: this.value, out: this.value * this.supply, sum: 0, n: 0 }; this.state = 'rest'; this.rest = .5; }
+  // What the new board is worth is measured over a whole minute of slider stops, one of them each tick while the next wave gathers. A single look would be off by half either way, and the crowd with it.
+  // (The middle of them, not the mean: one lucky moment is no reason to send twice as many.)
+  measure() {
+    const g = this.gauge; if (!g) return; if (g.n < LOOKS) { g.sum += Math.log(this.f.worth(13, [.4 + g.n * 3.37])); if (++g.n < LOOKS) return; }
+    this.gauge = null; this.value = Math.min(Math.exp(g.sum / g.n), g.was * JUMP); this.made *= (this.value * this.supply / g.out) ** .6;
+  }
 
   result() {
     const win = this.over > 0, b = BOSSES[(this.o.boss ?? this.o.region ?? 0) % 5], half = this.fence.hp >= this.fence.max / 2, rich = this.starred, N = n => Math.round(n).toLocaleString('en-US');
     return {
       win, stars: win ? 1 + half + rich : 0, wave: this.wave, pops: this.pops, coins: this.coins, because: win ? '' : this.because,
-      crit: [['Beat ' + b.name, win], ['Keep half the fence', win && half], [`Make ${N(this.goal)} out of one cup (barrel not included)`, win && rich]],
+      crit: [['Beat ' + b.name, win], ['Keep half the fence', win && half], [`Make ${N(this.goal)} out of one cup, or ${N(this.keg)} out of the barrel`, win && rich]],
       facts: [{ k: 'pour', t: 'Best cup', v: Math.round(this.best) }, { k: 'flood', t: 'The barrel', v: Math.round(Math.max(this.flooded, ...this.pours.filter(p => p.flood).map(p => p.out))) || null }],
       bonus: Math.round((rich ? 8 : 0) + 8 * clamp(this.fence.hp / this.fence.max, 0, 1)),
     };

@@ -52,11 +52,13 @@ export const BELL = {
     if (!bot) yield [.35];
     /* Close ones take longer, and are faster. In every round he swings; stop it, and a slice of his number is yours. Too late, and half of the next
        slice is spilt on the road: you never lose what you came with, but a block is worth twice as much as a miss, and you see it in the number. */
-    const rounds = ratio > 2.2 ? 2 : ratio > 1.3 ? 3 : 4, tempo = ratio > 2.2 ? 1.15 : ratio > 1.3 ? 1 : .88;
+    // On the last two maps he has learned something: one round more, a little faster, one blow he only pretends, and a double one to end with.
+    const sly = M.layout === 'wanted' || M.layout === 'pair', rounds = Math.min(4, (ratio > 2.2 ? 2 : ratio > 1.3 ? 3 : 4) + (sly ? 1 : 0)), tempo = (ratio > 2.2 ? 1.15 : ratio > 1.3 ? 1 : .88) * (sly ? .92 : 1);
     let blocked = 0, mine = own, his = total;
     for (let i = 0; i < rounds; i++) {
+      const end = i === rounds - 1, slice = end ? his : Math.round(total / rounds), half = Math.ceil(slice / 2);
       let miss = 0;
-      while (!(yield* this.swing(i, tempo * (1 + miss * .3), bot || miss > 1, G))) { // the third time he does it for you
+      while (!(yield* this.blow(i, tempo * (1 + miss * .3), bot || miss > 1, G, sly && !miss && i === 1 && !end, sly && !miss && end))) { // the third time he does it for you
         miss++;
         sfx('hurt');
         sfx('boss_step');
@@ -64,7 +66,7 @@ export const BELL = {
         this.shake.add(.9);
         this.stop(.1);
         this.words.pop('Too ' + (this.early ? 'soon' : 'late'), H.x, H.y + 3, H.z, THEIRS, .9, { life: 1, jit: 0 });
-        if (miss === 1 && !bot) this.words.pop('you get only half', H.x, H.y + 2.05, H.z, THEIRS, .45, { life: 1.3, jit: 0 }); // under it, clear of your number and of the button
+        if (miss === 1 && !bot) this.words.pop(`now +${num(half)}, not +${num(slice)}`, H.x, H.y + 2.05, H.z, THEIRS, .45, { life: 1.3, jit: 0 }); // under it, clear of your number and of the button
         this.bits.burst(H.x, H.y + 1, H.z, C.gold, 26, { v: 7, up: 6 });
         const h0 = H.z;
         yield [.42, u => { H.z = lerp(h0, far + 3.6, ease(u)); H.y = this.land.y(H.z) + Math.sin(u * PI) * 1.5; H.roll = -u * PI * 2; }];
@@ -72,7 +74,7 @@ export const BELL = {
         yield [.5, u => { H.z = lerp(far + 3.6, far, ease(u)); H.y = this.land.y(H.z) + Math.abs(Math.sin(u * PI * 3)) * .25; }];
       }
       if (!miss && !bot) blocked++;
-      const end = i === rounds - 1, k = (i + 1) / rounds, slice = end ? his : Math.round(total / rounds), got = miss && !bot ? Math.ceil(slice / 2) : slice;
+      const k = (i + 1) / rounds, got = miss && !bot ? half : slice;
       sfx('clash', { rate: 1 + i * .12, vary: 0 });
       this.stop(.09 + i * .03);
       this.shake.add(.45 + i * .15);
@@ -137,8 +139,21 @@ export const BELL = {
     this.aim(G.x, G.y + 1.8, G.z + .6, 28);
     yield [.3];
   },
-  // He leans back, a ring closes round your feet, and it has to be met when it does. Returns whether it was.
-  *swing(i, T, auto, G) {
+  // One round of his: a blow, or two right after each other, and then both have to be stopped.
+  *blow(i, T, auto, G, feint, twice) {
+    const B = this.B, H = this.H, b0 = B.z;
+    if (!(yield* this.swing(i, T, auto, G, feint))) return false;
+    if (!twice) return true;
+    sfx('clash');
+    this.stop(.07);
+    this.shake.add(.4);
+    this.words.pop('And again', B.x, B.y + 4.6, B.z, THEIRS, .8, { life: .8, jit: 0 });
+    const b1 = B.z;
+    yield [.16, u => { B.lean = .43 * (1 - u); B.z = lerp(b1, b0, u); H.lean = .25 * (1 - u); }];
+    return yield* this.swing(i, T * .8, auto, G);
+  },
+  // He leans back, a ring closes round your feet, and it has to be met when it does. Returns whether it was. feint: the first time he only pretends.
+  *swing(i, T, auto, G, feint) {
     const H = this.H, B = this.B, b0 = B.z;
     if (!i) { this.lesson(''); this.h.hint('Tap when the ring closes'); this.h.he && (this.h.he.className = 'hint live strike'); }
     this.hit = -9;
@@ -156,6 +171,15 @@ export const BELL = {
       B.sq = 1 + .07 * q + .02 * Math.sin(t * 40) * q;
       H.lean = -.12 * q;
       H.sq = 1 - .07 * q;
+      if (feint && u > .56) { // the ring springs open again: whoever kept looking at it is not fooled
+        feint = false;
+        sfx('boss_step', { rate: 1.3 });
+        this.words.pop('Not yet', B.x, B.y + 4.6, B.z, THEIRS, .8, { life: .7, jit: 0 });
+        yield [.16, v => { this.closing = lerp(1 - u, 1, v); B.lean = -.32 * ease(q) * (1 - v); }];
+        t = 0;
+        this.hit = -9; // a tap at the pretended one is forgiven
+        continue;
+      }
       if (auto) { if (u >= 1) out = true; }
       else if (this.hit > 0) {
         this.hit = -9;

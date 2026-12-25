@@ -1,6 +1,6 @@
 // The picture of the Pour: what is on the board, what is on the shelf, and everything that is only for show.
 import { T, Kit, C, toy, Crowd, damp, look } from './base.js';
-import { HALF, TRAY, TOP, BALL, HOT, COLD, GILT, PIECES, FENCE, DEEP, MOST } from '../sim/pour.js';
+import { HALF, TRAY, TOP, BALL, HOT, COLD, GILT, PIECES, FENCE, DEEP, MOST, SWING, OVER } from '../sim/pour.js';
 import { COL } from '../core/fx.js';
 import { clamp, fmt, full as num, ease } from '../core/rng.js';
 import { doll, bossGeo } from './models.js';
@@ -10,7 +10,7 @@ import { scenery } from './props.js';
 import * as M from './pour_models.js';
 import { LEAN } from './pour.js';
 
-export const FC = { grunt: 0x8a3463, runner: 0xb0486f, brute: 0x6b2447 };
+export const FC = { grunt: 0x8a3463, runner: 0xb0486f, brute: 0x6b2447, wreck: 0xc22f55 };
 const GUN = [-3.2, 1.02, -1.35], HERO = [-4.25, -1.15], TUBEX = -5.02;
 const GOLD = 0xffb92e, BIG = 0xffc845, HUGE = 0xff9a2e;
 const BOARDC = [0x17525e, 0x5a3a34, 0x2f5470, 0x43355f, 0x5a3548];
@@ -42,7 +42,7 @@ export function build(v) {
   v.barrel = new T.Mesh(M.barrelGeo(), toy()); v.barrel.castShadow = true; v.barrel.position.set(-4.3, .5, -2.75); sc.add(v.barrel);
   v.keg = new T.Mesh(v.barrel.geometry, v.barrel.material); v.keg.castShadow = true; v.keg.visible = false; sc.add(v.keg);
   v.planks = crowd(M.plankGeo(), 8); v.fallen = [];
-  v.foes = { grunt: crowd(huskGeo('grunt'), 150, flat), runner: crowd(huskGeo('runner'), 60, flat), brute: crowd(husk('brute'), 8) };
+  v.foes = { grunt: crowd(huskGeo('grunt'), 150, flat), runner: crowd(huskGeo('runner'), 60, flat), brute: crowd(husk('brute'), 9) };
   v.shade = crowd(shadeGeo(), 200); v.shade.m.material = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); // seen only by the sun
   v.hats = crowd(new Kit().cone(.26, .3, 0xfaf1dc, { seg: 4 }).geo(), 3);
   v.heap = Array.from({ length: 96 }, (_, i) => { const l = Math.floor(i / 34), a = i * 2.399, q = Math.sqrt((i % 34 + .5) / 34); return [Math.cos(a) * (TRAY - .3) * q * (1 - l * .22), .12 + l * .26 + (i % 3) * .05, .12 + Math.sin(a) * .42 * q, i]; });
@@ -85,7 +85,7 @@ function board(v, f, dt, t) {
         if (q.in > 0 && q.in < 1.1 && !s.place) { const e = Math.sign(q.x - x); for (let i = 1; i < 6; i++) v.dots.put(...v.at(x + e * (w / 2 + .1) + (q.x - x - e * (w / 2 + .1)) * ((i / 6 + t * .9) % 1), y, .3), 0, 1.1, 0xffd45a); }
       }
     }
-    if (g.kind === 'split') { B(v.part('split', () => M.splitGeo(w)), x, y, .1, pop, glow); tag(v, '×' + g.n, x, y + .62, .62 + g.hot * .1); }
+    if (g.kind === 'split') { B(v.part('split', () => M.splitGeo(w)), x, y, .1, pop, glow); tag(v, '×' + g.n * 2, x, y + .62, .62 + g.hot * .1); } // (every ball goes through them twice)
     if (g.kind === 'hot') B(v.part('hot', () => M.toasterGeo(w)), x, y, 0, pop, glow);
     if (g.kind === 'big') {
       const q = f.sockets[g.socket]; B(v.part('funnel', () => M.funnelGeo(PIECES.funnel.w)), q.x, q.y, 0, 1 + (g.socket === v.newest ? v.newT * .2 : 0), glow * .7);
@@ -99,11 +99,11 @@ function board(v, f, dt, t) {
     for (const e of [-1, 1]) B(v.part('coil', () => M.coilGeo(), 12), X + e * q.w * .36, q.y - (dome ? .12 : e * q.side * .22 * q.w * .36) + dip * .5, 0, 1, 0, 0, 0xffffff, 1 + dip * 1.2);
   }
   for (const q of f.sockets) {
-    const X = f.gx(q), lit = s.place?.spots.includes(q.i), here = lit && q.i === s.place.at; if (!q.id || (lit && !here)) B(v.rings2, X, q.y, q.id ? .7 : -.42);
+    const X = f.gx(q), lit = s.place?.spots.includes(q.i), here = lit && q.i === s.place.at; if (!q.id) B(v.rings2, X, q.y, -.4, lit ? 1.12 : 1, lit ? .06 + .06 * Math.sin(t * 5 + q.i) : 0);
     if (lit && !here) {
       const p = .5 + .5 * Math.sin(t * 5 + q.i); B(v.halos, X, q.y, .8, (q.id ? 1.25 : 1) + p * .16, 0, 0, 0xffd45a);
       if (q.id) { const p = v.at(X, q.y + .86, .9); L.text('makes ×' + (q.n + PIECES[s.place.id].n), p[0], p[1], p[2], .5, 0xffe27a); }
-    } else if (s.place && !here && q.id && PIECES[q.id].kind === 'gate' && PIECES[s.place.id].kind === 'gate') { const p = v.at(X, q.y + .8, .9); L.text('Full', p[0], p[1], p[2], .46, 0xffd0de); }
+    } else if (s.place && !here && q.id && PIECES[q.id].kind === 'gate' && PIECES[s.place.id].kind === 'gate') { const p = v.at(X, q.y + .8, .9); L.text('Max', p[0], p[1], p[2], .46, 0xffd0de); }
   }
   // nine pins: brass while they sleep, gold when hit, and down in the board for a while after they have paid
   if (f.pins.length) { v.pinT = Math.max(0, (v.pinT || 0) - dt * 2); const c = v.part('pin', () => M.pinGeo(), 9), n = f.nap > 0 ? -.55 : 0; v.pinZ = damp(v.pinZ ?? 0, n, 8, dt); for (const p of f.pins) { const h = clamp(1 - (f.t - p.hit) * 5, 0, 1); B(c, p.x, p.y, v.pinZ, 1 + h * .25 + v.pinT * .4, p.lit ? .03 + h * .3 : h * .2 + v.pinT * .3, 0, p.lit ? 0xffa414 : f.nap > 0 ? 0x5a4038 : 0x5b8794); } }
@@ -121,7 +121,7 @@ function board(v, f, dt, t) {
   // The mouths. Before: a ring and how much of the stream would go in there. After too much of it: the lid is on, and everything hops into the tray.
   if (!v.ghost) for (const m of f.mouths) {
     const X = m.side * 3.72, r = v.road, k = r ? (m.side > 0 ? r.lostR : r.lost - r.lostR) / Math.max(1, r.got + r.lost) : 0; (v.warn ||= {})[m.side] = damp(v.warn[m.side] || 0, m.shut > 0 ? 0 : k, 9, dt); const w = v.warn[m.side];
-    if (m.shut > 0) { B(v.part('lid', () => M.lidGeo(), 2), X, .62 + clamp(m.shut - 3.7, 0, .3) * 5, .5, 1, m.shut < .8 ? .1 * Math.abs(Math.sin(t * 16)) : 0); const p = v.at(X, 1.25, 1); L.text('Full', p[0], p[1], p[2], .5, COL.good); }
+    if (m.shut > 0) { B(v.part('lid', () => M.lidGeo(), 2), X, .62 + clamp(m.shut - 3.7, 0, .3) * 5, .5, 1, m.shut < .8 ? .1 * Math.abs(Math.sin(t * 16)) : 0); const p = v.at(X, 1.25, 1); L.text('Shut', p[0], p[1], p[2], .5, COL.good); }
     else if (w > .2) { B(v.halos, X, .5, 1, .9 + w * .35 + Math.sin(t * 11) * .07, 0, 0, 0xff5d8f); const p = v.at(m.side * 3.75, 1.5, 1); if (!(v.time - (v['lp' + (m.side > 0 ? 'r' : 'l')] || -9) < 1)) L.text(Math.round(w * 100) + '%', p[0], p[1], p[2], .44, COL.bad); }
   }
   if (!v.s.f.signs.length && v.signM) v.signM.visible = false;
@@ -138,11 +138,11 @@ function line(v, f, t) {
 }
 
 function balls(v, f, k) {
-  const a = v.ghost ? 0 : v.s.acc, dim = v.ghost; let big = 0; for (const b of f.balls) if (b.v >= 10) big++;
+  const a = v.ghost ? 0 : v.s.acc, dim = v.ghost; let big = 0; const said = []; for (const b of f.balls) if (b.v >= 10 && b.y > 1.6) big++;
   for (const b of f.balls) {
     const x = b.x + b.vx * a, y = b.y + b.vy * a, z = ((b.id * 7) % 9 - 4) * .05, sc = size(b.v), p = v.at(x, y, .08 + z); // a little in front of or behind each other, so a crowd looks deep
     v.balls.put(p[0], p[1], p[2], 0, sc, dim ? 0x9fd8c8 : kindTint(b.k, b.v), clamp(.5 - b.age * 0 - (f.t - b.born) * 5, 0, .5) + (b.k & HOT ? .12 : 0));
-    if (b.v >= 10 && big < 9 && !dim) { const w = v.at(x, y, .55 + z); v.labels.text(b.v >= 100 ? '100' : '10', w[0], w[1], w[2], b.v >= 100 ? .4 : .3, 0x7a4a08); } // a golden one is worth what it says
+    if (b.v >= 10 && big < 9 && !dim && b.y > 1.6 && said.length < 5 && !said.some(q => Math.abs(q.x - x) < .75 && Math.abs(q.y - y) < .55)) { said.push({ x, y }); const w = v.at(x, y, .55 + z); v.labels.text(b.v >= 100 ? '100' : '10', w[0], w[1], w[2], b.v >= 100 ? .4 : .3, 0x7a4a08); } // a golden one is worth what it says
     const q = v.at(x + .13, y - .16, -.48); v.shads.put(q[0], q[1], q[2], 0, sc, 0, 0, 1, -LEAN);
   }
 }
@@ -172,14 +172,14 @@ function tray(v, dt, t) {
   let step = 0; while (v.mark < 8 && v.count >= [100, 250, 500, 1000, 2500, 5000, 10000, 25000][v.mark]) step = [100, 250, 500, 1000, 2500, 5000, 10000, 25000][v.mark++]; if (step) v.stepUp(step, v.fl);
   const full = clamp(1 - Math.exp(-s.stock / 210), 0, 1), n = Math.round((s.f.live > 260 ? 48 : 96) * full);
   for (let i = 0; i < n; i++) { const [x, y, d, id] = v.heap[i], p = v.at(x, y + v.jolt * .03 * ((id * 5) % 3), d); v.balls.put(p[0], p[1], p[2], 0, 1.12, id % 11 === 0 && s.stock > 300 ? BIG : 0xfff6e2); }
-  let j = 0; for (const b of v.spill) { b.vy -= 21 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.d += b.vd * dt; if (b.y < -4) continue; const p = v.at(b.x, b.y, b.d); v.balls.put(p[0], p[1], p[2], 0, b.big ? 1.75 : 1.05, b.big ? BIG : 0xfffaf0); v.spill[j++] = b; } v.spill.length = j;
+  let j = 0; for (const b of v.spill) { b.vy -= 21 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.d += b.vd * dt; if (b.y < .35 && b.vy < 0) continue; const p = v.at(b.x, b.y, b.d); v.balls.put(p[0], p[1], p[2], 0, b.big ? 1.75 : 1.05, b.big ? BIG : 0xfffaf0); v.spill[j++] = b; } v.spill.length = j;
   // how many this cup has made, and how many it needs: the groove in the lip fills up towards the star
-  const k = clamp(Math.log10(Math.max(1, v.show)) / 4, 0, 1), won = v.show >= s.goal, W = TRAY * 2 - .3; v.starT = Math.max(0, (v.starT || 0) - dt); const u = v.fl ? clamp(s.flood / s.floodFor, 0, 1) : clamp(v.show / s.goal, 0, 1); v.fill.visible = u > .004; v.fill.scale.set(Math.max(.01, W * u), 1 + v.starT * .6 + (won && !v.fl ? .2 * Math.abs(Math.sin(t * 6)) : 0), 1); v.fill.position.x = -W / 2 + W * u / 2;
-  if (v.panel) return; const p = v.at(-1.1, -.5, 1.15), _ = 0; const big = fmt(Math.round(v.show)); L.text(big, p[0], p[1], p[2], Math.min(4.5 / big.length, (v.show > 999 ? .84 : 1) + k * .28 + v.bump * .3 + v.jolt * .05), won && !v.fl ? 0xfff0a0 : 0xffffff);
+  const k = clamp(Math.log10(Math.max(1, v.show)) / 4, 0, 1), aim = v.fl ? s.keg : s.goal, won = v.show >= aim, W = TRAY * 2 - .3; v.starT = Math.max(0, (v.starT || 0) - dt); const u = clamp(v.show / aim, 0, 1); v.fill.visible = u > .004; v.fill.scale.set(Math.max(.01, W * u), 1 + v.starT * .6 + (won ? .2 * Math.abs(Math.sin(t * 6)) : 0), 1); v.fill.position.x = -W / 2 + W * u / 2;
+  if (v.panel) return; const p = v.at(-1.1, -.5, 1.15), _ = 0; const big = fmt(Math.round(v.show)); L.text(big, p[0], p[1], p[2], Math.min(big.length > 4 ? .8 : v.show > 999 ? 1.1 : 1.5, (v.show > 999 ? .84 : 1) + k * .28 + v.bump * .3 + v.jolt * .05), won ? 0xfff0a0 : 0xffffff);
   // which half does what. Beside a booth, and once the fence is full, the other half is ammunition too, and it says so
-  const toll = s.toll, half = s.board.halves, fullF = s.fence.hp >= s.fence.max * 1.5 - 2;
-  if (half || toll) for (const x of [-1, 1]) { if (toll?.side === x || (toll && !half && !toll.on)) continue; const mend = half && x > 0 && !toll?.on && !fullF, e = v.at(x * 1.5, 1.5, .4), w = mend ? 'Fence' : half && x > 0 && !toll ? 'Full: he shoots' : 'He shoots'; L.text(w, e[0], e[1], e[2], (w.length > 10 ? .34 : .42) + (toll?.on ? .06 + .03 * Math.sin(t * 7) : 0), mend ? 0xa9dcff : 0xffe27a); }
-  const u2 = v.at(1.82, -.27, 1.15), d2 = v.at(1.82, -.74, 1.15); L.text(v.fl ? 'Barrel' : 'This cup', u2[0] + (v.fl ? .25 : 0), u2[1], u2[2], .33, 0xffffff); if (v.fl) L.text('no star', d2[0] + .25, d2[1], d2[2], .33, 0xfff1d6); else L.text('★' + num(s.goal), d2[0], d2[1], d2[2], .43 + v.starT * .3, s.starred ? 0xffe27a : 0xfff1d6);
+  const toll = s.toll, half = s.board.halves, fullF = s.fence.hp >= s.fence.max * OVER - 2;
+  if (half || toll) for (const x of [-1, 1]) { if (toll?.side === x || (toll && !half && !toll.on)) continue; const mend = half && x > 0 && !toll?.on && !fullF, e = v.at(x * 1.5, 1.5, .4), w = mend ? 'Fence' : half && x > 0 && !toll ? 'He shoots too' : 'He shoots'; L.text(w, e[0], e[1], e[2], (w.length > 10 ? .34 : .42) + (toll?.on ? .06 + .03 * Math.sin(t * 7) : 0), mend ? 0xa9dcff : 0xffe27a); }
+  const u2 = v.at(1.82, -.27, 1.15), d2 = v.at(1.82, -.74, 1.15); L.text(v.fl ? 'Barrel' : 'This cup', u2[0], u2[1], u2[2], .33, 0xffffff); L.text('★' + (v.fl ? s.keg / 1000 + 'K' : num(s.goal)), d2[0], d2[1], d2[2], .43 + v.starT * .3, s.starred ? 0xffe27a : 0xfff1d6);
 }
 // ---------- the pipe: what he has left, topmost first ----------
 function pipe(v, dt) {
@@ -193,21 +193,28 @@ function pipe(v, dt) {
 
 // What it takes to be rid of them, in balls, over their heads: the number to compare his with.
 function horde(v, dt) {
-  const s = v.s; let hp = 0, x = 9, n = 0, top = 0; for (const f of s.foes) if (!f.boss && f.x < 5.6) { hp += f.hp; n++; x = Math.min(x, f.x); if (f.type === 'brute') top = 1; }
+  const s = v.s, big = s.boss || s.foes.find(f => f.type === 'wreck'); let hp = 0, x = 9, n = 0, top = 0; for (const f of s.foes) if (!f.boss && f.type !== 'wreck' && f.x < 5.6) { hp += f.hp; n++; x = Math.min(x, f.x); if (f.type === 'brute') top = 1; }
   v.need = hp; if (n < 1) { v.hx = null; return; } const X = Math.max(-1, Math.min(4.05, x + 1.1)); v.hx = v.hx == null ? X : damp(v.hx, X, 5, dt); v.hy = damp(v.hy ?? 2.2, top ? 3.3 : 2.35, 5, dt);
-  v.hn = v.hn > hp ? Math.max(hp, v.hn - Math.max(20, (v.hn - hp) * 9) * dt) : hp; if (!v.panel && !(s.boss && Math.abs(s.boss.x - v.hx) < 1.6)) v.labels.text(fmt(Math.ceil(v.hn)), v.hx, v.hy, -1.2, .62 + clamp(hp / 1500, 0, .3), 0xff9dbb);
+  v.hn = v.hn > hp ? Math.max(hp, v.hn - Math.max(20, (v.hn - hp) * 9) * dt) : hp; if (!v.panel && !(big && Math.abs((s.boss ? big.x : Math.min(3.55, big.x)) - v.hx) < (s.boss ? 1.6 : 1.9))) v.labels.text(fmt(Math.ceil(v.hn)), v.hx, v.hy, -1.2, .62 + clamp(hp / 1500, 0, .3), 0xff9dbb);
+}
+// The Wrecker: a big one with a ram. His number is his own, his ram goes back before it goes forward.
+function wrecker(v, f, t, tick) {
+  const u = clamp((f.swing || 0) / SWING, 0, 1), back = u < .8 ? u / .8 * .55 : .55 - (u - .8) / .2 * 1.3, x = f.x + (f.at ? back * .6 : 0), step = f.moving ? Math.abs(Math.sin(t * 2.4 * Math.PI)) : 0;
+  v.foes.brute.hop(x, f.z, -1.0, f.size, FC.wreck, f.moving ? t * 2.4 : t * 2, f.moving, f.fl > .3 && tick % 2 ? .22 : 0, 0, f.at ? -back * .3 : 0);
+  v.part('ram', () => M.ramGeo(), 1, {}).put(x - .55 + (f.at ? back * .7 : 0), 1.15 + step * .3, f.z + .85, 0, 1, 0xffffff, f.fl > .3 && tick % 2 ? .2 : 0, 1, 0, f.at ? back * .12 : .06);
+  if (!v.panel) v.labels.text(fmt(Math.ceil(f.hp)), Math.min(3.55, x + .1), 3.5, f.z, .84 + f.fl * .06, 0xff7fa6);
 }
 // ---------- upstairs ----------
 function upstairs(v, dt, k, t) {
   const s = v.s, L = v.labels, F = v.foes, w = s.fence, tick = Math.floor(t * 18); for (const c of Object.values(F)) c.begin(); v.shade.begin(); v.hats.begin(); v.hero.begin(); v.planks.begin();
   for (const f of s.foes) {
-    if (f.boss) continue; const c = F[f.type], bite = f.at ? Math.abs(Math.sin(t * 9 + f.id)) * .3 : 0, col = FC[f.type];
+    if (f.boss) continue; if (f.type === 'wreck') { wrecker(v, f, t, tick); continue; } const c = F[f.type], bite = f.at ? Math.abs(Math.sin(t * 9 + f.id)) * .3 : 0, col = FC[f.type];
     c.hop(f.x - bite, f.z, -1.0, f.size, col, f.moving ? t * (f.type === 'runner' ? 4.4 : 2.6) + f.ph * 3 : t * 2 + f.ph, f.moving, f.fl > .3 && (tick + f.id) % 2 ? f.type === 'brute' ? .22 : .5 : 0, 0, bite);
     if (f.type !== 'brute') v.shade.put(f.x, 0, f.z, 0, f.size, 0);
   }
   horde(v, dt);
   let j = 0; for (const q of v.fly) { // popped ones leave the shelf in style
-    q.t += dt; q.vy -= 19 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.r += q.w * dt; if (q.y < -.6 || q.t > 1.3) continue; F[q.type].put(q.x, q.y, q.z, q.ph * 5, q.s * Math.min(1, (1.4 - q.t) * 2), FC[q.type], clamp(.8 - q.t * 4, 0, .8), 1, q.r, q.r * .6); v.fly[j++] = q;
+    q.t += dt; q.vy -= 19 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.r += q.w * dt; if (q.y < -.6 || q.t > 1.3) continue; (F[q.type] || F.brute).put(q.x, q.y, q.z, q.ph * 5, q.s * Math.min(1, (1.4 - q.t) * 2), FC[q.type], clamp(.8 - q.t * 4, 0, .8), 1, q.r, q.r * .6); v.fly[j++] = q;
   } v.fly.length = j;
   // him
   const b = s.boss; if (b) { if (!v.bossC) v.bossC = new Crowd(v.scene, bossGeo(b.n), 1); v.bossC.begin(); v.roarT = Math.max(0, (v.roarT || 0) - dt); const sh = v.roarT > 0 ? Math.sin(t * 50) * .05 : b.fl > .3 ? Math.sin(t * 44) * .035 : 0; v.bossC.hop(b.x + sh, b.z, -.85, b.size * (1 + v.roarT * .12), 0xffffff, t * 1.7, b.moving, b.fl * .035, 0, b.st === 'stagger' ? -.35 : b.slam > 1.05 ? .3 : 0); v.bossC.end(); } else if (v.bossC) { v.bossC.begin(); v.bossC.end(); }
