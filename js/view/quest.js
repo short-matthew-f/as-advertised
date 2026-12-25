@@ -17,7 +17,7 @@ import { BELL } from './quest_bell.js';
 import { DRAW } from './quest_draw.js';
 import { OK, PINK, GREY, TILT, FOV, NEAR, HIM, num, say } from './quest_base.js';
 
-const CLEARLY = 1.2; // so much bigger is a difference
+const CLEARLY = 1.2, MOST = 4; // so much bigger is a difference; so many numbers at a time
 const PI = Math.PI, FOOD = Object.keys(PRIZE), LOOKS = ['grunt', 'runner'];
 const v3 = new T.Vector3();
 
@@ -305,10 +305,15 @@ export class QuestView extends View {
     this.next = [0, 1].map(w => { const h = him(s, w), all = ways.map(x => him(x, w)); return h.on && all.length && all.every(x => x.on && x.h === all[0].h) && all[0].h !== h.h ? all[0].h : -1; });
   }
   /* A number under a ring only where it is worth a thought: where he ends up clearly bigger than on the other ways you could go.
-     Without one he stays about as big as he is. */
+     If that is nearly everywhere, the few ways where he does not get it instead, in green. */
   spare(s) {
-    const all = this.see.filter(q => q.tag?.he), low = Math.min(...this.see.filter(q => q.p?.after && !q.p.caught && q.kind !== 'road').map(q => Math.max(0, ...[0, 1].map(w => him(q.p.after, w)).filter(h => h.on && !h.runs).map(h => h.m))));
-    for (const q of all) if (q.tag.he < low * CLEARLY) q.tag = q.tag.short || null;
+    const after = q => Math.max(0, ...[0, 1].map(w => him(q.p.after, w)).filter(h => h.on && !h.runs).map(h => h.m));
+    const ways = this.see.filter(q => q.p?.after && !q.p.caught && q.kind !== 'road'), low = Math.min(...ways.map(after));
+    const bad = ways.filter(q => q.tag?.he >= low * CLEARLY), good = ways.filter(q => !bad.includes(q));
+    const turn = bad.length > 3 && good.length < bad.length && good.every(q => !q.tag || q.tag.he) && !good.some(q => !hunting(q.p.after));
+    for (const q of ways) if (q.tag?.he && (turn || !bad.includes(q))) q.tag = q.tag.short || null;
+    if (turn) for (const q of good) q.tag = { t: `he ${num(after(q))}`, c: OK, he: after(q), good: 1 };
+    else for (const q of bad.sort((a, b) => a.p.path.length - b.p.path.length).slice(MOST)) q.tag = q.tag.short || null; // the nearest are enough; for the others, a thumb on the place still says it
   }
   tagOf(s, p) {
     const o = p.after, a = [him(s, 0), him(s, 1)], b = [him(o, 0), him(o, 1)];
@@ -597,7 +602,7 @@ export class QuestView extends View {
     if (G.tells && see.some(q => q.dead && q.kind !== 'road') && this.once('dead', 'A <b class="dim">broken ring</b> is a dead end: from there nobody can win any more. Tap it and I say why.')) return;
     // The small words below the rings are drawn only from the moment they have been explained (quest_draw.js).
     const he = see.find(q => q.tag?.he), late = see.some(q => q.kind === 'late');
-    if ((he || late) && this.once('tag', he ? `<b class="bad">he ${num(he.tag.he)}</b> below a ring: go there, and he eats enough on the way to have ${num(he.tag.he)}. Where there is no number, he gets less.` : '<b class="bad">He eats it</b>: he gets there before you do.')) return;
+    if ((he || late) && this.once('tag', he?.tag.good ? `<b>he ${num(he.tag.he)}</b> in green: go there, and he gets no further than ${num(he.tag.he)}. Everywhere else he eats more.` : he ? `<b class="bad">he ${num(he.tag.he)}</b> below a ring: go there, and he eats enough on the way to have ${num(he.tag.he)}.` : '<b class="bad">He eats it</b>: he gets there before you do.')) return;
     if (napping(s) && running(s) && this.once('two', `He runs to the one who sleeps. Catch him now for <b>${num(s.m)}</b>, and the other wakes up. Or let them meet: then there is one of <b>${num(s.m + s.m2)}</b>, and he <b>pays double</b>.`)) return;
     if (s.hs === 0 && M.hat >= 0 && see[M.hat].kind === 'go' && this.once('hat', `A hat makes you bigger: <b>+${num(M.spots[M.hat].n)}</b>. But look at one hat, and somebody follows you about.`)) return;
     if (running(s) && !hunting(s) && q.on) { // never told to tap somebody you cannot get at
