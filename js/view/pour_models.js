@@ -90,10 +90,11 @@ export function faceOnly(g) { const I = g.index.array, N = g.attributes.normal, 
 const post = (k, x, col, h = .82) => k.box(.2, h, .62, col, { x, r: .06 });
 export function gateGeo(w, n, rail) {
   const k = new Kit(); for (const s of [-1, 1]) { post(k, s * w / 2, toneD(n)); k.ball(.13, tone(n), { x: s * w / 2, y: .44, z: .05, seg: 8, rows: 6 }); }
-  if (rail) { for (const s of [-1, 1]) k.cyl(.17, .17, .16, C.brass, { x: s * (w / 2 - .32), y: -.46, z: -.32, rx: Math.PI / 2, seg: 10 }); }
+  if (rail) { for (const s of [-1, 1]) k.cyl(.17, .17, .16, C.brass, { x: s * (w / 2 - .32), y: -.46, z: -.32, rx: Math.PI / 2, seg: 10 }); } else k.box(w - .18, .62, .05, 0x15323c, { z: -.3, flat: 1 }); // the empty tank behind the pane
   return k.geo();
 }
-export const paneGeo = (w, n) => new Kit().box(w - .18, .6, .08, tone(n), { r: .03 }).geo();
+export const paneGeo = w => new Kit().box(w - .18, .6, .08, C.white, { r: .03, tint: 1 }).geo(); // what is left in it: tinted by what it is worth
+export const lidGeo = () => new Kit().box(1.5, .16, .9, C.plum, { r: .05 }).box(1.3, .06, .7, 0xffc23d, { y: .09, flat: 1 }).geo(); // a mouth that has had enough
 export const railGeo = r => { const k = new Kit(), w = r.far * 2 + r.w; k.cyl(.07, .07, w, C.brass, { rz: Math.PI / 2, y: -.46, z: -.36, seg: 8 }); for (const s of [-1, 1]) k.ball(.17, C.goldD, { x: s * w / 2, y: -.46, z: -.36, seg: 9, rows: 7 }); return k.geo(); };
 export function trampGeo(w) {
   const k = new Kit(); k.box(w, .12, .9, C.teal, { r: .05 }); for (let i = 0; i < 3; i++) k.box(.22, .13, .92, C.cream, { x: (i - 1) * w * .3, y: .005, flat: 1 });
