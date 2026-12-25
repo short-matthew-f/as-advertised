@@ -17,8 +17,9 @@ const LOCKED = new Set(['funnel', 'hot', 'x5', 'pull']);
 // runners, who are at the fence in five seconds, so that only what is already in the pipe can stop them; or the Wrecker, who takes one good cup.
 // The moment is cut to what you have been making so far on purpose: it is meant to get to the fence now and then.
 const OWN = .55;
-const HARD = 1.5, REF = d => d <= 1 ? .25 : Math.min(HARD, .84 + d * .08);
-const RUSH = (d, q) => d <= 1 ? .66 + .56 * q : .8 + d * .02; // how much of your own output the moment asks for. q: how good you are, 0 to 1
+const HARD = 1.32, REF = d => d <= 1 ? .25 : Math.min(HARD, .86 + d * .055);
+const RUSH = (d, q) => d <= 1 ? .66 + .56 * q : .9 + d * .025; // how much of your own output the moment asks for. q: how good you are, 0 to 1
+const FLOOR = .7;                                 // but at least this much of what the rest of the wave is measured by
 const DASH = 10, WRECK = 12;                       // seconds of that output in the runners, and in him
 const PATCH = d => d <= 1 ? 35 : 0;              // what he hammers back on after a wave, once it is down to two thirds: small bites stay to be seen
 const BEST = d => d <= 1 ? 1.6 : 2;                              // but never more than this share of the board: whoever is better than that is simply better
@@ -205,7 +206,7 @@ export class PourSim {
   // How many are coming is settled before the first of them shows, and it is said out loud. It goes by the board you have built (and a little by what you
   // have been making of it); nothing you do during the wave changes it, so a full pipe is really yours.
   start() {
-    const w = this.wave++, v = w + 1, easy = this.d <= 1; this.state = 'wave'; const top = this.full * BEST(this.d), m = Math.min(this.made, top), own = Math.max(this.yard, m * RUSH(this.d, m / top)) * this.climb;
+    const w = this.wave++, v = w + 1, easy = this.d <= 1; this.state = 'wave'; const top = this.full * BEST(this.d), m = Math.min(this.made, top), own = Math.max(this.yard * (easy ? 1 : FLOOR), m * RUSH(this.d, m / top)) * this.climb;
     const n = easy ? Math.min(5, 3 + (w > 0) + (w > 2)) : [2, 3, 4, 4, 5][Math.min(w, 4)], lots = Array.from({ length: n - 1 }, (_, i) => this.pace * this.climb * (i ? 4.8 : easy || w ? 4 : 3));
     const kind = easy ? (v < 2 ? '' : v === 5 ? 'wreck' : 'run') : v < 2 ? '' : v % 2 ? 'wreck' : 'run';
     const rush = kind === 'wreck' ? { wreck: own * WRECK, grunt: own * 2.5 } : kind && !easy ? { runner: own * DASH, grunt: own * 2, brute: v > 3 ? own * 2 : 0 } : kind ? { runner: own * REACHES * (v < 3 ? .9 : 1.12), grunt: own * BEHIND, brute: v > 3 ? own * 2 : 0 } : { grunt: own * (easy ? 7.5 : 3.8) };

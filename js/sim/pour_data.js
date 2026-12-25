@@ -16,13 +16,13 @@ export const SIGHT = 2.6; // he waits until he sees the whites of their eyes, an
 export const HOT = 1, COLD = 2, GILT = 4;
 export const MOST = 9; // the best a stacked gate can be
 
-// Pieces. kind: how the field treats them. low: only makes sense with something above it. alone: one to a row, two side by side would make a pit.
+// Pieces. kind: how the field treats them. lasts: how much longer it takes to run dry than others. low: only makes sense with something above it. alone: one to a row, two side by side would make a pit.
 // still: cannot ride on a belt.
 export const PIECES = {
-  x2: { name: 'Two for one', text: 'A wide gate. Every ball becomes two.', short: '×2', kind: 'gate', n: 2, w: 2.7 },
-  x3: { name: 'Three for one', text: 'A narrow gate. Every ball becomes three.', short: '×3', kind: 'gate', n: 3, w: 1.75 },
+  x2: { name: 'Two for one', text: 'Wide, and slow to run dry. Every ball becomes two.', short: '×2', kind: 'gate', n: 2, w: 3, lasts: 3 },
+  x3: { name: 'Three for one', text: 'Narrow, and soon dry. Every ball becomes three.', short: '×3', kind: 'gate', n: 3, w: 1.75 },
   tramp: { name: 'Trampoline', text: 'Throws balls back up, through your gates again.', short: '', kind: 'tramp', w: 2.5, low: 1 },
-  split: { name: 'Swing doors', text: 'One ball in, two out: one left, one right.', short: '×2', kind: 'split', n: 2, w: 2.2 },
+  split: { name: 'Swing doors', text: 'One ball in, four out: two left, two right. Never dry.', short: '×4', kind: 'split', n: 2, w: 2.2 },
   cup: { name: 'Bigger cup', text: 'Holds 15 more and pours faster.', short: '', kind: 'cup' },
   planks: { name: 'New planks', text: 'Mends the whole fence and makes it 25 stronger.', short: '', kind: 'planks' },
   funnel: { name: 'Funnel', text: 'Catches wide, drops narrow. Every tenth ball comes out worth ten.', short: '', kind: 'funnel', w: 3.5, alone: 1, still: 1 },
@@ -61,7 +61,7 @@ export const BOARDS = {
   // (part: how much of what lands feeds the gun) the right half of the tray builds the fence, and feeds the gun only once the fence is full
   halves: { goal: 8000, keg: 50000, rails: [{ ...SLIDER, stay: 2 }], sockets: ROWS, halves: 1, part: 1.3 },
   // the lower row rides to and fro (part above one: a gate that keeps leaving the stream fills up in between, so this board makes more than it looks)
-  belt: { goal: 9000, keg: 50000, rails: [{ ...SLIDER, stay: 2 }], sockets: ROWS.map((s, i) => i > 1 ? [s[0] * .9, s[1], { far: .95, beat: 7 }] : s), part: 1.2 },
+  belt: { goal: 9000, keg: 50000, rails: [{ ...SLIDER, stay: 2 }], sockets: ROWS.map((s, i) => i > 1 ? [s[0] * .9, s[1], { far: .95, beat: 7 }] : s), part: 1.4 },
   // somebody else's gate, between the cup and yours
   divide: { goal: 6000, keg: 30000, rails: [{ ...SLIDER, stay: 2 }, { n: .5, w: 2.5, x: 0, y: 7.55, far: 2.9, beat: 8.2, bad: 1 }], sockets: ROWS, part: 1.08 },
 };

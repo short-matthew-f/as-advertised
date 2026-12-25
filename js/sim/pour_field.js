@@ -13,9 +13,9 @@ const THROWS = 3;             // and this many throws in all
 const GEAR = 1, GEARS = 3;  // the slider goes up one for this many seconds of unbroken stream, and so often
 // A gate you built runs dry while a stream keeps going through it: its number counts down to one. Left alone it fills up again.
 // That is what makes the thumb move: the slider is the only thing that gets better while you stay with it.
-// Refilling takes longer than the slider is away: what you pour through now you will not have in a moment, and that is the question.
-const DRIES = 3, LASTS = 8, FILLS = 6, FILLSLOW = 3, REST = 1, DENSE = .12; // seconds from full to dry (the lower row gets everything the slider makes, so it lasts longer) and back, how long it must be left alone first, and how close together balls must come to count as a stream
-const USED = .42, USEDLOW = .28; // how full your gates are on the average, upper and lower, for somebody who moves about
+// One cup empties an upper gate, and refilling takes longer than the slider is away: what you pour through now you will not have in a moment, and that is the question.
+const DRIES = 4, LASTS = 9, FILLS = 7, FILLSLOW = 3, REST = 1, DENSE = .12; // seconds from full to dry (the lower row gets everything the slider makes, so it lasts longer) and back, how long it must be left alone first, and how close together balls must come to count as a stream
+const LONG = 1.2, USED = .6, USEDLOW = .42; // how full your gates are on the average, upper and lower, for somebody who moves about
 const CHEWS = 4;              // seconds a full mouth stays shut; what falls on it hops into the tray
 const NAP = 5;                // seconds the pins stay down after they have paid out
 const GRACE = 1.6, COOL = .45; // it forgives a gap this long (a new cup, a move), then loses one every so often
@@ -57,7 +57,7 @@ export class Field {
     for (const s of this.sockets) {
       const p = s.id && PIECES[s.id]; if (!p) continue;
       const key = 'socket' + s.i, at = { x: s.x, y: s.y, w: p.w, socket: s.i, far: s.far, beat: s.beat };
-      if (p.kind === 'gate') { gate(key, { ...at, n: s.n, full: s.n }); this.drain(this.gates.at(-1)); }
+      if (p.kind === 'gate') { gate(key, { ...at, n: s.n, full: s.n, lasts: p.lasts || 1 }); this.drain(this.gates.at(-1)); }
       if (p.kind === 'split') gate(key, { ...at, n: s.n, kind: 'split' });
       if (p.kind === 'hot') gate(key, { ...at, n: 1, kind: 'hot' });
       if (p.kind === 'pull') this.pulls.push({ ...at });
@@ -108,7 +108,7 @@ export class Field {
   // Keep the stream on the slider and it gets better, one at a time. Leave it and it cools.
   gears() {
     for (const g of this.gates) {
-      if (g.full) { const was = g.n, idle = this.t - g.busy; if (idle < DENSE) g.wear = Math.min(1, g.wear + DT / (g.y > 6 ? DRIES : LASTS)); else if (idle > REST) g.wear = Math.max(0, g.wear - DT / (g.y > 6 ? FILLS : FILLSLOW)); this.drain(g); if (g.n !== was) this.on.dry(g, g.n - was); continue; }
+      if (g.full) { const was = g.n, idle = this.t - g.busy; if (idle < DENSE) g.wear = Math.min(1, g.wear + DT / (g.y > 6 ? DRIES : LASTS) / g.lasts); else if (idle > REST) g.wear = Math.max(0, g.wear - DT / (g.y > 6 ? FILLS : FILLSLOW)); this.drain(g); if (g.n !== was) this.on.dry(g, g.n - was); continue; }
       if (!g.heats) continue; const gap = this.t - g.last, was = Math.floor(g.heat + 1e-9);
       if (gap < .3) g.heat = Math.min(GEARS, g.heat + DT / GEAR); else if (gap > GRACE) g.heat = Math.max(0, g.heat - DT / COOL);
       const now = Math.floor(g.heat + 1e-9); if (now !== was) { g.n = g.base + now; if (now < was) g.heat = now + .5; this.on.gear(g, now - was); }
@@ -230,7 +230,7 @@ export class Field {
   }
   // What this field is worth to somebody who aims well: the best third of all places to stand, over a few moments. The slider counts one gear up, and your gates are as full as they usually are.
   worth(n = 13) {
-    const all = [], S = this.signs, P = this.sheet, L = this.lean; this.signs = []; this.sheet = null; this.lean = 0; for (const g of this.gates) { g.keep = g.n; g.n = g.heats ? g.base + 1 : g.full ? 1 + (g.full - 1) * (g.y > 6 ? USED : USEDLOW) : g.n; }
+    const all = [], S = this.signs, P = this.sheet, L = this.lean; this.signs = []; this.sheet = null; this.lean = 0; for (const g of this.gates) { g.keep = g.n; g.n = g.heats ? g.base + 1 : g.full ? 1 + (g.full - 1) * Math.min(1, (g.y > 6 ? USED : USEDLOW) * (g.lasts > 1 ? LONG : 1)) : g.n; }
     for (const at of [.4, 4.1, 8.2, 12.6, 16.1]) {
       const row = []; for (let i = 0; i < n; i++) row.push(this.trace(-REACHX + i * 2 * REACHX / (n - 1), { wait: at }).got);
       row.sort((a, b) => b - a); all.push((row[0] + row[1] + row[2]) / 3);

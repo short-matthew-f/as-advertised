@@ -85,7 +85,7 @@ function board(v, f, dt, t) {
         if (q.in > 0 && q.in < 1.1 && !s.place) { const e = Math.sign(q.x - x); for (let i = 1; i < 6; i++) v.dots.put(...v.at(x + e * (w / 2 + .1) + (q.x - x - e * (w / 2 + .1)) * ((i / 6 + t * .9) % 1), y, .3), 0, 1.1, 0xffd45a); }
       }
     }
-    if (g.kind === 'split') { B(v.part('split', () => M.splitGeo(w)), x, y, .1, pop, glow); tag(v, '×' + g.n, x, y + .62, .62 + g.hot * .1); }
+    if (g.kind === 'split') { B(v.part('split', () => M.splitGeo(w)), x, y, .1, pop, glow); tag(v, '×' + g.n * 2, x, y + .62, .62 + g.hot * .1); } // (every ball goes through them twice)
     if (g.kind === 'hot') B(v.part('hot', () => M.toasterGeo(w)), x, y, 0, pop, glow);
     if (g.kind === 'big') {
       const q = f.sockets[g.socket]; B(v.part('funnel', () => M.funnelGeo(PIECES.funnel.w)), q.x, q.y, 0, 1 + (g.socket === v.newest ? v.newT * .2 : 0), glow * .7);
