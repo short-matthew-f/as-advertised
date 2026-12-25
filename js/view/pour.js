@@ -238,9 +238,9 @@ const ON = {
   },
   // a cup is down: this is what it came to
   poured(e, s) {
-    const p = e.p; if (p.flood || p.out < 1) return; const best = p.out >= (this.top || 1), hi = s.toll || s.board.halves, q = this.at(-.9, hi ? 2.5 : 1.5, 1.6); this.top = Math.max(this.top || 1, p.out);
-    this.labels.pops = this.labels.pops.filter(q => !q.cup); this.labels.pop(fmt(p.out), q[0], q[1], q[2], best ? COL.coin : COL.white, best ? 1.1 : .8, { jit: 0, life: best ? 1.6 : .9, up: hi || best ? .25 : 1.1 }); this.labels.pops.at(-1).cup = 1; if (best && p.out > 60) sfx('coin', { vol: .5, rate: .8 });
-    const how = best && p.out >= 150 && s.recipe(p); if (how) { const L = this.labels, r = this.at(-.3, hi ? 3.45 : 2.5, 1.6); L.pops = L.pops.filter(q => !q.how); L.pop('Best cup: ' + how, r[0], r[1], r[2], COL.coin, .5, { jit: 0, life: 2.4, up: .2 }); L.pops.at(-1).how = 1; }
+    const p = e.p; if (p.flood || p.out < 1) return; const best = p.out >= (this.top || 1), hi = s.toll || s.board.halves, q = this.at(-.9, hi ? 2.26 : 1.5, 1.6); this.top = Math.max(this.top || 1, p.out);
+    this.labels.pops = this.labels.pops.filter(q => !q.cup); this.labels.pop(fmt(p.out), q[0], q[1], q[2], best ? COL.coin : COL.white, hi ? best ? .82 : .7 : best ? 1.1 : .8, { jit: 0, life: best ? 1.6 : .9, up: hi ? .05 : best ? .25 : 1.1 }); this.labels.pops.at(-1).cup = 1; if (best && p.out > 60) sfx('coin', { vol: .5, rate: .8 });
+    const how = best && p.out >= 150 && s.recipe(p); if (how) { const L = this.labels, r = this.at(-.3, hi ? 3 : 2.5, 1.6); L.pops = L.pops.filter(q => !q.how); L.pop('Best cup: ' + how, r[0], r[1], r[2], COL.coin, hi ? .44 : .5, { jit: 0, life: 2.4, up: hi ? .02 : .2 }); L.pops.at(-1).how = 1; }
   },
   // upstairs
   fire(e, s) {

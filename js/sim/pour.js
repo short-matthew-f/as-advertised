@@ -25,7 +25,7 @@ const RISE = (d, w) => d <= 1 ? [1, .85, .65, .6, .5, .5][Math.min(w, 6) - 1] : 
 const EASE = d => d <= 1 ? .7 : .85;              // lighter for every time you lost here, three times at most, and it says so. Nobody should lose the first level twice
 const PUNCH = d => d <= 1 ? 1.9 : 1.4;            // the moment asks for more than the rest of the wave does
 const DASH = 10, WRECK = 12;                      // seconds of that in the runners, and in him
-const WRECK1 = 18;                                // on the first level everybody has a big heap by now, so he is a big one, and he comes almost alone
+const WRECK1 = 25, SMASH1 = 8;                    // on the first level everybody has a big heap by now, so he is a big one, comes almost alone, and hits half as hard
 const PATCH = d => d <= 1 ? 35 : 0;               // what he hammers back on after a wave, once it is down to two thirds: small bites stay to be seen
 const REACHES = 6.2, BEHIND = 5;                  // seconds until runners bite, seconds of husks behind them
 const GULP = .1;                                  // a mouth takes this share of a really good cup, then it has to chew
@@ -190,7 +190,7 @@ export class PourSim {
       const stop = Math.max(FENCE + .25 + f.r, f.leap ? -9 : end[f.lane] + (f.type === 'brute' || f.type === 'wreck' ? 1.1 : GAP));
       f.at = f.x <= FENCE + .32 + f.r; f.moving = f.x > stop + .01;
       if (f.moving) f.x = Math.max(stop, f.x - (f.x > SIGHT - .3 ? Math.max(f.sp, 2.5) : f.sp) * dt); if (f.at) bite += f.bite; if (!f.leap) end[f.lane] = f.x; // (leap: over everybody's head)
-      if (f.at && f.type === 'wreck' && (f.swing = (f.swing || 0) + dt) > SWING) { f.swing = 0; f.x += BACK; f.hits = (f.hits || 0) + 1; this.ev.push({ e: 'smash', f, k: SMASH }); this.gnaw(SMASH, 'wreck'); if (this.over) return; }
+      if (f.at && f.type === 'wreck' && (f.swing = (f.swing || 0) + dt) > SWING) { f.swing = 0; f.x += BACK; f.hits = (f.hits || 0) + 1; const k = this.d <= 1 && !this.endless ? SMASH1 : SMASH; this.ev.push({ e: 'smash', f, k }); this.gnaw(k, 'wreck'); if (this.over) return; }
       if (f.at && f.type === 'runner' && (f.swing = (f.swing || 0) + dt) > CRASH) { this.ev.push({ e: 'crash', f }); this.pop(f); this.gnaw(FOES.runner.crash, 'fence'); if (this.over) return; }
     }
     if (this.boss) bossStep(this, this.boss, dt);
