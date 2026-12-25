@@ -22,7 +22,7 @@ export const BELL = {
     this.showMap(false);
     this.h.action('Block', input);
     this.h.box.classList.add('qend');
-    if (!this.o.endless) { // rung is rung: from here on nothing can take a star away, whatever the numbers do
+    if (!this.o.endless) { // the number star is settled by the number he rings with. The other one only a fall can take, and off the hill is a fall
       const got = own >= M.goal, clean = this.g.clean;
       this.sg.classList.toggle('lost', !got);
       this.sg.classList.toggle('won', got);

@@ -45,6 +45,7 @@ export class QuestGame {
     const left = Object.keys(GEAR).filter(k => !(this.st.g & HAVE[k])), ids = this.rng.shuffle(left).slice(0, 3), bag = Object.keys(GEAR).reduce((a, k) => a | this.st.g & HAVE[k], 0);
     this.over = 0;
     this.wave++;
+    this.tumbles = 0;
     const go = i => this.start(this.road(), bag | (ids[i] ? HAVE[ids[i]] : 0));
     if (!ids.length) { go(0); return; }
     this.offer = { title: 'Something for the road', options: ids.map(id => ({ id, name: GEAR[id][0], text: GEAR[id][1] })), go };
