@@ -195,7 +195,7 @@ const ON = {
     if (!this.toldDry && !S.seen.pourdry) { this.toldDry = 1; this.shout('A gate ran dry', 'Leave it: it refills', 'bad', 4); }
   },
   // a mouth has had enough for a while
-  stuffed(e) { sfx('pour_chute', { vol: .6, rate: .7 }); sfx('door_shut', { vol: .4 }); const X = e.side * 3.72; this.bits.burst(...this.at(X, .8, 1), 0x6b2447, 10, { v: 3, up: 4, floor: -99, life: .5 }); if (!this.toldFull) { this.toldFull = 1; this.shout('That mouth is full', 'For four seconds', 'prize', 2); } },
+  stuffed(e) { const L = this.labels, k = e.side > 0 ? 'r' : 'l'; L.pops = L.pops.filter(q => q.eat !== k); sfx('pour_chute', { vol: .6, rate: .7 }); sfx('door_shut', { vol: .4 }); const X = e.side * 3.72; this.bits.burst(...this.at(X, .8, 1), 0x6b2447, 10, { v: 3, up: 4, floor: -99, life: .5 }); if (!this.toldFull) { this.toldFull = 1; this.shout('That mouth is full', 'For four seconds', 'prize', 2); } },
   spit() { small('pour_boing', { vol: .2, gap: .12, rate: 1.4 }); },
   pin(e) { sfx('pour_gate', { vol: .8, rate: note(e.n), vary: 0, gap: .02 }); this.bits.burst(...this.at(e.p.x, e.p.y, .6), C_GOLD, 4, { v: 2.5, up: 2.5, floor: -99, life: .4, glow: .4 }); },
   pins(e, s) { if (!e.n) { sfx('peg', { vol: .4 }); return; } sfx('jackpot', { vol: .8 }); sfx('popup_big'); this.punch(.7); this.shake.add(.25); look.flash = .16; this.stop(.09); this.pinT = 1; for (const p of s.f.pins) this.bits.burst(...this.at(p.x, p.y, .6), C_GOLD, 7, { v: 4, up: 5, floor: -99, life: .7, glow: .4 }); this.shout('All nine!', 'Every ball doubles', 'prize', 3); },
@@ -208,7 +208,7 @@ const ON = {
   star(e, s) { sfx('star'); sfx('jackpot'); this.punch(.9); this.shake.add(.35); look.flash = .2; this.bump = 2; this.starT = 1; const p = this.at(0, 1.5, 1.2); this.bits.burst(p[0], p[1], p[2], C_GOLD, 60, { v: 7, up: 11, s: 1.4, floor: -99, life: 1.1, glow: .5 }); this.shouted = Math.max(this.shouted || 0, s.goal); this.shout(full(s.goal) + '!', 'Out of one cup. That is a star.', 'huge', 4); },
   lost(e) {
     this.lostT = this.time; sfx('pour_chute', { vol: .34, gap: .2, vary: .16 }); this.chew = e.x > 0 ? 1 : -1; this.chewT = .25;
-    const k = e.x > 0 ? 'r' : 'l'; (this.eaten ||= { l: 0, r: 0 })[k] += e.v; if (this.time - (this['lp' + k] || 0) > (this.meals < 6 ? 1.1 : .6)) { this['lp' + k] = this.time; const X = this.meals < 5 ? 3.1 : 3.75, p = this.at(e.x > 0 ? X : -X, 1, 1); this.labels.pop(this.meals++ < 5 ? fmt(this.eaten[k]) + ' eaten' : '-' + fmt(this.eaten[k]), p[0], p[1], p[2], COL.bad, this.meals < 6 ? .5 : .62, { up: 1, life: this.meals < 6 ? 1 : .6, jit: 0 }); this.eaten[k] = 0; }
+    const k = e.x > 0 ? 'r' : 'l'; (this.eaten ||= { l: 0, r: 0 })[k] += e.v; if (this.time - (this['lp' + k] || 0) > (this.meals < 6 ? 1.1 : .6)) { this['lp' + k] = this.time; const X = this.meals < 5 ? 3.1 : 3.75, p = this.at(e.x > 0 ? X : -X, 1, 1); this.labels.pop(this.meals++ < 5 ? fmt(this.eaten[k]) + ' eaten' : '-' + fmt(this.eaten[k]), p[0], p[1], p[2], COL.bad, this.meals < 6 ? .5 : .62, { up: 1, life: this.meals < 6 ? 1 : .6, jit: 0 }); this.labels.pops.at(-1).eat = k; this.eaten[k] = 0; }
   },
   // a cup is down: this is what it came to
   poured(e, s) {
