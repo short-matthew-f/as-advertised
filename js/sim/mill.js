@@ -268,7 +268,7 @@ export class MillSim {
   secs(h, gold, load) { return h * (gold ? 1 : .55) * (gold && this.has('plate') ? 1.4 : 1) * BALL + Math.min(FULL, load / Math.max(3, this.st.base)); }
   shot(secs, goods = this.st.goods) { return Math.max(10, against(goods, this.floor.ask || [])) * this.power * secs; }
   // What is said about a ball: with nobody there but the big one, no more than one ball may take of him.
-  lands(pow) { const f = this.boss; return f?.hp > 0 && !f.idle && f.y < FIELD.range && this.foes.length === 1 ? Math.min(pow, f.max * ONE, f.hp) : pow; }
+  lands(pow) { const f = this.boss; return f?.hp > 0 && !f.idle && f.y < FIELD.range && this.foes.length === 1 ? Math.min(pow, (f.from || f.max) * ONE, f.hp) : pow; }
   // Does a comment or a page lie on the floor? And what the floor does without it: a number that jumps to nothing and back says less than one that stays.
   covered() { return this.floor.lids.some(q => q.on); }
   bare() {
@@ -835,7 +835,7 @@ export class MillSim {
   }
   // b: a ball that is worth b.left seconds of the floor. f takes as many of them as it needs.
   wear(b, f) {
-    const v = Math.max(10, against(b.goods, [sortOf(f, this.power)])) * this.power, him = f.k === 'boss', most = him ? (b.most ??= f.max * ONE) / v : 1e9, secs = Math.min(Math.max(0, b.left - b.his), f.hp / v, most);
+    const v = Math.max(10, against(b.goods, [sortOf(f, this.power)])) * this.power, him = f.k === 'boss', most = him ? (b.most ??= (f.from || f.max) * ONE) / v : 1e9, secs = Math.min(Math.max(0, b.left - b.his), f.hp / v, most);
     if (him) b.most -= secs * v;
     if (secs > 0) this.hurt(f, secs * v + .01, { big: 1 }); b.left -= secs;
   }
