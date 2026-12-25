@@ -602,18 +602,19 @@ export class MillSim {
     if (this.hand) Object.assign(f.get(this.hand.id), this.hand.from);
     const q = lastPiece(f, this.rng);
     if (q && q.moves < 4) return this.bigPress(q.c, q.moves);
-    const g = f.clone(), loose = g.inTray();
+    const g = f.clone(), loose = g.inTray(); let stay = 0;
     if (loose.length) {
       const way = solve(g, this.rng);
-      if (!way) { this.last = this.floor.get(loose[0].id); return this.last; } // no room even for what there is: then that is the last one
-      for (const w of way) Object.assign(g.get(w.id), { at: 'floor', x: w.x, y: w.y, r: w.r });
+      if (!way && loose.length >= TRAY) { this.last = this.floor.get(loose[0].id); return this.last; } // nowhere to put another one
+      // If there is no room for what lies in the tray, it may stay there: the gaps are closed without it, so the star is never out of reach.
+      if (way) for (const w of way) Object.assign(g.get(w.id), { at: 'floor', x: w.x, y: w.y, r: w.r }); else stay = 1;
     }
     const gaps = g.gaps().sort((a, b) => a.length - b.length);
     if (!gaps.length) { this.last = this.floor.get(loose[0]?.id); return this.last; }
     gaps.forEach((c, i) => {
       const end = i === gaps.length - 1;
       if (c.length < 3) this.last = this.deliver(c.length > 1 ? 'bellows' : 'grease');
-      else if (end) this.bigPress(c, loose.length);
+      else if (end) this.bigPress(c, stay ? 0 : loose.length);
       else this.last = this.deliver('press', 1, { c });
     });
   }

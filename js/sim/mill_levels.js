@@ -26,7 +26,7 @@ export const LEVELS = {
       { h: 6, L: [G(2.6, 30), B(3, 5, 7)] },
       { h: 11, L: [R(4, 26), G(1.6, 24, 6)] },
       { h: 14, L: [G(3, 30), B(5, 4, 5), R(3, 8, 20)] },
-      { h: 14, L: [BOSS(290), G(2.7, 66, 1), R(2.2, 9, 9), R(3, 9, 22), R(3, 9, 36)] },
+      { h: 14, L: [BOSS(345), G(2.7, 66, 1), R(2.2, 9, 9), R(3, 9, 22), R(3, 9, 36)] },
     ],
   },
   // A/B Test: the left half of the floor arms the left end of the wall, the right half the right, and they do not come evenly.
