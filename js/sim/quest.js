@@ -205,12 +205,13 @@ export class QuestGame {
   // The same for the number star.
   keeps(s, ms, falls) { return this.reach(s, this.M.goal, ms, falls); }
   /* What a tap throws away, to be said before it is done: 'dead' from there nobody can win any more, 'fall' only somebody whom he catches.
-     Told on the first map, and after the bulb. */
+     Everywhere but on the first map this is only told of the taps that look like a triumph: a sword, and whatever makes him run. */
   warns(p) {
-    if (!p.after || p.caught || p.after.won || !this.told || this.fate(this.st, 300) !== 2) return '';
+    if (!p.after || p.caught || p.after.won || !this.told && !this.proud(p) || this.fate(this.st, 300) !== 2) return '';
     const f = this.fate(p.after, 300);
-    return f === 0 ? 'dead' : f === 1 || f === -1 ? 'fall' : '';
+    return f === 0 ? this.told && !this.proud(p) ? 'dead' : 'shut' : f === 1 || f === -1 ? 'fall' : '';
   }
+  proud(p) { const q = this.M.spots[p.after.at], turns = hunting(this.st) && !hunting(p.after); return turns || (q.k === 'sword' || q.prize?.k === 'sword') && !clear(this.M, this.st, p.after.at); }
   // Whoever has begun to walk that way keeps it, even where a new search from there would find nothing in time.
   follow(way, went) {
     if (way.length > went.length && went.every((at, k) => way[k] === at || way[k] <= CATCH(0) && k === went.length - 1)) this.ends.set(`${this.lives - 1},1,${this.key(this.st)}`, { v: 1, route: way.slice(went.length) });
