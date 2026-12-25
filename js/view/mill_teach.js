@@ -90,19 +90,20 @@ export class Teach {
     const s = this.s, f = s.floor, loose = f.inTray(), H = this.v.hand;
     if (this.bot || s.over || s.offer) return '';
     const p = this.what;
-    if (p && arrow(p.k) && H.held === p && H.plan && !this.v.forecast()?.per.get(p.id)?.by) return MACHINES[p.k].roll ? 'It takes only crates: put its hole at a <b>Packer’s nose</b>' : 'Nothing goes in. Its <b>hole</b> wants a Press beside it';
+    if (p && arrow(p.k) && H.held === p && H.plan && !this.v.forecast()?.per.get(p.id)?.by) return MACHINES[p.k].roll ? 'It takes only crates: put its hole at a <b>Packer’s nose</b>' : 'Nothing goes in: its <b>hole</b> wants a Press';
     if (p) { const M = MACHINES[p.k]; return `<b>${p.name || M.n}</b> ${M.t}.`; }
     if (s.rushing && !S.seen.mill_gold) return s.heat < RUSH.gold ? 'Keep holding: everything runs double' : '<b>Now let go</b>';
     if (this.line) return this.line.text;
-    if (s.L.scroll && !s.slides && (s.phase === 'wait' ? this.t > 5 : s.slideT < 9)) return 'The floor will slide down. Start <b>at the top</b>';
+    if (s.L.scroll && !s.slides && (s.phase === 'plan' ? !s.wave && this.t > 5 : s.slideT < 7)) return 'The floor will slide down. Start <b>at the top</b>';
     if (s.phase === 'wait') return this.t > 1.7 ? 'Drag the <b>Press</b> onto the floor' : '';
     if (f.p.some(q => q.ice > 0)) return '<b>Tap the ice.</b> A golden Rush melts all of it';
     if (f.lids.some(q => q.on)) return '<b>Swipe it off.</b> ' + (s.boss ? 'It flies back at him' : 'It flies back at them');
-    if (f.on().some(q => q.lock)) return 'Move it off the padlock, or break his tier';
+    if (f.on().some(q => q.lock)) return '<b>Move it</b> off the padlock. It opens by itself, too';
     if (s.boss?.line) return s.boss.line.held ? '<b>Hold on.</b> The line is about to snap' : '<b>Put your thumb on it</b> and hold it back';
     if (s.boss?.mine) return 'He shoots with it. <b>Hurt him</b> and he drops it';
     if (s.night && loose.length) return 'Fill the floor again: <b>the belt feeds the gun</b>';
     const jam = f.p.find(q => q.jam > 0); if (jam) return 'Tap the machine that stopped';
+    if (s.landing()) return 'It slid off. <b>Tap BACK</b> or put it elsewhere';
     if (this.pair()) return 'Drop it <b>onto the other one</b>: they join';
     if (this.goal?.line) return this.goal.turn ? '<b>Tap</b> it: it turns' : `Put its <b>hole</b> ${MACHINES[this.goal.p.k].roll ? 'at the Packer’s nose' : 'next to a Press'}`;
     if (this.goal?.lesson) return '<b>Tap</b> it: it turns';
@@ -119,7 +120,7 @@ export class Teach {
     const alone = this.first && !s.boss && !s.st.full && f.on().find(q => helps(q.k) && !s.st.per.get(q.id)?.by);
     if (alone && f.on().some(q => makes(q.k))) return `Put the <b>${MACHINES[alone.k].n}</b> right next to a Press`;
     if (this.first && s.wave === 1 && s.t < 14 && f.on().length === 1 && this.isShort()) return `You make <b>${s.st.total}</b> a second. They need more`;
-    if (s.rushOn() && !s.cool && !s.rushing && s.st.total) {
+    if (s.phase === 'wave' && s.rushOn() && !s.cool && !s.rushing && s.st.total) {
       if (!S.seen.mill_rush && s.foes.some(q => q.y < 9)) return 'Hold <b>Rush</b>. When it turns gold, let go';
       if (this.refill > 0) return 'Hold <b>Rush</b> to fill the belt again';
     }

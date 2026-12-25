@@ -1,5 +1,7 @@
 // Somebody to play the Mill when nobody is there. Every move costs what a thumb needs: one machine at a time, and it stands still meanwhile.
 //   2 sharp: searches for the best floor and rides the rush to the edge · 1 competent: puts things where they help, rushes carefully
+//   style 'person', with skill 1: measured against somebody who had never seen it (six tries, six losses on levels 3 and 4 of version 24): slow, one
+//   machine at a time to where it does well enough, seldom changes what lies there. Aims for how hard a level is are set with this one
 //   below .5 careless: any free place, any choice, lets the rush burst · below 0: has not understood the neighbours or the button at all
 import { search, places, cellsOf, turns, ways, alike, solve, joinAll } from './mill_floor.js';
 import { makes, helps, arrow } from './mill_data.js';
@@ -8,6 +10,7 @@ import { sharpen } from './mill_waves.js';
 import { Rng } from '../core/rng.js';
 
 const HAND = [1.7, 1.05, .7]; // seconds for one drag
+const SLOW = 1.7, THINK = 2.4; // what a person needs, beside the ordinary bot; and between two moves
 // style, for levels with lines: how somebody plays who never changes their mind (makers, helpers, packed, rolled, loose), or rebuild: looks at who
 // is coming and changes the floor for them, also in the middle of a wave. between: the best floor for each whole wave, and no change inside it. Without one: a normal player of that skill.
 // cards: choose cards like somebody of that style, if it is to be another one than for the floor.
@@ -15,6 +18,8 @@ export function millBot(s, skill = 1, dt = 1 / 60, style, cards = style) {
   const b = s.bot ||= { r: new Rng((s.o.seed || 1) * 13 + 5), busy: skill > 1 ? .8 : 1.6, todo: [], fail: 0, tries: 0 }, lv = skill < .5 ? 0 : skill < 1.5 ? 1 : 2, r = b.r;
   if (s.over) return;
   if (s.offer) { if (s.hand) s.back(); return s.take(s.L.lines ? pick(s, skill, r, cards) : choose(s, skill, r)); }
+  // time stands still: whoever has nothing more to do says Go. A person does not try for ever
+  const plan = s.phase === 'plan'; if (!plan) b.tries0 = 0; else if ((b.tries0 = (b.tries0 || 0) + dt) > (style === 'person' ? 30 : 40)) { b.tries0 = 0; b.todo.length = 0; if (s.go()) return; }
   rush(s, skill, b, dt);
   if ((b.busy -= dt) > 0) return;
   if (s.hand) {
@@ -42,6 +47,7 @@ export function millBot(s, skill = 1, dt = 1 / 60, style, cards = style) {
     s.holding = line.id; b.busy = .1; return;
   }
   if (b.line) { b.line = 0; s.holding = null; }
+  if (lv && s.landing()) { s.undo(); b.busy = HAND[lv] * .6; return; } // one tap puts back what has slid off
   if (b.slid !== s.slides) { b.slid = s.slides; b.todo.length = 0; b.sig = ''; } // everything lies somewhere else now
   const iced = s.floor.on().find(p => p.ice > 0);
   if (iced) {
@@ -58,7 +64,7 @@ export function millBot(s, skill = 1, dt = 1 / 60, style, cards = style) {
   }
   const take = (p, x, y, rr, o = {}) => {
     s.grab(p.id); b.goal = { x, y, r: rr, turn: 1, ...o };
-    b.busy = HAND[lv] + (rr !== p.r ? .25 : 0);
+    b.busy = HAND[lv] * (style === 'person' ? SLOW : 1) + (rr !== p.r ? .25 : 0);
   };
   const loose = s.floor.inTray();
   // level two has taught joining, so after that even a careless one sees it now and then
@@ -96,6 +102,7 @@ export function millBot(s, skill = 1, dt = 1 / 60, style, cards = style) {
         return;
       }
     }
+    if (plan && s.go()) return;
     b.busy = 1.2; return;
   }
   // spare parts: whoever looks may see which hole one was cut for, or may not
@@ -123,8 +130,8 @@ export function millBot(s, skill = 1, dt = 1 / 60, style, cards = style) {
   }
   // anything new: another machine, a lock, or somebody else coming
   const mood = s.L.lines ? feel(s, b, lv, style) : '', locked = s.floor.on().filter(p => p.lock), sig = mood + s.floor.p.map(p => p.id + p.at[0] + p.lv).join() + s.floor.w * s.floor.h + [...s.floor.off].join();
-  if (sig === b.sig) { b.busy = .25; return; }
-  b.sig = sig; b.busy = lv > 1 ? .3 : .7;
+  if (sig === b.sig) { if (plan && s.go()) return; b.busy = .25; return; }
+  b.sig = sig; b.busy = lv > 1 ? .3 : style === 'person' ? THINK : .7;
   // anyone who has understood it wants that last gap closed
   if (s.last?.at === 'tray') {
     const w = solve(s.floor, r); b.busy = lv > 1 ? .8 : 2;
@@ -161,7 +168,7 @@ function rush(s, skill, b, dt) {
   if (skill < 0) return;
   const near = s.foes.some(f => !f.idle && f.y < 10), lv = skill < .5 ? 0 : skill < 1.5 ? 1 : 2;
   if (s.rushing) { if (s.heat >= b.stop) s.rush(false); return; }
-  if (!near || s.cool > 0 || (b.wait = (b.wait ?? 2) - dt) > 0) return;
+  if (!near || s.cool > 0 || s.phase === 'plan' || (b.wait = (b.wait ?? 2) - dt) > 0) return;
   b.wait = [6, 2.4, .25][lv];
   b.stop = lv > 1 ? .97 + b.r.r(0, .1) : lv ? b.r.r(.55, 1.05) : b.r.r(.2, 1.4);
   s.rush(true);
@@ -201,21 +208,22 @@ function taste(s, style) {
 // Has the horde changed so much that the floor is worth another look?
 function feel(s, b, lv, style) {
   if (style === 'between') return 'w' + s.wave;
-  if (style && style !== 'rebuild') return '';
+  if (style && style !== 'rebuild' && style !== 'person') return '';
   const now = () => { const L = s.floor.ask || [], all = L.reduce((a, t) => a + t.all, 0) || 1; return L.filter(t => t.all / all > .3).map(t => t.a ? 'a' : t.k === 'paper' ? 'p' : 'n').sort().join('') + s.wave; };
   if (style === 'rebuild' || lv > 1) return now();
-  if (b.felt !== s.wave) { b.felt = s.wave; if (b.r.n() < .6) b.mood = now(); } // now and then somebody forgets
+  const at = s.wave + s.phase; if (b.felt !== at) { b.felt = at; if (s.phase === 'plan' || b.r.n() < (style === 'person' ? .35 : .6)) b.mood = now(); } // now and then somebody forgets
   return b.mood || '';
 }
 // Is another floor worth the time it takes to lay it? A few moves from here, looked at one after the other, or everything new.
 function rethink(s, b, lv, style, r, loose, take) {
   // a machine in the tray is a machine for nothing, and a floor without a gap is a star as long as that one has not been earned
   const like = taste(s, style), star = s.night ? !s.night.full : !s.fulls && (s.last || s.wave > 2), worth = f => like(f) * (1 - .06 * f.inTray().length) * (star && !f.free() ? 1.3 : 1);
-  const F = s.floor.clone(), hand = HAND[lv] + .15, stays = style && style !== 'rebuild' && style !== 'between', T = stays ? 40 : style === 'between' ? 30 : 13, tray = 3;
+  const F = s.floor.clone(), one = style === 'person', hand = s.phase === 'plan' ? .1 : HAND[lv] * (one ? SLOW : 1) + .15, // while they wait for you, a move costs nothing
+    stays = style && style !== 'rebuild' && style !== 'between' && !one, T = stays ? 40 : style === 'between' ? 30 : 13, tray = 3;
   const key = f => f.p.map(p => p.at[0] + p.x + p.y + p.r).join(), at = f => f.p.map(q => ({ id: q.id, at: q.at, x: q.x, y: q.y, r: q.r }));
   const now = worth(F), gain = (v, n) => v * (T - n * hand) + now * n * hand * .5; // while things move about, half of it stands still
   let best = { g: gain(now, 0) * 1.03, n: 0 }, front = [{ f: F, v: now, L: [] }]; const seen = new Set([key(F)]);
-  for (let n = 1; n <= 3; n++) {
+  for (let n = 1; n <= (one ? 1 : 3); n++) {
     const next = [];
     for (const { f, L } of front) for (const p of f.p) {
       if (p.at !== 'floor' && p.at !== 'tray') continue; const was = { at: p.at, x: p.x, y: p.y, r: p.r };
@@ -223,19 +231,20 @@ function rethink(s, b, lv, style, r, loose, take) {
       const spots = places(f, p).map(q => ({ at: 'floor', ...q })); if (was.at === 'floor' && arrow(p.k) && f.inTray().length < tray) spots.push({ at: 'tray' });
       for (const q of spots) {
         Object.assign(p, q); const k = key(f); if (seen.has(k)) continue; seen.add(k);
-        const v = worth(f) + (was.at === 'tray' ? .02 : 0), way = [...L, { id: p.id, ...q }]; next.push({ v, L: way, k: f }); const g = gain(v, n) + (loose.length - f.inTray().length) * .5;
+        const v = worth(f) * (one ? .75 + .5 * r.n() : 1) + (was.at === 'tray' ? .02 : 0), way = [...L, { id: p.id, ...q }]; next.push({ v, L: way, k: f }); const g = gain(v, n) + (loose.length - f.inTray().length) * .5;
         if (g > best.g) best = { g, n, L: way };
       }
       Object.assign(p, was);
     }
     next.sort((a, b) => b.v - a.v); front = next.slice(0, lv > 1 ? 5 : 2).map(({ v, L, k }) => { const f = k.clone(); for (const q of L.slice(-1)) Object.assign(f.get(q.id), q); return { f, v, L }; });
   }
+  if (one) { if (best.L) b.todo = best.L; return; }
   const hit = search(F, r, { worth, ...(lv > 1 ? { runs: 4, steps: 240 } : { runs: 2, steps: 110 }) }), L = hit.at.filter(q => { const p = s.floor.get(q.id); return q.at === 'floor' && (p.at !== 'floor' || p.x !== q.x || p.y !== q.y || p.r !== q.r); });
   const g = gain(hit.rate, L.length) + (loose.length - hit.at.filter(q => q.at !== 'floor').length) * .5; if (g > best.g) best = { g, n: L.length, L };
   if (best.L) b.todo = best.L;
 }
 function pick(s, skill, r, style) {
-  const L = s.offer.options; if (skill < .5) return Math.floor(r.n() * L.length);
+  const L = s.offer.options; if (style === 'person') style = undefined; if (skill < .5) return Math.floor(r.n() * L.length);
   const first = { makers: k => makes(k), helpers: k => helps(k), packed: k => arrow(k), rolled: k => arrow(k) }[style], want = first && L.findIndex(o => o.do.machine && first(o.do.machine));
   if (want >= 0 && want != null) return want;
   // otherwise: what is best against the next wave, and the one after it

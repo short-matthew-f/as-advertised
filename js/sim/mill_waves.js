@@ -57,11 +57,12 @@ export function preview(s) {
 }
 // The next two waves, sort by sort in the order in which they come: how many, and what this floor does to them every second.
 // need is one number for the whole wave, the same that the bar shows: if the floor is up to every sort, it is up to the wave.
-export function outlook(s) {
-  s.asks(); const g = [s.L.gifts?.[s.wave + 1] || []].flat(2).filter(arrow).find(k => !s.floor.p.some(p => p.k === k));
+// st: another floor than the one that is there, for the drop that is being thought about.
+export function outlook(s, st) {
+  if (!st) s.asks(); const g = [s.L.gifts?.[s.wave + 1] || []].flat(2).filter(arrow).find(k => !s.floor.p.some(p => p.k === k));
   return [s.next, s.waves[s.wave + 1]].filter(Array.isArray).map((w, i) => ({
-    need: s.need(w, []), gift: i ? null : g,
-    sorts: s.census([], w).map(t => ({ k: t.k, n: t.n, has: s.does([t]), name: t.k === 'boss' ? BOSSES[w.find(q => q.k === 'boss').b ?? s.o.boss ?? s.o.region ?? 0].n : '' })),
+    need: s.need(w, []), gift: i ? null : g, slides: s.L.scroll?.[s.wave + i]?.length || 0,
+    sorts: s.census([], w).map(t => ({ k: t.k, n: t.n, has: s.does([t], st || s.st), name: t.k === 'boss' ? BOSSES[w.find(q => q.k === 'boss').b ?? s.o.boss ?? s.o.region ?? 0].n : '' })),
   }));
 }
 const MANY = { press: 'Presses', fletcher: 'Bolt cutters', oven: 'Pie ovens', bellows: 'Bellows', stamp: 'Stamps', kiln: 'Furnaces', packer: 'Packers', cooper: 'Barrel makers', grease: 'cans of Grease' };
@@ -117,7 +118,7 @@ export function makeOffer(s) {
     if (out.length < 3) add(card.hire('gunner', 2));
     return { title, sub: 'Machines go on the floor. Shapes matter', options: r.shuffle(out.slice(0, 3)) };
   }
-  const L = s.L, kinds = new Set(s.crew.map(c => c.k)), used = { fletcher: 'archer', oven: 'baker' }, mate = k => f.p.find(p => p.k === k && !p.cut && (p.lv === 1 || (L.pairs && p.lv === 2))), tray = f.inTray().length < TRAY;
+  const L = s.L, kinds = new Set(s.crew.map(c => c.k)), used = { fletcher: 'archer', oven: 'baker' }, mate = k => f.p.find(p => p.k === k && !p.cut && (p.lv === 1 || (L.pairs && p.lv === 2))), tray = f.inTray().length < TRAY; // more only when it has to be
   const pool = [], n = L.pairs ? 2 : 1;
   const want = (w, o) => { if (o) pool.push([w, o]); };
   // it fits as it is, or once it has joined what it can join. The two of a pair may join each other first, and then your bigger one
