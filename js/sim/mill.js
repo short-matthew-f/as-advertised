@@ -104,7 +104,7 @@ export class MillSim {
       p.twin = q.n; p.to = q.to;
       p.n = Math.floor(this.clock * p.rate + p.phase); p.out = this.belt.outlet(p);
     }
-    if (this.L.lines && this.phase === 'plan') this.asks(); // time stands still, the numbers do not
+    if (this.L.lines && this.phase === 'plan') this.asks(); else if (this.left) this.weigh(); // time may stand still, the numbers do not
     this.best = Math.max(this.best, st.total);
     if (st.full && !was?.full) {
       this.fullAt = this.phase === 'wave' ? this.wt : 0;
@@ -339,11 +339,12 @@ export class MillSim {
     const on = this.phase === 'wave', L = (on ? this.queue : this.next?.slice(this.shown || 0)) || [];
     this.floor.ask = this.census(this.foes, on ? L.filter(g => g.at - this.wt < soon) : L); this.floor.can = this.cans();
     if (!this.st?.goods) return;
-    // the sort that this floor finds hardest, out of all who are still to be dealt with. It is the number at the top, before a wave and in it,
-    // so it stays what it is until the floor changes or the last of them is gone
-    this.worst = this.census(this.foes, L).map(t => ({ k: t.k, hit: this.does([t]) })).sort((a, b) => a.hit - b.hit)[0] || null;
+    this.left = this.census(this.foes, L); this.weigh();
     this.st.total = this.does(this.floor.ask); if (on && this.foes.length) this.blame();
   }
+  // The sort that this floor finds hardest, out of all who are still to be dealt with. It is the number at the top, before a wave and in it,
+  // so it stays what it is until the floor changes or the last of them is gone.
+  weigh() { this.worst = this.left.map(t => ({ k: t.k, hit: this.does([t]) })).sort((a, b) => a.hit - b.hit)[0] || null; }
   // Half a second in which the floor was too weak: against whom, by how much, and what it would have done if nothing had stood still.
   // The last twenty seconds of this are the reason for a loss, with the same numbers that stood at the top.
   blame() {
