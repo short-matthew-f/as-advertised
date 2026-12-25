@@ -19,9 +19,9 @@ export const MOST = 9, GROWN = 5; // the best a stacked gate can be, and as far 
 // Pieces. kind: how the field treats them. lasts: how much longer it takes to run dry than others. quick: and how much faster it is full again. low: only makes sense with something above it. alone: one to a row, two side by side would make a pit.
 // still: cannot ride on a belt. grow: one more after every wave. fresh: this much more when it has rested all the way. Every card does one thing no other card does, and its text is that thing.
 export const PIECES = {
-  x2: { name: 'Two for one', text: 'Grows by one every wave.', short: '×2', kind: 'gate', n: 2, w: 3, lasts: 4, quick: 2.5, grow: 1 },
-  x3: { name: 'Three for one', text: '×6 after a rest, ×3 when busy.', short: '×3', kind: 'gate', n: 3, w: 1.9, quick: 1.35, fresh: 3 },
-  tramp: { name: 'Trampoline', text: 'Slider ×4? Up, and ×4 again.', short: '', kind: 'tramp', w: 2, low: 1 },
+  x2: { name: 'Two for one', text: 'Grows by one every wave. Slow to run dry.', short: '×2', kind: 'gate', n: 2, w: 3, lasts: 4, quick: 2.5, grow: 1 },
+  x3: { name: 'Three for one', text: '×6 after a rest. Pour on and it runs dry.', short: '×3', kind: 'gate', n: 3, w: 1.9, quick: 1.35, fresh: 3 },
+  tramp: { name: 'Trampoline', text: 'Throws balls back up, to fall through your gates again.', short: '', kind: 'tramp', w: 2, low: 1 },
   split: { name: 'Swing doors', text: 'Four out. Never runs dry.', short: '×4', kind: 'split', n: 2, w: 2.5 },
   cup: { name: 'Bigger cup', text: '30 more balls, and faster.', short: '', kind: 'cup' },
   planks: { name: 'New planks', text: 'Fence mended, and 25 stronger.', short: '', kind: 'planks' },

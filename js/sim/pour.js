@@ -106,7 +106,7 @@ export class PourSim {
         const p = find(b), side = b.x > 0 ? 1 : -1;
         if (this.toll?.on && this.toll.side === side) { if (p) p.lost += b.v; this.lost += b.v; const B = this.boss; if (B && B.fed < B.max * .4) { const k = Math.min(b.v * .3 * this.power, B.max - B.hp); B.hp += k; B.fed += k; } return this.ev.push({ e: 'toll', x: b.x, v: b.v }); }
         if (p) p.out += b.v; this.caught += b.v; if (this.jam) this.jam.p += b.v / (100 * this.pace);
-        const w = this.fence, mend = this.board.halves && side > 0 && !this.toll?.on && w.hp < w.max * OVER; // beside a booth, and once the fence is as high as it goes, that half shoots too
+        const w = this.fence, mend = this.board.halves && side > 0 && !this.toll && w.hp < w.max * OVER; // beside a booth, and once the fence is as high as it goes, that half shoots too
         if (mend) w.hp = Math.min(w.max * OVER, w.hp + b.v * MEND / (this.cup.max * this.value * .6));
         else { this.stock += b.v; const q = this.queue.at(-1); if (q && q.k === b.k) q.n += b.v; else this.queue.push({ k: b.k, n: b.v }); }
         this.ev.push({ e: 'catch', id: b.pour, x: b.x, v: b.v, k: b.k, n: p?.out || 0, flood: p?.flood, mend });
@@ -268,8 +268,8 @@ export class PourSim {
     if (this.state === 'clear') { this.rest -= dt; if (this.rest <= 0) this.choose(); }
     if (this.state === 'won') {
       this.rest -= dt; if (this.sale) this.stock = Math.max(0, this.stock - this.sale * dt);
-      if (this.starred && !this.endless && this.stock >= SOLD * SELL) this.flood = Math.min(this.flood, 3); // nothing more to be had out of the barrel, so a lap of honour and no longer
-      if (this.flood > 0 || this.rest > 0 || (this.rest > -9 && this.pours.length)) return; // what is still in the air is counted first
+      const full = this.starred && !this.endless && (this.spare || this.stock >= SOLD * SELL); if (full) { this.flood = Math.min(this.flood, 1.5); this.lap = this.flood > 0 ? 0 : (this.lap || 0) + dt; } // nothing more to be had out of the barrel, so a lap of honour and no longer
+      if (this.flood > 0 || this.rest > 0 || (this.rest > -9 && this.pours.length && !(full && this.lap > 2))) return; // what is still in the air is counted first
       if (!this.endless && !this.spare) { // and what he did not need is sold
         const n = Math.floor(this.stock), coins = Math.min(SOLD, Math.floor(n / SELL)); this.spare = { n, coins }; if (coins) { this.rest = 1.5; this.sale = n / 1.2; this.ev.push({ e: 'sell', n, coins }); return; }
       }

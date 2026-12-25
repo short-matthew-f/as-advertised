@@ -53,7 +53,7 @@ const HINTS = [
   [(s, v) => v.newRule === 'halves' && s.wave < 3, 'Gold half: he shoots it. Blue half: it mends the fence.', 12],
   [(s, v) => v.newRule === 'belt' && s.wave < 2, 'The belt at the bottom moves whatever you build on it.', 9],
   [(s, v) => v.newRule === 'divide' && s.wave < 3, 'The plum gate halves your balls. Pour past it.', 12],
-  [(s, v) => v.first && s.wave < 2, 'Stay on the slider. Ring 1 lights up: go with it.', 9],
+  [(s, v) => v.first && s.wave < 2, 'When ring 1 lights up, pour there at once: balls need a second to fall.', 9],
   [(s, v) => v.first && s.wave < 2 && v.gated > 0, s => { const n = s.f.gates[0].n; return `Every ball through the ×${n} becomes ${['three', 'four', 'five', 'six'][n - 3]}.`; }, 3],
   [(s, v) => v.first && s.wave < 3 && v.time - v.lostT < 2, 'The mouths at the sides eat your balls.', 4],
   [(s, v) => v.first && !s.boss && s.f.balls.some(b => b.v >= 10), 'A gold ball is worth ten.', 4],
@@ -151,7 +151,7 @@ export class PourView extends View {
 
   // ---------- counters and words ----------
   words(dt) {
-    const s = this.s, h = this.h, w = s.fence; const whole = !s.endless && w.low >= .5; h.set('f', 'Fence ' + Math.ceil(w.hp) + (s.board.halves && w.hp >= w.max * OVER - 1 && !s.starred && !this.mv ? ' max' : '') + (whole ? ' ★' : '')); if (!s.endless && !whole && !this.halved && !(s.over < 0)) { this.halved = 1; this.shout('Fence below half', 'That star is gone', 'bad', 5); } this.dryT = Math.max(0, (this.dryT || 0) - dt); h.p.f.e.classList.toggle('bad', w.hp < w.max / 2);
+    const s = this.s, h = this.h, w = s.fence; const whole = !s.endless && w.low >= .5; h.set('f', 'Fence ' + Math.ceil(w.hp - .01) + (s.board.halves && w.hp >= w.max * OVER - 1 && !s.starred && !this.mv ? ' max' : '') + (whole ? ' ★' : '')); if (!s.endless && !whole && !this.halved && !(s.over < 0)) { this.halved = 1; this.shout('Fence below half', 'That star is gone', 'bad', 5); } this.dryT = Math.max(0, (this.dryT || 0) - dt); h.p.f.e.classList.toggle('bad', w.hp < w.max / 2);
     if (s.starred && !this.won) { this.won = 1; h.p.b.e.style.display = ''; h.p.b.e.classList.add('got'); h.set('b', (s.flood > 0 && s.best < s.goal ? s.keg : s.goal) / 1000 + 'K!', true); }
     if (h.br) { h.br.classList.toggle('prhalf', !!s.boss && s.boss.stage === 1); }
     if (s.boss) h.bar(bossBar(s.boss), s.boss.name, 1);
@@ -181,7 +181,7 @@ export class PourView extends View {
   // The barrel has creaked long enough.
   bursts(s) {
     if (this.o.demo) return; S.seen.pourflood = 1; theme('pour_flood', { cut: 1 }); this.punch(1.2); this.shake.add(.9); look.flash = .45; this.burst = 1;
-    const q = s.boss?.quick; if (q > .15) this.shout('Fast work!', q > .8 ? 'He flies: twice as far to walk' : 'He flies: further to walk', 'huge', 5); else this.shout('Half way!', s.starred ? 'The barrel breaks' : `${full(s.keg)} out of the barrel is a star`, 'huge', 5); this.bits.burst(-4.3, 1.6, -2.7, 0xe0b27a, 40, { v: 8, up: 9, s: 1.7 }); this.bits.burst(-4.3, 1.8, -2.7, 0xffffff, 40, { v: 7, up: 11, s: 1 }); this.rings.add(-4.3, -2.7, 5, C_GOLD, .6);
+    const q = s.boss?.quick; if (q > .6) this.shout('Fast work!', q > .8 ? 'He flies: twice as far to walk' : 'He flies: further to walk', 'huge', 5); else this.shout('Half way!', s.starred ? 'The barrel breaks' : `${full(s.keg)} out of the barrel is a star`, 'huge', 5); this.bits.burst(-4.3, 1.6, -2.7, 0xe0b27a, 40, { v: 8, up: 9, s: 1.7 }); this.bits.burst(-4.3, 1.8, -2.7, 0xffffff, 40, { v: 7, up: 11, s: 1 }); this.rings.add(-4.3, -2.7, 5, C_GOLD, .6);
     sayOnce('ann_06');
   }
   dispose() { hum('pour_hose', 0); super.dispose(); }
