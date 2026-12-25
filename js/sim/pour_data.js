@@ -59,7 +59,7 @@ export const BOARDS = {
   // a pin lights when it is hit; when all are lit, everything in the air doubles
   pins: { goal: 10000, keg: 50000, rails: [{ ...SLIDER, stay: 2.1 }], sockets: ROWS, pins: [[-2.75, 7.5], [-.95, 7.5], [.95, 7.5], [2.75, 7.5], [-3.55, 5.1], [-1.75, 5.1], [0, 5.1], [1.75, 5.1], [3.55, 5.1]], part: 1.1 },
   // (part: how much of what lands feeds the gun) the right half of the tray builds the fence, and feeds the gun only once the fence is full
-  halves: { goal: 8000, keg: 50000, rails: [{ ...SLIDER, stay: 2 }], sockets: ROWS, halves: 1, part: 1.3 },
+  halves: { goal: 9000, keg: 60000, rails: [{ ...SLIDER, stay: 2 }], sockets: ROWS, halves: 1, part: 1.3 },
   // the lower row rides to and fro (part above one: a gate that keeps leaving the stream fills up in between, so this board makes more than it looks)
   belt: { goal: 10000, keg: 60000, rails: [{ ...SLIDER, stay: 2 }], sockets: ROWS.map((s, i) => i > 1 ? [s[0] * .9, s[1], { far: .95, beat: 7 }] : s), part: 1.4 },
   // somebody else's gate, between the cup and yours
