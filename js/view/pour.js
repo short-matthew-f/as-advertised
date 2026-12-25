@@ -196,7 +196,7 @@ const ON = {
   dryer(e) {
     const g = e.g; if (e.d > 0) { if (g.n === g.full) small('peg_2', { vol: .3, rate: 1.5, gap: .2 }); return; }
     small('peg', { vol: .22, rate: .6 + .5 * g.n / g.full, gap: .1 }); // the first time it says so at once, not when the gate is empty
-    if (!this.toldDry && !S.seen.pourdry) { this.toldDry = 1; this.shout(`×${g.n - e.d} is now ×${g.n}`, 'One cup empties it. Rest it', 'bad', 4); }
+    if (!this.toldDry && !S.seen.pourdry) { this.toldDry = 1; this.shout(`×${g.n - e.d} is now ×${g.n}`, 'Your gates run dry. Rest them', 'bad', 4); }
     if (g.n > 1) return; this.dryT = 2.5; sfx('pour_chute', { vol: .2, rate: 1.6, gap: .5 });
   },
   // a mouth has had enough for a while
