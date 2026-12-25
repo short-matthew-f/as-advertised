@@ -1,6 +1,6 @@
 // The Quest: is this a good map? What the best way through is like, where it can go wrong, and why. Used to pick the five places, and by
 // every map that is made on the spot (the endless road, the map of the day).
-import { fresh, open, near, peek, him, hunting, running } from './quest_rules.js';
+import { fresh, open, near, tapWay, him, hunting, running } from './quest_rules.js';
 import { Search, walk } from './quest_solve.js';
 
 // Steps between you and the nearest one who hunts you, by any road.
@@ -38,7 +38,7 @@ export function lit(M, s) {
   const o = [], seen = new Set([s.at]);
   for (const y of seen) for (const j of near(M, s, y)) if (open(M, s, j)) seen.add(j); else o.push(j);
   for (const w of [0, 1]) { const q = him(s, w); if (q.runs) o.push(q.h); }
-  return [...new Set(o)].filter(i => i !== M.gate).map(i => ({ i, p: peek(M, s, i) })).filter(q => q.p.after && !q.p.caught);
+  return [...new Set(o)].filter(i => i !== M.gate).map(i => ({ i, p: tapWay(M, s, i) })).filter(q => q.p.after && !q.p.caught);
 }
 const alive = (M, s) => { const q = new Search(M, s, { enough: 1 }); q.run(); return q.best > 0; };
 // After the hat: is there any row of so many taps that leaves you with nothing? Returns the shortest of them, or 0.
@@ -51,7 +51,7 @@ export function trap(M, taps = 3) {
     for (const x of line) for (const { p } of lit(M, x)) {
       const o = p.after;
       if (o.pend >= 0) continue;
-      const k = [o.at, o.a, o.b, o.h, o.m, o.n, o.hs].join();
+      const k = [o.at, o.a, o.b, o.h, o.m, o.n, o.hs, o.k].join();
       if (next.has(k)) continue;
       if (!alive(M, o)) return d;
       next.set(k, o);

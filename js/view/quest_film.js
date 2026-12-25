@@ -171,7 +171,8 @@ export const FILM = {
     this.come = L.map(({ i, sum, n }, k) => { const p = this.at[i]; return { i, k, n, sum, x0: p.x, z0: p.z, x: p.x, z: p.z, w: 0, in: false }; });
     for (const o of this.poles) if (this.gone2.has(o.i)) o.open = 1;
     this.aim(H.x * .85, H.y + .7, H.z - 2.2, NEAR * 1.12, 6);
-    callout(men ? 'The rest give up' : 'All yours', [more ? '+' + full(more) : '', keys ? `${keys} key${keys > 1 ? 's' : ''}` : '', coins ? `${coins} coin${coins > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · '), 'prize');
+    if (root.querySelector('.callout')) yield [.7]; // let the last thing that was shouted be read
+    callout(men ? 'The rest give up' : 'He is gone, all yours', [more ? '+' + full(more) : '', keys ? `${keys} key${keys > 1 ? 's' : ''}` : '', coins ? `${coins} coin${coins > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · '), 'prize');
     sfx('horn', { vol: .35 });
     yield [.25];
     yield [len, u => {

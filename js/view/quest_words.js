@@ -3,7 +3,7 @@ import * as T from 'three';
 import { root } from '../ui/ui.js';
 import { clamp } from '../core/rng.js';
 const v = new T.Vector3(), TALL = 1.05, UP = Math.cos(.8); // height of a line for each unit of size; how much of a step up is seen from this angle
-const wide = str => { let w = 0; for (const c of str) w += c === '1' || c === '!' || c === ' ' ? .42 : /[0-9+×?\-]/.test(c) ? .64 : /[A-Zmw]/.test(c) ? .8 : .6; return w; };
+const wide = str => { let w = 0; for (const c of str) w += c === '>' ? 1 : c === '1' || c === '!' || c === ' ' ? .42 : /[0-9+×?\-]/.test(c) ? .64 : /[A-Zmw]/.test(c) ? .8 : .6; return w; };
 export class Words {
   constructor(labels, cam) { this.L = labels; this.cam = cam; this.list = []; this.pops = []; this.n = 0; this.top = 82; } // top: where the counters end
   begin(dt) {
@@ -59,10 +59,13 @@ export class Words {
         else if (q.rank >= 8 || up < h * 2.4) y -= up;
         else { a *= .12; this.hid.push(q.str); }
       }
-      for (let k = 0; k < 3; k++) { // up, just above whatever is in the way
+      let down = false;
+      for (let k = 0; k < 4; k++) { // up, just above whatever is in the way
         const o = put.find(o => Math.abs(o.x - x) < o.w + w - 2 && Math.abs(o.y - y) < (o.h + h) * .86);
         if (!o) break;
-        const to = o.y - (o.h + h) * .88;
+        let to = o.y - (o.h + h) * .88;
+        down ||= q.rank >= 8 && to - h < this.top + 8; // no room above it: then below, and below the next one too, never behind it
+        if (down) to = o.y + (o.h + h) * .92;
         if (q.rank < 8 && y0 - to > h * 2.4) { a *= .12; break; }
         y = to;
       }

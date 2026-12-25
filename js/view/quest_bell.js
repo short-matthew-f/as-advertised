@@ -3,6 +3,7 @@
 import { C, input, sfx, big, look, callout, bossCard, theme } from './base.js';
 import { done, him, left, bossNow, value } from '../sim/quest.js';
 import { COL } from '../core/fx.js';
+import { root } from '../ui/ui.js';
 import { clamp, lerp, ease, full } from '../core/rng.js';
 import { THEIRS } from './quest_models.js';
 import { HIM, GOLD, num, fit } from './quest_base.js';
@@ -46,6 +47,9 @@ export const BELL = {
     const bz = B.z, far = G.z + 2.1, close = G.z + 1.15, hz = H.z;
     yield [bot ? .5 : 1.75, u => { const e = ease(clamp(u * 2.4, 0, 1)); B.z = lerp(bz, G.z - .5, e); B.y = Math.abs(Math.sin(e * PI * 2)) * .4; H.z = lerp(hz, far, e); H.y = this.land.y(H.z); }];
     this.aim(G.x, G.y + 1.5, G.z + 1.1, 22);
+    // Not before his card is gone and the button is there to be seen: both go by the clock on the wall, not by ours.
+    if (!bot) for (let k = 0; k < 150 && root.querySelector('.bossin'); k++) yield [.03];
+    if (!bot) yield [.35];
     /* Close ones take longer, and are faster. In every round he swings; stop it, and a slice of his number is yours. Too late, and half of the next
        slice is spilt on the road: you never lose what you came with, but a block is worth twice as much as a miss, and you see it in the number. */
     const rounds = ratio > 2.2 ? 2 : ratio > 1.3 ? 3 : 4, tempo = ratio > 2.2 ? 1.15 : ratio > 1.3 ? 1 : .88;
@@ -60,7 +64,7 @@ export const BELL = {
         this.shake.add(.9);
         this.stop(.1);
         this.words.pop('Too ' + (this.early ? 'soon' : 'late'), H.x, H.y + 3, H.z, THEIRS, .9, { life: 1, jit: 0 });
-        if (miss === 1 && !bot) this.words.pop('half is spilt', H.x, H.y + .1, H.z + 3.2, THEIRS, .6, { life: 1.3, jit: 0, up: .3 });
+        if (miss === 1 && !bot) this.words.pop('you get only half', H.x, H.y + 2.05, H.z, THEIRS, .45, { life: 1.3, jit: 0 }); // under it, clear of your number and of the button
         this.bits.burst(H.x, H.y + 1, H.z, C.gold, 26, { v: 7, up: 6 });
         const h0 = H.z;
         yield [.42, u => { H.z = lerp(h0, far + 3.6, ease(u)); H.y = this.land.y(H.z) + Math.sin(u * PI) * 1.5; H.roll = -u * PI * 2; }];

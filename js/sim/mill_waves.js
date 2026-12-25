@@ -1,14 +1,14 @@
 // The Mill: who comes, and what you may choose from in between.
-import { FIELD, MACHINES, CREW, FOES, BOSSES, makes, helps, TRAY } from './mill_data.js';
+import { FIELD, MACHINES, CREW, FOES, BOSSES, makes, helps, arrow, TRAY } from './mill_data.js';
 import { drawn } from './mill_levels.js';
 import { base, pack, places, turns, joinAll } from './mill_floor.js';
 
 // A block of husks walking in rows: n of them, cols wide.
 function block(r, k, n, at, o = {}) {
-  const c = o.cols ?? 5, gap = o.gap ?? .78, L = [], one = o.side; // side: only the left (-1) or the right (1) half
+  const c = o.cols ?? 5, gap = o.gap ?? .78, L = [];
   for (let i = 0; i < n; i++) {
     const row = Math.floor(i / c), left = Math.min(c, n - row * c), x = ((i % c) - (left - 1) / 2) * (o.wide ?? .92) + r.r(-.16, .16) + (o.x || 0);
-    L.push({ k, x: one ? one * Math.max(.3, Math.min(2.7, 1.5 + x * .5)) : Math.max(-2.7, Math.min(2.7, x)), at: at + row * gap + r.r(0, .22), w: r.n(), sp: o.sp, hp: o.hp });
+    L.push({ k, x: Math.max(-2.7, Math.min(2.7, x)), at: at + row * gap + r.r(0, .22), w: r.n(), sp: o.sp, hp: o.hp, a: o.a });
   }
   return L;
 }
@@ -20,10 +20,10 @@ function stream(s, k, least, secs, more) {
 }
 // A wave out of the table. The others take as much more than a small one as they always do.
 export function written(s, w) {
-  const L = [];
+  const L = [], h = w.h * s.ease;
   for (const [k, n, at, o] of w.L) {
-    if (k === 'boss') L.push({ k, x: 0, at, w: .5, hp: o.hp * w.h, b: w.boss });
-    else L.push(...block(s.rng, k, n, at, { ...o, hp: w.h * FOES[k].hp / FOES.grunt.hp }));
+    if (k === 'boss') L.push({ k, x: 0, at, w: .5, hp: o.hp * h, b: w.boss, a: (o.a || 0) * s.ease });
+    else L.push(...block(s.rng, k, n, at, { ...o, hp: h * FOES[k].hp / FOES.grunt.hp, a: (o.a ?? (FOES[k].a ? w.a : 0)) * s.ease }));
   }
   return L.sort((a, b) => a.at - b.at);
 }
@@ -47,25 +47,33 @@ export function planWaves(s) {
 // ---------- one of three ----------
 // Who comes next, in words, and whether the floor is up to it.
 export function preview(s) {
-  const L = s.next; if (!L) return '';
+  const L = s.next; if (!L || s.L.lines) return ''; // with lines there are pictures instead: outlook()
   const n = { brute: 0, shield: 0 }; let few = 0, boss = 0;
   for (const g of L) if (g.k === 'boss') boss = 1; else if (g.k in n) n[g.k]++; else few++;
   const who = boss ? BOSSES[L.find(g => g.k === 'boss').b ?? s.o.boss ?? s.o.region ?? 0].n : [few && few + ' of them', n.shield && n.shield + ' with shields', n.brute && n.brute + (n.brute > 1 ? ' big ones' : ' big one')].filter(Boolean).join(', ');
   const f = v => v < 9.95 ? Math.round(v * 10) / 10 : Math.round(v);
   const has = s.fired();
-  if (s.L.halves) {
-    const [a, b] = s.needs(L, []);
-    return `Next: ${who}<br>A: ${f(has.side[0])}, need ${f(a)} · B: ${f(has.side[1])}, need ${f(b)}`;
-  }
   return `Next: ${who}<br>You ${has.hands ? 'can fire' : 'make'} ${f(has.total)}. They need ${f(s.need(L, []))}`;
 }
-const MANY = { press: 'Presses', fletcher: 'Bolt cutters', oven: 'Pie ovens', bellows: 'Bellows', stamp: 'Stamps', furnace: 'Furnaces', grease: 'cans of Grease' };
+// The next two waves, sort by sort in the order in which they come: how many, and what this floor does to them every second.
+// need is one number for the whole wave, the same that the bar shows: if the floor is up to every sort, it is up to the wave.
+export function outlook(s) {
+  s.asks(); const g = [s.L.gifts?.[s.wave + 1] || []].flat(2).filter(arrow).find(k => !s.floor.p.some(p => p.k === k));
+  return [s.next, s.waves[s.wave + 1]].filter(Array.isArray).map((w, i) => ({
+    need: s.need(w, []), gift: i ? null : g,
+    sorts: s.census([], w).map(t => ({ k: t.k, n: t.n, has: s.does([t]), name: t.k === 'boss' ? BOSSES[w.find(q => q.k === 'boss').b ?? s.o.boss ?? s.o.region ?? 0].n : '' })),
+  }));
+}
+const MANY = { press: 'Presses', fletcher: 'Bolt cutters', oven: 'Pie ovens', bellows: 'Bellows', stamp: 'Stamps', kiln: 'Furnaces', packer: 'Packers', cooper: 'Barrel makers', grease: 'cans of Grease' };
+// A new sort of machine comes down the hook first. After that it may be on the cards.
+// One that takes nothing but crates only where there are crates.
+const met = s => (s.L.arrows || []).filter(k => (!s.L.waves || s.known.has(k)) && (!MACHINES[k].roll || s.floor.p.some(p => p.k === 'packer')));
 const card = {
   machine: (s, k, tag, n = 1) => ({ id: k, name: n > 1 ? 'Two ' + MANY[k] : MACHINES[k].n, text: MACHINES[k].t, toy: 'mill_' + k, tag, do: { machine: k, n } }),
   hire: (k, n, tag) => ({ id: 'crew_' + k, name: n > 1 ? 'Two ' + CREW[k].n.toLowerCase() + 's' : CREW[k].n, text: k === 'drummer' ? 'Wants nothing. Everything runs faster to the beat' : 'Two more to shoot. Their bags are full', toy: 'mill_crew', tag, do: { crew: k, n } }),
-  team: (k, n) => {
+  team: k => {
     const m = { archer: 'fletcher', baker: 'oven' }[k];
-    return { id: 'team_' + k, name: n > 1 ? 'Two ' + CREW[k].n.toLowerCase() + 's' : CREW[k].n, text: `${n > 1 ? 'One for A, one for B, and' : 'Brings'} a ${MACHINES[m].n.toLowerCase()}. ${MACHINES[m].t.split('. ')[1]}`, toy: 'mill_' + m, do: { crew: k, hands: n, machine: m } };
+    return { id: 'team_' + k, name: CREW[k].n, text: `Brings a ${MACHINES[m].n.toLowerCase()}. ${MACHINES[m].t.split('. ')[1]}`, toy: 'mill_' + m, do: { crew: k, machine: m } };
   },
   polish: () => ({ id: 'polish', name: 'Polish', text: 'Everything you make hits a fifth harder', toy: 'mill_grease', do: { power: 1.2 } }),
   sharp: p => ({ id: 'sharp', name: 'Sharper ' + MACHINES[p.k].n, text: 'Your best one hits a quarter harder. Takes no room', toy: 'mill_' + p.k, do: { sharp: p.id } }),
@@ -85,10 +93,14 @@ function fitsJoined(s, k, n) {
 export function sharpen(f, id) { const p = f.get(id); if (p) p.sharp = (p.sharp || 1) * 1.25; }
 // Something that comes down the hook in a wave that was not written by hand: whatever fits or joins.
 export function anyGift(s) {
-  const has = k => s.floor.p.some(p => p.k === k && p.lv === 1 && !p.cut), L = ['press', 'press', 'bellows', 'bellows', 'stamp'].filter(k => canFit(s, k) || has(k));
+  // the two with an arrow come early, so that there is something to turn round
+  const first = { 1: 'packer', 3: 'kiln' }[s.wave]; if (s.L.arrows?.includes(first) && canFit(s, first)) return first;
+  const has = k => s.floor.p.some(p => p.k === k && p.lv === 1 && !p.cut), L = ['press', 'press', 'bellows', 'bellows', 'stamp', ...met(s).filter(k => !MACHINES[k].roll)].filter(k => canFit(s, k) || has(k));
   return L.length ? s.rng.pick(L) : 'grease';
 }
 const cells = s => s.floor.p.reduce((a, p) => a + p.c.length, 0);
+// Is somebody in armour among the next two waves?
+const armoured = s => [s.next, s.waves[s.wave + 1]].some(w => Array.isArray(w) && w.some(g => g.a > 0));
 export function makeOffer(s) {
   const r = s.rng, f = s.floor, crowded = s.st.made > s.hands() * .8, title = 'One of these is yours', out = [];
   const add = o => { if (o && !out.some(q => q.id === o.id)) out.push(o); };
@@ -114,15 +126,19 @@ export function makeOffer(s) {
   if (tray) {
     for (const k of L.makes) if ((!used[k] || kinds.has(used[k])) && ok(k)) want(3, card.machine(s, k, join(k), n));
     for (const k of L.helps) if (ok(k)) want(k === 'grease' ? 1 : 2, card.machine(s, k, join(k), n));
-    if (s.crew.length < 14) for (const k of L.team || []) if (!kinds.has(k) && canFit(s, { archer: 'fletcher', baker: 'oven' }[k])) want(2, card.team(k, L.halves ? 2 : 1));
+    for (const k of met(s)) if (ok(k)) want(MACHINES[k].roll ? 2.5 : f.p.some(p => p.k === k) ? 2.5 : 4, card.machine(s, k, join(k), n));
+    if (s.crew.length < 14) for (const k of L.team || []) if (!kinds.has(k) && canFit(s, { archer: 'fletcher', baker: 'oven' }[k])) want(2, card.team(k));
   }
   if (L.grow && (f.w < 6 || f.h < 6)) want(s.st.left < 3 ? 4 : 1.5, card.grow());
   const tight = s.st.left < 3 && f.p.length > 2;
   if (s.crew.length < 14 && (!tight || s.fired().hands === 'shot')) want(crowded ? 4 : 1, card.hire('gunner', 2, tight ? 'your belt is full' : ''));
   if (!kinds.has('drummer') && (L.drum || s.has('drummer'))) want(1, card.hire('drummer', 1));
   if (s.endless && s.wave > 4) want(1.5, card.polish()); // a full floor still has something to win
+  // nobody may meet armour with nothing that gets through it: if there is no such machine yet, one is on offer
+  if (L.arrows && armoured(s) && !f.p.some(p => arrow(p.k))) { const q = pool.filter(q => arrow(q[1].do.machine) && !MACHINES[q[1].do.machine].roll); if (q.length) { const c = r.pick(q); pool.splice(pool.indexOf(c), 1); add(c[1]); } }
   // one that makes something and one that helps, if there are such, so that no run is decided by the cards alone; the third is luck
-  for (const kind of [makes, helps]) {
+  for (const kind of [makes, k => helps(k) || (arrow(k) && !MACHINES[k].roll)]) {
+    if (out.length > 2) break;
     const L = pool.filter(q => q[1].do.machine && q[1].do.machine !== 'grease' && kind(q[1].do.machine)); if (!L.length) continue;
     const q = r.pick(L); pool.splice(pool.indexOf(q), 1); add(q[1]);
   }
@@ -136,7 +152,7 @@ export function makeOffer(s) {
   if (out.length < 3 && best) add(card.sharp(best));
   if (out.length < 3 && !kinds.has('drummer')) add(card.hire('drummer', 1));
   if (out.length < 3 && s.crew.length < 14) add(card.hire('gunner', 2));
-  return { title, sub: preview(s), options: r.shuffle(out) };
+  return { title, sub: preview(s), look: L.lines ? outlook(s) : null, options: r.shuffle(out) };
 }
 export function growFloor(s) {
   const f = s.floor; if (f.w <= f.h && f.w < 6) f.w++; else f.h++;
@@ -144,7 +160,7 @@ export function growFloor(s) {
   s.ev.push({ e: 'grow' });
 }
 export function applyOption(s, o) {
-  const d = o.do; if (d.crew) s.hire(d.crew, d.hands || d.n || 1, true);
+  const d = o.do; if (d.crew) s.hire(d.crew, d.n || 1, true);
   if (d.grow) growFloor(s); if (d.power) s.power *= d.power;
   if (d.sharp) { sharpen(s.floor, d.sharp); s.changed(); s.ev.push({ e: 'sharp', p: s.floor.get(d.sharp) }); }
   if (d.machine) for (let i = 0; i < (d.n || 1); i++) s.deliver(d.machine, 1, { r: untaught(s, d.machine) });
