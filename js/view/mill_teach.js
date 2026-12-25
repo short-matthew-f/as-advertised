@@ -129,7 +129,7 @@ export class Teach {
     if (this.fill > 0) return 'Fill <b>every square</b>: that is a star';
     return '';
   }
-  isShort() { const s = this.s; return s.fired().total < s.need(); }
+  isShort() { const s = this.s; return s.tops() < s.need(); }
   // Where the drawn hand points: the first machine, the first neighbour, and the last piece if it takes long.
   find() {
     const s = this.s, f = s.floor;

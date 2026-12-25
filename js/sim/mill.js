@@ -16,7 +16,11 @@ export { millBot } from './mill_bot.js';
 
 const BACK = 6; // seconds in which a move can be taken back
 export const SLIDE = 6; // seconds before the floor slides in which it says so
-const BALL = 1.5; // where there are lines a golden ball is worth so many seconds of what the floor makes, and everything it takes from the belt
+// Where there are lines the Rush is a rare thing and a big one, so that it matters whom it is kept for: a golden ball is worth so many
+// seconds of what the floor makes and everything it takes from the belt, up to a limit. It is there at the start of every wave, and then
+// again after RARE seconds (after LESS, if it was let go too early).
+const BALL = 3, FULL = 6, RARE = 14, LESS = 8;
+const AID = 5; // seconds of the floor that people really get out of one, measured with devtools/mill/sign.mjs: what is needed counts them in
 // seconds to full heat, where the gold begins, when it bursts, rest afterwards
 export const RUSH = { up: 2.3, gold: .64, blow: 1.2, cool: 3.4, quick: 2.2 };
 const ROW = .75; // so far in front of or behind the first one is still the same row
@@ -233,19 +237,24 @@ export class MillSim {
     }
     this.rushing = false; const h = this.heat;
     this.heat = 0; if (h < .2) return this.ev.push({ e: 'puff' });
-    const gold = h >= RUSH.gold; this.cool = (gold ? RUSH.quick * (this.has('wind') ? .6 : 1) : RUSH.cool) * (this.night ? .4 : 1);
+    const gold = h >= RUSH.gold, rare = this.L.lines && !this.night, wind = this.has('wind') ? .6 : 1;
+    this.cool = rare ? (gold ? RARE : LESS) * wind : (gold ? RUSH.quick * wind : RUSH.cool) * (this.night ? .4 : 1); this.coolOf = rare ? this.cool : RUSH.cool;
     if (gold) { this.golds++; this.boss && thaw(this); }
-    const load = this.swallow(gold ? 1 : .4), pow = this.blow(h, gold, load);
+    const load = this.volley > 0 && !this.L.lines ? 0 : this.swallow(gold ? 1 : .4), pow = this.blow(h, gold, load);
     this.balls.push({ x: this.thick(), y: .3, r: .7 + .4 * h + Math.min(gold ? .9 : .4, load * .022), gold, load, pow: pow * this.power * (gold && this.has('plate') ? 1.4 : 1), hit: new Set() });
     // while the big one is within reach it is thrown at him, and most of it goes through everybody else to get to him
-    const him = this.boss?.hp > 0 && !this.boss.idle && this.boss.y < FIELD.range && this.boss; if (him) this.balls.at(-1).x = him.x;
-    if (this.L.lines) { const b = this.balls.at(-1); b.goods = this.st.goods; b.left = h * (gold ? 1 : .55) * (gold && this.has('plate') ? 1.4 : 1) * BALL + load / Math.max(3, this.st.base); b.his = him ? b.left * .6 : 0; }
+    const him = this.L.lines && this.boss?.hp > 0 && !this.boss.idle && this.boss.y < FIELD.range && this.boss; if (him) this.balls.at(-1).x = him.x;
+    if (this.L.lines) { const b = this.balls.at(-1); b.goods = this.st.goods; b.left = this.secs(h, gold, load); b.his = him ? b.left * .6 : 0; b.pow = this.shot(b.left); }
     this.ev.push({ e: 'big', gold, h, load, pow: this.balls.at(-1).pow });
   }
+  // Where there are lines: how many seconds of the floor's work one ball is worth, and what that does to those who are there.
+  secs(h, gold, load) { return h * (gold ? 1 : .55) * (gold && this.has('plate') ? 1.4 : 1) * BALL + Math.min(FULL, load / Math.max(3, this.st.base)); }
+  shot(secs) { return Math.max(10, against(this.st.goods, this.floor.ask || [])) * this.power * secs; }
   blow(h, gold, load) { return Math.max(3, this.st.base) * (gold ? 1 : .55) * h + load * .35; }
   // How hard it would hit if it were held into the gold now: that is the reason to wait for a full belt.
   promise() {
-    const load = this.belt.slots.reduce((a, q) => a + (q ? worth(q) : 0), 0);
+    const load = this.volley > 0 && !this.L.lines ? 0 : this.belt.slots.reduce((a, q) => a + (q ? worth(q) : 0), 0);
+    if (this.L.lines) return this.shot(this.secs(1, true, load));
     return this.blow(1, true, load) * this.power * (this.has('plate') ? 1.4 : 1);
   }
   // The big shot is made of what lies on the belt just then, so nothing that was made too much is made for nothing.
@@ -292,6 +301,8 @@ export class MillSim {
       q.row = m > 6 ? i % 2 : 0; q.off = (i * 5) % 16;
     });
   }
+  // The number at the top.
+  tops() { return this.L.lines && this.worst && !this.night ? this.worst.hit : this.fired().total; }
   // What really leaves the wall each second. A floor can make more than its gunners can fire; the rest rides round on the belt.
   // hands: what they are too few for, if they are.
   fired() {
@@ -322,6 +333,9 @@ export class MillSim {
     const on = this.phase === 'wave', L = (on ? this.queue : this.next?.slice(this.shown || 0)) || [];
     this.floor.ask = this.census(this.foes, on ? L.filter(g => g.at - this.wt < soon) : L); this.floor.can = this.cans();
     if (!this.st?.goods) return;
+    // the sort that this floor finds hardest, out of all who are still to be dealt with. It is the number at the top, before a wave and in it,
+    // so it stays what it is until the floor changes or the last of them is gone
+    this.worst = this.census(this.foes, L).map(t => ({ k: t.k, hit: this.does([t]) })).sort((a, b) => a.hit - b.hit)[0] || null;
     this.st.total = this.does(this.floor.ask); if (on && this.foes.length) this.blame();
   }
   // Half a second in which the floor was too weak: against whom, by how much, and what it would have done if nothing had stood still.
@@ -399,7 +413,7 @@ export class MillSim {
   }
   spawn(g, idle) {
     const F = FOES[g.k], hp = g.hp ?? F.hp * this.hard();
-    const f = { id: this.ids++, k: g.k, x: g.x, y: idle ? 6.7 + (g.at || 0) * .5 : FIELD.len + (g.y || 0), hp, max: hp, inc: 0, sp: F.sp * (g.sp || 1), hit: F.hit, r: F.r, s: F.s, w: g.w ?? this.rng.n(), idle: !!idle, at: .6, fl: 0, burn: 0, back: 0, a: g.a || 0 };
+    const f = { id: this.ids++, k: g.k, x: g.x, y: idle ? 6.7 + (g.at || 0) * .5 : FIELD.len + (g.y || 0), hp, max: hp, inc: 0, sp: F.sp * (g.sp || 1), hit: F.hit * (g.k === 'boss' ? 1 : this.L.soft || 1), r: F.r, s: F.s, w: g.w ?? this.rng.n(), idle: !!idle, at: .6, fl: 0, burn: 0, back: 0, a: g.a || 0 };
     this.foes.push(f);
     if (g.k === 'boss') {
       f.b = g.b ?? this.o.boss ?? this.o.region ?? 0;
@@ -427,7 +441,7 @@ export class MillSim {
     for (const f of this.foes) f.idle = false;
   }
   beginWave() {
-    this.wave++; this.wt = this.slid = 0; this.slideT = 99;
+    this.wave++; this.wt = this.slid = 0; this.slideT = 99; if (this.L.lines) this.cool = 0;
     this.phase = 'wave'; const L = this.next; this.askT = 0; if (this.L.lines) this.must = this.need(L, []);
     this.queue = L.slice(this.shown || 0).map(g => ({ ...g })).sort((a, b) => a.at - b.at);
     this.shown = 0; this.next = this.ahead();
@@ -445,14 +459,15 @@ export class MillSim {
   // What goes out every second: the floor, and at night the big gun as well.
   made() { return this.st.total + (this.night?.rate || 0); }
   // What has to leave the wall every second so that nobody in this wave gets to it. The cards and the bar both show exactly this.
-  // First everything they have, divided by the time there is; then L.gauge brings that down to what it really takes, because the Rush
+  // First everything they have, divided by the time there is, and a Rush now and then counts as time won; then L.gauge brings that down to what it really takes, because the Rush
   // and the thrown comments do a part of it: [of the horde, of the boss], measured with devtools/mill/fit.mjs.
   need(L = this.phase === 'wave' ? this.queue : this.next || [], foes = this.phase === 'plan' ? [] : this.foes) {
     const wt = this.phase === 'wave' ? this.wt : 0, A = [], [few, him] = this.L.gauge; let sum = 0, n = 0;
     for (const f of foes) if (f.k !== 'boss') A.push([far(f.y, f.sp), f.hp]);
     for (const g of L) if (g.k !== 'boss') A.push([g.at - wt + far(FIELD.len, FOES[g.k].sp * (g.sp || 1)), g.hp ?? FOES[g.k].hp * this.hard()]);
     A.sort((a, b) => a[0] - b[0]);
-    for (const [t, hp] of A) { sum += hp / this.power * few; n = Math.max(n, sum / Math.max(5, t)); }
+    const c = this.phase === 'wave' ? this.cool : 0, aid = this.L.lines ? t => (t < c ? 0 : 1 + Math.floor((t - c) / (RARE + 2))) * AID : () => 0;
+    for (const [t, hp] of A) { sum += hp / this.power * few; n = Math.max(n, sum / (Math.max(5, t) + aid(t))); }
     const coming = L.find(g => g.k === 'boss'), b = this.boss?.hp > 0 ? this.boss : coming && { hp: coming.hp, y: FIELD.len };
     return b ? Math.max(n, n / 2 + b.hp / this.power / this.leftFor(b.y) * him) : n;
   }

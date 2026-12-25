@@ -200,13 +200,15 @@ export class MillView extends View {
     this.wallWas = s.wall;
     this.h.p.s.e.classList.toggle('lost', s.low < (s.L.keep || 50));
     // what is really fired, not what the floor could make: if the gunners are too few, it says so under the number
-    // while they wait: against the sort of the next wave that this floor finds hardest, the same number as on the folded card
-    const must = s.need(), has = s.fired(), you = n(s.phase === 'plan' && s.L.lines ? Math.min(...s.floor.ask.map(t => s.does([t])), 1e9) : has.total), they = n(must), short = +you < +they, of = s.L.lines ? 'hit' : has.hands ? 'of ' + n(s.made()) : 'make';
+    // with lines: against the sort that this floor finds hardest, the same number as on the card. In a wave the sign takes a second to turn
+    const must = s.need(), has = s.fired(), you = n(s.tops()), they = n(must), low = +you < +they, of = s.L.lines ? 'hit' : has.hands ? 'of ' + n(s.made()) : 'make';
     if (of !== this.ofT) { this.ofE.textContent = this.ofT = of; this.duel.classList.toggle('hands', !!has.hands); }
     // with lines the husk beside it is the one that your floor finds hardest just now
-    if (s.L.lines) { const t = s.floor.ask.map(t => [s.does([t]), t.k]).sort((a, b) => a[0] - b[0])[0]?.[1] || 'grunt'; if (t !== this.sortT) { this.sortT = t; this.duel.querySelector('svg:last-child').outerHTML = who(t, 22); this.bump(this.duel.querySelector('svg:last-child')); } }
+    if (s.L.lines) { const t = s.worst?.k || 'grunt'; if (t !== this.sortT) { this.sortT = t; this.duel.querySelector('svg:last-child').outerHTML = who(t, 22); this.bump(this.duel.querySelector('svg:last-child')); } }
     if (you !== this.youT) { this.youE.textContent = this.youT = you; this.bump(this.youE); }
     if (they !== this.theyT) this.theyE.textContent = this.theyT = they;
+    if (low !== this.lowWas) { this.lowWas = low; this.lowAt = this.time; }
+    const short = this.isShort == null || s.phase !== 'wave' || this.time - this.lowAt > 1 ? low : this.isShort;
     if (short !== this.isShort) { // the sign between the two says it: too little, or enough
       this.isShort = short; this.signE.textContent = short ? '<' : '>';
       this.duel.classList.toggle('short', short);
@@ -373,7 +375,7 @@ export class MillView extends View {
     }
     if (!input.act) this.pressed0 = false;
     if (!bot) s.rush(!!input.act && !this.pressed0);
-    b.style.setProperty('--m', s.rushing ? Math.min(1, s.heat / RUSH.blow) : s.cool > 0 ? 1 - s.cool / RUSH.cool : 0);
+    b.style.setProperty('--m', s.rushing ? Math.min(1, s.heat / RUSH.blow) : s.cool > 0 ? 1 - s.cool / (s.coolOf || RUSH.cool) : 0);
     b.classList.toggle('going', s.rushing);
     b.classList.toggle('hot', s.rushing && hot);
     b.classList.toggle('rest', !s.rushing && s.cool > 0);
@@ -382,7 +384,7 @@ export class MillView extends View {
     this.hits ??= 0; if (Math.abs(hit - this.hits) > this.hits * .07 + .4 && this.time > (this.hitT || 0)) { this.hits = hit; this.hitT = this.time + .3; } // calm enough to read
     const at = this.hits, n = at < 20 ? Math.round(at) : Math.round(at / 5) * 5;
     b.style.setProperty('--b', full.toFixed(2)); b.classList.toggle('brim', !s.rushing && !s.cool && full > .8);
-    this.h.act(s.rushing ? (hot ? 'Let go!' : 'Hold') : `Rush<small>hits ${n}</small>`);
+    this.h.act(s.rushing ? (hot ? 'Let go!' : 'Hold') : s.cool > 3 ? `Rush<small>in ${Math.ceil(s.cool)}</small>` : `Rush<small>hits ${n}</small>`);
     if (s.rushing) this.band.hold(s.heat, RUSH); else if (this.band.bell || this.band.pot) this.band.letGo();
   }
   // The cards stand at the top, so that the floor they are meant for stays in sight. Each shows its shape in squares.
