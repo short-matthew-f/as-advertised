@@ -74,7 +74,7 @@ export const BELL = {
         B.puff = .8;
         this.bits.burst(H.x, H.y + 1, H.z, C.gold, 26, { v: 7, up: 6 });
         if (off) { yield* this.off(a, own, b0); return; }
-        if (deep) { this.h.hint('One more costs a heart'); this.h.he.className = 'hint live strike rest'; }
+        if (deep) { this.h.hint('Miss again: a heart gone'); this.h.he.className = 'hint live strike rest'; }
         const h0 = H.z;
         if (this.early) { // he jumped at a blow that had not come yet, lands on his nose, and is brushed aside
           yield [.2, u => { H.z = lerp(h0, close + .4, u); H.y = this.land.y(H.z) + Math.sin(u * PI) * .9; H.lean = u; }];

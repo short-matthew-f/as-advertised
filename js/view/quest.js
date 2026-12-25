@@ -538,6 +538,7 @@ export class QuestView extends View {
       else G.hints++;
     } else {
       G.show(out);
+      if (out) this.lesson(`<b>Only a fall gets you out of this.</b> ${this.step()}`); // at once; where to fall is said with the marks, a moment later on a slow phone
       this.ready();
       this.showing = true;
     }
