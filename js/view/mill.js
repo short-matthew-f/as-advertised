@@ -321,7 +321,7 @@ export class MillView extends View {
     this.hand.update(k);
     if (this.ended && this.h.ab) { this.h.ab.remove(); this.h.ab = null; input.act = false; }
     if (k > 0 && !this.ended) {
-      if (bot) millBot(s, window.__bot, k);
+      if (bot) millBot(s, window.__bot, k, window.__style);
       this.button(bot);
       s.pace = Math.min(4, dt / k); // the picture may run slowly, a held thumb does not
       s.update(k * this.band.lock());
@@ -496,7 +496,7 @@ export class MillView extends View {
     this.jolt = 1; this.joltX = e.f.x;
     this.hurtFx = Math.min(.45, this.hurtFx + .06);
   }
-  rule() { const [a, b] = RULE[this.o.twist]; if (!this.ended) callout(a, b, 'prize rule'); }
+  rule() { const [a, b] = RULE[this.o.twist]; if (this.ended) return; callout(a, b, 'prize rule'); if (this.o.twist === 'ab') this.teach.once('ab', 'Big shots for <b>armour</b>, small ones for <b>paper</b>', 7); } // the shout is short, so the foot says what it means
   on_wave(e) {
     this.run = 0; if (RULE[this.o.twist]?.[2] === e.w) this.after(1.5, () => this.rule()); // some rules are only about somebody who is not there yet
     if (e.w > 1 && !e.last && !e.boss) { big('Wave ' + e.w, this.s.endless ? '' : 'of ' + e.of); sfx('horn', { vol: .6 }); }

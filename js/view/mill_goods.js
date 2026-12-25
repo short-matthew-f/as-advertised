@@ -145,7 +145,8 @@ export class Goods {
       const G = arrow(a.k) ? st.goods.filter(g => g.last === a.id) : [], n = G.reduce((q, g) => q + g.n, 0) * k; if (!n) continue;
       const g = G.sort((a, b) => b.n - a.n)[0], c = cellsOf(a), x = a.x + c.head[0] + .5 + c.dir[0], y = a.y + c.head[1] + .5 + c.dir[1];
       this.piece(g, x - half, up, y, Math.PI, 1.5, .1);
-      const w = v.world(x, up + .1, y + .46); v.labels.text((n < 9.95 ? Math.round(n * 10) / 10 : Math.round(n)) + '/s', w.x, w.y, w.z, .42, LINE);
+      const w = v.world(Math.min(f.w - .1, Math.max(.1, x)), up + .1, y + .46); // over the belt at the side it would be cut off by the edge of the screen
+      v.labels.text((n < 9.95 ? Math.round(n * 10) / 10 : Math.round(n)) + '/s', w.x, w.y, w.z, .42, LINE);
     }
   }
 }

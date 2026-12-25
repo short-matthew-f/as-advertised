@@ -23,7 +23,7 @@ export function waves(look) {
   const col = (w, i) => `<div class="mw"><h4>${i ? 'After that' : 'Next'}</h4>${w.sorts.map(t => {
     const ok = num(t.has) >= num(w.need);
     return `<p class="${ok ? 'ok' : 'low'}">${who(t.k)}<span><b>${WORD[t.k] || ''}${t.n > 1 ? ' ×' + t.n : ''}</b><s><u style="width:${Math.min(100, Math.round(t.has / w.need * 100))}%"></u></s></span><em><i>hit</i> ${num(t.has)}<small>need ${num(w.need)}</small></em></p>`;
-  }).join('')}${w.gift ? `<p class="gift"><i style="background:#${COLOUR[w.gift].toString(16).padStart(6, '0')}">➜</i>${MACHINES[w.gift].n} on its way</p>` : ''}</div>`;
+  }).join('')}${w.gift ? `<p class="gift"><i style="background:#${COLOUR[w.gift].toString(16).padStart(6, '0')}">➜</i>${MACHINES[w.gift].n} arrives</p>` : ''}</div>`;
   return `<div class="mws"><h5>Your floor against theirs, each second</h5>${look.map(col).join('')}</div>`;
 }
 

@@ -25,7 +25,7 @@ export const MACHINES = {
   // burn: what every piece that goes through does on top, and armour does not stop fire.
   // roll: turns out barrels, and takes nothing but crates. A barrel hits less than its crate did (k), but it rolls on over everybody who falls.
   packer: { n: 'Packer', t: 'Three go in, one crate comes out', arrow: 1, pack: 3, lv: [{ c: SHAPE.two, at: [[0, 0], [1, 0], [1, 0]], cap: 6, k: 1.25 }, { c: SHAPE.corner, at: [[0, 1], [1, 0], [1, 0]], cap: 14, k: 1.25 }, { c: SHAPE.ess, at: [[0, 1], [2, 0], [1, 0]], cap: 30, k: 1.25 }] },
-  kiln: { n: 'Furnace', t: 'What goes through comes out burning', arrow: 1, lv: [{ c: SHAPE.three, at: [[0, 0], [2, 0], [1, 0]], cap: 3, burn: 2 }, { c: SHAPE.el, at: [[0, 0], [1, 2], [1, 0]], cap: 7, burn: 6 }, { c: SHAPE.pee, at: [[0, 2], [1, 0], [1, 0]], cap: 16, burn: 16 }] },
+  kiln: { n: 'Furnace', t: 'What goes in comes out burning', arrow: 1, lv: [{ c: SHAPE.three, at: [[0, 0], [2, 0], [1, 0]], cap: 3, burn: 2 }, { c: SHAPE.el, at: [[0, 0], [1, 2], [1, 0]], cap: 7, burn: 6 }, { c: SHAPE.pee, at: [[0, 2], [1, 0], [1, 0]], cap: 16, burn: 16 }] },
   cooper: { n: 'Barrel maker', t: 'Crates go in, barrels roll out', arrow: 1, roll: 1, lv: [{ c: SHAPE.corner, at: [[0, 1], [1, 0], [1, 0]], cap: 3, k: .7 }, { c: SHAPE.box, at: [[0, 1], [1, 0], [1, 0]], cap: 7, k: .7 }, { c: SHAPE.pee, at: [[0, 2], [1, 0], [1, 0]], cap: 15, k: .7 }] },
   grease: { n: 'Grease', t: 'Speeds up what touches it a little', step: 1, lv: [{ c: SHAPE.one, k: .5 }] },
 };
