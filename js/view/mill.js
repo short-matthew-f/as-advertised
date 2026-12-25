@@ -123,13 +123,13 @@ export class MillView extends View {
     this.turned = new Turned(this); this.shade = new Crowd(G, K().box(.9, .42, .9, C.white, { y: .25, flat: 1 }).geo(), 110); this.shade.m.material = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); // its own: crowds share theirs
     this.goods = new Goods(this); this.strike = new Hits(this); this.crates = new Crowd(sc, crateGeo(), 40, { cast: false }); this.rolling = new Crowd(sc, barrelGeo(), 24); this.bags = new Crowd(sc, goodsGeo.shot(), 130, { cast: false });
     // people and husks stand on a plain dark disc: real shadows of a hundred of them would cost as much as all the rest
-    this.discs = new Crowd(sc, K().cyl(.5, .5, .01, C.white, { seg: 10, ...tint }).geo(), 220, { cast: false, mat: { glow: 1, alpha: .3 } });
+    this.discs = new Crowd(sc, K().add(new T.CircleGeometry(.5, 10), C.white, { rx: -Math.PI / 2, ...tint }).geo(), 220, { cast: false, mat: { glow: 1, alpha: .3 } });
     this.crewC = new Crowd(sc, gunnerGeo(), 16, { cast: false });
     this.guns = new Crowd(sc, gunGeo(), 16, { cast: false });
     this.plank = new Crowd(sc, K().box(.4, .62, .16, C.white, { y: .31, r: .05, tint: 1, shade: .2 }).geo(), 26, { recv: true });
     this.iceC = new Crowd(G, iceGeo(), 40, { cast: false, mat: { glow: .35, alpha: .62 } });
     this.lockC = new Crowd(G, lockGeo(), 8);
-    this.lampC = new Crowd(G, K().ball(.085, C.white, { tint: 1, seg: 8, rows: 6 }).geo(), 40, glow);
+    this.lampC = new Crowd(G, K().ball(.085, C.white, { tint: 1, seg: 7, rows: 4 }).geo(), 40, glow);
     this.foes = {};
     this.shotsC = new Crowd(sc, K().box(.1, .1, .62, C.white, tint).geo(), 90, { cast: false, mat: { glow: 1.5 } });
     this.balls = new Crowd(sc, K().ball(.5, C.white, { tint: 1, seg: 14, rows: 10 }).geo(), 4);
