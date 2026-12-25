@@ -30,7 +30,7 @@ const HUSK = { grunt: 0x8a3463, runner: 0xb0486f, shield: 0x5b3f7a, brute: 0x6b2
 const BUL = '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M7 11c0-5 3-8 5-9 2 1 5 4 5 9z" fill="#e07a3e"/><path d="M7 11h10v9H7z" fill="#ffc23d"/><path d="M6 19h12v3H6z" fill="#c98413"/></svg>', HSK = '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 22c0-7 3-20 8-20s8 13 8 20z" fill="#a8477a"/><circle cx="9.200" cy="10" r="2" fill="#2b1626"/><circle cx="14.800" cy="10" r="2" fill="#2b1626"/></svg>';
 // What is special about a level, said once at its start.
 const RULE = {
-  pairs: ['Two of everything!', 'Drop one on the other: they join'], ab: ['A or B?', `${who('tin', 30)} wears armour, ${who('paper', 30)} is paper`, 2],
+  pairs: ['Two of everything!', 'Drop one on the other: they join'], ab: ['Armour or paper?', `${who('tin', 30)} wants crates, ${who('paper', 30)} many small shots`, 2],
   scroll: ['It scrolls!', 'Now and then the floor slides down'], junk: ['They comment!', 'Swipe what they write off your floor'],
 };
 const GEO = { boss: f => bossGeo(f.b), tin: tinGeo, paper: paperGeo }, ONE = [[0, 0]], HOT = new T.Color(), HOT2 = new T.Color(0xff8a5c);
@@ -340,7 +340,7 @@ export class MillView extends View {
       for (const e of ev) this.event(e);
     }
     this.soon(this.paused ? 0 : dt);
-    this.offerCards();
+    this.offerCards(); this.addUp(k);
     this.teach.update(dt);
     this.band.update();
     if ((this.hudT = (this.hudT || 0) - dt) <= 0) {
@@ -525,9 +525,19 @@ export class MillView extends View {
     this.bits.burst(c.x - .1, .62, this.crewZ(c) - .75, 0xffe08a, 2, { v: 1.2, up: .6, s: .7, life: .13, glow: 1, g: 0 });
   }
   on_tick(e) { this.strike.tick(e); }
+  // One big hit has a number of its own. Everything small, and what burns, is added up: one number for the boss and one for the group,
+  // once a second, in the middle of them.
   on_hit(e) {
-    const f = e.f;
-    this.labels.pop('-' + Math.max(1, Math.round(e.d)), f.x, f.s * 1.05 + .4, -f.y, COL.good, f.k === 'boss' ? .5 : .38, { up: .8, life: .5, jit: 1 });
+    const f = e.f, him = f.k === 'boss';
+    if (e.big || e.d > f.max * .3) return this.labels.pop('-' + Math.max(1, Math.round(e.d)), f.x, f.s * 1.05 + .4, -f.y, COL.good, him ? .6 : .42, { up: .8, life: .6, jit: 1 });
+    const q = (this.sums ||= {})[him ? 'him' : 'all'] ||= { d: 0, x: 0, y: 0, z: 0, t: 1 };
+    q.d += e.d; q.x += f.x * e.d; q.y += f.y * e.d; q.z = f.s;
+  }
+  addUp(dt) {
+    for (const k in this.sums) {
+      const q = this.sums[k]; if ((q.t -= dt) > 0) continue;
+      if (q.d >= .5) this.labels.pop('-' + Math.round(q.d), q.x / q.d, q.z * 1.05 + .5, -q.y / q.d, COL.good, k === 'him' ? .56 : .5, { up: .7, life: .9 }); delete this.sums[k];
+    }
   }
   on_pop(e) {
     const big = e.k === 'boss' ? 8 : e.k === 'brute' ? 18 : 7;
@@ -946,6 +956,7 @@ export class MillView extends View {
     const px = this.toPx(-.1, f.h + EDGE).x, in0 = Math.max(48, px), at = this.toGrid(S.set.left ? view.w - in0 : in0, this.toPx(0, f.h + EDGE).y, .1);
     const m = this.world(at[0], .1, f.h + EDGE + .02), used = this.usedWas ?? 0; // never closer to the edge than the number is wide
     this.labels.text('★' + used + '/' + f.w * f.h, m.x, m.y, m.z, .3 + this.usedT * .25, s.st.full ? GOLD : COL.me, .95);
+    if (s.parcels.length && !s.first) { const [x, z] = this.px.slots.at(-1), a = this.world(x + .35, .5, z - .5); this.labels.text('+' + s.parcels.length, a.x, a.y, a.z, .4, GOLD); } // even five places can be too few: then it says how many wait
   }
   people(dt) {
     const s = this.s, Cw = this.crewC, G = this.guns, Bg = this.bags, t = this.time;

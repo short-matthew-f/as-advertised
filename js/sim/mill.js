@@ -235,7 +235,7 @@ export class MillSim {
     this.heat = 0; if (h < .2) return this.ev.push({ e: 'puff' });
     const gold = h >= RUSH.gold; this.cool = (gold ? RUSH.quick * (this.has('wind') ? .6 : 1) : RUSH.cool) * (this.night ? .4 : 1);
     if (gold) { this.golds++; this.boss && thaw(this); }
-    const load = this.volley > 0 ? 0 : this.swallow(gold ? 1 : .4), pow = this.blow(h, gold, load);
+    const load = this.swallow(gold ? 1 : .4), pow = this.blow(h, gold, load);
     this.balls.push({ x: this.thick(), y: .3, r: .7 + .4 * h + Math.min(gold ? .9 : .4, load * .022), gold, load, pow: pow * this.power * (gold && this.has('plate') ? 1.4 : 1), hit: new Set() });
     // while the big one is within reach it is thrown at him, and most of it goes through everybody else to get to him
     const him = this.boss?.hp > 0 && !this.boss.idle && this.boss.y < FIELD.range && this.boss; if (him) this.balls.at(-1).x = him.x;
@@ -245,7 +245,7 @@ export class MillSim {
   blow(h, gold, load) { return Math.max(3, this.st.base) * (gold ? 1 : .55) * h + load * .35; }
   // How hard it would hit if it were held into the gold now: that is the reason to wait for a full belt.
   promise() {
-    const load = this.volley > 0 ? 0 : this.belt.slots.reduce((a, q) => a + (q ? worth(q) : 0), 0);
+    const load = this.belt.slots.reduce((a, q) => a + (q ? worth(q) : 0), 0);
     return this.blow(1, true, load) * this.power * (this.has('plate') ? 1.4 : 1);
   }
   // The big shot is made of what lies on the belt just then, so nothing that was made too much is made for nothing.
@@ -462,7 +462,7 @@ export class MillSim {
     const got = Math.min(f.hp, d);
     f.hp -= d; f.fl = 1;
     f.burn += o.fire || 0;
-    if (f.k === 'boss' || f.max > 10) this.ev.push({ e: 'hit', f, d: got });
+    if (f.k === 'boss' || f.max > 10) this.ev.push({ e: 'hit', f, d: got, big: o.big });
     if (f.hp <= .001) {
       f.hp = 0; this.pops++;
       this.ev.push({ e: 'pop', f, x: f.x, y: f.y, k: f.k, big: o.big });
