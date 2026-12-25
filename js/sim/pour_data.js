@@ -57,11 +57,11 @@ const ROWS = [[-2.3, 8.8], [2.3, 8.8], [-2.55, 3.75], [0, 3.75], [2.55, 3.75]];
 export const BOARDS = {
   plain: { goal: 9000, keg: 45000, rails: [SLIDER], sockets: ROWS },
   // a pin lights when it is hit; when all are lit, everything in the air doubles
-  pins: { goal: 7000, keg: 35000, par: .92, rails: [{ ...SLIDER, stay: 2.1 }], sockets: ROWS, pins: [[-2.75, 7.5], [-.95, 7.5], [.95, 7.5], [2.75, 7.5], [-3.55, 5.1], [-1.75, 5.1], [0, 5.1], [1.75, 5.1], [3.55, 5.1]] },
+  pins: { goal: 7000, keg: 25000, par: .92, rails: [{ ...SLIDER, stay: 2.1 }], sockets: ROWS, pins: [[-2.75, 7.5], [-.95, 7.5], [.95, 7.5], [2.75, 7.5], [-3.55, 5.1], [-1.75, 5.1], [0, 5.1], [1.75, 5.1], [3.55, 5.1]] },
   // (par: what a decent player makes on this board, next to the plain one) the right half of the tray builds the fence, and feeds the gun only once the fence is full
-  halves: { goal: 7000, keg: 35000, rails: [{ ...SLIDER, stay: 2 }], sockets: ROWS, halves: 1 },
+  halves: { goal: 7000, keg: 25000, rails: [{ ...SLIDER, stay: 2 }], sockets: ROWS, halves: 1 },
   // the lower row rides to and fro
-  belt: { goal: 10000, keg: 50000, rails: [{ ...SLIDER, stay: 2 }], sockets: ROWS.map((s, i) => i > 1 ? [s[0] * .9, s[1], { far: .95, beat: 7 }] : s) },
+  belt: { goal: 10000, keg: 35000, rails: [{ ...SLIDER, stay: 2 }], sockets: ROWS.map((s, i) => i > 1 ? [s[0] * .9, s[1], { far: .95, beat: 7 }] : s) },
   // somebody else's gate, between the cup and yours
-  divide: { goal: 7000, keg: 30000, par: .85, rails: [{ ...SLIDER, stay: 2 }, { n: .5, w: 2.5, x: 0, y: 7.55, far: 2.9, beat: 8.2, bad: 1 }], sockets: ROWS },
+  divide: { goal: 7000, keg: 25000, par: .85, rails: [{ ...SLIDER, stay: 2 }, { n: .5, w: 2.5, x: 0, y: 7.55, far: 2.9, beat: 8.2, bad: 1 }], sockets: ROWS },
 };
