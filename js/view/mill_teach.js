@@ -216,7 +216,10 @@ export class Teach {
   }
   spot() { return this.goal; }
   // The way that the number on the card came from (js/sim/mill_reach.js). Whoever knows better goes another way, and then it is forgotten.
-  follow(r) { this.way = r?.way.length ? r.way : null; this.start = lies(this.s.floor); this.best = r && (r.sorts.length ? Math.min(...r.sorts.map(t => t.to)) : r.v); this.led = 0; }
+  follow(r) {
+    const falls = r?.sorts.length && Math.min(...r.sorts.map(t => t.to)) < .97 * Math.min(...r.sorts.map(t => t.from)); // better for the wave, but the number at the top would go down: nobody would follow a hand there
+    this.way = r?.way.length && !falls ? r.way : null; this.start = lies(this.s.floor); this.best = r && (r.sorts.length ? Math.min(...r.sorts.map(t => t.to)) : r.v); this.led = 0;
+  }
   next() {
     const s = this.s, W = this.way; if (!W || s.phase !== 'plan') return null; const now = lies(s.floor), i = now === this.start ? 0 : W.findIndex(w => w.lies === now) + 1; if ((!i && now !== this.start) || i >= W.length) return null;
     const w = W[i], p = s.floor.p.find(p => p.k === w.k && p.lv === w.lv && (w.from.at === 'tray' ? p.at === 'tray' : p.at === 'floor' && p.x === w.from.x && p.y === w.from.y));
