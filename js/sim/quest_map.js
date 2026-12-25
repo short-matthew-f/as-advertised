@@ -55,16 +55,16 @@ const MAPS = {
     roads: 's-a s-b a-c a-m b-m b-d m-x c-x x-h h-l o-l o-n l-e l-q n-q n-f e-i q-i q-j f-j i-k i-t j-t j-z k-y t-y t-w y-p y-v w-v w-u v-d1 v-d2 v-g',
     fill: [[], [['key'], ['key'], ['sword', 2], ['foe', .3], ['foe', .4], ['foe', .5], ['foe', .6], ['foe', .75], ['foe', .95], ['foe', 1.2]]],
   },
-  // Wide at the bottom, one road at the top, and one of him on either side.
+  // Two storeys. One of him follows you downstairs, the other sleeps on the only road up; and up there it all begins again.
   pair: {
-    area: [[0, 12], [4, 14], [9, 1]], him: [2, 3], him2: [3.4, 5], share: .55, goal: .9,
+    area: [[0, 12], [4, 8], [9, 1]], him: [2.4, 3.5], him2: [7, 10], share: .45, goal: .9, lunch: 1.4,
     spots: {
       s: [0, 0, 'start'], a: [-1, 1, 'foe', .5], b: [1, 1, 'food', .9], c: [-2, 2, 'foe', 1.4], m: [0, 2, 'foe', 2.3], d: [2, 2, 'foe', 1.8], x: [-1, 3, 'block', 4.4],
-      h: [0, 4, 'hat'], k: [-2, 4, '?'], w: [2, 4, '?'], l: [-1, 5, '?'], n: [1, 5, '?'], e: [-2, 6, '?'], o: [0, 6, 'camp'], f: [2, 6, '?'], i: [-1, 7, '?'], j: [1, 7, '?'], a2: [3, 5, '?'], b2: [-3, 7, '?'], z: [-2, 8, 'booth'], z2: [2, 8, '?'], t: [0, 8, 'booth2'],
-      y: [-1, 9, 'block', .6], u: [1, 9, 'door', 'goose'], v: [0, 10, 'foe', .4], d1: [-1, 11, 'door', 'sword', 2], d2: [1, 11, 'door', 'food', 1.6], g: [0, 12, 'gate'],
+      h: [0, 4, 'hat'], k: [-2, 4, '?'], w: [2, 4, '?'], l: [-1, 5, '?'], n: [1, 5, '?'], e: [-2, 6, '?'], o: [0, 6, 'camp'], f: [2, 6, '?'], i: [-1, 7, '?'], j: [1, 7, '?'], z: [-2, 8, 'booth'], y: [2, 8, 'door', 'goose'], t: [0, 8, 'booth2'],
+      u: [-1, 9, '?'], v: [1, 9, '?'], p: [-2, 10, '?'], r: [0, 10, '?'], q: [2, 10, '?'], a2: [-1, 11, '?'], b2: [1, 11, '?'], d1: [-3, 11, 'door', 'sword', 2], d2: [3, 11, 'door', 'food', 1.2], g: [0, 12, 'gate'],
     },
-    roads: 's-a s-b a-c a-m b-m b-d c-x m-x x-h h-l h-n l-k n-w l-e l-o n-o n-f w-a2 a2-f e-b2 b2-z e-i o-i o-j f-j i-z j-z2 i-t j-t t-y t-u y-v u-v v-d1 v-d2 v-g',
-    fill: [[], [['key'], ['key'], ['sword', 2], ['food', .35], ['sword', 2], ['foe', .36], ['foe', .45], ['foe', .6], ['foe', .8], ['foe', .55], ['foe', 1.05]]],
+    roads: 's-a s-b a-c a-m b-m b-d c-x m-x x-h h-l h-n l-k n-w l-e l-o n-o n-f e-i o-i o-j f-j i-z j-y i-t j-t t-u t-v u-p u-r v-r v-q p-a2 r-a2 r-b2 q-b2 p-d1 q-d2 a2-g b2-g',
+    fill: [[], [['key'], ['food', .35], ['foe', .3], ['foe', .4], ['foe', .5], ['foe', .65], ['foe', .85], ['foe', 1.1]], [['key'], ['sword', 2], ['food', .3], ['foe', .15], ['foe', .3], ['foe', .45], ['foe', .7]]],
   },
 };
 export const LAYOUTS = Object.keys(MAPS);
@@ -82,6 +82,7 @@ function lay(name, rng, n0) {
     if (k === 'booth' || k === 'booth2') { q.k = 'empty'; q.booth = 1; M.him.push({ from: q.id, n: Math.round(e * rng.r(...k === 'booth' ? P.him : P.him2)) }); }
     if (q.k === 'foe' || k === 'food') q.n = about(rng, e * b);
     if (k === 'sword' || k === 'chest') q.n = b;
+    if (k === 'hat') q.n = Math.max(2, Math.round(e * .12)); // no chance in this one, so everything else on the map stays as it was
     if (k === 'camp') q.gear = rng.shuffle(Object.keys(GEAR)).slice(0, 3);
     if (k === 'door') q.prize = big === 'food' ? { k: big, n: about(rng, e * big2, .25) } : big === 'sword' ? { k: big, n: big2 } : { k: 'mate', who: big };
     ids[key] = q.id;
@@ -102,6 +103,7 @@ export function makeMap(o) {
   const name = o.layout || (MAPS[o.twist] ? o.twist : 'first'), P = MAPS[name], twist = o.twist || '', rng = new Rng(o.seed), M = lay(name, rng, 3);
   Object.assign(M, { tier: o.tier || 0, twist, seed: o.seed, boss: 0, have: o.have || 0 });
   if (twist === 'toll') M.toll = 1;
+  if (twist === 'pair') M.nap = 1; // the second one sleeps until the first is caught, or gets to him
   // Which roads go, and in which order: any road from the hat on, but never the last ones to his gate.
   if (twist === 'snow') M.snow = rng.shuffle(M.roads.filter(([x, y]) => M.spots[x].r >= 3 && M.spots[y].r <= 10)).slice(0, P.shuts || 5);
   if (twist === 'wanted') { const top = M.spots.filter(q => q.k === 'foe'); M.posters = rng.shuffle(top.map(q => q.id)).slice(0, P.posters || 6).sort((a, b) => M.spots[a].area - M.spots[b].area); }

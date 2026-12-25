@@ -1,5 +1,5 @@
 // The Quest: every frame. Everybody and everything put in its place, and the numbers over their heads.
-import { damp, look, sfx } from './base.js';
+import { damp, look, sfx, S } from './base.js';
 import { clear, done, him, hunting, running, left, bossNow, value, paid, wanted, shut, toShut, has, useful, HAVE, MATE, SHORT, REWARD } from '../sim/quest.js';
 import { COL } from '../core/fx.js';
 import { clamp, lerp, full, angDiff } from '../core/rng.js';
@@ -84,7 +84,7 @@ export const DRAW = {
       // What a tap here does to him, under the ring.
       const tag = dead ? { t: 'dead end', c: GREY } : see.star ? { t: 'star', c: GOLD } : see.tag;
       if (see.star && !go && idle) this.hoop.put(p.x, p.y + .13, p.z, 0, .95, GOLD); // an empty disc can be the way to it, too
-      if ((go || see.kind === 'late' && idle || see.star && idle) && tag && !this.held && (!this.press || this.press.i === i)) L.text(tag.t, p.x, p.y + .1, p.z + 1.75, .56, tag.c, 1, see.kind === 'late' ? 1.3 : 1.8);
+      if ((go || see.kind === 'late' && idle || see.star && idle) && tag && (S.seen.q_tag || !(see.tag === tag && (tag.he || see.kind === 'late')) || window.__bot) && !this.held && (!this.press || this.press.i === i)) L.text(tag.t, p.x, p.y + .1, p.z + 1.75, .56, tag.c, 1, see.kind === 'late' ? 1.3 : 1.8);
       if (!here) return;
       const text = (str, y, size, c, dx = 0) => i === this.target || this.ending || this.titled || L.text(str, p.x + dx, p.y + y, p.z + .25, size * fit(str) * (lit ? 1 : .86), c, fade, lit ? 2 : 1);
       if (q.k === 'foe') {
@@ -120,14 +120,13 @@ export const DRAW = {
     });
     for (const o of this.poles) { o.up = damp(o.up, o.open ? 0 : 1, 7, this.dt); if (o.up > .02) { const y = this.land.y(o.z); this.bar.put(o.x, y - (1 - o.up) * 1.1, o.z, o.r, .92, 0xffffff); } }
   },
-  // The stall where you looked at a hat, once. After that it is shut: there was never anything to buy.
+  // The stall with the hats. What it gives, and what comes of it, is said before you step up to it.
   stall(L) {
     const M = this.M, p = this.at[M.hat];
     if (!p || this.ending) return;
-    if (done(this.now, M.hat)) this.bars.put(p.x, p.y + .1, p.z - .72, 0, 1.05, 0xffffff);
-    else if (Math.abs(p.z - this.H.z) < 14 && !this.titled) {
-      L.text('Hats', p.x, p.y + 1.5, p.z + .3, .66, COL.coin, 1, 1);
-      if (!this.g.tells && !this.held && Math.abs(p.z - this.H.z) < 9) L.text(this.men.length > 1 ? 'wakes them' : 'wakes him', p.x, p.y + .85, p.z + .4, .5, PINK, 1, 1.5); // on the first map that is the surprise
+    if (!done(this.now, M.hat) && Math.abs(p.z - this.H.z) < 14 && !this.titled) {
+      L.text(`Hat +${num(M.spots[M.hat].n)}`, p.x, p.y + 1.5, p.z + .3, .72, CYAN, 1, 2);
+      if (!this.held && Math.abs(p.z - this.H.z) < 9) L.text('then he follows you', p.x, p.y + .85, p.z + .4, .5, PINK, 1, 1.5);
     }
   },
   // The rule of the place, on the ground: which road shuts next, and which are shut.
@@ -144,7 +143,7 @@ export const DRAW = {
       for (let k = -1; k <= 1; k++) this.heap.put(lerp(o.a.x, o.b.x, .5 + k * .17), this.land.y(lerp(o.a.z, o.b.z, .5 + k * .17)) - .1, lerp(o.a.z, o.b.z, .5 + k * .17), i + k, .95 * o.up, ICE);
       if (i !== n) return;
       this.warn.put(x + .95, y, z + .1, 0, .95 + Math.sin(t * 5) * .04, 0xffffff);
-      L.text(`in ${toShut(s)}`, x + .95, y + 2.35, z + .1, .66, PINK, 1, 1.9);
+      if (!this.held) L.text(`in ${toShut(s)}`, x + .95, y + 1.95, z + .1, .56, PINK, 1, .5); // it gives way to everything else that is written there
     });
   },
   /* Where he goes next. Only ever a promise: footprints without a thumb down mean he goes there whatever you do;
@@ -174,6 +173,7 @@ export const DRAW = {
     const hs = this.size(this.shownN) * 1.08 * (1 + H.puff * .2), bob = idle ? Math.abs(Math.sin(t * 2.4)) * .05 : 0;
     if (idle) this.turnTo(dt);
     this.hero.put(H.x, H.y + .08 + bob, H.z, H.r + (H.nope ? Math.sin(H.nope * 38) * .45 : 0), hs, 0xffc23d, 0, H.sq, H.lean, H.roll);
+    if (M.hat >= 0 && done(s, M.hat)) this.cap.put(H.x, H.y + .08 + bob, H.z, H.r + (H.nope ? Math.sin(H.nope * 38) * .45 : 0), hs, 0xffffff, 0, H.sq, H.lean, H.roll);
     if (this.rowing) this.boat.put(H.x, -1.02, H.z, H.r, 1, 0xffffff);
     const top = H.y + 1.25 * hs + .58, P = !this.script && this.ahead, sum = this.sum || (P && P.got > 0 ? { a: s.n, d: P.got, by: ['sword', 'door'].includes(P.k) && P.got % s.n === 0 ? P.got / s.n + 1 : 0 } : null);
     if (this.ending) L.text(num(this.shownN), H.x, H.y + .1, H.z + 1.9, (1.1 + H.puff * .2) * fit(num(this.shownN)), COL.me, 1, 9);
@@ -226,15 +226,16 @@ export const DRAW = {
     const s = this.now, idle = !this.script;
     for (const E of this.men) {
       if (E.gone) continue;
-      const q = him(s, E.w), run = q.runs && this.met, met = s.hs > 0 || E.up, z = this.size(E.shown) * (1 + E.puff * .22), y = E.y + (run && idle ? Math.abs(Math.sin(t * 13 + E.w)) * .09 : 0), tense = this.turning && !this.known;
+      const q = him(s, E.w), nap = q.nap && !E.up, run = q.runs && this.met, met = !nap && (s.hs > 0 || E.up), z = this.size(E.shown) * (1 + E.puff * .22), y = E.y + (run && idle ? Math.abs(Math.sin(t * 13 + E.w)) * .09 : 0), tense = this.turning && !this.known;
       const c = tense ? PINK : run || E.shown < this.shownN ? OK : PINK, big1 = this.held ? 1.35 : 1;
       (E.sign ? this.hunter : this.bare).put(E.x + (run && idle ? Math.sin(t * 44) * .025 : 0), y, E.z, E.r, z * (met ? 1 : .92) * (this.held ? 1.12 : 1), COATS[E.w], 0, E.sq, E.lean, E.roll);
       if (met && !E.lean) this.shade.put(E.x, E.y + .07, E.z, 0, 1.12 * big1, SHADE);
-      if (this.met && !run) { this.hoop.put(E.x, E.y + .16, E.z, 0, (1.2 + Math.sin(t * 4) * .06) * big1, THEIRS); this.hoop.put(E.x, E.y + .16, E.z, 0, (.9 + Math.sin(t * 4) * .06) * big1, THEIRS); }
+      if (this.met && !run && !nap) { this.hoop.put(E.x, E.y + .16, E.z, 0, (1.2 + Math.sin(t * 4) * .06) * big1, THEIRS); this.hoop.put(E.x, E.y + .16, E.z, 0, (.9 + Math.sin(t * 4) * .06) * big1, THEIRS); }
       if (run && idle && ['go', 'ask'].includes(this.see[q.h].kind)) this.hoop.put(E.x, E.y + .16, E.z, 0, 1.25 + Math.sin(t * 8) * .1, GOLD);
       if (this.ending) continue;
       const P = !this.script && this.ahead ? him(this.ahead.after, E.w) : null, str = P?.on && P.m !== q.m ? `${num(q.m)} > ${num(P.m)}` : num(E.shown);
       L.text(str, E.x, y + (met ? 1.62 * z + .55 : 3.6), E.z + .1, (P?.on && P.m !== q.m ? .86 : 1.06) * (1 + E.puff * .15) * fit(num(E.shown)), c, 1, met ? 8 : 2);
+      if (nap && this.met && !this.held) L.text('asleep', E.x, y + 2.85, E.z + .1, .5, PINK, 1, 2);
       if (idle && s.hold > 0 && q.on && !q.runs) L.text(`waits ${s.hold}`, E.x, E.y + .1, E.z + 1.75, .56, OK, 1, 2.5);
     }
     let j = 0;

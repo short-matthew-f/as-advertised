@@ -8,7 +8,7 @@ export const KIND = {
   key: {}, //                opens one door
   door: {}, //               needs a key; what is behind it (prize) can be seen from outside: food, a sword, or somebody who comes along
   chest: {}, //              coins, no number
-  hat: {}, //                look at a hat once, and he follows you
+  hat: { gift: 1 }, //       a hat makes you a little bigger; but look at one once, and he follows you
   camp: {}, //               choose one of three things to carry, and from now on a fall brings you back here
   gate: {}, //               the bell. Whoever you left alive joins the one behind it
 };
@@ -34,19 +34,22 @@ export const has = (s, k) => s.g & HAVE[k];
 /* A state is everything that can differ between two moments of the same map:
    n your number · at your spot · a, b spots that are done with (two words) · keys · coins · t steps walked · g what you have ·
    p which blockers you have paid · camp where a fall takes you · pend a camp where you still have to choose ·
-   hs him: 0 not seen, 1 on the map, 2 gone · h his spot · m his number · hk steps he has run · and hs2, h2, m2, hk2 for a second one ·
-   hold steps they stand still · c steps the goose has counted ·
+   hs him: 0 not seen, 1 on the map, 2 gone, 3 asleep (only the second one, see M.nap) · h his spot · m his number · hk steps he has run · and hs2, h2, m2, hk2 for a second one ·
+   hold steps they stand still · c steps the goose has counted · two one of them ate the other: whoever catches him now is paid twice ·
    k things you took: the clock of the snow and of the posters. What he eats does not count, and walking about does not, so one tap never costs more than one.
    step() never changes a state, it returns a new one. That is what makes undo free and the solver honest.
    What just happened rides along for the picture: got, ate and bite (a spot he emptied), nab, caught, turned, trip (each with a 2 for the
-   second one), met, won, swal (one of them ate the other), fed (the bait), paid, push (the shield), peck (the goose), cat (biggest catch). */
-const QUIET = { got: 0, ate: -1, bite: 0, nab: 0, caught: 0, turned: 0, trip: 0, ate2: -1, bite2: 0, turned2: 0, trip2: 0, met: 0, won: 0, swal: 0, fed: 0, paid: 0, push: 0, peck: 0 };
-export const fresh = (M, g = 0) => ({ n: M.n, at: M.start, a: 0, b: 0, keys: 0, coins: M.purse || 0, t: 0, g: g | (M.have || 0), p: 0, k: 0, camp: M.start, pend: -1, hs: 0, h: -1, m: 0, hk: 0, hs2: 0, h2: -1, m2: 0, hk2: 0, hold: 0, c: 0, cat: 0, ...QUIET });
+   second one), met, woke (the second one), won, swal (one of them ate the other), fed (the bait), paid, push (the shield), peck (the goose), cat (biggest catch). */
+const QUIET = { got: 0, ate: -1, bite: 0, nab: 0, caught: 0, turned: 0, trip: 0, ate2: -1, bite2: 0, turned2: 0, trip2: 0, met: 0, woke: 0, won: 0, swal: 0, fed: 0, paid: 0, push: 0, peck: 0 };
+export const fresh = (M, g = 0) => ({ n: M.n, at: M.start, a: 0, b: 0, keys: 0, coins: M.purse || 0, t: 0, g: g | (M.have || 0), p: 0, k: 0, camp: M.start, pend: -1, hs: 0, h: -1, m: 0, hk: 0, hs2: 0, h2: -1, m2: 0, hk2: 0, hold: 0, c: 0, two: 0, cat: 0, ...QUIET });
 // A copy with nothing happened yet. Written out in full because the solver makes hundreds of thousands of them.
-const copy = s => ({ n: s.n, at: s.at, a: s.a, b: s.b, keys: s.keys, coins: s.coins, t: s.t, g: s.g, p: s.p, k: s.k, camp: s.camp, pend: -1, hs: s.hs, h: s.h, m: s.m, hk: s.hk, hs2: s.hs2, h2: s.h2, m2: s.m2, hk2: s.hk2, hold: s.hold, c: s.c, cat: s.cat, got: 0, ate: -1, bite: 0, nab: 0, caught: 0, turned: 0, trip: 0, ate2: -1, bite2: 0, turned2: 0, trip2: 0, met: 0, won: 0, swal: 0, fed: 0, paid: 0, push: 0, peck: 0 });
+const copy = s => ({ n: s.n, at: s.at, a: s.a, b: s.b, keys: s.keys, coins: s.coins, t: s.t, g: s.g, p: s.p, k: s.k, camp: s.camp, pend: -1, hs: s.hs, h: s.h, m: s.m, hk: s.hk, hs2: s.hs2, h2: s.h2, m2: s.m2, hk2: s.hk2, hold: s.hold, c: s.c, two: s.two, cat: s.cat, got: 0, ate: -1, bite: 0, nab: 0, caught: 0, turned: 0, trip: 0, ate2: -1, bite2: 0, turned2: 0, trip2: 0, met: 0, woke: 0, won: 0, swal: 0, fed: 0, paid: 0, push: 0, peck: 0 });
 // The names of his part of the state, for the first of them and the second.
 const MEN = [{ hs: 'hs', h: 'h', m: 'm', hk: 'hk', ate: 'ate', bite: 'bite', turned: 'turned', trip: 'trip' }, { hs: 'hs2', h: 'h2', m: 'm2', hk: 'hk2', ate: 'ate2', bite: 'bite2', turned: 'turned2', trip: 'trip2' }];
-export const him = (s, w) => ({ on: s[MEN[w].hs] === 1, h: s[MEN[w].h], m: s[MEN[w].m], runs: s[MEN[w].hs] === 1 && s.n > s[MEN[w].m] });
+export const him = (s, w) => ({ on: s[MEN[w].hs] === 1, nap: s[MEN[w].hs] === 3, h: s[MEN[w].h], m: s[MEN[w].m], runs: s[MEN[w].hs] === 1 && s.n > s[MEN[w].m] });
+export const napping = s => s.hs2 === 3;
+export const TWICE = 2; // two of them in one coat: what he pays when he is caught
+export const pays = (s, w) => s[MEN[w].m] * (s.two ? TWICE : 1);
 
 export const done = (s, i) => (i < 30 ? s.a >> i : s.b >> i - 30) & 1;
 const mark = (o, i) => { if (i < 30) o.a |= 1 << i; else o.b |= 1 << i - 30; };
@@ -57,7 +60,7 @@ export const clear = (M, s, i) => M.spots[i].k === 'empty' || !!done(s, i);
 export const value = (M, s, i) => M.spots[i].n || 0;
 export const hunting = s => s.hs === 1 && s.n <= s.m || s.hs2 === 1 && s.n <= s.m2; // a tie is his
 export const running = s => s.hs === 1 && s.n > s.m || s.hs2 === 1 && s.n > s.m2;
-const manAt = (s, i) => s.hs === 1 && s.h === i ? 0 : s.hs2 === 1 && s.h2 === i ? 1 : -1;
+const manAt = (s, i) => s.hs === 1 && s.h === i ? 0 : (s.hs2 === 1 || s.hs2 === 3) && s.h2 === i ? 1 : -1;
 
 // ---------- the rules of the places ----------
 export const SNOW = 3; //   snow: after every third thing you take, the next road shuts
@@ -82,7 +85,7 @@ export const open = (M, s, i) => clear(M, s, i) || !!paid(M, s, i) && s.n <= val
 
 // Everyone still standing, and him if he is about: when the bell rings they all walk up to the gate.
 export function left(M, s) {
-  let v = (s.hs === 1 ? s.m : 0) + (s.hs2 === 1 ? s.m2 : 0), top = 0;
+  let v = (s.hs === 1 ? s.m : 0) + (s.hs2 === 1 || s.hs2 === 3 ? s.m2 : 0), top = 0;
   for (const i of M.foes) if (!done(s, i)) { const n = value(M, s, i); v += n; top = Math.max(top, n); }
   return M.shy ? v - top : v; // shy: the biggest of them stays at home (data/mastery.js)
 }
@@ -113,11 +116,12 @@ export function step(M, s, j, ok) {
   o.at = j;
   o.t++;
   if (man >= 0) { // got him
-    o.n += s[MEN[man].m];
+    o.n += pays(s, man);
     o.nab = man + 1;
     o.cat = Math.max(o.cat, s[MEN[man].m]);
     o[MEN[man].hs] = 2;
     o[MEN[man].h] = -1;
+    if (!man && s.hs2 === 3) { o.hs2 = o.woke = 1; o.hold = YAWN; } // and that wakes the other one
   }
   if (w === 'pay') {
     o.coins -= price(s);
@@ -138,7 +142,7 @@ export function step(M, s, j, ok) {
     if (q.k === 'camp') { o.camp = j; o.pend = j; }
     if (q.k === 'hat' && s.hs === 0) {
       o.met = 1;
-      M.him.forEach((q, i) => { o[MEN[i].hs] = 1; o[MEN[i].h] = q.from; o[MEN[i].m] = q.n; });
+      M.him.forEach((q, i) => { o[MEN[i].hs] = i && M.nap ? 3 : 1; o[MEN[i].h] = q.from; o[MEN[i].m] = q.n; });
     }
   }
   o.got = o.n - s.n;
@@ -150,7 +154,8 @@ function take(M, s, o, j, q) {
     const v = worth(M, s, j);
     o.n += has(s, 'spoon') ? Math.ceil(v * 1.15) : v;
     if (has(s, 'book')) o.coins++;
-  } else if (q.k === 'food') o.n += has(s, 'baker') ? Math.ceil(q.n * 1.5) : q.n;
+  } else if (q.k === 'hat') o.n += q.n || 0;
+  else if (q.k === 'food') o.n += has(s, 'baker') ? Math.ceil(q.n * 1.5) : q.n;
   else if (q.k === 'sword') {
     o.n *= has(s, 'two') ? q.n + 1 : q.n;
     o.g &= ~HAVE.two;
@@ -186,8 +191,9 @@ export function his1(M, s, w = 0) {
   const at = s[MEN[w].h], m = s[MEN[w].m];
   if (s[MEN[w].hs] !== 1 || s.hold > 0) return at;
   let best = at;
+  const o = MEN[1 - w];
   if (s.n <= m) {
-    flood(M, s, s.at, y => edible(M, s, y, m));
+    flood(M, s, s.at, y => edible(M, s, y, m) && !(s[o.hs] === 3 && y === s[o.h])); // he goes round whoever sleeps
     let d = 1e4, b = -1;
     for (const y of nearHim(M, s, at)) {
       if (D[y] < 0) continue;
@@ -196,8 +202,7 @@ export function his1(M, s, w = 0) {
     }
     return best;
   }
-  const o = MEN[1 - w];
-  if (s[o.hs] === 1 && s.n <= s[o.m]) { // there is a bigger one who does not run: he runs to him, eating his way as ever, if he can without meeting you
+  if ((s[o.hs] === 1 || s[o.hs] === 3) && s.n <= s[o.m]) { // there is a bigger one who does not run, asleep or not: he runs to him, eating his way as ever, if he can without meeting you
     flood(M, s, s[o.h], y => y !== s.at && edible(M, s, y, m));
     if (D[at] > 0) return nearHim(M, s, at).filter(y => D[y] >= 0).sort((x, y) => D[x] - D[y] || x - y)[0];
   }
@@ -209,6 +214,7 @@ export function his1(M, s, w = 0) {
 export const LEGS = 3; //   running, he falls over his own feet every third step: that is why you always catch him
 export const PECK = 3; //   hunting you with the goose about, every third step he stays where he is
 export const CHEW = 3; //   steps he stands still after a fall, or over the bait
+export const YAWN = 2; //   steps the second one needs to wake up
 function theirs(M, s, o) {
   for (let w = 0; w < 2; w++) {
     const q = MEN[w];
@@ -231,10 +237,12 @@ function his(M, o, w, bitten) {
   const y = his1(M, o, w);
   if (y === from) return;
   const other = MEN[1 - w];
-  if (o[other.hs] === 1 && o[other.h] === y) { // they meet, and the bigger one eats the other
+  if ((o[other.hs] === 1 || o[other.hs] === 3) && o[other.h] === y) { // they meet, and the bigger one eats the other
     const [big, small] = o[q.m] >= o[other.m] ? [w, 1 - w] : [1 - w, w], b = MEN[big], ran = o.n > o[b.m];
     o[b.m] += o[MEN[small].m];
     o[b.h] = y;
+    o[b.hs] = 1;
+    o.two = 1;
     o[MEN[small].hs] = 2;
     o[MEN[small].h] = -1;
     o.swal = big + 1;
@@ -309,8 +317,13 @@ function way(M, s, i, pass) {
   return n > away(M, s, i, true).get(s.at) ? { ...p, round: n } : p;
 }
 export function tapWay(M, s, i) {
-  const p = way(M, s, i);
-  return M.toll && (p.why === 'blocked' || p.why === 'far') ? way(M, s, i, true) : p;
+  const q = way(M, s, i), p = M.toll && (q.why === 'blocked' || q.why === 'far') ? way(M, s, i, true) : q;
+  // Judged by the number you have now, not by what you might pick up on the way: otherwise there is a gold ring round somebody who is plainly too big.
+  if (p.after && !p.ask && !p.caught && manAt(s, i) < 0) {
+    const big = i === M.gate ? bossNow(M, s) : M.spots[i].k === 'foe' && !open(M, s, i) ? value(M, s, i) : 0; // (a bar that is paid for is open)
+    if (big && s.n <= big) return { why: i === M.gate ? 'short' : 'big', by: big - s.n + 1 };
+  }
+  return p;
 }
 // Who or what is in the way to spot i: the first closed place on the shortest road there, of two the one you can deal with. -1: nothing.
 export function between(M, s, i) {

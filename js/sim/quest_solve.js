@@ -1,9 +1,10 @@
 // The Quest: exact answers. Can this still be won, what is the most you could ring the bell with, and which way is that.
-import { fresh, clear, open, why, asks, step, pick, peek, near, him, has, done, gone, wanted, bossNow, REWARD, hunting, running } from './quest_rules.js';
+import { fresh, clear, open, why, asks, step, pick, peek, near, him, has, done, gone, wanted, bossNow, REWARD, hunting, running, napping, TWICE } from './quest_rules.js';
 
 const depth = s => gone(s) + (s.p ? Math.clz32(0) - Math.clz32(s.p) : 0) + (s.hs === 2 ? 1 : 0) + (s.hs2 === 2 ? 1 : 0);
 // Step by step: while somebody hunts you, and while there are two of them, because two who run may still meet, and then one of them is big again.
-const tight = s => hunting(s) || s.hs === 1 && s.hs2 === 1;
+// The same while the second one sleeps: whether the first is caught or gets to him makes all the difference.
+const tight = s => hunting(s) || s.hs === 1 && (s.hs2 === 1 || napping(s));
 // Can this still be found somewhere on the map?
 const to = (M, s, g) => !has(s, g) && M.spots.some((q, i) => !done(s, i) && (q.gear?.includes(g) || q.prize?.who === g));
 // The one time that staying small can pay: walk past a bar for a coin, fetch the big spoon, and only then eat whoever holds the bar.
@@ -19,7 +20,7 @@ export const PICK = i => -2 - i, CATCH = w => -20 - w;
    Of the rest, whatever could not beat the best finish so far even with everything still standing (most) is left out.
    Work can be cut into slices. */
 export class Search {
-  // o.limit: most states to look at · o.enough: stop at a finish this good · o.ban: spots to leave alone (to compare ways through)
+  // o.limit: most states to look at · o.enough: stop at a finish this good · o.ban: spots to leave alone (to compare ways through) · o.apart: they must never meet
   constructor(M, s, o = {}) {
     this.M = M;
     this.o = o;
@@ -37,8 +38,8 @@ export class Search {
     let k = `${s.a},${s.b},${s.keys},${s.hs}${s.hs2},${s.g}`;
     if (this.M.snow || this.M.posters) k += `,${s.k}`;
     if (this.M.toll) k += `,${s.p},${s.coins}` + (slim(this.M, s) ? `,${s.n}` : '');
-    if (tight(s)) return `${k},${s.at + 64 * (s.h + 1) + 4096 * s.hk + 16384 * s.hold + 65536 * s.c},${s.m},${s.n}` + (s.hs2 ? `,${s.h2},${s.m2},${s.hk2}` : '');
-    if (running(s)) k += `,${s.m},${s.m2}` + (this.M.snow ? `,${s.h}` : '');
+    if (tight(s)) return `${k},${s.at + 64 * (s.h + 1) + 4096 * s.hk + 16384 * s.hold + 65536 * s.c},${s.m},${s.n}` + (s.hs2 ? `,${s.h2},${s.m2},${s.hk2},${s.two}` : '');
+    if (running(s)) k += `,${s.m},${s.m2},${s.two}` + (this.M.snow ? `,${s.h}` : '');
     return this.M.snow ? k + ',' + this.side(s) : k;
   }
   // Which part of the map you are on, now that some of the roads are shut: the lowest spot you can walk to.
@@ -55,7 +56,7 @@ export class Search {
       M.spots[s.pend].gear.forEach((g, k) => this.add(pick(M, s, k), node, PICK(k)));
       return;
     }
-    if (running(s) && !hunting(s)) {
+    if (running(s) && !hunting(s) && !napping(s)) {
       const node = from && i === -1 ? from : { s, from, i };
       let got = false;
       for (const w of [0, 1]) {
@@ -92,13 +93,14 @@ export class Search {
   // More than anybody could make of it from here: everything still standing, in the best order, with as many doors as there are keys.
   most(s) {
     const M = this.M, S = M.spots;
-    let n = s.n + (s.hs === 1 ? s.m : s.hs === 0 ? M.him.reduce((a, q) => a + q.n, 0) : 0) + (s.hs2 === 1 ? s.m2 : 0), foe = 0, food = 0, by = 1, two = has(s, 'two'), spoon = has(s, 'spoon'), baker = has(s, 'baker'), keys = s.keys, name = 0;
+    let men = (s.hs === 1 ? s.m : s.hs === 0 ? M.him.reduce((a, q) => a + q.n, 0) : 0) + (s.hs2 === 1 || s.hs2 === 3 ? s.m2 : 0), n = s.n, foe = 0, food = 0, by = 1, two = has(s, 'two'), spoon = has(s, 'spoon'), baker = has(s, 'baker'), keys = s.keys, name = 0;
     const doors = [], swords = [];
     for (let i = 0; i < S.length; i++) {
       const q = S[i];
       if (q.k === 'empty' || done(s, i)) continue;
       if (q.k === 'foe') foe += q.n;
       else if (q.k === 'food') food += q.n;
+      else if (q.k === 'hat') n += q.n || 0;
       else if (q.k === 'sword') by *= q.n;
       else if (q.k === 'key') keys++;
       else if (q.k === 'camp') { food += q.gear.includes('bait') ? q.lunch : 0; two ||= q.gear.includes('two'); spoon ||= q.gear.includes('spoon'); }
@@ -107,6 +109,9 @@ export class Search {
     if (M.posters) for (let d = 0, i; d < M.posters.length; d++) if ((i = wanted(M, s, d)) >= 0) name += S[i].n * (REWARD - 1);
     doors.sort((a, b) => b - a).slice(0, keys).forEach(v => { food += v; });
     swords.sort((a, b) => b - a).slice(0, keys).forEach(v => { by *= v; });
+    // Two in one coat pay twice, and that counts for whatever he eats before he is caught.
+    const twice = s.two || M.him.length > 1 && (s.hs === 0 || s.hs === 1 && (s.hs2 === 1 || napping(s)));
+    n += twice ? men * TWICE + foe + name + food : men;
     n += (foe + name) * (spoon ? 1.15 : 1) + food * (baker ? 1.5 : 1) + S.length;
     return n * by * (two && by > 1 ? 1.5 : 1);
   }
@@ -119,7 +124,7 @@ export class Search {
     if (j === this.M.gate) { this.ring(x); return; }
     if (this.o.ban?.includes(j) && !clear(this.M, s, j)) return;
     const o = step(this.M, s, j, asks(why(this.M, s, j)));
-    if (o && !o.caught) this.add(o, x, j);
+    if (o && !o.caught && !(o.swal && this.o.apart)) this.add(o, x, j);
   }
   /* With nobody after you and no clock running, what only ever helps is taken at once, whatever the order: that leaves the swords, the doors and
      the bars to think about. People wait as long as the big spoon or the Bookkeeper may still turn up, food waits for the Baker, and coins wait while
@@ -202,7 +207,7 @@ export function walk(M, route, each = () => { }, s = fresh(M)) {
 export const replay = (M, route, s) => walk(M, route, undefined, s);
 // The same answer by brute force: every step there is, with nothing left out and nothing thought away. Slow, and only here to check the search above.
 export function brute(M, s = fresh(M), limit = 2e6) {
-  const seen = new Set(), line = [s], key = s => [s.n, s.at, s.a, s.b, s.keys, s.coins, s.g, s.p, s.camp, s.pend, s.hs, s.h, s.m, s.hk, s.hs2, s.h2, s.m2, s.hk2, s.hold, s.c, s.k].join();
+  const seen = new Set(), line = [s], key = s => [s.n, s.at, s.a, s.b, s.keys, s.coins, s.g, s.p, s.camp, s.pend, s.hs, s.h, s.m, s.hk, s.hs2, s.h2, s.m2, s.hk2, s.hold, s.c, s.k, s.two].join();
   let best = 0;
   seen.add(key(s));
   while (line.length) {
