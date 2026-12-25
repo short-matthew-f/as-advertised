@@ -11,6 +11,7 @@ import { send, work, spill, pour } from './mill_lines.js';
 import { TRICKS, creep, thaw } from './mill_boss.js';
 import { nightfall, nightStep } from './mill_night.js';
 import { lidStep, toss } from './mill_lids.js';
+import { useful, rise, scrap, slideAt } from './mill_yard.js';
 export { DT, TPS, FULL_TEMPO, MACHINES, CREW, FOES, BOSSES, FIELD } from './mill_data.js';
 export { millBot } from './mill_bot.js';
 
@@ -65,6 +66,7 @@ export class MillSim {
   machine(k, lv = 1, c) {
     return { id: this.ids++, k, lv, c: c || base(k, lv), cut: !!c, r: 0, x: 0, y: 0, at: 'tray', slot: -1, jam: 0, n: 0, phase: 0, held: null, born: this.t };
   }
+  probe(k, lv = 1) { const p = this.machine(k, lv); this.ids--; p.id = -1; return p; } // one to try out, that nobody ever sees
   deliver(k, lv, o = {}) {
     const p = this.machine(k, lv, o.c); if (o.hit) p.hit = o.hit;
     if (o.r) p.r = o.r % ways(p).length; if (o.name) p.name = o.name;
@@ -102,8 +104,10 @@ export class MillSim {
       p.twin = q.n; p.to = q.to;
       p.n = Math.floor(this.clock * p.rate + p.phase); p.out = this.belt.outlet(p);
     }
+    if (this.L.lines && this.phase === 'plan') this.asks(); // time stands still, the numbers do not
     this.best = Math.max(this.best, st.total);
     if (st.full && !was?.full) {
+      this.fullAt = this.phase === 'wave' ? this.wt : 0;
       this.fulls++, this.night && (this.night.full = 1); const go = this.t >= this.surgeAt && !this.quiet;
       this.ev.push({ e: 'full', first: this.fulls === 1, surge: go });
       if (go && this.last && !this.flooded) this.sendFlood(44);
@@ -207,6 +211,8 @@ export class MillSim {
     for (const o of w.L) Object.assign(this.floor.get(o.id), { at: 'floor', x: o.x, y: o.y, r: o.r });
     this.changed(); this.unpack(); this.ev.push({ e: 'undo', p: this.floor.get(w.id) }); return true;
   }
+  rise() { return rise(this); }
+  scrap(id) { return scrap(this, this.floor.get(id) || this.hand); }
   toss(id) { return this.over ? null : toss(this, id); }
   turn(id) {
     // a tap. On a machine that has stopped, it means "get on with it"
@@ -441,7 +447,7 @@ export class MillSim {
     for (const f of this.foes) f.idle = false;
   }
   beginWave() {
-    this.wave++; this.wt = this.slid = 0; this.slideT = 99; if (this.L.lines) this.cool = 0;
+    this.wave++; this.wt = this.slid = 0; this.slideT = 99; if (this.L.lines) this.cool = 0; this.fullAt = this.st?.full ? 0 : null;
     this.phase = 'wave'; const L = this.next; this.askT = 0; if (this.L.lines) this.must = this.need(L, []);
     this.queue = L.slice(this.shown || 0).map(g => ({ ...g })).sort((a, b) => a.at - b.at);
     this.shown = 0; this.next = this.ahead();
@@ -570,7 +576,7 @@ export class MillSim {
     if (this.L.junk || this.floor.lids.length) lidStep(this, dt);
     if (this.L.scroll && this.phase === 'wave' && !this.night) {
       // at the seconds that the level has set for this wave, and said a good while before
-      const at = this.L.scroll[this.wave - 1]?.[this.slid], was = this.slideT; this.slideT = at ? at - this.wt : 99;
+      const at = slideAt(this), was = this.slideT; this.slideT = at ? at - this.wt : 99;
       if (was > SLIDE && this.slideT <= SLIDE) this.ev.push({ e: 'slidesoon' });
       if (this.slideT <= 0) { this.slid++; this.slide(); }
     }
@@ -792,7 +798,7 @@ export class MillSim {
       const gifts = [this.L.all ? [9, anyGift] : (this.first ? GIFTS : this.L.gifts)?.[this.wave] || []].flat(2), g = this.sent[0] === this.wave ? this.sent[1] : 0;
       if (gifts.length > g * 2 && this.wt > gifts[g * 2] && !this.hand) {
         this.sent = [this.wave, g + 1]; const w = gifts[g * 2 + 1], k = typeof w === 'function' ? w(this) : w;
-        this.deliver(k, 1, { r: untaught(this, k) });
+        const got = this.first ? k : useful(this, k); if (got) this.deliver(got, 1, { r: untaught(this, got) });
       }
       if (this.last && !this.flooded && this.t - this.last.born > 17) this.sendFlood(22); // he does not wait for ever
       if (!this.queue.length && !this.foes.length) {

@@ -3,6 +3,7 @@ import { FIELD, MACHINES, CREW, FOES, BOSSES, FULL_TEMPO, TPS, makes, helps, arr
 import { drawn } from './mill_levels.js';
 import { base, pack, places, turns, joinAll, alike } from './mill_floor.js';
 import { against } from './mill_flow.js';
+import { roomFor } from './mill_yard.js';
 
 // A block of husks walking in rows: n of them, cols wide.
 function block(r, k, n, at, o = {}) {
@@ -143,7 +144,8 @@ export function makeOffer(s) {
   const pool = [], n = L.pairs ? 2 : 1;
   const want = (w, o) => { if (o) pool.push([w, o]); };
   // it fits as it is, or once it has joined what it can join. The two of a pair may join each other first, and then your bigger one
-  const ok = k => canFit(s, k) || (L.merge && k !== 'grease' && fitsJoined(s, k, n));
+  // On a floor that is nearly full nobody takes it all apart for one more: there it has to fit as it lies, or join what is there
+  const ok = k => (L.lines && s.st.left < 4 ? roomFor(f, s.probe(k)) : canFit(s, k) || (L.merge && k !== 'grease' && fitsJoined(s, k, n)));
   const join = k => { const p = L.merge && k !== 'grease' && mate(k); return p ? 'joins ' + MACHINES[k].n + ' ' + p.lv : ''; };
   if (tray) {
     for (const k of L.makes) if ((!used[k] || kinds.has(used[k])) && ok(k)) want(3, card.machine(s, k, join(k), n));

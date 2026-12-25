@@ -6,7 +6,7 @@ import { alike, cellsOf, halted, turns, ways } from '../sim/mill_floor.js';
 import { arrow, makes } from '../sim/mill_data.js';
 import { EDGE } from '../sim/mill_belt.js';
 import { machineGeo, moverGeo, goodsGeo, iceGeo, lockGeo, gunnerGeo, gunGeo, COLOUR, boxOf } from './mill_models.js';
-import { Hand } from './mill_hand.js';
+import { Hand, BIN } from './mill_hand.js';
 import { husk, bossGeo } from './models.js';
 import { scenery, scatter, Rng } from './props.js';
 import { bake } from './fort_props.js';
@@ -23,6 +23,7 @@ import { Goods } from './mill_goods.js';
 import { Hits } from './mill_hits.js';
 import { outlook, preview, effect } from '../sim/mill_waves.js';
 import { waves, columns, doing, who, Drop, Fold } from './mill_card.js';
+import { spare, canRise, canScrap } from '../sim/mill_yard.js';
 import { arrowGeo, crateGeo, barrelGeo, tinGeo, paperGeo, route } from './mill_arrow_models.js';
 
 const FOV = 34, PITCH = 36 * Math.PI / 180, TILT = 36 * Math.PI / 180, TAN = Math.tan(FOV * Math.PI / 360);
@@ -30,7 +31,7 @@ const HUSK = { grunt: 0x8a3463, runner: 0xb0486f, shield: 0x5b3f7a, brute: 0x6b2
 const BUL = '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M7 11c0-5 3-8 5-9 2 1 5 4 5 9z" fill="#e07a3e"/><path d="M7 11h10v9H7z" fill="#ffc23d"/><path d="M6 19h12v3H6z" fill="#c98413"/></svg>', HSK = '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 22c0-7 3-20 8-20s8 13 8 20z" fill="#a8477a"/><circle cx="9.200" cy="10" r="2" fill="#2b1626"/><circle cx="14.800" cy="10" r="2" fill="#2b1626"/></svg>';
 // What is special about a level, said once at its start.
 const RULE = {
-  pairs: ['Two of everything!', 'Drop one on the other: they join'], ab: ['Armour or paper?', `${who('tin', 30)} wants crates, ${who('paper', 30)} many small shots`, 2],
+  pairs: ['Two of everything!', 'Drop one on the other: they join'], ab: ['', '', 2], // the line at the foot says it all
   scroll: ['It scrolls!', 'Now and then the floor slides down'], junk: ['They comment!', 'Swipe what they write off your floor'],
 };
 const GEO = { boss: f => bossGeo(f.b), tin: tinGeo, paper: paperGeo }, ONE = [[0, 0]], HOT = new T.Color(), HOT2 = new T.Color(0xff8a5c);
@@ -342,7 +343,7 @@ export class MillView extends View {
       for (const e of ev) this.event(e);
     }
     this.soon(this.paused ? 0 : dt);
-    this.offerCards(); this.addUp(k);
+    this.offerCards(); this.addUp(k); this.risers();
     this.teach.update(dt);
     this.band.update();
     if ((this.hudT = (this.hudT || 0) - dt) <= 0) {
@@ -366,11 +367,15 @@ export class MillView extends View {
     if (!on && this.h.ab) { this.h.ab.remove(); this.h.ab = null; }
     if (!on) return;
     const b = this.h.ab, hot = s.heat >= RUSH.gold, fresh = input.act && !this.actWas; this.actWas = input.act;
-    b.classList.toggle('go', plan);
+    b.classList.toggle('go', plan); if (!plan) b.classList.remove('bin');
     if (plan) {
       // the same button says Go while time stands still. Only a new press counts, and that press does not go on as a Rush
-      const left = s.floor.inTray().length; this.h.act(`Go<small>${left ? left + ' not placed' : 'wave ' + (s.wave + 1)}</small>`);
-      b.classList.remove('going', 'hot', 'rest', 'brim'); b.style.setProperty('--m', 0); b.style.setProperty('--b', 0);
+      // While a machine is held it is the place for scrap. Otherwise it says what is still open: only machines that do have a place, or
+      // that this floor is too weak
+      if (this.edSpare !== s.edits) { this.edSpare = s.edits; this.nSpare = spare(s).length; }
+      const p = this.hand.held, bin = p && canScrap(s, p), left = this.nSpare; b.classList.toggle('bin', !!p);
+      this.h.act(p ? (bin ? 'Scrap<small>hold here</small>' : 'Keep<small>your only one</small>') : `Go<small>${left ? left + ' not placed' : s.L.lines && s.tops() < s.need() ? 'too weak yet' : 'wave ' + (s.wave + 1)}</small>`);
+      b.classList.remove('going', 'hot', 'rest', 'brim'); b.style.setProperty('--m', bin ? Math.min(1, this.hand.bin / BIN) : 0); b.style.setProperty('--b', 0);
       if (fresh && !bot && s.go()) { this.pressed0 = true; sfx('horn', { vol: .5 }); } return;
     }
     if (!input.act) this.pressed0 = false;
@@ -475,6 +480,18 @@ export class MillView extends View {
   }
   on_undo(e) { this.disp(e.p).sq = .9; sfx('flip', { vol: .5, rate: .7 }); }
   on_back() { sfx('back', { vol: .5 }); }
+  overBin(x, y) {
+    if (this.s.phase !== 'plan' || !this.h.ab) return false; const r = this.h.ab.getBoundingClientRect(), g = this.hand.cv.getBoundingClientRect();
+    return Math.hypot(x + g.left - r.left - r.width / 2, y + g.top - r.top - r.height / 2) < r.width / 2 + 8;
+  }
+  whyKeep(p) { return canScrap(this.s, p) ? 'Hold it there a moment longer: then it is <b>scrap</b>' : `Your only one. <b>Keep it</b>`; }
+  on_scrap(e) { sfx('mill_burst', { vol: .4, rate: 1.3 }); this.teach.once('scrap', 'Its scrap lies <b>on the belt</b>: a bigger Rush', 4); }
+  on_rise() { sfx('flip', { vol: .5, rate: 1.2 }); }
+  // One tap, and everything goes up a row: before a floor that slides.
+  risers() {
+    const s = this.s, on = !!s.L.scroll && !this.ended && !this.veil && (s.phase === 'plan' ? s.L.scroll[s.wave] : s.slideT < 12) && !this.hand.held && canRise(s); if (!on) { this.upB?.remove(); this.upB = null; return; }
+    if (this.upB) return; const b = this.upB = el('button', 'mup on live', '▲ all up'); root.append(b); b.style.top = this.px.tray - 44 + 'px'; if (S.set.left) b.classList.add('left'); b.onclick = () => { if (s.rise()) this.teach.touched(null); };
+  }
   // Why not? There are four answers, and each has words of its own: beside the floor, two that do not join, the bigger one has no room,
   // or simply no room.
   whyNot(p, over) {
@@ -532,6 +549,7 @@ export class MillView extends View {
   on_hit(e) {
     const f = e.f, him = f.k === 'boss';
     if (e.big || e.d > f.max * .3) return this.labels.pop('-' + Math.max(1, Math.round(e.d)), f.x, f.s * 1.05 + .4, -f.y, COL.good, him ? .6 : .42, { up: .8, life: .6, jit: 1 });
+    if (!him && this.s.boss?.hp > 0) return; // while he is there every small number is his: his own must not seem to stand still
     const q = (this.sums ||= {})[him ? 'him' : 'all'] ||= { d: 0, x: 0, y: 0, z: 0, t: 1 };
     q.d += e.d; q.x += f.x * e.d; q.y += f.y * e.d; q.z = f.s;
   }
@@ -559,7 +577,7 @@ export class MillView extends View {
     this.jolt = 1; this.joltX = e.f.x;
     this.hurtFx = Math.min(.45, this.hurtFx + .06);
   }
-  rule() { const [a, b] = RULE[this.o.twist]; if (this.ended) return; callout(a, b, 'prize rule'); if (this.o.twist === 'ab') this.teach.once('ab', 'Big shots for <b>armour</b>, small ones for <b>paper</b>', 7); } // the shout is short, so the foot says what it means
+  rule() { const [a, b] = RULE[this.o.twist]; if (this.ended) return; if (a) callout(a, b, 'prize rule'); if (this.o.twist === 'ab') this.teach.once('ab', 'Big shots for <b>armour</b>, small ones for <b>paper</b>', 7); } // the shout is short, so the foot says what it means
   on_wave(e) {
     this.run = 0; if (RULE[this.o.twist]?.[2] === e.w) this.after(1.5, () => this.rule()); // some rules are only about somebody who is not there yet
     if (e.w > 1 && !e.last && !e.boss) { big('Wave ' + e.w, this.s.endless ? '' : 'of ' + e.of); sfx('horn', { vol: .6 }); }

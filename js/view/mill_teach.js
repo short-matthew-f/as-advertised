@@ -93,6 +93,7 @@ export class Teach {
     if (p && arrow(p.k) && H.held === p && H.plan && !this.v.forecast()?.per.get(p.id)?.by) return MACHINES[p.k].roll ? 'It takes only crates: put its hole at a <b>Packer’s nose</b>' : 'Nothing goes in: its <b>hole</b> wants a Press';
     if (p) { const M = MACHINES[p.k]; return `<b>${p.name || M.n}</b> ${M.t}.`; }
     if (s.rushing && !S.seen.mill_gold) return s.heat < RUSH.gold ? 'Keep holding: everything runs double' : '<b>Now let go</b>';
+    if (this.worse) return `<b>Too weak now:</b> hit ${this.worse[0]} became ${this.worse[1]}${s.home() ? '. Tap BACK' : ''}`;
     if (this.line) return this.line.text;
     if (s.L.scroll && !s.slides && (s.phase === 'plan' ? !s.wave && this.t > 5 : s.slideT < 7)) return 'The floor will slide down. Start <b>at the top</b>';
     if (s.phase === 'wait') return this.t > 1.7 ? 'Drag the <b>Press</b> onto the floor' : '';
@@ -101,13 +102,14 @@ export class Teach {
     if (f.on().some(q => q.lock)) return '<b>Move it</b> off the padlock. It opens by itself, too';
     if (s.boss?.line) return s.boss.line.held ? '<b>Hold on.</b> The line is about to snap' : '<b>Put your thumb on it</b> and hold it back';
     if (s.boss?.mine) return 'He shoots with it. <b>Hurt him</b> and he drops it';
+    if (s.phase === 'wave' && !s.cool && !s.boss && !S.seen.mill_run && s.foes.some(q => q.k === 'tin' && q.sp > 1 && q.y < 9)) { this.ran = (this.ran || 0) + this.dt; if (this.ran > 5) S.seen.mill_run = 1; return 'Some of them run. That is what the <b>Rush</b> is for'; }
     if (s.night && loose.length) return 'Fill the floor again: <b>the belt feeds the gun</b>';
     const jam = f.p.find(q => q.jam > 0); if (jam) return 'Tap the machine that stopped';
     if (s.landing()) return 'It slid off. <b>Tap BACK</b> or put it elsewhere';
     if (this.pair()) return 'Drop it <b>onto the other one</b>: they join';
     if (this.goal?.line) return this.goal.turn ? '<b>Tap</b> it: it turns' : `Put its <b>hole</b> ${MACHINES[this.goal.p.k].roll ? 'at the Packer’s nose' : 'next to a Press'}`;
     if (this.goal?.lesson) return '<b>Tap</b> it: it turns';
-    if (s.last && s.last.at === 'tray') return ways(s.last).length > 1 && f.fits(s.last.c) && !this.v.fitsNow(s.last) ? '<b>Make it fit.</b> Tap it to turn it' : '<b>Make it fit.</b> You may move the others';
+    if (s.last && s.last.at === 'tray') return ways(s.last).length > 1 && f.fits(s.last.c) && !this.v.fitsNow(s.last) ? 'His last gift is in your tray: <b>tap it</b> to turn it' : `Put <b>${s.last.name || 'the big one'}</b> on the floor. You may move the others`;
     if (loose.length) {
       const q = loose[loose.length - 1], M = MACHINES[q.k], P = M.roll && f.on().filter(p => p.k === 'packer');
       if (this.notYet === q.id) return `<b>${M.n}.</b> ${M.pack ? 'Nobody wears armour yet. <b>Keep it</b>' : 'It does more later. <b>Keep it</b>'}`;
@@ -128,6 +130,13 @@ export class Teach {
     if (s.fired().hands === 'shot' && s.phase === 'wave' && !s.night && !(this.few > 7)) { this.few = (this.few || 0) + this.dt; return 'Too few gunners: the rest waits <b>for the Rush</b>'; }
     if (this.fill > 0) return 'Fill <b>every square</b>: that is a star';
     return '';
+  }
+  // Before Go: did the last move make the floor too weak for the next wave, when it was not? Then it says so, until it is right again.
+  weigh() {
+    const s = this.s, n = v => (v < 9.95 ? Math.round(v * 10) / 10 : Math.round(v)); if (s.phase !== 'plan' || !s.L.lines) { this.worse = this.ed = null; return; }
+    if (this.ed === s.edits || this.v.hand.held) return; const t = s.tops(), low = n(t) < n(s.need());
+    if (this.ed != null && low && !this.lowWas) this.worse = [n(this.topWas), n(t)]; else if (this.worse) this.worse = low ? [this.worse[0], n(t)] : null;
+    if (!low) this.topWas = t; this.lowWas = low; this.ed = s.edits;
   }
   isShort() { const s = this.s; return s.tops() < s.need(); }
   // Where the drawn hand points: the first machine, the first neighbour, and the last piece if it takes long.
@@ -206,7 +215,7 @@ export class Teach {
     if (this.line && (this.line.t -= dt) <= 0) this.line = null;
     if (this.refill > 0) this.refill -= dt;
     if (this.fill > 0 && !this.line) this.fill -= dt;
-    const text = this.now();
+    this.weigh(); const text = this.now();
     if (text !== this.text) {
       this.text = text; v.h.hint(text);
       v.h.he?.classList.add('ml');
