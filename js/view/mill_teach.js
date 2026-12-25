@@ -5,7 +5,7 @@ import { MACHINES, helps, makes, arrow, called, tells } from '../sim/mill_data.j
 import { gainOf } from '../sim/mill_waves.js';
 import { RUSH, shown } from '../sim/mill.js';
 import { alike, cellsOf, ways, halted, solve, places } from '../sim/mill_floor.js';
-import { lies, reach, lesson } from '../sim/mill_reach.js';
+import { lies, reach, lesson, taps } from '../sim/mill_reach.js';
 import { Rng } from '../core/rng.js';
 import { root, el } from '../ui/ui.js';
 
@@ -243,7 +243,8 @@ export class Teach {
   next() {
     const s = this.s, W = this.way; if (!W || s.phase !== 'plan') return null; const now = lies(s.floor), i = now === this.start ? 0 : W.findIndex(w => w.lies === now) + 1; if ((!i && now !== this.start) || i >= W.length) return null;
     const w = W[i], p = s.floor.p.find(p => p.k === w.k && p.lv === w.lv && (w.from.at === 'tray' ? p.at === 'tray' : p.at === 'floor' && p.x === w.from.x && p.y === w.from.y));
-    return p ? { p, c: ways(p)[w.r], x: w.x, y: w.y, r: w.r, turn: p.r !== w.r, way: 1, push: w.push, left: W.slice(i).reduce((a, w, j) => a + 1 + (w.r !== (j ? w.from.r : p.r) ? 1 : 0), 0) } : null;
+    if (!p) return null; const twin = w.join && s.floor.p.find(q => q !== p && q.at === 'floor' && q.x === w.x && q.y === w.y), c = twin ? cellsOf(twin) : ways(p)[w.r]; // onto the twin itself, however that one lies
+    return { p, c, x: w.x, y: w.y, r: w.r, turn: p.r !== w.r, way: 1, join: w.join, push: w.push, left: W.slice(i).reduce((a, q, j) => a + 1 + (j ? q.taps : w.join ? 0 : taps(p, w.r)), 0) };
   }
 
   update(dt) {

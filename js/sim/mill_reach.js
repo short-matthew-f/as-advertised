@@ -18,6 +18,8 @@ export function letGo(f, p, r, x, y, m = f.map(p)) {
 }
 // Let go on top of its twin, turned as it is: that is how two become one.
 const joined = (f, p, q) => ({ type: 'merge', into: q, moves: [], x: q.x, y: q.y, r: p.r, lay: f.grown(p, q) });
+// So many taps until p lies turned to r.
+export const taps = (p, r) => { const n = ways(p).length; return (r - p.r % n + n) % n; };
 // How the floor lies, for telling whether somebody is still on the way that was found.
 export const lies = f => f.p.filter(p => p.at === 'floor').map(p => [p.k, p.lv, p.x, p.y, p.r].join()).sort().join(' ');
 
@@ -47,7 +49,7 @@ export function* reach(s, o) {
         const drop = (cost, x, y, r, twin) => {
           if (looks > LOOKS) return; const f = n.f.clone(), q = f.get(p.id); q.from = from; const g = twin ? joined(f, q, f.get(twin)) : letGo(f, q, r, x, y); if (!g) return; const push = g.moves.length > 0; if (push && ++cost > most) return; // a place that is taken is hard to see as a place: only if it is well worth it
           const pushed = g.moves.filter(v => v.at === 'tray').map(v => v.p.id), o = f.put(q, g), loose = new Set([...n.loose, ...pushed, ...(o.at === 'tray' ? [o.id] : [])]);
-          next.push({ f, cost, loose, joins: n.joins || !!twin, v: value(f), way: [...n.way, { k: p.k, lv: p.lv, from, x, y, r, join: twin ? 1 : 0, push, f }] }); looks++;
+          next.push({ f, cost, loose, joins: n.joins || !!twin, v: value(f), way: [...n.way, { k: p.k, lv: p.lv, from, x, y, r, join: twin ? 1 : 0, push, taps: twin ? 0 : taps(p, r), f }] }); looks++;
         };
         if (n.f.merge && n.cost < most) for (const q of n.f.on()) if (q !== p && !(q.ice > 0) && alike(p, q)) drop(n.cost + 1, q.x, q.y, p.r, q.id);
         for (let r = 0; r < T.length; r++) {
@@ -62,7 +64,7 @@ export function* reach(s, o) {
     for (const n of beam) if (n.v > best.v * 1.02 + .01) best = n;
   }
   const to = ask && each(best.f, can, beat), sorts = ask ? ask.map((t, i) => ({ k: t.k, n: t.n, turn: t.wet ? 'wet' : t.pop ? 'pop' : t.row ? 'row' : '', from: from[i], to: to[i] })) : [];
-  return { was, v: best.v, sorts, way: best.way.map(({ f, ...w }) => ({ ...w, lies: lies(f) })), acts: best.way.reduce((a, w) => a + 1 + (w.r !== w.from.r ? 1 : 0), 0), joins: !!best.joins, dud: !d.grow && best.v < was * DUD + .05, looks, laid: s.laid };
+  return { was, v: best.v, sorts, way: best.way.map(({ f, ...w }) => ({ ...w, lies: lies(f) })), acts: best.way.reduce((a, w) => a + 1 + w.taps, 0), joins: !!best.joins, dud: !d.grow && best.v < was * DUD + .05, looks, laid: s.laid };
 }
 // All at once, for the rules and the benches.
 export function reached(s, o) { const g = reach(s, o); let q; do q = g.next(); while (!q.done); return q.value; }

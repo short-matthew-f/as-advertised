@@ -60,7 +60,8 @@ export function doing(o, r) {
   if (r.need) return `<i>need ${num(r.need[0])} ➜ <b>${num(r.need[1])}</b></i>`; if (r.dud) return '<i class="no">not this wave</i>';
   if (!r.sorts.length) return line(r.was, r.v) + acts;
   const L = [...r.sorts].sort((a, b) => a.from - b.from), up = t => num(t.to) - num(t.from), most = [...L].sort((a, b) => up(b) - up(a))[0], first = up(L[0]) > 0 ? L[0] : most, worse = L.filter(t => t !== first && up(t) < 0).sort((a, b) => up(a) - up(b))[0];
-  return line(first.from, first.to, first) + (worse ? line(worse.from, worse.to, worse) : '') + acts;
+  // It ends at the number that will stand at the top. If that is then another sort, no picture: it is what the floor does to whoever it finds hardest.
+  const least = [...r.sorts].sort((a, b) => a.to - b.to)[0], top = first === L[0]; return line(first.from, top ? least.to : first.to, top && least !== first ? null : first) + (worse ? line(worse.from, worse.to, worse) : '') + acts;
 }
 
 // The same, folded small, for as long as time stands still: it counts along with everything that is moved, also with what is in the hand.

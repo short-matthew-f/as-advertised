@@ -1,7 +1,7 @@
 // The Mill on screen: a field at the top, your people on a low wall, and behind them the factory, a tilted tray you can nearly look
 // straight down on. Goods go up, trouble comes down. The rules are in sim/mill.js; the thumb is in mill_hand.js.
 import { View, T, Kit, C, toy, Crowd, input, S, sfx, big, damp, look, callout, bossCard, drive } from './base.js';
-import { MillSim, millBot, MACHINES, CREW, FOES, BOSSES, FIELD, FULL_TEMPO, DT, RUSH, SLIDE, shown } from '../sim/mill.js';
+import { MillSim, millBot, MACHINES, CREW, FOES, BOSSES, FIELD, FULL_TEMPO, DT, RUSH, SLIDE } from '../sim/mill.js';
 import { alike, cellsOf, halted, places, turns, ways } from '../sim/mill_floor.js';
 import { arrow, makes, called } from '../sim/mill_data.js';
 import { EDGE } from '../sim/mill_belt.js';
