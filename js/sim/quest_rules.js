@@ -28,7 +28,7 @@ export const MATE = {
   fisher: ['Fisher', 'She rows you over the water. He cannot swim'],
   book: ['Bookkeeper', 'A coin for everybody you beat'],
 };
-export const SHORT = { goose: 'bites whoever hunts', baker: 'food +50%', fisher: 'has a boat', book: 'a coin per win' }; // the same in three words, on the house, before the key is spent
+export const SHORT = { goose: 'bites your hunter', baker: 'food +50%', fisher: 'has a boat', book: 'a coin per win' }; // the same in three words, on the house, before the key is spent
 export const has = (s, k) => s.g & HAVE[k];
 
 /* A state is everything that can differ between two moments of the same map:

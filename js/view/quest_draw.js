@@ -126,7 +126,7 @@ export const DRAW = {
     if (!p || this.ending) return;
     if (!done(this.now, M.hat) && Math.abs(p.z - this.H.z) < 14 && Math.hypot(p.x - this.H.x, p.z - this.H.z) > 1.4 && !this.titled) {
       L.text(`Hat +${num(M.spots[M.hat].n)}`, p.x, p.y + 1.5, p.z + .3, .72, CYAN, 1, 2);
-      if (!this.held && Math.abs(p.z - this.H.z) < 9) L.text('wakes the Retargeter', p.x, p.y + .85, p.z + .4, .5, PINK, 1, 1.5);
+      if (!this.held && Math.abs(p.z - this.H.z) < 9) L.text('wakes the Retargeter', p.x, p.y + .5, p.z + .6, .5, PINK, 1, 1.5);
     }
   },
   // The rule of the place, on the ground: which road shuts next, and which are shut.
