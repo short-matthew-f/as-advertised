@@ -55,7 +55,7 @@ export const LEVELS = {
   // puts it back where it still fits. And the Furnace. scroll: at which seconds of each wave. At most twice in one, and never within
   // ten seconds of the moment when armour comes: two things at once was one too many.
   scroll: {
-    w: 5, h: 5, merge: 1, lines: 1, scroll: [[10], [30], [7, 32], [32], [7], [30, 76]], start: ['press', 'press', 'bellows'], crew: { gunner: 4 },
+    w: 5, h: 5, merge: 1, lines: 1, scroll: [[10], [40], [7, 32], [32], [7], [30, 76]], start: ['press', 'press', 'bellows'], crew: { gunner: 4 },
     makes: ['press', 'fletcher'], helps: ['bellows', 'stamp', 'grease'], arrows: ['packer', 'kiln'], team: ['archer'], finale: .45, stay: 16, keep: 80, soft: .3, gauge: [.9, 1.2], kind: .85,
     gifts: { 1: [5, 'stamp'], 2: [[5, 'kiln'], [18, 'press']], 3: [5, 'packer'], 4: [9, 'press'], 5: [9, 'press'] },
     waves: [
@@ -63,21 +63,21 @@ export const LEVELS = {
       { h: 2.8, a: .5, until: 'kiln', L: [P(6, 14), T(.6, 10, 15), P(6, 10, 27)] },
       { h: 5.5, a: .7, L: [P(6, 17), T(1, 16, 19)] },
       { h: 7.2, a: 4, L: [T(1.1, 17), Q(6, 12, 2.1), P(7, 17, 20)] },
-      { h: 8.6, a: 5.5, L: [P(7, 16), T(1.2, 16, 18), Q(6, 20, 2.1), Q(6, 34, 2.1)] },
+      { h: 8.2, a: 5.5, L: [P(7, 16), T(1.2, 16, 18), Q(6, 20, 2.1), Q(6, 34, 2.1)] },
       { h: 9, a: 5, L: [BOSS(95, 3), T(1, 20, 2), P(6, 20, 24), T(1, 20, 46), P(6, 20, 68)] },
     ],
   },
   // Comments Section: they write, and what they write lands on your floor. Swipe it off and it goes back to them. Everything is on.
   junk: {
     w: 5, h: 4, merge: 1, lines: 1, start: ['press', 'press', 'bellows'], crew: { gunner: 4 }, junk: { every: [13, 11, 9, 8, 7, 9], most: 3 }, swell: [2, 4],
-    makes: ['press', 'fletcher', 'oven'], helps: ['bellows', 'stamp', 'grease'], arrows: ['packer', 'kiln', 'cooper'], team: ['archer', 'baker'], night: .78, gun: .4, dusk: 24, keep: 90, dark: [P(6, 30), T(1, 30, 3), B(5, 5, 6)], gauge: [.5, .4], kind: .85,
+    makes: ['press', 'fletcher', 'oven'], helps: ['bellows', 'stamp', 'grease'], arrows: ['packer', 'kiln', 'cooper'], team: ['archer', 'baker'], night: .78, gun: .4, dusk: 24, keep: 80, soft: .4, dark: [P(6, 30), T(1, 30, 3), B(5, 5, 6)], gauge: [.6, .4], kind: .85,
     gifts: { 1: [5, 'grease'], 2: [[5, 'packer'], [14, 'press']], 3: [[7, 'kiln'], [18, 'press']], 4: [[7, 'cooper'], [18, 'press']], 5: [[7, 'stamp'], [18, 'press']] },
     waves: [
       { h: 4.2, L: [G(2.2, 17)] },
       { h: 3.2, a: 1.5, L: [P(6, 17), T(.9, 16, 19)] },
       { h: 6.3, a: 2.5, L: [T(1.1, 17), P(6, 16, 20)] },
-      { h: 17, a: 4, L: [P(7, 17), T(1.1, 16, 19), B(2, 37, 4)] },
-      { h: 30, a: 5.5, L: [T(1.2, 17), P(7.5, 17, 20)] },
+      { h: 19, a: 4, L: [P(7, 17), T(1.1, 16, 19), Q(6, 30), B(2, 37, 4)] },
+      { h: 33, a: 5.5, L: [T(1.2, 17), Q(6, 12), P(7.5, 17, 20), Q(6, 34)] },
       { h: 22, a: 6, L: [BOSS(130, 3), P(6, 20, 2), T(1, 20, 24), P(6, 20, 46), T(1, 20, 68)] },
     ],
   },
@@ -101,7 +101,7 @@ const form = (r, i) => {
   const k = i & 1 ? 'a' : 'p'; return r.pick(FORM[r.n() < .6 ? (k === 'a' ? 'ap' : 'pa') : k])();
 };
 export function drawn(r, i, o) {
-  const h = tough(i) * o.k * (o.endless ? 1 : .87), a = 6 * (1 - .85 ** i) * 1.22 ** Math.max(0, i - 5); // sharper machines must not outgrow it
+  const h = tough(i) * o.k * (o.endless ? .93 : .74), a = 6 * (1 - .85 ** i) * 1.22 ** Math.max(0, i - 5); // sharper machines must not outgrow it
   if (!i) return { h, L: [G(2.2, 17)] };
   const boss = o.endless ? i % 5 === 4 : i === o.n - 1;
   return { h: h * (boss ? .8 : 1), a, boss: boss && o.endless ? ((o.boss ?? 0) + (i - 4) / 5) % 5 : undefined, L: boss ? [BOSS(105, a / 2), T(1, 18, 2), P(6, 16, 22), T(1, 18, 42), P(6, 16, 64)] : form(r, i) };

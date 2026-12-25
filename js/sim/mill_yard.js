@@ -3,7 +3,7 @@
 import { places, alike } from './mill_floor.js';
 import { MACHINES, makes, arrow } from './mill_data.js';
 
-const QUIET = 10; // seconds that a slide keeps away from a full floor, and from the moment when armour comes
+const QUIET = 10, PAUSE = 6; // seconds that a slide keeps away from a full floor, and from the moment when armour comes; seconds without any that make the next ones a new group
 
 // Is there a place for it as the floor lies, or a twin that it can join there?
 export function roomFor(f, p) {
@@ -43,10 +43,16 @@ export function scrap(s, p) {
   s.changed(); s.ev.push({ e: 'scrap', p }); s.unpack(); return true;
 }
 
-// At which second of the wave it slides next. Never within ten seconds of "Full floor!": it waits; and if armour would then be just
-// coming, it does not slide at all this time.
+// At which second of the wave it slides next. Never within ten seconds of "Full floor!": it waits. Never within ten seconds of the moment
+// when armour comes: then it does not slide at all this time.
 export function slideAt(s) {
-  const at = s.L.scroll[s.wave - 1]?.[s.slid]; if (!at) return null; const late = s.st.full && s.fullAt != null ? s.fullAt + QUIET : 0; if (late <= at) return at;
-  const tin = s.queue.some(g => g.k === 'tin' && Math.abs(g.at - late) < QUIET) && !s.foes.some(f => f.k === 'tin');
-  return tin ? (s.slid++, slideAt(s)) : late;
+  const at = s.L.scroll[s.wave - 1]?.[s.slid]; if (!at) return null;
+  const when = Math.max(at, s.st.full && s.fullAt != null ? s.fullAt + QUIET : 0);
+  return s.slideT > 0 && armour(s).some(t => Math.abs(t - when) < QUIET) ? (s.slid++, slideAt(s)) : when;
 }
+// When those in armour come, group by group: the last group that came, and those that are still to come.
+function armour(s) {
+  const L = s.tinAt == null ? [] : [s.tinAt]; let last = s.tinWas ?? -99;
+  for (const g of s.queue) if (g.k === 'tin') { if (g.at - last > PAUSE) L.push(g.at); last = g.at; } return L;
+}
+export function cameIn(s) { if (s.wt - (s.tinWas ?? -99) > PAUSE) s.tinAt = s.wt; s.tinWas = s.wt; }
