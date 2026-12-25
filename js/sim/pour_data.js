@@ -57,7 +57,7 @@ const ROWS = [[-2.3, 8.8], [2.3, 8.8], [-2.55, 3.75], [0, 3.75], [2.55, 3.75]];
 export const BOARDS = {
   plain: { goal: 9000, keg: 45000, rails: [SLIDER], sockets: ROWS },
   // a pin lights when it is hit; when all are lit, everything in the air doubles
-  pins: { goal: 10000, keg: 50000, rails: [{ ...SLIDER, stay: 2.1 }], sockets: ROWS, pins: [[-2.75, 7.5], [-.95, 7.5], [.95, 7.5], [2.75, 7.5], [-3.55, 5.1], [-1.75, 5.1], [0, 5.1], [1.75, 5.1], [3.55, 5.1]], part: 1.1 },
+  pins: { goal: 10000, keg: 60000, rails: [{ ...SLIDER, stay: 2.1 }], sockets: ROWS, pins: [[-2.75, 7.5], [-.95, 7.5], [.95, 7.5], [2.75, 7.5], [-3.55, 5.1], [-1.75, 5.1], [0, 5.1], [1.75, 5.1], [3.55, 5.1]], part: 1.1 },
   // (part: how much of what lands feeds the gun) the right half of the tray builds the fence, and feeds the gun only once the fence is full
   halves: { goal: 9000, keg: 60000, rails: [{ ...SLIDER, stay: 2 }], sockets: ROWS, halves: 1, part: 1.3 },
   // the lower row rides to and fro (part above one: a gate that keeps leaving the stream fills up in between, so this board makes more than it looks)
