@@ -13,22 +13,22 @@ const LOCKED = new Set(['funnel', 'hot', 'x5', 'pull']);
 
 // ---------- difficulty. All of it is measured with tools/sim_pour.mjs; change one, run that again ----------
 // The horde is not on a timetable: the next lot comes as soon as the last one is nearly gone. But how many come is settled by the level and nothing else:
-// PAR is what a decent player's board makes in a second, wave by wave (measured), ASK is how much of that the level wants to see. The same at every try.
-// What you made in the wave before moves it by a quarter at the most, either way. So whoever builds better has it easier and may enjoy that,
-// and whoever builds worse is in danger, and is told both numbers.
+// PAR is what a decent player's board makes in a second, wave by wave (measured), ASK is how much of that the level wants to see. The same at every try,
+// whatever you make: whoever builds better has it easier and may enjoy that, and whoever builds worse is in danger, and is told both numbers.
+// Only losing makes it lighter.
 // Every wave ends in one moment, and that is where the danger is: runners, who are at the fence in five seconds, so that only what is already
 // in the pipe can stop them; or the Wrecker, who has to be shot in one go.
 const PAR = [42, 115, 200, 310, 520, 600];        // the last one is him. Endless goes on from there
-const ASKS = [[1, .22], [3, .51], [6, .54], [9, .62], [12, .58]]; // (tier, share)
+const ASKS = [[1, .22], [3, .54], [6, .58], [9, .72], [12, .64]]; // (tier, share)
 const ASK = d => { let i = 1; while (i < ASKS.length - 1 && d > ASKS[i][0]) i++; const [a, u] = ASKS[i - 1], [b, v] = ASKS[i]; return u + (v - u) * clamp((d - a) / (b - a), 0, 1); };
 const RISE = (d, w) => d <= 1 ? [1, .85, .65, .6, .5, .5][Math.min(w, 6) - 1] : [1.15, .85, .8, .95, 1.15, 1.15][Math.min(w, 6) - 1]; // the first level hardly gets harder; the others keep some of it for the end
-const SWAY = .3, MORE = 1.25, LESS = .75;         // twice as good as PAR brings a fifth more, not twice as many
 const EASE = .85;                                 // lighter for every time you lost here, three times at most, and it says so
 const PUNCH = d => d <= 1 ? 1.9 : 1.4;            // the moment asks for more than the rest of the wave does
 const DASH = 10, WRECK = 12;                      // seconds of that in the runners, and in him
 const PATCH = d => d <= 1 ? 35 : 0;               // what he hammers back on after a wave, once it is down to two thirds: small bites stay to be seen
 const REACHES = 6.2, BEHIND = 5;                  // seconds until runners bite, seconds of husks behind them
 const GULP = .1;                                  // a mouth takes this share of a really good cup, then it has to chew
+const LAST = 4;                                   // the last few leave by themselves: nobody should be stuck with one ball in a cup that is only filled when it is empty
 const LANES = 6, GAP = .56, BEAT = 4.4;
 
 export class PourSim {
@@ -40,11 +40,11 @@ export class PourSim {
     this.pours = []; this.pour = null; this.pourId = 0; this.best = 0; this.starred = false; this.last = 0;
     this.stock = 0; this.queue = []; this.gun = 0; this.shots = []; this.hatT = 0;
     this.foes = []; this.q = []; this.plan = null; this.wave = 0; this.waves = o.waves ?? 5; this.round = 0; this.state = 'rest'; this.rest = 1.1; this.ids = 0;
-    const w = got('spare') && o.un ? 125 : 100; this.fence = { hp: w, max: w, hit: -9 }; this.boss = null; this.toll = null; this.flood = 0; this.flooded = 0; this.floodFor = FLOOD; this.rich = got('barrel') && o.un ? 1 : 0;
+    const w = got('spare') && o.un ? 125 : 100; this.fence = { hp: w, max: w, hit: -9, low: 1 }; this.boss = null; this.toll = null; this.flood = 0; this.flooded = 0; this.floodFor = FLOOD; this.rich = got('barrel') && o.un ? 1 : 0;
     this.offer = null; this.place = null; this.picks = 0;
     this.pops = 0; this.coins = 0; this.caught = 0; this.lost = 0; this.poured = 0; this.idle = 0; this.gears = 0;
     if (got('start') && o.un) this.set(this.f, 0, 'x2');
-    this.value = this.f.worth(); this.makes = 0; this.sway = 1; this.ease = this.endless ? 1 : EASE ** Math.min(3, o.lost || 0); // makes: balls a second in the last wave
+    this.value = this.f.worth(); this.makes = 0; this.ease = this.endless ? 1 : EASE ** Math.min(3, o.lost || 0); // makes: balls a second in the last wave
   }
   has(id) { return !LOCKED.has(id) || !this.o.un || this.o.un.includes(id); }
   get busy() { return !!(this.offer || this.place); } // the clock stands still while you choose
@@ -55,7 +55,7 @@ export class PourSim {
 
   // ---------- the player ----------
   aim(x) { this.cup.tx = clamp(x, -REACH, REACH); }
-  get pouring() { const c = this.cup; return this.flood > 0 || (this.hold && this.state !== 'won' && c.n >= 1 && !(c.swap > 0) && !c.lock); }
+  get pouring() { const c = this.cup; return this.flood > 0 || ((this.hold || c.n < LAST) && this.state !== 'won' && c.n >= 1 && !(c.swap > 0) && !c.lock); }
 
   // Any step the screen likes; inside, always the same small one.
   update(dt) {
@@ -65,7 +65,7 @@ export class PourSim {
   }
   tick() {
     this.t += 2 * DT; const tap = this.hold && !this.held; this.held = this.hold; if (tap && this.cup.lock) this.skip(1);
-    this.f.calm = !!(this.offer || this.place); // the slider keeps its number while you choose
+    this.f.calm = this.state !== 'wave' && this.state !== 'boss'; // the slider keeps its number while you choose
     for (let i = 0; i < 2; i++) { this.tip(); this.f.step(); }
     this.settle(); this.fight(2 * DT); this.shoot(2 * DT); this.course(2 * DT);
   }
@@ -82,7 +82,7 @@ export class PourSim {
     const p = this.pour, big = flood && p.n % 6 >= 6 - (this.d <= 1) - this.rich; // the first barrel anybody breaks has some big ones in it, and so has everybody's at the top of the ladder
     if (!this.f.drop(c.x, p.n, { v: big ? 10 : 1, pour: p.id, wide: flood ? .7 : 0 })) return void this.ev.push({ e: 'drop', refused: 1 });
     if (!flood) c.n--; p.n++; this.poured += big ? 10 : 1; this.ev.push({ e: 'drop', flood });
-    if (!flood && c.n < 1) { this.close(); c.swap = c.every; this.ev.push({ e: 'swap' }); }
+    if (!flood && c.n < 1) { this.close(); c.swap = c.every; if (this.undo && --this.undo.left < 1) this.undo = null; this.ev.push({ e: 'swap' }); }
   }
   close() { if (this.pour) this.pour.shut = 1; this.pour = null; }
   // A cup is counted once its last ball is down. What the tray shows is always the cup that is landing now.
@@ -192,7 +192,7 @@ export class PourSim {
     if (this.foes.some(f => f.dead)) this.foes = this.foes.filter(f => !f.dead);
   }
   gnaw(k, why) {
-    const w = this.fence; w.hp -= k; w.hit = this.t; this.ev.push({ e: 'gnaw', k });
+    const w = this.fence; w.hp -= k; w.hit = this.t; w.low = Math.min(w.low, Math.max(0, w.hp) / w.max); this.ev.push({ e: 'gnaw', k });
     if (w.hp <= 0) { w.hp = 0; this.why = why; [this.because, this.advice] = this.reason(why); this.over = -1; this.ev.push({ e: 'end', win: false }); }
   }
   // Why it really went wrong, in one line, and what to do about just that.
@@ -210,7 +210,7 @@ export class PourSim {
   // ---------- the horde, cut to size ----------
   // Balls a second that a wave is measured by. A wave past the last one is for endless, which has to end some time.
   par(w = this.wave) { return PAR[clamp(w, 1, 6) - 1] * 1.18 ** Math.max(0, w - 6) * (this.board.par || 1); }
-  get pace() { const w = this.wave + (this.state === 'boss'); return this.par(w) * ASK(this.hard) * RISE(this.hard, w) * this.sway * this.ease * this.climb; }
+  get pace() { const w = this.wave + (this.state === 'boss'); return this.par(w) * ASK(this.hard) * RISE(this.hard, w) * this.ease * this.climb; }
   get climb() { const w = Math.max(0, this.wave - 3); return this.endless ? Math.min(1, .3 + .15 * this.wave) + .04 * w + .008 * w * w : 1; } // endless begins gently
   get hard() { return this.endless ? Math.max(3, this.d) : this.d; }
   // How many are coming is settled before the first of them shows, and it is said out loud, next to what you make. Nothing you do during the wave changes it.
@@ -256,12 +256,12 @@ export class PourSim {
     if (this.flood > 0) { this.flood -= dt; if (this.flood <= 0) { this.flood = 0; this.close(); this.cup.n = this.cup.max; this.cup.swap = 0; if (this.boss) this.ev.push({ e: 'dry' }); } }
     if (this.state === 'rest') { this.rest -= dt; if (this.rest <= 0) { if (this.wave >= this.waves * (this.round + 1)) { this.state = 'boss'; bossIn(this); } else this.start(); } return; }
     if (this.state === 'wave' && this.plan.i >= this.plan.n && !this.foes.length && !this.q.length) { this.state = 'clear'; this.rest = .75;
-      this.makes = (this.caught - this.plan.had) / (this.t - this.plan.t); this.sway = clamp((this.makes / this.par()) ** SWAY, LESS, MORE);
+      this.makes = (this.caught - this.plan.had) / (this.t - this.plan.t); this.undo = null;
       const grew = this.f.sockets.filter(q => q.grow && q.n < GROWN); for (const q of grew) q.n++; this.f.build(); this.ev.push({ e: 'clear', wave: this.wave, grew });
       const w = this.fence, k = Math.min(PATCH(this.d), w.max - w.hp); if (k >= 1 && w.hp < w.max * .66) { w.hp += k; this.ev.push({ e: 'patch', k }); } return; }
     if (this.state === 'clear') { this.rest -= dt; if (this.rest <= 0) this.choose(); }
     if (this.state === 'won') {
-      this.rest -= dt; if (this.rest > 0 || (this.rest > -3.5 && this.pours.length)) return; // what is still in the air is counted first
+      this.rest -= dt; if (this.flood > 0 || this.rest > 0 || (this.rest > -9 && this.pours.length)) return; // what is still in the air is counted first
       if (this.endless) { this.round++; this.flood = 0; this.close(); this.cup.n = this.cup.max; this.cup.swap = 0; this.fence.hp = this.fence.max; this.choose(); } else { this.over = 1; this.ev.push({ e: 'end', win: true }); }
     }
   }
@@ -272,24 +272,34 @@ export class PourSim {
     const p = PIECES[id]; if (p.kind === 'cup' || p.kind === 'planks') return [];
     return this.f.sockets.filter(s => (!s.id && !(p.low && s.y > 6) && !(p.still && s.far) && !(p.alone && this.f.sockets.some(q => q.id === id && Math.abs(q.y - s.y) < 1))) || (s.id && p.kind === 'gate' && PIECES[s.id].kind === 'gate' && s.n + p.n <= MOST)).map(s => s.i);
   }
-  useful(id) { return this.has(id) && (id === 'cup' ? this.picks > 0 && this.cup.max < 85 : id === 'planks' ? this.picks > 0 && (this.fence.hp < this.fence.max * .75 || (this.endless && this.picks > 3)) : this.spots(id).length > 0); }
+  useful(id) { return this.has(id) && (id === 'cup' ? this.picks > 0 && this.cup.max < 100 : id === 'planks' ? this.picks > 0 && (this.fence.hp < this.fence.max * .75 || (this.endless && this.picks > 3)) : this.spots(id).length > 0); }
   choose() {
     const r = this.rng, pool = Object.keys(PIECES).filter(id => this.useful(id)), out = [];
     const add = id => { if (id && pool.includes(id) && !out.includes(id) && out.length < 3) out.push(id); };
     if (!this.picks) for (const id of ['x3', 'tramp', 'x2']) add(id); // the first choice anybody gets shows what this game is
     if (this.fence.hp < this.fence.max * .45) add('planks');
     add(r.pick(['x2', 'x3', 'x5'].filter(id => pool.includes(id)))); add(r.pick(pool.filter(id => PIECES[id].kind !== 'gate'))); for (const id of r.shuffle([...pool])) add(id);
-    this.picks++; this.state = 'pick';
+    this.picks++; this.state = 'pick'; this.undo = null;
     this.offer = { kind: 'piece', title: 'Build your field', sub: this.picks < 2 ? 'Pick one. Then you put it where you like.' : this.wave >= this.waves * (this.round + 1) ? `Next: ${BOSSES[((this.o.boss ?? this.o.region ?? 0) + this.round) % 5].name}` : this.kind(this.wave + 1) === 'wreck' ? 'Next wave: the Wrecker comes last.' : 'Next wave: runners come last.', options: r.shuffle(out).map(id => ({ id, name: PIECES[id].name, text: PIECES[id].text, toy: 'pr_' + id })) };
     this.ev.push({ e: 'offer' });
   }
   take(i) {
     const o = this.offer; if (!o) return; this.offer = null; const id = (o.options[i] || o.options[0]).id, c = this.cup, w = this.fence; this.took = id; this.ev.push({ e: 'took', id });
-    if (id === 'cup') { c.max += 15; c.flow += 3; c.n = c.max; c.swap = 0; this.close(); }
+    if (id === 'cup') { c.max += 20; c.flow += 4; c.n = c.max; c.swap = 0; this.close(); }
     if (id === 'planks') { w.max += 25; w.hp = Math.max(w.hp, w.max); }
     if (id === 'cup' || id === 'planks') { this.ev.push({ e: 'built', id }); return this.go(); }
     const spots = this.spots(id), free = spots.filter(i => !this.f.sockets[i].id);
-    this.place = { id, spots, at: -1 }; this.spot((free.length ? free : spots)[0]);
+    this.place = { id, spots, at: -1 }; this.spot(this.fit(id, free.length ? free : spots).i);
+  }
+  // The best of these places for it: a good one to begin with, wherever it goes in the end.
+  fit(id, spots = this.spots(id), n = 7, times) {
+    let b = { i: 0, v: -1 }; for (const i of spots) { const q = this.f.sockets[i], was = q.got(); this.set(this.f, i, id); if (PIECES[id].grow) { q.n += clamp((this.waves - this.wave) / 2, 0, 2); this.f.build(); } const v = this.f.worth(n, times); q.put(was); this.f.build(); if (v > b.v) b = { i, v }; }
+    return b;
+  }
+  // Until the cup is empty it can still be moved: only the balls show whether it was a good place.
+  back() {
+    const u = this.undo; if (!u || this.busy || this.over || this.flood > 0) return; this.undo = null; this.f.sockets[u.at].put(u.was); this.f.build();
+    this.place = { id: u.id, spots: u.spots, at: -1, again: 1 }; this.spot(u.at);
   }
   // It goes straight onto the board, so you see it standing there; until you say so it can still go somewhere else.
   spot(i) {
@@ -297,15 +307,18 @@ export class PourSim {
     p.at = i; p.was = this.f.sockets[i].got(); this.set(this.f, i, p.id); return true;
   }
   lift() { const p = this.place; if (p.at < 0) return; this.f.sockets[p.at].put(p.was); p.at = -1; this.f.build(); }
-  put() { const p = this.place; if (!p) return; this.place = null; this.ev.push({ e: 'built', id: p.id, at: p.at, stacked: !!p.was[0] }); this.go(); }
+  put() {
+    const p = this.place; if (!p) return; this.place = null; this.ev.push({ e: 'built', id: p.id, at: p.at, stacked: !!p.was[0], again: p.again }); this.undo = { id: p.id, spots: p.spots, at: p.at, was: p.was, left: this.cup.n < this.cup.max / 2 ? 2 : 1 };
+    if (p.again) this.value = this.f.worth(); else this.go();
+  }
   set(f, i, id) { const s = f.sockets[i], p = PIECES[id]; if (s.id) s.n += p.n; else { s.id = id; s.n = p.n || 1; } s.grow = Math.max(s.grow, p.grow || 0); s.fresh = Math.max(s.fresh, p.fresh || 0); f.build(); }
   go() { this.value = this.f.worth(); this.state = 'rest'; this.rest = .5; }
 
   result() {
-    const win = this.over > 0, b = BOSSES[(this.o.boss ?? this.o.region ?? 0) % 5], half = this.fence.hp >= this.fence.max / 2, rich = this.starred, N = n => Math.round(n).toLocaleString('en-US');
+    const win = this.over > 0, b = BOSSES[(this.o.boss ?? this.o.region ?? 0) % 5], half = this.fence.low >= .5,  rich = this.starred, N = n => Math.round(n).toLocaleString('en-US');
     return {
       win, stars: win ? 1 + half + rich : 0, wave: this.wave, pops: this.pops, coins: this.coins, because: win ? '' : this.because, tip: win ? '' : this.advice,
-      crit: [['Beat ' + b.name, win], ['Keep half the fence', win && half], [`Make ${N(this.goal)} out of one cup, or ${N(this.keg)} out of the barrel`, win && rich]],
+      crit: [['Beat ' + b.name, win], ['Never lose half the fence', win && half], [`Make ${N(this.goal)} out of one cup, or ${N(this.keg)} out of the barrel`, win && rich]],
       facts: [{ k: 'pour', t: 'Best cup', v: Math.round(this.best) }, { k: 'flood', t: 'The barrel', v: Math.round(Math.max(this.flooded, ...this.pours.filter(p => p.flood).map(p => p.out))) || null }],
       bonus: Math.round((rich ? 8 : 0) + 8 * clamp(this.fence.hp / this.fence.max, 0, 1)),
     };

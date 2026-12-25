@@ -77,10 +77,12 @@ function board(v, f, dt, t) {
       // a gate you built is a tank: the pane sinks and the number counts down while a stream runs through it, and both come back when you leave it alone
       const rich = g.fresh && g.rich, N = rich ? g.n : g.full || g.n, lv = g.full > 1 ? clamp(1 - g.wear * g.full / (g.full - 1), 0, 1) : 1, dry = g.full && g.n < 2, id = w + '_' + Math.min(N, 5) + (g.rail ? 'r' : ''); B(v.part('g' + id, () => M.gateGeo(w, N, g.rail)), x, y, 0, pop, glow);
       if (lv > .03) B(v.part('p' + w, () => M.paneGeo(w), 6, { cast: false, mat: { alpha: .82, glow: 1.15 } }), x, y - .3 * (1 - lv), .02, pop * lv ** (1 / 3), glow * 1.3, 0, M.tone(N), lv ** (2 / 3)); // (a crowd squashes: this keeps the width)
-      if (!v.s.f.signs.some(q => q.g === g.i)) tag(v, dry ? 'Dry' : '×' + g.n, x, y, dry ? .56 : (rich ? 1.02 + .05 * Math.sin(t * 7) : .8) + g.hot * .14 + (aim ? .06 : 0) + (g.heats ? (g.n - g.base) * .08 : 0), dry ? 0xff9dbb : rich ? 0xffe03a : lv < .95 ? 0xffe27a : 0xfff8e6);
+      // the slider on its way down: it pales and shivers before it loses anything, and its lights go out one by one
+      const cold = g.heats && g.heat >= .5 && !v.ghost ? clamp((f.t - g.last - .45) / .9, 0, 1) : 0; if (g.heats) v.cold = cold;
+      if (!v.s.f.signs.some(q => q.g === g.i)) tag(v, dry ? 'Dry' : '×' + g.n, x + cold * Math.sin(t * 38) * .05, y, dry ? .56 : (rich ? 1.02 + .05 * Math.sin(t * 7) : .8) + g.hot * .14 + (aim ? .06 : 0) + (g.heats ? (g.n - g.base) * .08 - cold * .1 : 0), dry ? 0xff9dbb : rich ? 0xffe03a : cold ? mix(0xfff8e6, 0x8fcdff, cold) : lv < .95 ? 0xffe27a : 0xfff8e6);
       if (g.fresh && !v.ghost) for (let i = 0; i < 5; i++) { const on = g.charge * 5 > i + .02; v.dots.put(...v.at(x + (i - 2) * .24, y - .42, .42), 0, on ? 1.1 : .7, on ? 0xffd23d : 0x274a50); } // five lights: when all are on it opens at double
       if (g.heats) { // how warm it is, and where it goes next
-        for (let i = 0; i < 9; i++) v.dots.put(...v.at(x + (i - 4) * .22, y - .4, .42), 0, i < g.heat * 3 ? 1.15 : .7, i < g.heat * 3 ? (g.n > 4 ? 0xffa23a : 0xffe27a) : 0x274a50);
+        for (let i = 0; i < 9; i++) v.dots.put(...v.at(x + (i - 4) * .22, y - .4, .42), 0, i < g.heat * 3 ? 1.15 : .7, i < g.heat * 3 ? (cold ? mix(0xffe27a, 0x8fcdff, cold) : g.n > 4 ? 0xffa23a : 0xffe27a) : 0x274a50);
         const q = f.next(g), P = (n, X, up, size, col) => { const p = v.at(X, y + up, .5); L.text(n, p[0], p[1], p[2], size, col); }; // its next two stops, always
         if (!s.place) { const u = q.go ? 1 : 0, turn = Math.abs(q.then - x) < 1; B(v.halos, q.x, y, .1, .66 + u * .5 + (u ? Math.sin(t * 14) * .06 : 0), 0, 0, 0xffd45a); if (Math.abs(q.x - x) > 1) P('1', q.x, 0, .5 + u * .14, 0xffe27a); if (!turn && q.in > 0) B(v.halos, q.then, y, .05, .5, 0, 0, 0x7d7352); if (q.in > 0) P('2', q.then, turn ? .74 : 0, .38, 0xc9bd92); }
         if (q.go && !s.place && Math.abs(q.x - x) > w / 2 + .5) { const e = Math.sign(q.x - x); for (let i = 1; i < 6; i++) v.dots.put(...v.at(x + e * (w / 2 + .1) + (q.x - x - e * (w / 2 + .1)) * ((i / 6 + t * .9) % 1), y, .3), 0, 1.1, 0xffd45a); }
@@ -129,6 +131,7 @@ function board(v, f, dt, t) {
   // a sign that has been knocked off tumbles away
   let j = 0; for (const q of v.toss) { q.vy -= 18 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.d += 2.5 * dt; q.r += q.w * dt; if (q.y < -4) continue; if (q.paper) B(v.part('sheet', () => M.sheetGeo(), 5), q.x, q.y, q.d, .8, 0, q.r); else B(v.part('flying', () => new Kit().box(2.6, .86, .16, C.plum, { r: .05 }).box(2.46, .74, .06, 0xffe3ec, { z: .08, flat: 1 }).geo(), 3), q.x, q.y, q.d, 1, 0, q.r); v.toss[j++] = q; } v.toss.length = j;
 }
+const mix = (a, b, k) => { let c = 0; for (const s of [16, 8, 0]) c |= Math.round((a >> s & 255) + ((b >> s & 255) - (a >> s & 255)) * k) << s; return c; };
 function tag(v, str, x, y, size, col = 0xfff8e6) { const p = v.at(x, y, .55); v.labels.text(str, p[0], p[1], p[2], size, col); }
 
 // The dotted line: where the next ball would go, as far as the first bounce or two.
@@ -181,7 +184,7 @@ function tray(v, dt, t) {
   const toll = s.toll, half = s.board.halves, fullF = s.fence.hp >= s.fence.max * OVER - 2;
   if (half || toll) for (const x of [-1, 1]) { if (toll?.side === x || (toll && !half && !toll.on)) continue; const mend = half && x > 0 && !toll?.on && !fullF, e = v.at(x * 1.5, 1.5, .4), w = mend ? 'Fence' : half && x > 0 && !toll ? 'He shoots too' : 'He shoots'; L.text(w, e[0], e[1], e[2], (w.length > 10 ? .34 : .42) + (toll?.on ? .06 + .03 * Math.sin(t * 7) : 0), mend ? 0xa9dcff : 0xffe27a); }
   // both ways to the third star, from the start; while the barrel runs only that one counts
-  const u2 = v.at(1.72, -.27, 1.15), d2 = v.at(1.72, -.74, 1.15), lit = s.starred ? 0xffe27a : 0xfff1d6; L.text(v.fl ? 'Barrel' : 'Cup ★' + num(s.goal), u2[0], u2[1], u2[2], v.fl ? .33 : .36 + v.starT * .2, v.fl ? 0xffffff : lit); L.text(v.fl ? '★' + s.keg / 1000 + 'K' : 'Barrel ★' + s.keg / 1000 + 'K', d2[0], d2[1], d2[2], v.fl ? .43 + v.starT * .3 : .33, lit);
+  const u2 = v.at(1.79, -.27, 1.15), d2 = v.at(1.79, -.74, 1.15), lit = s.starred ? 0xffe27a : 0xfff1d6; L.text(v.fl ? 'Barrel' : 'Cup ★' + num(s.goal), u2[0], u2[1], u2[2], v.fl ? .33 : .34 + v.starT * .2, v.fl ? 0xffffff : lit); L.text(v.fl ? '★' + s.keg / 1000 + 'K' : 'Barrel ★' + s.keg / 1000 + 'K', d2[0], d2[1], d2[2], v.fl ? .43 + v.starT * .3 : .31, lit);
 }
 // ---------- the pipe: what he has left, topmost first ----------
 function pipe(v, dt) {

@@ -31,7 +31,7 @@ export function pourBot(s, skill = 1) {
 // Goes from ring to ring with the slider, and looks again halfway through each stop, because a gate may have run dry. The thumb stays down.
 // The competent one is now a little early, now a little late, and never quite in the middle; the sharp one hardly ever errs.
 function follow(s, r, H) {
-  const g = s.f.gates.find(q => q.heats), n = s.f.next(g), k = Math.floor(s.f.t / (g.stay + g.move)), look = wait => {
+  const g = s.f.gates.find(q => q.heats), n = s.f.next(g), k = s.f.turn(g), look = wait => {
     const off = (r.n() + r.n() - 1) * H.off; let b = { v: -1 };
     for (let x = -4; x <= 4; x += .5) { const v = like(s, x, wait) * r.r(1 - H.eye, 1 + H.eye) - Math.abs(x - s.cup.x) * .05; if (v > b.v) b = { x, v }; }
     s._on = b.x + off; s._w = s.t + r.r(...H.again);
@@ -57,15 +57,12 @@ function like(s, x, wait) {
 }
 
 // ---------- what to build and where ----------
-// What the field would be worth with this piece on that spot.
-function tryOut(s, id, i) { const f = s.f, q = f.sockets[i], was = q.got(); s.set(f, i, id); const v = f.worth(9); q.put(was); f.build(); return v; }
-function best(s, id) { let b = { i: 0, v: -1 }; for (const i of s.spots(id)) { const v = tryOut(s, id, i); if (v > b.v) b = { i, v }; } return b; }
 function pickOne(s, skill, r) {
   const O = s.offer.options; if (s.o.like) { const i = O.findIndex(q => q.id === s.o.like); if (i >= 0) return i; }
   if (skill !== 2 && skill !== 1) return r.i(0, O.length - 1); // (a competent person knows roughly what is good, and likes some things for no reason)
-  const e = skill > 1 ? [.8, 1.25] : [.5, 1.5]; let bi = 0, bv = -1; O.forEach((q, i) => { const k = PIECES[q.id].kind, v = (k === 'cup' ? s.value * 1.3 : k === 'planks' ? s.value * (s.fence.hp < s.fence.max * .5 ? 2 : .9) : best(s, q.id).v) * r.r(...e); if (v > bv) { bv = v; bi = i; } }); return bi;
+  const e = skill > 1 ? [.8, 1.25] : [.5, 1.5]; let bi = 0, bv = -1; O.forEach((q, i) => { const k = PIECES[q.id].kind, v = (k === 'cup' ? s.value * 1.3 : k === 'planks' ? s.value * (s.fence.hp < s.fence.max * .5 ? 2 : .9) : s.fit(q.id, undefined, 9).v) * r.r(...e); if (v > bv) { bv = v; bi = i; } }); return bi;
 }
 function where(s, skill, r) {
-  s.lift(); const P = s.place.spots; if (skill < 1) return r.pick(P); if (skill === 2 || s.o.like === s.place.id) return best(s, s.place.id).i;
-  const a = r.pick(P), b = r.pick(P); return tryOut(s, s.place.id, a) > tryOut(s, s.place.id, b) ? a : b; // looks at two places and takes the better
+  const P = s.place.spots, at = s.place.at; s.lift(); if (skill < 1) return r.chance(.6) ? at : r.pick(P); if (skill === 2 || s.o.like === s.place.id) return s.fit(s.place.id, P, 9).i;
+  return s.fit(s.place.id, [at, r.pick(P)], 9).i; // looks at the place it was offered and at one other, and takes the better
 }

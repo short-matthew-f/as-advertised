@@ -27,6 +27,7 @@ const said = new Set(); const sayOnce = (id, p = 1) => { if (said.has(id) || Mat
 const HINTS = [
   [(s, v) => v.first && s.poured < 5, 'Hold to pour. Slide to aim.', 99],
   [s => s.cup.lock > 0, 'Tap, tap, tap! Every tap skips an hour.', 14],
+  [s => s.f.still, 'Tear a hole over the slider. It waits for you.', 14],
   [s => s.f.sheet, 'Pour on one spot until the small print tears.', 12],
   [s => s.toll, 'Pour beside his booth: that side feeds the gun.', 14],
   [s => s.tilt, 'He tips the board. Aim against it.', 10],
@@ -34,6 +35,9 @@ const HINTS = [
   [s => s.flood > 0 && !s.starred && s.floodFor - s.flood > 1.5, (s, v) => `A barrel worth ${full(s.keg)} is a star too.`, 3],
   [s => s.flood > 0, 'Stay on the slider: ×4, ×5, ×6!'],
   [s => s.boss?.stage === 1 && s.boss.st === 'fight', s => s.starred ? 'Get him down to half: the barrel breaks.' : `At half the barrel breaks. ${full(s.keg)} out of it is a star.`, 7],
+  [(s, v) => s.state === 'won' && !s.starred && s.landing?.flood && s.landing.out > s.keg * .4, s => `Let them land. ${full(s.keg)} is a star.`, 9],
+  [(s, v) => s.undo && !s.busy && s.state === 'wave' && !S.seen.pourmove, 'Wrong place? Move it, until the cup is empty.', 6],
+  [(s, v) => v.first && v.cold > .3, 'The slider cools without balls. Pour on it.', 5],
   [s => s.stock < 1 && !s.pouring && s.foes.some(f => f.x < 2.4), 'He is out of balls. Pour!', 20],
   [s => s.foes.some(f => f.type === 'wreck'), 'Stop the Wrecker before he reaches the fence.', 6],
   [s => s.foes.some(f => f.at) && s.fence.hp < s.fence.max * .97, 'They bite the fence. If it falls, you lose.'],
@@ -90,7 +94,7 @@ export class PourView extends View {
     if (k > 0 && !s.over) s.update(k);
     for (const e of s.ev) ON[e.e]?.call(this, e, s); s.ev.length = 0; if (this.later > 0 && (this.later -= dt) <= 0) this.bursts(s);
     if (s.place && !this.panel) this.placing(); if (!s.place && this.panel) this.placed();
-    this.lens(dt); D.draw(this, dt, this.choosing || this.paused ? 0 : k || (this.freeze > 0 ? 0 : dt * (s.place ? 1 : 0))); if (!this.o.demo) this.words(dt); this.place(); this.fx(dt);
+    this.mover(s); this.lens(dt); D.draw(this, dt, this.choosing || this.paused ? 0 : k || (this.freeze > 0 ? 0 : dt * (s.place ? 1 : 0))); if (!this.o.demo) this.words(dt); this.place(); this.fx(dt);
   }
 
   // ---------- the thumb ----------
@@ -118,8 +122,13 @@ export class PourView extends View {
   placing() {
     const s = this.s, p = PIECES[s.place.id]; this.ghost = s.f.twin(); this.gt = 0; this.gn = 0; this.halo = 1; this.h.hint('');
     const on = s.place.spots.some(i => s.f.sockets[i].id && i !== s.place.at), q = s.f.sockets[s.place.at], text = on ? `Tap a lit ring to move it. On another gate they add up${p.n ? `: ×${p.n} on ×${p.n} is ×${2 * p.n}` : ''}.` : s.place.spots.length > 1 ? 'Tap a lit ring to move it. Slide to try the cup.' : s.place.was[0] ? `It goes on top: now ×${q.n}.` : 'This is the only place for it.';
-    this.panel = el('div', 'prput live', `<b>${p.name}</b><span>${text}</span>`);
+    root.querySelectorAll('.callout').forEach(e => e.remove()); this.panel = el('div', 'prput live', `<b>${p.name}</b><span>${text}</span>`);
     this.go = button('Put it here', '', () => { if (this.s.place) this.s.put(); }); this.go.classList.add('prgo', 'live'); root.append(this.panel, this.go); sfx('snap');
+  }
+  // a piece can be moved until the cup is empty: only the balls show whether it stands well
+  mover(s) {
+    const on = !!s.undo && !s.busy && !s.over && !(s.flood > 0) && !this.o.demo; if (on === !!this.mv) return; if (!on) { this.mv.remove(); this.mv = null; return; }
+    this.mv = button('Move it', 'prmove', () => { if (!this.paused && !this.choosing) { S.seen.pourmove = 1; this.s.back(); } }); this.h.box.insertBefore(this.mv, this.h.box.lastChild);
   }
   fresh() { this.ghost = this.s.f.twin(); this.gt = 0; }
   placed() { this.panel.remove(); this.go.remove(); this.panel = this.ghost = null; }
@@ -171,7 +180,7 @@ export class PourView extends View {
   }
   dispose() { hum('pour_hose', 0); super.dispose(); }
 }
-const C_GOLD = 0xffb92e;
+const C_GOLD = 0xffb92e, ICE = 0x9fd6ff;
 
 // ---------- what the rules report, as noise, sparks and words ----------
 const ON = {
@@ -188,10 +197,12 @@ const ON = {
   },
   // the slider climbs, or cools
   gear(e, s) {
-    const g = s.f.gates[e.g.i] || e.g, p = this.at(s.f.gx(g), g.y + .75, 1.1);
-    if (e.d < 0) { sfx('peg', { vol: .3, rate: .7 }); if (!this.toldCool && this.first && !s.flood) { this.toldCool = 1; this.shout('The slider cools', 'No balls: back to ×3', 'bad', 3); } return; }
+    const g = s.f.gates[e.g.i] || e.g, p = this.at(s.f.gx(g), g.y - .95, 1.1);
+    if (e.d < 0) { // one step colder
+      sfx('peg', { vol: .4, rate: .6 + .06 * e.n }); const L = this.labels; L.pops = L.pops.filter(q => !q.gear); L.pop('×' + e.n, p[0], p[1], p[2], ICE, .62, { jit: 0, life: .7, up: -.15 }); L.pops.at(-1).gear = 1; if (!this.toldCool && this.first && !s.flood) { this.toldCool = 1; this.shout('The slider cools', `No balls on it: ×${e.n} now`, 'bad', 3); } return;
+    }
     sfx('streak', { vol: .7, rate: e.n > 4 ? 1.5 : 1.25, vary: 0 }); this.bits.burst(p[0], p[1], p[2], C_GOLD, 16 + e.n * 4, { v: 4, up: 6, floor: -99, life: .7, glow: .4 }); this.punch(.16); this.gearT = 1;
-    if (!this.toldGear && this.first && this.time - (this.shT ?? -9) > (this.toldCool ? 1.5 : 3.6)) { this.toldGear = 1; this.shout('The slider: ×' + e.n + '!', 'Stay with it', 'prize', 3); } else if (e.n >= g.base + 3 && !this.toldTop) { this.toldTop = 1; this.shout('Slider at ×' + e.n + '!', 'That is all it has', 'prize', 3); } else { const L = this.labels; L.pops = L.pops.filter(q => !q.gear); L.pop('×' + e.n + '!', p[0], p[1] + .25, p[2], COL.coin, 1.1, { jit: 0, life: .9, up: 1.1 }); L.pops.at(-1).gear = 1; } // one at a time, never a pile
+    if (!this.toldGear && this.first && this.time - (this.shT ?? -9) > (this.toldCool ? 1.5 : 3.6)) { this.toldGear = 1; this.shout('The slider: ×' + e.n + '!', 'Stay with it', 'prize', 3); } else if (e.n >= g.base + 3 && !this.toldTop) { this.toldTop = 1; this.shout('Slider at ×' + e.n + '!', 'That is all it has', 'prize', 3); } else { const L = this.labels; L.pops = L.pops.filter(q => !q.gear); L.pop('×' + e.n + '!', p[0], p[1], p[2], COL.coin, .95, { jit: 0, life: .9, up: -.35 }); L.pops.at(-1).gear = 1; } // one at a time, never a pile
   },
   // a gate you built counts down while you pour on it, and up again when you do not
   dryer(e, s) {
@@ -222,8 +233,8 @@ const ON = {
   // a cup is down: this is what it came to
   poured(e, s) {
     const p = e.p; if (p.flood || p.out < 1) return; const best = p.out >= (this.top || 1), q = this.at(-.9, s.toll ? 2.1 : 1.5, 1.6); this.top = Math.max(this.top || 1, p.out);
-    this.labels.pop(fmt(p.out), q[0], q[1], q[2], best ? COL.coin : COL.white, best ? 1.1 : .8, { jit: 0, life: best ? 1.3 : .9, up: s.toll ? .4 : 1.1 }); if (best && p.out > 60) sfx('coin', { vol: .5, rate: .8 });
-    const how = best && p.out >= 150 && s.recipe(p); if (how) { const L = this.labels, r = this.at(0, s.toll ? 2.9 : 2.35, 1.6); L.pops = L.pops.filter(q => !q.how); L.pop('Best cup: ' + how, r[0], r[1], r[2], COL.coin, .52, { jit: 0, life: 2.4, up: .3 }); L.pops.at(-1).how = 1; }
+    this.labels.pop(fmt(p.out), q[0], q[1], q[2], best ? COL.coin : COL.white, best ? 1.1 : .8, { jit: 0, life: best ? 1.6 : .9, up: s.toll || best ? .25 : 1.1 }); if (best && p.out > 60) sfx('coin', { vol: .5, rate: .8 });
+    const how = best && p.out >= 150 && s.recipe(p); if (how) { const L = this.labels, r = this.at(-.3, s.toll ? 3.05 : 2.5, 1.6); L.pops = L.pops.filter(q => !q.how); L.pop('Best cup: ' + how, r[0], r[1], r[2], COL.coin, .5, { jit: 0, life: 2.4, up: .2 }); L.pops.at(-1).how = 1; }
   },
   // upstairs
   fire(e, s) {
@@ -258,6 +269,7 @@ const ON = {
   clear(e, s) { if (this.first && e.wave === 1) sayOnce('ann_41'); sfx('confirm'); this.fix = 1; if (!s.endless && e.wave >= s.waves) this.shout('Now the boss', BOSSES[s.o.boss ?? s.o.region ?? 0].name, 'bad', 2); else this.shout('Clear!', e.grew.length ? `Your ×${Math.max(...e.grew.map(q => q.n)) - 1} is now ×${Math.max(...e.grew.map(q => q.n))}` : '', 'prize', 1); for (const q of e.grew) { this.newest = q.i; this.newT = 1; this.bits.burst(...this.at(s.f.gx(q), q.y, .6), C_GOLD, 16, { v: 4, up: 5, floor: -99, life: .7, glow: .3 }); } },
   offer() { sfx('toll', { vol: .5 }); sayOnce('ann_17', .5); },
   built(e, s) {
+    if (e.again) { sfx('snap'); this.newest = e.at; this.newT = 1; return; }
     if (e.id === 'cup') { sfx('evolve', { vol: .6 }); this.shout('Bigger cup', `Now ${s.cup.max} balls`, 'prize', 2); this.cupT = 1; return; }
     if (e.id === 'planks') { sfx('build'); sfx('evolve', { vol: .5 }); this.shout('Good as new', `The fence holds ${s.fence.max}`, 'prize', 2); this.fix = 1; return; }
     const q = s.f.sockets[e.at], p = this.at(q.x, q.y, .6); sfx('build'); sfx('snap'); this.punch(.35); this.bits.burst(...p, C_GOLD, 22, { v: 4, up: 5, floor: -99, life: .7, glow: .3 }); this.newest = e.at; this.newT = 1;

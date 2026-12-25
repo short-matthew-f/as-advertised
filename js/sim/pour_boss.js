@@ -30,7 +30,7 @@ export function bossHurt(s, b, d) {
   if (b.stage === 1) { crack(s, b); return 0; }
   b.hp = 0; b.dead = 1; s.boss = null; s.pops++; calm(s);
   s.ev.push({ e: 'bossdead', x: b.x, z: b.z, b }); s.q.length = 0; for (const f of s.foes) if (f !== b && !f.dead) s.pop(f);
-  s.flood = Math.min(s.flood, 2.4); s.state = 'won'; s.rest = Math.max(1.5, s.flood + 1.6); // the barrel may run dry, and what is in the air may land
+  s.state = 'won'; s.rest = 1.5; s.undo = null; if (!(s.flood > 0)) s.close(); // the barrel runs dry and what is in the air lands: it all counts for the star
   return 0;
 }
 // Take down everything he hung up, locked, tilted or unrolled.

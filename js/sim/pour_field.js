@@ -21,7 +21,7 @@ const RICH = .55;             // a gate that opens at double does so for this sh
 const CHEWS = 4;              // seconds a full mouth stays shut; what falls on it hops into the tray
 const NAP = 5;                // seconds the pins stay down after they have paid out
 const GO = .05;               // a ball falls for about as long as the slider needs to get to the ring, so the ring calls when it leaves and not before
-const GRACE = 1.6, COOL = .45; // it forgives a gap this long (a new cup, a move), then loses one every so often
+const GRACE = 1.5, COOL = 1.4; // it forgives a gap this long (a new cup, a move), then loses one every half of that
 // Where in the mouth of the cup each ball leaves. A fixed table, not dice.
 const LIP = [0, .5, -.5, .25, -.25, .75, -.75, .12, -.62, .62, -.12, .88, -.38, .38, -.88, 0];
 const WOBBLE = [0, .3, -.2, .1, -.35, .25, -.1, .35, -.28];
@@ -33,7 +33,7 @@ export class Field {
     this.t = 0; this.balls = []; this.ids = 0; this.board = board; this.seed = seed;
     this.gates = []; this.springs = []; this.solids = []; this.pulls = []; this.signs = []; this.sheet = null;
     this.mouths = [{ side: -1, fed: 0, shut: 0 }, { side: 1, fed: 0, shut: 0 }]; this.gulp = 1e9; // what a mouth can take before it has to chew
-    this.nap = 0; this.calm = 0; this.lean = 0; // sideways pull, for a boss who tilts the board
+    this.nap = 0; this.calm = 0; this.slip = 0; this.still = 0; this.lean = 0; // sideways pull, for a boss who tilts the board
     this.on = { catch() { }, lose() { }, gate() { }, spring() { }, knock() { }, sign() { }, gear() { }, dry() { }, pin() { }, pins() { }, sheet() { }, spit() { }, stuffed() { } };
     this.sockets = board.sockets.map(([x, y, ride], i) => ({ i, x, y, far: ride?.far || 0, beat: ride?.beat || 1, id: null, n: 0, grow: 0, fresh: 0, got() { return [this.id, this.n, this.grow, this.fresh]; }, put(was) { [this.id, this.n, this.grow, this.fresh] = was; } })); // grow: more after every wave. fresh: opens at double when it has rested
     this.rails = board.rails.map((r, k) => {
@@ -79,15 +79,18 @@ export class Field {
   }
   // The same field without its balls, for trying things out.
   twin() {
-    const f = new Field(this.board, this.seed); f.t = this.t; f.gates = this.gates.map(g => ({ ...g })); f.sockets.forEach((q, i) => q.put(this.sockets[i].got()));
+    const f = new Field(this.board, this.seed); f.t = this.t; f.slip = this.slip; f.gates = this.gates.map(g => ({ ...g })); f.sockets.forEach((q, i) => q.put(this.sockets[i].got()));
     f.nap = this.nap; f.pins.forEach((p, i) => p.lit = this.pins[i].lit); f.build(); return f;
   }
+  // The slider has a clock of its own: under a sheet of small print it stands still until there is a hole over it.
+  clock(g, t) { return g.heats ? (this.still ? Math.min(t, this.t) : t) - this.slip : t; }
+  turn(g) { return Math.floor(this.clock(g, this.t) / (g.stay + g.move)); }
   gx(g, t = this.t) {
-    if (g.seq) { const P = g.stay + g.move, k = Math.floor(t / P), u = t - k * P, L = g.seq.length, a = g.seq[k % L]; if (u <= g.stay) return a; const q = (u - g.stay) / g.move; return a + (g.seq[(k + 1) % L] - a) * q * q * (3 - 2 * q); }
+    if (g.seq) { t = this.clock(g, t); const P = g.stay + g.move, k = Math.floor(t / P), u = t - k * P, L = g.seq.length, a = g.seq[k % L]; if (u <= g.stay) return a; const q = (u - g.stay) / g.move; return a + (g.seq[(k + 1) % L] - a) * q * q * (3 - 2 * q); }
     return g.far ? g.x + g.far * Math.sin(t * 6.2832 / g.beat) : g.x;
   }
   // Where the slider goes next and after that, and in how many seconds it leaves. go: a ball poured on the next ring now lands in it.
-  next(g, t = this.t) { const P = g.stay + g.move, k = Math.floor(t / P), u = t - k * P; return { x: g.seq[(k + 1) % g.seq.length], then: g.seq[(k + 2) % g.seq.length], in: g.stay - u, go: g.stay - u < GO }; }
+  next(g, t = this.t) { t = this.clock(g, t); const P = g.stay + g.move, k = Math.floor(t / P), u = t - k * P; return { x: g.seq[(k + 1) % g.seq.length], then: g.seq[(k + 2) % g.seq.length], in: g.stay - u, go: g.stay - u < GO }; }
   get live() { return this.balls.length; }
 
   // One ball leaves the cup. i: how many left before it in this pour.
@@ -100,7 +103,7 @@ export class Field {
   ball(x, y, vx, vy) { return { id: ++this.ids, x, y, py: y, vx, vy, v: 1, k: 0, pour: 0, used: 0, sprung: 0, throws: 0, age: 0, calm: 0, last: null, gone: 0, born: this.t }; }
 
   step() {
-    this.t += DT; const list = this.balls; let j = 0;
+    this.t += DT; this.waits(); const list = this.balls; let j = 0;
     for (let i = 0; i < list.length; i++) { // the list grows while we walk it: balls made by a gate fly on in the same step
       const b = list[i]; this.fly(b, this.t, 1); if (b.gone) continue;
       if (this.through(b)) continue;
@@ -110,11 +113,17 @@ export class Field {
     for (const b of list) if (!b.gone) list[j++] = b; list.length = j;
     this.gears(); if (this.full) this.double(); if (this.nap > 0 && (this.nap -= DT) <= 0) this.on.pins(0);
   }
-  // Keep the stream on the slider and it gets better, one at a time. Leave it and it cools.
+  // Is there paper over the slider? Then it waits there, and stays its full time once you are through.
+  waits() {
+    this.still = 0; const g = this.sheet && this.gates.find(q => q.heats); if (!g) return;
+    const t = this.t - this.slip, P = g.stay + g.move, u = t - Math.floor(t / P) * P, L = this.sheet.panels; if (u > g.stay) return;
+    if (L[Math.floor((this.gx(g) + HALF) / (2 * HALF) * L.length)].hp > 0) { this.still = 1; this.slip += u - .001; }
+  }
+  // Keep the stream on the slider and it gets better, one at a time. Leave it and it cools, a step at a time and never without a warning.
   gears() {
     for (const g of this.gates) {
       if (g.full) { const was = g.n, idle = this.t - g.busy; if (idle < DENSE) g.wear = Math.min(1, g.wear + DT / (g.y > 6 ? DRIES : LASTS) / g.lasts); else if (idle > REST) g.wear = Math.max(g.fresh ? -RICH : 0, g.wear - DT / (g.y > 6 ? FILLS : FILLSLOW) * g.quick); this.drain(g); if (g.n !== was) this.on.dry(g, g.n - was); continue; }
-      if (!g.heats) continue; if (this.calm) { g.last += DT; continue; } const gap = this.t - g.last, was = Math.floor(g.heat + 1e-9);
+      if (!g.heats) continue; if ((this.calm || this.still) && this.t - g.last > .3) { g.last += DT; continue; } const gap = this.t - g.last, was = Math.floor(g.heat + 1e-9);
       if (gap < .3) g.heat = Math.min(GEARS, g.heat + DT / GEAR); else if (gap > GRACE) g.heat = Math.max(0, g.heat - DT / COOL);
       const now = Math.floor(g.heat + 1e-9); if (now !== was) { g.n = g.base + now; if (now < was) g.heat = now + .5; this.on.gear(g, now - was); }
     }

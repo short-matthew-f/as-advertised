@@ -19,11 +19,11 @@ export const MOST = 9, GROWN = 6; // the best a stacked gate can be, and as far 
 // Pieces. kind: how the field treats them. lasts: how much longer it takes to run dry than others. quick: and how much faster it is full again. low: only makes sense with something above it. alone: one to a row, two side by side would make a pit.
 // still: cannot ride on a belt. grow: one more after every wave. fresh: this much more when it has rested all the way. Every card does one thing no other card does, and its text is that thing.
 export const PIECES = {
-  x2: { name: 'Two for one', text: 'Grows by one every wave.', short: '×2', kind: 'gate', n: 2, w: 3, lasts: 3, quick: 2, grow: 1 },
-  x3: { name: 'Three for one', text: 'Opens at ×6 when rested.', short: '×3', kind: 'gate', n: 3, w: 1.9, quick: 1.4, fresh: 3 },
-  tramp: { name: 'Trampoline', text: 'Up again, through your gates.', short: '', kind: 'tramp', w: 2.5, low: 1 },
-  split: { name: 'Swing doors', text: 'Four out. Never runs dry.', short: '×4', kind: 'split', n: 2, w: 2.2 },
-  cup: { name: 'Bigger cup', text: '15 more balls, and faster.', short: '', kind: 'cup' },
+  x2: { name: 'Two for one', text: 'Grows by one every wave.', short: '×2', kind: 'gate', n: 2, w: 3, lasts: 5, quick: 3, grow: 1 },
+  x3: { name: 'Three for one', text: 'Opens at ×6 when rested.', short: '×3', kind: 'gate', n: 3, w: 1.9, quick: 1.2, fresh: 3 },
+  tramp: { name: 'Trampoline', text: 'Up again, through your gates.', short: '', kind: 'tramp', w: 2, low: 1 },
+  split: { name: 'Swing doors', text: 'Four out. Never runs dry.', short: '×4', kind: 'split', n: 2, w: 2.6 },
+  cup: { name: 'Bigger cup', text: '20 more balls, and faster.', short: '', kind: 'cup' },
   planks: { name: 'New planks', text: 'Fence mended, and 25 stronger.', short: '', kind: 'planks' },
   funnel: { name: 'Funnel', text: 'Catches wide. Every tenth counts ten.', short: '', kind: 'funnel', w: 3.5, alone: 1, still: 1 },
   hot: { name: 'Toaster', text: 'Burning balls hit twice as hard.', short: '', kind: 'hot', w: 2.4 },
