@@ -59,7 +59,7 @@ export class VaultView extends View {
     this.heap = Array.from({ length: 60 }, (_, i) => { const l = Math.floor(i / 16), a = i * 2.4, q = Math.sqrt((i % 16 + .6) / 16) * (1.75 - l * .38); return [Math.cos(a) * q, 2.85 + l * .3 + (i % 3) * .05, Math.sin(a) * q, a]; });
   }
   gui() {
-    const h = this.hud(), s = this.s; h.box.classList.add('vt'); h.pill('b', 'jar', `1/${STAGES}`); h.pill('goal', 'star', `Goal ${s.par}`); h.p.goal.e.classList.add('vgoal'); h.gap(); // the third star, in sight from the first second to the last
+    const h = this.hud(), s = this.s; h.box.classList.add('vt'); h.pill('b', 'jar', `1/${STAGES}`); h.pill('goal', 'star', s.looks ? s.par : `Goal ${s.par}`); h.p.goal.e.classList.add('vgoal'); h.gap(); // the third star, in sight from the first second to the last
     if (s.looks) this.tipBtn = h.btn('hint', 'Show the first pin', () => { if (s.look()) { this.tipBtn.remove(); sfx('confirm'); } });
     this.againBtn = h.btn('again', 'Start this board again', () => this.restart());
     this.pauseBtn(); h.bar(0, 'Gold');
@@ -142,12 +142,9 @@ export class VaultView extends View {
       const sub = v.querySelector('.psub'); if (sub) sub.innerHTML = `<b>${this.why(s.why)}</b><br>${sub.innerHTML}`;
     }
     if (this.goals) return;
-    this.goals = 1; S.seen.vcards = (S.seen.vcards || 0) + 1; const star = (q, i) => `${g('star', i)}<span>${q}</span>`; let more = '';
-    if (s.o.brief) more = `<p class="vnote vshort">${['Open all three', 'No bells', `${s.par} gold (cups pay x0 to x5)`].map(q => `<span>${star(q, 18)}</span>`).join(' ')}</p>`;
-    else {
-      if (!S.seen.vorder) { S.seen.vorder = 1; more = '<p class="vnote">Order matters: a pin that is deadly first can be the right one later.</p>'; }
-      more += `<ul class="crit">${s.result().crit.map(c => `<li>${star(c[0], 20)}</li>`).join('')}</ul>`;
-    }
+    this.goals = 1; S.seen.vcards = (S.seen.vcards || 0) + 1; let more = '';
+    if (!s.o.brief && !S.seen.vorder) { S.seen.vorder = 1; more = '<p class="vnote">Order matters: a pin that is deadly first can be the right one later.</p>'; }
+    more += `<p class="vnote vshort">${['Open all three', 'No bells, no restart', `${s.par} gold (cups pay x0 to x5)`].map(q => `<span>${g('star', 18)}${q}</span>`).join(' ')}</p>`;
     v.querySelector('.picks').insertAdjacentHTML('beforeend', more);
   }
   button(s) { // "Leave" while there is something to decide, "Start over" when no order wins any more
