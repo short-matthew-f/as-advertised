@@ -1,6 +1,7 @@
 // The floor of the Mill: where machines lie, what touches what, and what a drop would do. No clock, no graphics.
 // The thumb, the bots, the forecast and the search all ask the same questions here, so they always get the same answers.
-import { MACHINES, SHAPE, TPS, FULL_TEMPO, TRAY, maxLv, makes, helps } from './mill_data.js';
+import { MACHINES, SHAPE, TPS, FULL_TEMPO, TRAY, maxLv, makes, helps, arrow } from './mill_data.js';
+import { flow, against } from './mill_flow.js';
 
 // ---------- shapes ----------
 const cache = new Map();
@@ -26,7 +27,20 @@ export function turns(c) {
   cache.set(k, t); return t;
 }
 export const base = (k, lv = 1) => MACHINES[k].lv[lv - 1].c;
-export const cellsOf = p => { const t = turns(p.c); return t[p.r % t.length]; };
+// The ways a machine can lie. One with an arrow always has four, whatever its shape, because it matters which end is which:
+// then every way also knows its tail square, its head square and where that looks.
+export function ways(p) {
+  if (p.cut || !arrow(p.k)) return turns(p.c);
+  const k = p.k + p.lv; let t = cache.get(k); if (t) return t;
+  const L = MACHINES[p.k].lv[p.lv - 1]; let c = L.c, [tail, head, dir] = L.at; t = [];
+  for (let i = 0; i < 4; i++) {
+    const mx = Math.min(...c.map(q => q[0])), my = Math.min(...c.map(q => q[1])), at = ([x, y]) => [x - mx, y - my], q = norm(c);
+    t.push(Object.assign(q, { w: Math.max(...q.map(p => p[0])) + 1, h: Math.max(...q.map(p => p[1])) + 1, tail: at(tail), head: at(head), dir }));
+    const spin = ([x, y]) => [-y, x]; c = c.map(spin); tail = spin(tail); head = spin(head); dir = spin(dir);
+  }
+  cache.set(k, t); return t;
+}
+export const cellsOf = p => { const t = ways(p); return t[p.r % t.length]; };
 // Not working just now, and why does not matter here: jammed, frozen or locked.
 export const halted = p => p.jam > 0 || p.ice > 0 || !!p.lock;
 export const alike = (a, b) => a.k === b.k && a.lv === b.lv && a.lv < maxLv(a.k) && !a.cut && !b.cut && !(a.ice > 0 || b.ice > 0);
@@ -38,12 +52,12 @@ export class Floor {
     this.w = w; this.h = h;
     this.p = []; this.off = new Set();
     this.lids = []; this.lid = new Set(); // things lying on top, and the squares under them. A clone has none: plans look underneath
-    this.halves = false; this.lean = [.5, .5]; // two halves, each with its own end of the wall; how the horde leans
+    this.ask = this.can = null; // who is coming, and how many pieces of each kind the crew can fire in a second. Then the floor is measured against that
   }
   clone() {
     const f = new Floor(this.w, this.h); f.p = this.p.map(p => ({ ...p }));
     f.off = new Set(this.off); f.merge = this.merge;
-    f.halves = this.halves; f.lean = this.lean;
+    f.ask = this.ask; f.can = this.can;
     f.tray = this.tray; return f;
   }
   get(id) { return this.p.find(p => p.id === id); }
@@ -95,7 +109,7 @@ export class Floor {
   }
 
   // ---------- what the floor makes ----------
-  // For every machine: how fast, how many at a time, burning or not, and hits a second. links: who helps whom.
+  // For every machine: how fast, how many at a time, and hits a second. links: who helps whom.
   stats() {
     const m = this.map(), W = this.w, near = new Map(), links = [];
     for (let i = 0; i < m.length; i++) {
@@ -108,44 +122,42 @@ export class Floor {
         near.get(k).e.push(j === i + 1 ? [x + 1, y + .5] : [x + .5, y + 1]);
       }
     }
-    const per = new Map(), side = [0, 0];
+    const per = new Map();
     for (const p of this.p) p.lock = p.at === 'floor' && this.off.size + this.lid.size > 0 && cellsOf(p).some(([a, b]) => this.shut((p.y + b) * W + p.x + a));
-    for (const p of this.p) if (p.at === 'floor') per.set(p.id, { speed: 1, n: 1, fire: 0, rate: 0, by: 0 });
+    for (const p of this.p) if (p.at === 'floor') per.set(p.id, { speed: 1, n: 1, rate: 0, by: 0 });
     for (const { a, b, e } of near.values()) for (const [h, g] of [[a, b], [b, a]]) {
-      const H = MACHINES[h.k]; if (!helps(h.k) || !makes(g.k)) continue;
+      const H = MACHINES[h.k]; if (!helps(h.k) || !(makes(g.k) || arrow(g.k))) continue;
       const q = per.get(g.id), v = H.lv[h.lv - 1].k;
       links.push({ from: h, to: g, at: e[e.length >> 1] }); per.get(h.id).by++;
       if (halted(h)) continue;
       if (H.step) q.speed += v; if (H.twin) q.n += v;
-      if (H.fire) q.fire = Math.max(q.fire, v);
     }
     let total = 0, made = 0;
     for (const p of this.p) {
       if (p.at !== 'floor' || !makes(p.k) || halted(p)) continue;
       const M = MACHINES[p.k], q = per.get(p.id);
       q.goes = TPS / M.base * q.speed;
-      q.rate = q.goes * q.n * this.hit(p) * (1 + q.fire) * WORTH[M.make]; total += q.rate;
-      made += q.goes * q.n; q.side = this.sideOf(p);
-      side[0] += q.side === 1 ? 0 : q.side ? q.rate / 2 : q.rate; side[1] += q.side === 0 ? 0 : q.side === 2 ? q.rate / 2 : q.rate;
+      q.rate = q.goes * q.n * this.hit(p) * WORTH[M.make]; total += q.rate;
+      made += q.goes * q.n;
     }
+    if (this.ask) return this.real(m, per, links);
     const left = this.free(m), full = !left && !this.lid.size && !this.p.some(p => p.lock);
-    const st = { per, links, left, full, base: total, side, made }; this.sum(st); return st;
+    return { per, links, left, full, base: total, total: total * (full ? FULL_TEMPO : 1), made };
   }
-  // What it all comes to. With two halves only as much as the half that is worse off can deal with, as the horde leans just now.
-  sum(st) {
-    const k = st.full ? FULL_TEMPO : 1; st.total = (this.halves ? Math.min(st.side[0] / this.lean[0], st.side[1] / this.lean[1], st.base) : st.base) * k;
-    return st.total;
-  }
-  // 0 left half, 1 right half, 2 on the line: feeds both in turn.
-  sideOf(p) {
-    if (!this.halves) return 2; const c = cellsOf(p), m = this.w / 2;
-    return p.x + c.w <= m ? 0 : p.x >= m ? 1 : 2;
+  // Where there are lines: goods may go through machines with an arrow first, and what counts is what they do to the ones who are coming.
+  // base: the plain sum of all hits a second. total: what is really done to this horde by this crew.
+  real(m, per, links) {
+    const F = flow(this, m, per), left = this.free(m), full = !left && !this.lid.size && !this.p.some(p => p.lock), k = full ? FULL_TEMPO : 1;
+    const st = { per, links, left, full, ...F };
+    st.base = F.goods.reduce((a, q) => a + q.n * (q.d + q.fire) * WORTH[q.k], 0);
+    st.made = F.goods.reduce((a, q) => a + q.n, 0);
+    st.total = against(F.goods, this.ask, this.can) * k; return st;
   }
   // Where the next size of q would lie if nothing were in its way: as little on top of others as possible. For showing why it cannot.
   nearly(p, q) {
     const c = base(q.k, q.lv + 1), m = this.map(p), t0 = cellsOf(q); let b = null;
     for (let i = 0; i < m.length; i++) if (m[i] === q) m[i] = null;
-    turns(c).forEach((t, r) => {
+    ways({ k: q.k, lv: q.lv + 1, c }).forEach((t, r) => {
       for (let y = 0; y + t.h <= this.h; y++) for (let x = 0; x + t.w <= this.w; x++) {
         const d = t.filter(([u, v]) => m[(y + v) * this.w + x + u]).length * 3 + Math.hypot(x + t.w / 2 - q.x - t0.w / 2, y + t.h / 2 - q.y - t0.h / 2);
         if (!b || d < b.d) b = { d, x, y, r, c };
@@ -203,7 +215,7 @@ export class Floor {
     for (const [a, b] of c) g[(y + b) * this.w + x + a] = p;
     const home = p.from?.at === 'floor' ? turnAt(p, p.from) : null;
     for (const q of hit.slice().sort((a, b) => b.c.length - a.c.length)) {
-      const T = turns(q.c), cq = T[q.r % T.length], ox = q.x + cq.w / 2, oy = q.y + cq.h / 2;
+      const T = ways(q), cq = cellsOf(q), ox = q.x + cq.w / 2, oy = q.y + cq.h / 2;
       let b = null;
       T.forEach((t, r) => {
         for (let v = 0; v + t.h <= this.h; v++) for (let u = 0; u + t.w <= this.w; u++) {
@@ -225,7 +237,7 @@ export class Floor {
   }
   // Where the next size lies once two are pushed together: over the two of them if it can, else in the tray.
   grown(p, q, x, y) {
-    const c = base(q.k, q.lv + 1), m = this.map(p), T = turns(c), t0 = cellsOf(q), cx = q.x + t0.w / 2, cy = q.y + t0.h / 2;
+    const c = base(q.k, q.lv + 1), m = this.map(p), T = ways({ k: q.k, lv: q.lv + 1, c }), t0 = cellsOf(q), cx = q.x + t0.w / 2, cy = q.y + t0.h / 2;
     for (let i = 0; i < m.length; i++) if (m[i] === q) m[i] = null;
     let b = null;
     T.forEach((t, r) => {
@@ -250,16 +262,17 @@ export class Floor {
     Object.assign(p, { at: 'floor', x: q.x, y: q.y, r: q.r }); return p;
   }
   // A quarter turn where it lies. It may shuffle one square over to make room, and skips a turn that cannot be done.
+  // Turns one after another go round the point where the first began: otherwise four taps would walk it across the floor.
   turned(p) {
-    const T = turns(p.c), n = T.length; if (n < 2) return null;
-    const c = cellsOf(p), m = this.map(p), cx = p.x + c.w / 2, cy = p.y + c.h / 2;
+    const T = ways(p), n = T.length; if (n < 2) return null;
+    const c = cellsOf(p), m = this.map(p), pin = p.pin?.at === [p.x, p.y, p.r].join() ? p.pin : { x: p.x + c.w / 2, y: p.y + c.h / 2 };
     for (let i = 1; i < n; i++) {
       const r = (p.r + i) % n, t = T[r]; let b = null;
       for (let y = 0; y + t.h <= this.h; y++) for (let x = 0; x + t.w <= this.w; x++) {
-        const d = Math.hypot(x + t.w / 2 - cx - .01, y + t.h / 2 - cy - .02);
+        const d = Math.hypot(x + t.w / 2 - pin.x - .01, y + t.h / 2 - pin.y - .02);
         if (d < 1.2 && (!b || d < b.d) && this.clear(m, t, x, y)) b = { d, x, y, r };
       }
-      if (b) return b;
+      if (b) return { ...b, pin: { x: pin.x, y: pin.y, at: [b.x, b.y, b.r].join() } };
     }
     return null;
   }
@@ -271,7 +284,7 @@ export class Floor {
   }
 }
 const turnAt = (p, f) => {
-  const T = turns(p.c), t = T[f.r % T.length]; return [f.x + t.w / 2, f.y + t.h / 2];
+  const T = ways(p), t = T[f.r % T.length]; return [f.x + t.w / 2, f.y + t.h / 2];
 };
 
 // ---------- looking for better floors ----------
@@ -289,7 +302,7 @@ export function pack(f, list, budget = 4000) {
     for (const p of todo) {
       if (out.has(p) || tried.has(p.k + p.lv + p.c.length)) continue;
       if (!p.cut) tried.add(p.k + p.lv + p.c.length);
-      const T = turns(p.c);
+      const T = ways(p);
       for (let r = 0; r < T.length; r++) {
         const t = T[r], ax = x - t[0][0], ay = y;
         if (ax < 0 || ax + t.w > W || ay + t.h > f.h || t.some(([a, b]) => g[(ay + b) * W + ax + a])) continue;
@@ -322,7 +335,7 @@ export function joinAll(f) {
 // The best floor a search can find with these machines (they may all move). Same rng, same answer.
 export function search(f, rng, o = {}) {
   const work = f.clone(), mine = work.p.filter(p => p.at === 'floor' || p.at === 'tray');
-  let best = null; const score = () => work.rate() + work.on().length * .02;
+  let best = null; const worth = o.worth || (f => f.rate()), score = () => worth(work) + work.on().length * .02;
   for (let run = 0; run < (o.runs ?? 6); run++) {
     if (run || o.fresh) for (const p of mine) p.at = 'tray';
     const lay = (p, q) => Object.assign(p, { at: 'floor', x: q.x, y: q.y, r: q.r });
@@ -332,7 +345,7 @@ export function search(f, rng, o = {}) {
     let cur = score(), T = o.hot ?? 1.2; const N = o.steps ?? 500;
     for (let i = 0; i < N; i++) {
       T *= .992; const p = rng.pick(mine), was = mine.map(q => [q, q.at, q.x, q.y, q.r]);
-      p.at = 'tray'; const t = turns(p.c), r = Math.floor(rng.n() * t.length), c = t[r];
+      p.at = 'tray'; const t = ways(p), r = Math.floor(rng.n() * t.length), c = t[r];
       if (c.w > work.w || c.h > work.h) { undo(was); continue; }
       const x = rng.i(0, work.w - c.w), y = rng.i(0, work.h - c.h), m = work.map(), hit = work.hits(m, c, x, y);
       if (!hit) { undo(was); continue; }
@@ -344,15 +357,15 @@ export function search(f, rng, o = {}) {
       if (v >= cur || rng.n() < Math.exp((v - cur) / Math.max(.02, T))) cur = v; else {
         undo(was); continue;
       }
-      if (!best || cur > best.v + 1e-9) best = { v: cur, rate: work.rate(), at: mine.map(q => ({ id: q.id, at: q.at, x: q.x, y: q.y, r: q.r })) };
+      if (!best || cur > best.v + 1e-9) best = { v: cur, rate: worth(work), at: mine.map(q => ({ id: q.id, at: q.at, x: q.x, y: q.y, r: q.r })) };
     }
-    if (!best || cur > best.v) best = { v: cur, rate: work.rate(), at: mine.map(q => ({ id: q.id, at: q.at, x: q.x, y: q.y, r: q.r })) };
+    if (!best || cur > best.v) best = { v: cur, rate: worth(work), at: mine.map(q => ({ id: q.id, at: q.at, x: q.x, y: q.y, r: q.r })) };
   }
   return best;
 }
 const undo = w => { for (const [q, at, x, y, r] of w) Object.assign(q, { at, x, y, r }); };
 export function places(f, p, m = f.map(p)) {
-  const T = turns(p.c), o = [];
+  const T = ways(p), o = [];
   T.forEach((t, r) => {
     for (let y = 0; y + t.h <= f.h; y++) for (let x = 0; x + t.w <= f.w; x++) if (f.clear(m, t, x, y)) o.push({ x, y, r });
   });

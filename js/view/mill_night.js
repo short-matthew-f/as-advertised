@@ -89,8 +89,8 @@ export class Night {
     const fly = clamp(this.t / 1.1, 0, 1), e = fly * fly * (3 - 2 * fly), g = v.G.worldToLocal(V.set(0, .9, 0)).clone();
     if (fly < 1) for (const q of this.parts) {
       const c = v.set(q.p), half = v.s.floor.w / 2, x = q.d.x - half + (g.x - q.d.x + half) * e, y = q.d.y + (g.y - q.d.y) * e + Math.sin(fly * Math.PI) * 1.4, z = q.d.z + (g.z - q.d.z) * e;
-      c.body.begin(); c.mover.begin(); // these kinds may have nothing else on the floor
-      c.body.put(x, y, z, q.d.r + fly * 5 + q.i, 1 - .55 * e, 0xffffff, fly * .4, 1); c.body.end(); c.mover.end();
+      c.body.begin(); c.mover?.begin(); // these kinds may have nothing else on the floor
+      c.body.put(x, y, z, q.d.r + fly * 5 + q.i, 1 - .55 * e, 0xffffff, fly * .4, 1); c.body.end(); c.mover?.end();
     }
     if (fly >= 1 && !this.gun.visible) {
       this.gun.visible = true; this.born = 0;
@@ -99,7 +99,7 @@ export class Night {
     }
     if (!this.gun.visible) return;
     this.born = Math.min(1, this.born + dt * 2.6); this.kick = damp(this.kick, 0, 13, dt); this.heat = damp(this.heat, 0, 1.6, dt);
-    const f = v.s.aim({ x: 0, side: null }), turn = f ? clamp(Math.atan2(-f.x, f.y), -.45, .45) : 0;
+    const f = v.s.aim({ x: 0 }), turn = f ? clamp(Math.atan2(-f.x, f.y), -.45, .45) : 0;
     this.gun.rotation.y = damp(this.gun.rotation.y, turn, 9, dt);
     this.gun.position.set(0, .02, .1 + this.kick * .16);
     this.gun.scale.setScalar(1.75 * back(this.born) * (1 + this.kick * .05));

@@ -6,7 +6,7 @@ const med = a => a.sort((x, y) => x - y)[a.length >> 1] ?? 0, pc = (a, b) => Mat
 for (const tier of tiers) for (const k of sk) {
   let w = 0, st = 0, three = 0, full = 0, half = 0, golds = 0, jams = 0, wv = 0; const T = [], low = [], best = [], why = {};
   for (let i = 0; i < N; i++) {
-    const s = new MillSim({ twist: process.env.TWIST || TW[tier], tier, region: Math.min(4, Math.floor(tier / 3)), seed: 11 + i * 37, un: [] }); while (!s.over && s.t < 700) { millBot(s, k, DT); s.update(DT); s.ev.length = 0; }
+    const s = new MillSim({ twist: process.env.TWIST || TW[tier], tier, region: Math.min(4, Math.floor(tier / 3)), seed: +(process.env.SEED0 || 11) + i * 37, un: [], endless: !!process.env.ENDLESS }); while (!s.over && s.t < (process.env.ENDLESS ? 1500 : 700)) { millBot(s, k, DT); s.update(DT); s.ev.length = 0; }
     const r = s.result(); if (r.win) { w++; st += r.stars; three += r.stars === 3; T.push(s.t); half += r.crit[1][1]; } else why[s.over ? r.why : 'time'] = (why[s.over ? r.why : 'time'] || 0) + 1; full += s.fulls > 0; low.push(s.low); best.push(s.best); golds += s.golds; jams += s.jams; wv += s.wave;
   }
   console.log(`tier ${tier} bot ${String(k).padStart(2)}  win ${pc(w, N).padStart(4)}  3 stars ${pc(three, w).padStart(4)}  half ${pc(half, w)} full ${pc(full, N)}  ${med(T).toFixed(0)}s  lowest wall ${low.sort((x, y) => x - y) && [.1, .25, .5, .75].map(q => low[Math.floor(low.length * q)].toFixed(0)).join('/')}  floor ${med(best).toFixed(1)}/s  perfect ${(golds / N).toFixed(1)} burst ${(jams / N).toFixed(1)} wave ${(wv / N).toFixed(1)} ${JSON.stringify(why)}`);
