@@ -1,17 +1,18 @@
 // The Quest: a hero worth 3, a road up the hill, and somebody enormous at the top of it. The game itself.
 // Rules are in quest_rules.js, exact answers in quest_solve.js, map making in quest_map.js, players in quest_bot.js.
-import { CHEW, fresh, tapWay, napping, pick, fall, clear, open, near, hunting, him, bossNow, value, wanted, yields, clock, useful, cards, LUNCH, GEAR, HAVE } from './quest_rules.js';
+import { CHEW, fresh, tapWay, napping, pick, fall, clear, open, near, hunting, him, bossNow, value, wanted, yields, clock, useful, cards, LUNCH, GEAR, HAVE, chased } from './quest_rules.js';
 import { Search, Miss, solve, walk, PICK, CATCH } from './quest_solve.js';
 import { reason } from './quest_proof.js';
 import { mapOf, bankMap, LAYOUTS } from './quest_map.js';
 import { Rng } from '../core/rng.js';
 export * from './quest_rules.js';
-export { Search, solve, replay, walk, brute, PICK, CATCH } from './quest_solve.js';
+export { Search, Miss, solve, replay, walk, brute, PICK, CATCH } from './quest_solve.js';
 export { story, fair, trap, lit, reason } from './quest_proof.js';
 export { mapOf, makeMap, bankMap, bankSize, CHOSEN, LAYOUTS } from './quest_map.js';
 export { QuestBot, playStep } from './quest_bot.js';
 
 export const FALLS = 3, FREE = 3, SMALL = .05; // falls on the endless road · undos on one map that cost nothing · what nobody should have to walk back for
+const QUICK = 8000, EXACT = 40000; // so many states are looked at before a fall is given up as a way out: first in a hurry, then thoroughly
 /* o: a place { tier, seed, twist, un, forgive }, the map of the day { day }, or the endless road { endless, seed }:
    map after map until the third fall, with one thing to take along from each. */
 export class QuestGame {
@@ -33,6 +34,7 @@ export class QuestGame {
     this.more = !!(have || this.un.length);
     this.hist = [];
     this.ends = new Map();
+    this.asking = null;
     this.offer = this.planned = this.shown = null;
     this.undos = 0;
   }
@@ -54,29 +56,33 @@ export class QuestGame {
   // Undos that still cost nothing. After those one costs the star for no falls and no hints; on the endless road, where there is no star, one of the three falls.
   get free() { return Math.max(0, FREE - this.undos); }
   get lives() { return FALLS + (this.o.forgive || 0) - this.falls; }
+  get pause() { return CHEW * (this.un.includes('slow') ? 2 : 1); } // how long he stands still after he has got you
   look(i) { return tapWay(this.M, this.st, i); }
   /* Tap spot i. r says what happened: 'ok', or why not ('big', 'locked', 'short', 'him', 'far', 'blocked', 'here').
      'danger': he would catch you on the way; 'pay', 'push': it costs coins, or the shield; 'round': there is no short way; 'key': your last key, and more than one house.
      Nothing has happened yet, only a second tap (sure) goes through with it. A tap always ends where you tapped, or where he gets you. */
   tap(i, sure) {
     if (this.over || this.offer) return { r: 'no' };
-    const p = this.look(i), was = this.st;
+    const p = this.look(i), was = this.st, way = this.rescue;
     if (p.why) return { r: p.why, by: p.by };
     if (p.caught && !sure) return { r: 'danger', path: p.path };
-    if (!sure && this.told && this.dead(p)) return { r: 'dead', path: p.path, ask: p.ask };
+    const end = sure ? 0 : this.warns(p);
+    if (end) return { r: end, path: p.path, ask: p.ask };
     if (p.ask && !sure) return { r: p.ask, path: p.path };
     if (p.round && !sure) return { r: 'round', path: p.path };
     if (this.lastKey(i) && !sure) return { r: 'key', path: p.path };
     // A stroll with nobody about changes nothing, so there is nothing to undo.
     if (him(p.after, 0).on || him(p.after, 1).on || p.after.got || p.after.p !== was.p || p.after.a !== was.a || p.after.b !== was.b || p.after.won) this.hist.push(was);
-    this.last = { was, i: p.after.at, nab: p.after.nab };
+    this.last = { was, i: p.after.at, nab: p.after.nab, turned: hunting(was) && !hunting(p.after) };
+    this.asking = null;
     this.st = p.after;
     if (p.caught) {
       this.falls++;
-      this.st = fall(this.M, p.after, CHEW * (this.un.includes('slow') ? 2 : 1));
+      this.st = fall(this.M, p.after, this.pause);
       if (this.lives <= 0) this.over = -1;
     }
     if (p.after.won) this.over = 1;
+    this.follow(way, p.path.slice(1).map(x => x.at));
     this.given = this.gave = null;
     this.camp();
     this.rest();
@@ -121,8 +127,10 @@ export class QuestGame {
     this.offer = null;
     this.given = this.gave = null;
     if (o.go) { o.go(i); return; }
+    const way = this.rescue;
     this.last.card = o.options[i].k;
     this.st = o.next(i);
+    this.follow(way, [PICK(this.last.card)]);
     this.rest();
   }
   /* Back to before the last thing you took, however much you have walked about since: that is where the mistake was. A fall stays counted,
@@ -159,29 +167,58 @@ export class QuestGame {
     while (!q.run(12)) if (performance.now() - t0 > ms) return null;
     return this.keep(q);
   }
-  /* Can it still be won from state s? Kept, because the rings are drawn anew after every undo. Undefined as long as it is not worked out:
-     that takes a few milliseconds, and the picture never waits (ms: how long it may think now). */
-  fate(s, ms = Infinity) {
-    const k = this.key(s), old = this.ends.get(k) ?? (this.M.memo?.has(k) ? this.M.memo.get(k).n > 0 : undefined);
-    if (old !== undefined) return old;
-    if (this.asking?.k !== k) this.asking = { k, q: new Search(this.M, s, { enough: 1 }) };
-    const q = this.asking.q, t0 = performance.now();
-    while (!q.run(ms === Infinity ? ms : 12)) if (performance.now() - t0 > ms) return undefined;
-    this.ends.set(k, q.best > 0);
-    return q.best > 0;
+  /* Can so much (over) still be rung with from state s, if he may get you so many times (falls)? 2: yes, without a fall · 1: only with one ·
+     0: no, and that is proven with every fall there is · -1: not without a fall, and with one that would take too long to find out.
+     Kept, because the rings are drawn anew after every undo. Undefined as long as it is not worked out: that takes a few milliseconds,
+     and the picture never waits (ms: how long it may think now). */
+  reach(s, over = 1, ms = Infinity, falls = this.lives - 1) {
+    const k = `${over},${this.key(s)}`, kf = `${falls},${k}`, memo = this.M.memo?.get(this.key(s));
+    let dry = this.ends.get(k) ?? (memo ? memo.n >= over : undefined);
+    const t0 = performance.now();
+    if (dry === undefined) {
+      const q = this.ask(k, s, { enough: over, over }, ms, t0);
+      if (!q) return undefined;
+      this.ends.set(k, dry = !!q.end);
+      this.asking.delete(k);
+    }
+    if (dry) return 2;
+    if (falls <= 0 || !chased(s)) return 0;
+    if (this.ends.has(kf)) return this.ends.get(kf).v;
+    const o = { enough: over, over, falls, hold: this.pause };
+    let q = this.ask('quick' + kf, s, { ...o, rough: 1, limit: QUICK }, ms, t0);
+    if (q && !q.end) q = this.ask('exact' + kf, s, { ...o, limit: EXACT }, ms, t0);
+    if (!q) return undefined;
+    this.ends.set(kf, { v: q.end ? 1 : q.full ? 0 : -1, route: q.end ? q.route() : [] });
+    this.asking.delete('quick' + kf);
+    this.asking.delete('exact' + kf);
+    return this.ends.get(kf).v;
   }
-  // The same for the number star: can it still be had from state s? Asked for by the bulb only.
-  keeps(s, ms = Infinity) {
-    const k = 'star' + this.key(s), old = this.ends.get(k);
-    if (old !== undefined) return old;
-    if (this.wishing?.k !== k) this.wishing = { k, q: new Search(this.M, s, { enough: this.M.goal }) };
-    const q = this.wishing.q, t0 = performance.now();
-    while (!q.run(ms === Infinity ? ms : 12)) if (performance.now() - t0 > ms) return undefined;
-    this.ends.set(k, q.best >= this.M.goal);
-    return q.best >= this.M.goal;
+  // One question worked on until its time is up. Several can be open at once, because the rings and the verdict ask in turns.
+  ask(k, s, o, ms, t0) {
+    this.asking ||= new Map();
+    const q = this.asking.get(k) || new Search(this.M, s, o);
+    this.asking.set(k, q);
+    while (!q.over && !q.run(ms === Infinity ? ms : 12)) if (performance.now() - t0 > ms) return null;
+    return q;
   }
-  // A tap that throws the map away: you could still win, and after it nobody could.
-  dead(p) { return !!p.after && !p.caught && !p.after.won && this.fate(p.after) === false && this.fate(this.st); }
+  fate(s, ms, falls) { return this.reach(s, 1, ms, falls); }
+  // The same for the number star.
+  keeps(s, ms, falls) { return this.reach(s, this.M.goal, ms, falls); }
+  /* What a tap throws away, to be said before it is done: 'dead' from there nobody can win any more, 'fall' only somebody whom he catches.
+     Everywhere but on the first map this is only told of the taps that look like a triumph: a sword, and whatever makes him run. */
+  warns(p) {
+    if (!p.after || p.caught || p.after.won || !this.told && !this.proud(p)) return '';
+    const now = this.fate(this.st, 300), f = now === 0 ? 0 : this.fate(p.after, 300);
+    if (now === 0 || f === undefined) return ''; // nothing left to throw away, or nothing certain to say
+    return f === 0 ? this.told && !this.proud(p) ? 'dead' : 'shut' : f !== 2 && now === 2 ? 'fall' : '';
+  }
+  proud(p) { const q = this.M.spots[p.after.at], turns = hunting(this.st) && !hunting(p.after); return turns || (q.k === 'sword' || q.prize?.k === 'sword') && !clear(this.M, this.st, p.after.at); }
+  // Whoever has begun to walk that way keeps it, even where a new search from there would find nothing in time.
+  follow(way, went) {
+    if (way.length > went.length && went.every((at, k) => way[k] === at || way[k] <= CATCH(0) && k === went.length - 1)) this.ends.set(`${this.lives - 1},1,${this.key(this.st)}`, { v: 1, route: way.slice(went.length) });
+  }
+  // The way out that leads over a fall: the taps, as in a plan. Empty if there is none, or none is known.
+  get rescue() { return this.ends.get(`${this.lives - 1},1,${this.key(this.st)}`)?.route || []; }
   // What was worked out about a map once is kept with the map: after an undo the answer is there at once.
   key(s) { return [s.n, s.at, s.a, s.b, s.keys, s.coins, s.g, s.p, s.pend, s.camp, s.hs, s.h, s.m, s.hk, s.hs2, s.h2, s.m2, s.hk2, s.hold, s.c, s.k, s.two].join(); }
   known() { const p = this.M.memo?.get(this.key(this.st)); return p ? this.planned = { ...p, st: this.st } : null; }
@@ -198,10 +235,10 @@ export class QuestGame {
      card: what to choose at the camp instead · first, then: the one had to come before the other · skip: better left alone · go: where to go instead of strolling. */
   gaveUp() {
     const M = this.M, was = this.hist.at(-1), now = this.planned, old = was && M.memo?.get(this.key(was)), tapped = this.last;
-    if (!old?.n || !now?.n || now.st !== this.st || old.n <= now.n || tapped?.was !== was) return null;
-    const d = old.n - now.n, line = [], thing = (s, i, nab) => ({ i, nab, k: M.spots[i].k, wanted: wanted(M, s) === i, v: M.spots[i].k === 'foe' ? value(M, s, i) : 0 });
+    if (!old?.n || !now || now.st !== this.st || old.n <= now.n || tapped?.was !== was) return null;
+    const d = old.n - now.n, line = [], thing = (s, i, nab, pay) => ({ i, nab, pay, k: M.spots[i].k, wanted: wanted(M, s) === i, v: M.spots[i].k === 'foe' ? value(M, s, i) : 0 });
     let meet = 0; // on the better way the two of them met, and now they cannot any more
-    walk(M, old.route, (p, s) => { meet ||= p.path.some(x => x.swal); if (p.after.nab || !clear(M, s, p.after.at)) line.push(thing(s, p.after.at, p.after.nab)); }, was);
+    walk(M, old.route, (p, s) => { meet ||= p.path.some(x => x.swal); if (p.after.nab || !clear(M, s, p.after.at)) line.push(thing(s, p.after.at, p.after.nab, p.ask === 'pay')); }, was);
     if (meet && tapped.nab && napping(was)) return { d, meet };
     const at = line.findIndex(q => tapped.nab ? q.nab === tapped.nab : !q.nab && q.i === tapped.i), card = old.route.find(r => r <= PICK(0) && r > CATCH(0));
     if (at === 0 && tapped.card !== undefined && PICK(0) - card !== tapped.card) return { d, card: M.spots[tapped.i].gear[PICK(0) - card] };
@@ -215,9 +252,9 @@ export class QuestGame {
     return !name ? { d } : at > 0 ? { d, first: name, then: line[at] } : { d, go: name };
   }
   why(s = this.st) { return reason(this.M, s); }
-  // The nearest miss from here, a few milliseconds at a time. Null until it is worked out; full: false when there was too much to look at.
+  // The nearest miss from here, with every fall there is left, a few milliseconds at a time. Null until it is worked out; full: false when there was too much to look at.
   miss(ms = Infinity) {
-    if (this.missed?.st !== this.st) this.missed = { st: this.st, q: new Miss(this.M, this.st) };
+    if (this.missed?.st !== this.st) this.missed = { st: this.st, q: new Miss(this.M, this.st, { limit: 9000, falls: this.lives - 1, hold: this.pause }) };
     const q = this.missed.q, t0 = performance.now();
     while (!q.run(ms === Infinity ? ms : 12)) if (performance.now() - t0 > ms) return null;
     return { ...q.found, full: q.full };
@@ -229,9 +266,15 @@ export class QuestGame {
     this.hints++;
   }
   hint() {
-    const p = this.plan();
-    if (!p.n) return -2;
-    this.hints++;
+    const i = this.next();
+    if (i !== null) this.hints++;
+    return i ?? -2;
+  }
+  // The next tap on the best way, or on the one that leads over a fall. Null: there is none.
+  next() {
+    const dry = this.plan(), p = dry.n ? dry : { route: this.rescue };
+    if (!p.route.length) return null;
+    if (!dry.n && p.route[0] >= 0) return p.route[0]; // the way over a fall is shown step by step
     // Several plain steps in a row are one tap, as long as one tap would really walk them.
     const s = this.st, w = CATCH(0) - p.route[0];
     if (w === 0 || w === 1) return him(s, w).h;

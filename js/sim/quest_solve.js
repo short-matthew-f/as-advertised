@@ -1,5 +1,5 @@
 // The Quest: exact answers. Can this still be won, what is the most you could ring the bell with, and which way is that.
-import { fresh, clear, open, why, asks, step, pick, peek, near, him, has, done, gone, wanted, bossNow, REWARD, hunting, running, napping, TWICE } from './quest_rules.js';
+import { fresh, clear, open, why, asks, step, pick, peek, near, him, has, done, gone, wanted, bossNow, REWARD, hunting, running, napping, TWICE, fall, CHEW } from './quest_rules.js';
 
 const depth = s => gone(s) + (s.p ? Math.clz32(0) - Math.clz32(s.p) : 0) + (s.hs === 2 ? 1 : 0) + (s.hs2 === 2 ? 1 : 0);
 // Step by step: while somebody hunts you, and while there are two of them, because two who run may still meet, and then one of them is big again.
@@ -21,24 +21,27 @@ export const PICK = i => -2 - i, CATCH = w => -20 - w;
    Work can be cut into slices. */
 export class Search {
   // o.limit: most states to look at · o.enough: stop at a finish this good · o.ban: spots to leave alone (to compare ways through) · o.apart: they must never meet
+  // o.falls: how many times he may still get you on the way (o.hold: and how long he then stands still). Without it a way through is one on which he never does.
+  // o.over: only finishes of at least so much count · o.rough: of all the ways to stand somewhere only the one with the biggest number. Finds a way sooner, but if it finds none that proves nothing
   constructor(M, s, o = {}) {
     this.M = M;
     this.o = o;
     this.layers = [];
     this.seen = new Map();
     this.count = 0;
-    this.best = 0;
+    this.best = (o.over || 1) - 1;
     this.end = null;
     this.over = false;
     this.full = true; // looked at everything there is
     this.turn = 0;
     this.add(s, null, -1);
   }
-  key(s) {
+  key(s, f = 0) {
     let k = `${s.a},${s.b},${s.keys},${s.hs}${s.hs2},${s.g}`;
+    if (this.o.falls) k += `,f${f},${s.camp}`;
     if (this.M.snow || this.M.posters) k += `,${s.k}`;
     if (this.M.toll) k += `,${s.p},${s.coins}` + (slim(this.M, s) ? `,${s.n}` : '');
-    if (tight(s)) return `${k},${s.at + 64 * (s.h + 1) + 4096 * s.hk + 16384 * s.hold + 65536 * s.c},${s.m},${s.n}` + (s.hs2 ? `,${s.h2},${s.m2},${s.hk2},${s.two}` : '');
+    if (tight(s)) return `${k},${s.at + 64 * (s.h + 1) + 4096 * s.hk + 16384 * s.hold + 65536 * s.c},${s.m},${this.o.rough ? 0 : s.n}` + (s.hs2 ? `,${s.h2},${s.m2},${s.hk2},${s.two}` : '');
     if (running(s)) k += `,${s.m},${s.m2},${s.two}` + (this.M.snow ? `,${s.h}` : '');
     return this.M.snow ? k + ',' + this.side(s) : k;
   }
@@ -49,15 +52,15 @@ export class Search {
     for (const y of seen) { low = Math.min(low, y); for (const j of near(this.M, s, y)) if (open(this.M, s, j)) seen.add(j); }
     return low;
   }
-  add(s, from, i) {
+  add(s, from, i, f = from?.f || 0) { // f: falls so far
     const M = this.M;
     if (s.pend >= 0) {
-      const node = { s, from, i };
+      const node = { s, from, i, f };
       M.spots[s.pend].gear.forEach((g, k) => this.add(pick(M, s, k), node, PICK(k)));
       return;
     }
     if (running(s) && !hunting(s) && !napping(s)) {
-      const node = from && i === -1 ? from : { s, from, i };
+      const node = from && i === -1 ? from : { s, from, i, f };
       let got = false;
       for (const w of [0, 1]) {
         const q = him(s, w), p = q.runs && peek(M, s, q.h);
@@ -66,9 +69,9 @@ export class Search {
       if (got && !slim(M, s)) return;
     }
     if (this.most(s) <= Math.max(this.best, M.boss)) return;
-    const k = this.key(s), old = this.seen.get(k);
+    const k = this.key(s, f), old = this.seen.get(k);
     if (old && old.s.n >= s.n) return;
-    const node = { s, from, i };
+    const node = { s, from, i, f };
     this.seen.set(k, node);
     (this.layers[depth(s)] ||= []).push(node);
   }
@@ -83,7 +86,7 @@ export class Search {
       if (d < 0 || d >= L.length) { this.over = true; break; }
       const x = L[d].pop();
       if (this.most(x.s) <= Math.max(this.best, this.M.boss)) continue;
-      if (this.seen.get(this.key(x.s)) !== x) continue; // a bigger one came along
+      if (this.seen.get(this.key(x.s, x.f)) !== x) continue; // a bigger one came along
       if (++this.count > limit) { this.over = true; this.full = false; break; }
       this.expand(x);
       if (this.best >= enough) { this.over = true; this.full = false; }
@@ -124,7 +127,9 @@ export class Search {
     if (j === this.M.gate) { this.ring(x); return; }
     if (this.o.ban?.includes(j) && !clear(this.M, s, j)) return;
     const o = step(this.M, s, j, asks(why(this.M, s, j)));
-    if (o && !o.caught && !(o.swal && this.o.apart)) this.add(o, x, j);
+    if (!o || o.swal && this.o.apart) return;
+    if (!o.caught) this.add(o, x, j);
+    else if (x.f < (this.o.falls || 0)) this.add(fall(this.M, o, this.o.hold || CHEW), x, j, x.f + 1);
   }
   /* With nobody after you and no clock running, what only ever helps is taken at once, whatever the order: that leaves the swords, the doors and
      the bars to think about. People wait as long as the big spoon or the Bookkeeper may still turn up, food waits for the Baker, and coins wait while
@@ -169,7 +174,7 @@ export class Miss extends Search {
   constructor(M, s, o = { limit: 6000 }) { super(M, s, o); }
   most() { return Infinity; }
   ring() { }
-  add(s, from, i) {
+  add(s, from, i, f) {
     if (hunting(s)) {
       const m = Math.max(...[0, 1].map(w => him(s, w)).filter(q => q.on && !q.runs).map(q => q.m));
       if (!this.near || s.n - m > this.near.n - this.near.m) this.near = { as: 'him', n: s.n, m };
@@ -177,7 +182,7 @@ export class Miss extends Search {
       const m = bossNow(this.M, s);
       if (!this.last || s.n - m > this.last.n - this.last.m) this.last = { as: s.n > m ? 'road' : 'boss', n: s.n, m };
     }
-    super.add(s, from, i);
+    super.add(s, from, i, f);
   }
   get found() { return this.last || this.near; }
 }
@@ -206,14 +211,22 @@ export function walk(M, route, each = () => { }, s = fresh(M)) {
 }
 export const replay = (M, route, s) => walk(M, route, undefined, s);
 // The same answer by brute force: every step there is, with nothing left out and nothing thought away. Slow, and only here to check the search above.
-export function brute(M, s = fresh(M), limit = 2e6) {
-  const seen = new Set(), line = [s], key = s => [s.n, s.at, s.a, s.b, s.keys, s.coins, s.g, s.p, s.camp, s.pend, s.hs, s.h, s.m, s.hk, s.hs2, s.h2, s.m2, s.hk2, s.hold, s.c, s.k, s.two].join();
+// falls: how many times he may get you on the way. bound: what nobody can beat, to leave out what is lost anyway.
+export function brute(M, s = fresh(M), limit = 2e6, { falls = 0, hold = CHEW, bound = null, over = 1 } = {}) {
+  const seen = new Set(), line = [s], key = s => [s.f || 0, s.n, s.at, s.a, s.b, s.keys, s.coins, s.g, s.p, s.camp, s.pend, s.hs, s.h, s.m, s.hk, s.hs2, s.h2, s.m2, s.hk2, s.hold, s.c, s.k, s.two].join();
   let best = 0;
   seen.add(key(s));
   while (line.length) {
     const x = line.pop(), on = x.pend >= 0 ? M.spots[x.pend].gear.map((g, i) => pick(M, x, i)) : near(M, x, x.at).map(j => step(M, x, j, asks(why(M, x, j))));
-    for (const o of on) {
-      if (!o || o.caught) continue;
+    for (let o of on) {
+      if (!o) continue;
+      if (x.f) o.f = x.f;
+      if (o.caught) {
+        if ((x.f || 0) >= falls) continue;
+        o = fall(M, o, hold);
+        o.f = (x.f || 0) + 1;
+      }
+      if (bound && !o.won && bound(o) < over) continue;
       if (o.won) { best = Math.max(best, o.n); continue; }
       const k = key(o);
       if (seen.has(k)) continue;
