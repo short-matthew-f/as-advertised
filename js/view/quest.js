@@ -532,11 +532,11 @@ export class QuestView extends View {
     }
     if (!out && !end && G.clean && !(G.un.includes('whisper') && !G.hints) && !this.twice('warned')) { this.tell(G.tells ? 'A hint costs the star for no hints. Tap again if you want it.' : 'The bulb marks the dead ends for this one step, and costs the star for no hints. Tap again if you want it.', 5200); return; }
     if (G.tells) {
-      this.tip = { i: G.next(), t: 5, out: out && !!G.look(G.next()).caught };
+      const i = G.next() ?? -2;
+      this.tip = { i, t: 5, out: out && i >= 0 && !!G.look(i).caught };
       if (out) this.lesson(`<b>Only a fall gets you out of this.</b> ${this.tip.out ? 'Let him catch you there.' : 'It is too early for that: first this one.'} ${this.step()}`);
       else G.hints++;
     } else {
-
       G.show(out);
       this.ready();
       this.showing = true;
