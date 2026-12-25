@@ -149,7 +149,7 @@ export class MillSim {
   joins(q) {
     const p = this.hand, f = this.floor; if (!p || !q || q === p || !f.merge || !alike(p, q)) return null;
     const lay = q.at === 'floor' ? f.grown(p, q) : { at: 'tray', c: base(q.k, q.lv + 1), r: 0 };
-    if (this.phase === 'wave' && q.at === 'floor' && lay.at === 'tray') return null; // the bigger one has no room there, and this is no time to lose it
+    if (this.phase === 'wave' && q.at === 'floor' && lay.at === 'tray') return null; // the bigger one has no room anywhere, and this is no time to lose it
     return { type: 'merge', into: q, moves: [], x: q.x, y: q.y, r: q.r, lay };
   }
   guess(q) {
@@ -655,7 +655,7 @@ export class MillSim {
   // Something hits the wall (or, in the night shift, the door). True if that was the end of it.
   knock(f, d) {
     if (this.has('planks')) d *= .75;
-    this.wall = Math.max(0, this.wall - d); if (!this.night) this.low = Math.min(this.low, this.wall);
+    this.wall = Math.max(0, this.wall - d); this.low = Math.min(this.low, this.wall);
     this.ev.push({ e: 'knock', f, d });
     if (this.wall > 0 || this.god) return false;
     this.over = -1; this.ev.push({ e: 'breach' }); return true;
