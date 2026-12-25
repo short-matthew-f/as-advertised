@@ -335,6 +335,7 @@ input[type=range]{width:46%;accent-color:var(--teal);height:28px;touch-action:pa
 .hud.qs{gap:6px}.hud.qs .pill{padding:0 10px 0 7px;gap:4px}.hud.qs .rbtn{width:41px}.hud.qs .rbtn.lit{background:#ffe9c4}.hud.qs .rbtn.lit svg path{stroke:#2b1626}
 .hud.qs.qend .rbtn[aria-label=Undo],.hud.qs.qend .rbtn[aria-label=Hint],.hud.qs.qend .rbtn[aria-label=Map]{visibility:hidden}
 .tgoals .stargoal.won{background:#ffc23d;color:#2b1626}.tgoals .stargoal.won b{color:#2b1626}.tgoals .stargoal.won svg path{fill:#2b1626}
+.pcard.nowhere{box-shadow:0 6px 0 #8f8399,0 14px 24px #0006;background:linear-gradient(#e9e2ea,#cfc3d8)}.pcard.nowhere em{background:#5d5166}.pcard.nowhere img{opacity:.6}
 /* the way back, when there is no way on */
 .hud.qs .now{background:var(--gold);animation:qglow .5s infinite alternate}@keyframes qglow{to{box-shadow:0 0 0 6px #ffc23d70}}.hud.qs .now path{stroke:#2b1626}
 /*@pour*/

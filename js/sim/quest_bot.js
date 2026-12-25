@@ -32,6 +32,7 @@ export class QuestBot {
     this.left = PATIENCE[this.skill];
     this.star = STUBBORN;
     this.bad = new Map();
+    this.paced = 0; // steps up and down in a row, without getting anything
   }
   where(s) { return [s.a, s.b, s.p, s.g, s.at, s.h, s.m, s.h2, s.m2, s.n].join(); }
   // Returns { do: 'tap' | 'take' | 'undo' | 'quit', i, sure }
@@ -44,9 +45,10 @@ export class QuestBot {
     if (this.skill === 0) return this.drift(g, all);
     if (hunting(s)) for (const q of strolls(M, s)) if (!q.p.why && !q.p.caught && !no.includes(q.i)) can.push({ ...q, stroll: 1 });
     if (!can.length) return this.back(g);
-    for (const q of can) q.w = this.like(M, s, q) + this.r.r(0, this.skill > 1 ? .25 : .7);
+    for (const q of can) q.w = this.like(M, s, q) + this.r.r(0, this.skill > 1 ? .25 : .7) - (q.stroll ? .15 * this.paced : 0); // nobody paces up and down for ever
     can.sort((a, b) => b.w - a.w);
     if (this.skill === 2) { can.length = Math.min(can.length, 3); this.dream(M, can); can.sort((a, b) => b.w - a.w); }
+    this.paced = can[0].stroll ? this.paced + 1 : 0;
     return { do: 'tap', i: can[0].i, sure: can[0].p.ask && !g.dead(can[0].p) };
   }
   drift(g, all) {
@@ -83,7 +85,9 @@ export class QuestBot {
   // At a camp the sharp one plays each of the three on to the end, the others take what they like the look of.
   choose(g) {
     const all = g.offer.options.map((o, i) => ({ i, p: { after: g.offer.next?.(i) }, w: this.r.r(0, 1) }));
-    if (this.skill > 1 && g.offer.next) { this.dream(g.M, all); all.sort((a, b) => b.w - a.w); }
+    if (g.offer.next && (this.skill > 0 || this.r.chance(.5))) for (const q of all) if (g.dead(q.p)) q.w -= 9; // it is written on the card
+    if (this.skill > 1 && g.offer.next) this.dream(g.M, all);
+    all.sort((a, b) => b.w - a.w);
     return all[0].i;
   }
   // Every way on, played ahead by habit. Where that leads counts for more than what it looks like now. A bell rung with the lot is worth most.

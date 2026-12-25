@@ -423,16 +423,20 @@ export class QuestView extends View {
   cards() {
     const G = this.g, o = G.offer;
     if (!o || this.asked === o || this.script || window.__bot || this.ended) return;
+    // A card can be a dead end like any ring, and says so before it is taken. A few milliseconds at a time: the cards wait until it is known.
+    const end = o.next ? o.options.map((q, i) => G.fate(o.next(i), 6)) : [];
+    if (end.includes(undefined)) return;
     this.asked = o;
     this.choosing = true;
     this.lesson('');
     this.hush();
     input.act = input.actHit = false;
-    pick({ ...o, options: o.options.map(q => ({ ...q, pic: GEARS[q.id] ? `<img src="${shoot('quest_' + q.id, () => gearGeo(q.id))}" alt="" draggable="false">` : '' })) }, i => {
+    const box = pick({ ...o, options: o.options.map((q, i) => ({ ...q, tag: end.includes(true) && end[i] === false ? 'Dead end' : q.tag, pic: GEARS[q.id] ? `<img src="${shoot('quest_' + q.id, () => gearGeo(q.id))}" alt="" draggable="false">` : '' })) }, i => {
       this.choosing = false;
       input.act = input.actHit = false;
       if (!this.dead) this.chose(i);
     });
+    box.querySelectorAll('.pcard').forEach((e, i) => e.classList.toggle('nowhere', end.includes(true) && end[i] === false));
   }
   chose(i) {
     const G = this.g, M = G.M;
