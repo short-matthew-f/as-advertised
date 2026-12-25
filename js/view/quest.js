@@ -597,7 +597,7 @@ export class QuestView extends View {
     if (G.tells && see.some(q => q.dead && q.kind !== 'road') && this.once('dead', 'A <b class="dim">broken ring</b> is a dead end: from there nobody can win any more. Tap it and I say why.')) return;
     // The small words below the rings are drawn only from the moment they have been explained (quest_draw.js).
     const he = see.find(q => q.tag?.he), late = see.some(q => q.kind === 'late');
-    if ((he || late) && this.once('tag', he ? `<b class="bad">he ${num(he.tag.he)}</b> below a ring: go there, and he eats enough on the way to have ${num(he.tag.he)}. No number: he stays about as he is.` : '<b class="bad">He eats it</b>: he gets there before you do.')) return;
+    if ((he || late) && this.once('tag', he ? `<b class="bad">he ${num(he.tag.he)}</b> below a ring: go there, and he eats enough on the way to have ${num(he.tag.he)}. Where there is no number, he gets less.` : '<b class="bad">He eats it</b>: he gets there before you do.')) return;
     if (napping(s) && running(s) && this.once('two', `He runs to the one who sleeps. Catch him now for <b>${num(s.m)}</b>, and the other wakes up. Or let them meet: then there is one of <b>${num(s.m + s.m2)}</b>, and he <b>pays double</b>.`)) return;
     if (s.hs === 0 && M.hat >= 0 && see[M.hat].kind === 'go' && this.once('hat', `A hat makes you bigger: <b>+${num(M.spots[M.hat].n)}</b>. But look at one hat, and somebody follows you about.`)) return;
     if (running(s) && !hunting(s) && q.on) { // never told to tap somebody you cannot get at

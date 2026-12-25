@@ -124,7 +124,7 @@ export const DRAW = {
   stall(L) {
     const M = this.M, p = this.at[M.hat];
     if (!p || this.ending) return;
-    if (!done(this.now, M.hat) && Math.abs(p.z - this.H.z) < 14 && !this.titled) {
+    if (!done(this.now, M.hat) && Math.abs(p.z - this.H.z) < 14 && Math.hypot(p.x - this.H.x, p.z - this.H.z) > 1.4 && !this.titled) {
       L.text(`Hat +${num(M.spots[M.hat].n)}`, p.x, p.y + 1.5, p.z + .3, .72, CYAN, 1, 2);
       if (!this.held && Math.abs(p.z - this.H.z) < 9) L.text('then he follows you', p.x, p.y + .85, p.z + .4, .5, PINK, 1, 1.5);
     }
@@ -173,9 +173,10 @@ export const DRAW = {
     const hs = this.size(this.shownN) * 1.08 * (1 + H.puff * .2), bob = idle ? Math.abs(Math.sin(t * 2.4)) * .05 : 0;
     if (idle) this.turnTo(dt);
     this.hero.put(H.x, H.y + .08 + bob, H.z, H.r + (H.nope ? Math.sin(H.nope * 38) * .45 : 0), hs, 0xffc23d, 0, H.sq, H.lean, H.roll);
-    if (M.hat >= 0 && done(s, M.hat)) this.cap.put(H.x, H.y + .08 + bob, H.z, H.r + (H.nope ? Math.sin(H.nope * 38) * .45 : 0), hs, 0xffffff, 0, H.sq, H.lean, H.roll);
+    const hat = M.hat >= 0 && done(s, M.hat);
+    if (hat) this.cap.put(H.x, H.y + .08 + bob, H.z, H.r + (H.nope ? Math.sin(H.nope * 38) * .45 : 0), hs, 0xffffff, 0, H.sq, H.lean, H.roll);
     if (this.rowing) this.boat.put(H.x, -1.02, H.z, H.r, 1, 0xffffff);
-    const top = H.y + 1.25 * hs + .58, P = !this.script && this.ahead, sum = this.sum || (P && P.got > 0 ? { a: s.n, d: P.got, by: ['sword', 'door'].includes(P.k) && P.got % s.n === 0 ? P.got / s.n + 1 : 0 } : null);
+    const top = H.y + (hat ? 1.72 : 1.25) * hs + .58, P = !this.script && this.ahead, sum = this.sum || (P && P.got > 0 ? { a: s.n, d: P.got, by: ['sword', 'door'].includes(P.k) && P.got % s.n === 0 ? P.got / s.n + 1 : 0 } : null);
     if (this.ending) L.text(num(this.shownN), H.x, H.y + .1, H.z + 1.9, (1.1 + H.puff * .2) * fit(num(this.shownN)), COL.me, 1, 9);
     else if (sum && !this.chasing) L.text(sum.by ? `${num(sum.a)} × ${sum.by}` : `${num(sum.a)} + ${num(sum.d)}`, H.x, top, H.z + .3, .98 * fit(num(sum.a)), COL.me, 1, 9);
     else L.text(num(this.shownN), H.x, top, H.z + .3, (1.16 + H.puff * .22) * fit(num(this.shownN)), COL.me, 1, 9);
@@ -235,7 +236,7 @@ export const DRAW = {
       if (this.ending) continue;
       const P = !this.script && this.ahead ? him(this.ahead.after, E.w) : null, str = P?.on && P.m !== q.m ? `${num(q.m)} > ${num(P.m)}` : num(E.shown);
       L.text(str, E.x, y + (met ? 1.62 * z + .55 : 3.6), E.z + .1, (P?.on && P.m !== q.m ? .86 : 1.06) * (1 + E.puff * .15) * fit(num(E.shown)), c, 1, met ? 8 : 2);
-      if (nap && this.met && !this.held) L.text('asleep', E.x, y + 2.85, E.z + .1, .5, PINK, 1, 2);
+      if (nap && this.met && !this.held) L.text('asleep', E.x, E.y + .1, E.z + 1.7, .56, PINK, 1, 1.4);
       if (idle && s.hold > 0 && q.on && !q.runs) L.text(`waits ${s.hold}`, E.x, E.y + .1, E.z + 1.75, .56, OK, 1, 2.5);
     }
     let j = 0;
