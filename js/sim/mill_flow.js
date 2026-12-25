@@ -76,7 +76,7 @@ export function flow(f, m, per) {
     const g = { p: s.p, k: s.k, d: s.d, n: through(s), fire: 0, crate: 0, last: s.way.at(-1).id };
     for (const a of s.way) {
       const M = MACHINES[a.k], L = level(a);
-      if (M.pack) { g.d *= M.pack * L.k; g.fire *= M.pack; g.crate = 1; } else if (M.roll) { g.d *= L.k; g.crate = 2; } else g.fire += L.burn;
+      if (M.pack) { g.d *= M.pack * L.k; g.fire *= M.pack; g.crate = 1; } else if (M.roll) g.crate = 2; else g.fire += L.burn;
     }
     if (g.n > 1e-6) goods.push(g);
     for (const a of s.way) per.get(a.id).out += g.n * (g.d + g.fire) * WORTH[g.k];
@@ -97,6 +97,7 @@ export function does(g, t) {
 // What is really done every second to this horde by people who can fire only so many of each kind. ask: [{ k, hp, a, all }],
 // all: what they have together. They are dealt with one after the other, so the slowest sort counts for as long as it takes.
 export function against(goods, ask, can) {
+  if (!goods.some(g => g.n > 0)) return 0;
   const sum = {}; for (const g of goods) sum[g.k] = (sum[g.k] || 0) + g.n;
   let all = 0, secs = 0;
   for (const t of ask) {

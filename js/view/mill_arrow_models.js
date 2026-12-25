@@ -77,15 +77,15 @@ export function crateGeo() {
 }
 // A barrel round the y axis, r thick and h long, with its middle at o.
 function barrel(k, r, h, o) {
-  const g = new Kit(), e = h / 2; g.lathe([[0, -e], [r * .78, -e], [r, 0], [r * .78, e], [0, e]], C.wood, { seg: 10 });
-  for (const s of [-1, 1]) g.cyl(r * .95, r * .95, h * .12, IRON, { y: s * h * .24, seg: 10 });
+  const g = new Kit(), e = h / 2; g.lathe([[0, -e], [r * .78, -e], [r, 0], [r * .78, e], [0, e]], C.wood, { seg: 8 });
+  for (const s of [-1, 1]) g.cyl(r * .95, r * .95, h * .12, IRON, { y: s * h * .24, seg: 8 });
   const q = g.geo(); q.applyMatrix4(new T.Matrix4().makeRotationFromEuler(new T.Euler(0, 0, o.rz || 0))); q.applyMatrix4(new T.Matrix4().makeRotationY(o.ry || 0)); q.translate(o.x || 0, o.y || 0, o.z || 0); join(k, q);
 }
 // Lying across its way, its middle where it is put, so that it can roll.
 export function barrelGeo() { const k = new Kit(); barrel(k, .24, .5, { rz: Math.PI / 2 }); return k.geo(); }
 export function flameGeo() {
   const k = new Kit(), w = { tint: 1, flat: 1 };
-  k.cone(.12, .34, C.white, { y: .17, seg: 6, ...w }); k.cone(.07, .22, 0xfff0a0, { x: .07, z: .05, y: .12, seg: 5 });
+  k.cone(.12, .34, C.white, { y: .17, seg: 5, ...w }); k.cone(.07, .22, 0xfff0a0, { x: .07, z: .05, y: .12, seg: 4 });
   return k.geo();
 }
 // ---------- husks ----------

@@ -108,7 +108,10 @@ export class Teach {
     if (this.goal?.lesson) return '<b>Tap</b> it: it turns';
     if (s.last && s.last.at === 'tray') return ways(s.last).length > 1 && f.fits(s.last.c) && !this.v.fitsNow(s.last) ? '<b>Make it fit.</b> Tap it to turn it' : '<b>Make it fit.</b> You may move the others';
     if (loose.length) {
-      const q = loose[loose.length - 1], M = MACHINES[q.k];
+      const q = loose[loose.length - 1], M = MACHINES[q.k], P = M.roll && f.on().filter(p => p.k === 'packer');
+      // it can only stand at the nose of a Packer that has something to pack: say what is missing
+      if (P?.length && !P.some(p => s.st.per.get(p.id)?.by)) return `<b>${M.n}.</b> First feed the <b>Packer</b>`;
+      if (P?.length && this.noSpot === q.id) return `<b>${M.n}.</b> Make room at the <b>Packer’s nose</b>`;
       return `<b>${M.n}.</b> ${M.t}`;
     }
     const dry = f.on().find(q => arrow(q.k) && !halted(q) && !s.st.per.get(q.id)?.by); if (dry && this.t % 12 < 7) return `The <b>${MACHINES[dry.k].n}</b> gets nothing. ${MACHINES[dry.k].roll ? 'It wants crates' : 'Put its hole by a Press'}`;
@@ -175,7 +178,7 @@ export class Teach {
         if (!this.aspot || v > this.aspot.v) this.aspot = { v, ...q };
       }
     }
-    const b = this.aspot; return b && { p, c: ways(p)[b.r], x: b.x, y: b.y, r: b.r, turn: b.r !== p.r, line: 1 };
+    const b = this.aspot; this.noSpot = b ? null : p.id; return b && { p, c: ways(p)[b.r], x: b.x, y: b.y, r: b.r, turn: b.r !== p.r, line: 1 };
   }
   // Would another way round do more? Then where, and how it lies there.
   better(p) {

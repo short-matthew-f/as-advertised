@@ -132,7 +132,7 @@ export class MillView extends View {
       k.cyl(r.r(.2, .5), r.r(.2, .5), .02, r.n() < .5 ? R.land : R.landD, { x, z, y: .02, seg: 9 });
     }
     k.box(9, .5, 1.15, C.woodD, { y: -.26, z: .12, r: .04 });
-    for (let i = -9; i <= 9; i++) k.box(.44, .06, 1.08, i % 2 ? C.wood : 0xb98250, { x: i * .47, y: .0, z: .12, r: .02 });
+    for (let i = -9; i <= 9; i++) k.box(.44, .06, 1.08, i % 2 ? C.wood : 0xb98250, { x: i * .47, z: .12, flat: 1 });
     const parts = [{ geo: k.geo() }];
     for (let i = 0; i < 3; i++) {
       const g = scenery(this.o.region ?? 0, i);
