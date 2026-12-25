@@ -4,6 +4,7 @@
 //   makes, helps, team: what may be on the cards · finale: how much health he has left when the last machine comes
 //   lines: machines with an arrow, armour, crowds, and a forecast that counts what is really done to who is coming. arrows: which of them
 //   night, gun, dusk: see mill_night.js · kind: after a loss everybody there takes so much less, and so does their armour, up to three times over
+//   stay: how many seconds of what the floor does the boss lasts at least
 //   gauge: how much of the horde's strength, and of the boss's, the guns themselves have to deal with (see need() in mill.js)
 // The first wave is a short one: there is little to decide yet, and something comes down the hook early in it.
 // A wave: h is what one small husk takes, a the bite that armour takes out of every hit, L says who comes: [kind, how many, from second,
@@ -36,15 +37,15 @@ export const LEVELS = {
   // A/B Test: two versions of the same horde. A wears armour, B is a crowd of paper. The Packer comes down the hook before the first A.
   ab: {
     w: 6, h: 4, merge: 1, lines: 1, start: ['press', 'press', 'bellows'], crew: { gunner: 4 },
-    makes: ['press', 'fletcher'], helps: ['bellows', 'stamp', 'grease'], arrows: ['packer'], team: ['archer'], finale: .45, keep: 90, gauge: [.9, 1.6], kind: .85,
+    makes: ['press', 'fletcher'], helps: ['bellows', 'stamp', 'grease'], arrows: ['packer'], team: ['archer'], finale: .45, stay: 16, keep: 90, gauge: [.9, 1.6], kind: .85,
     gifts: { 1: [5, 'bellows'], 2: [[4, 'press'], [11, 'packer']], 3: [[8, 'grease'], [20, 'press']], 4: [[8, 'bellows'], [20, 'grease']], 5: [[6, 'stamp'], [18, 'grease']] },
     waves: [
       { h: 2.6, L: [G(2.2, 16)] },
-      { h: 3.2, a: 1.5, until: 'packer', L: [P(6, 20), T(.6, 6, 21)] },
-      { h: 5.5, a: 2, L: [T(1.2, 26)] },
-      { h: 16.2, a: 4, L: [P(7, 19), T(1.1, 17, 21)] },
-      { h: 25.7, a: 5, L: [T(1.2, 17), P(7, 18, 19), T(1.2, 9, 38)] },
-      { h: 14.8, a: 6, L: [BOSS(68, 3), T(1, 18, 2), P(6.5, 18, 22), T(1, 18, 42), P(6.5, 18, 62)] },
+      { h: 3.2, a: .5, until: 'packer', L: [P(6, 20), T(.6, 6, 21)] },
+      { h: 5, a: .6, L: [T(1.2, 26)] },
+      { h: 13, a: 4, L: [P(7, 19), T(1.1, 17, 21)] },
+      { h: 17, a: 5, L: [T(1.2, 17), P(7, 18, 19), T(1.2, 9, 38)] },
+      { h: 13, a: 6, L: [BOSS(68, 3), T(1, 18, 2), P(6.5, 18, 22), T(1, 18, 42), P(6.5, 18, 62)] },
     ],
   },
   // Infinite Scroll: now and then the whole floor slides down one row. What sticks out at the bottom lands in the tray, and one tap
@@ -52,7 +53,7 @@ export const LEVELS = {
   // ten seconds of the moment when armour comes: two things at once was one too many.
   scroll: {
     w: 5, h: 5, merge: 1, lines: 1, scroll: [[10], [30], [7, 32], [32], [7], [30, 76]], start: ['press', 'press', 'bellows'], crew: { gunner: 4 },
-    makes: ['press', 'fletcher'], helps: ['bellows', 'stamp', 'grease'], arrows: ['packer', 'kiln'], team: ['archer'], finale: .45, keep: 90, gauge: [.7, .9],
+    makes: ['press', 'fletcher'], helps: ['bellows', 'stamp', 'grease'], arrows: ['packer', 'kiln'], team: ['archer'], finale: .45, stay: 16, keep: 90, gauge: [.7, .9], kind: .85,
     gifts: { 1: [5, 'packer'], 2: [[5, 'kiln'], [18, 'press']], 3: [9, 'stamp'], 4: [9, 'press'], 5: [9, 'press'] },
     waves: [
       { h: 2.6, L: [G(2.2, 17)] },
@@ -66,15 +67,15 @@ export const LEVELS = {
   // Comments Section: they write, and what they write lands on your floor. Swipe it off and it goes back to them. Everything is on.
   junk: {
     w: 5, h: 4, merge: 1, lines: 1, start: ['press', 'press', 'bellows'], crew: { gunner: 4 }, junk: { every: [13, 11, 9, 8, 7, 9], most: 3 }, swell: [2, 4],
-    makes: ['press', 'fletcher', 'oven'], helps: ['bellows', 'stamp', 'grease'], arrows: ['packer', 'kiln', 'cooper'], team: ['archer', 'baker'], night: .78, gun: .4, dusk: 24, keep: 90, dark: [P(6, 30), T(1, 30, 3), B(5, 5, 6)], gauge: [.5, .4],
+    makes: ['press', 'fletcher', 'oven'], helps: ['bellows', 'stamp', 'grease'], arrows: ['packer', 'kiln', 'cooper'], team: ['archer', 'baker'], night: .78, gun: .4, dusk: 24, keep: 90, dark: [P(6, 30), T(1, 30, 3), B(5, 5, 6)], gauge: [.5, .4], kind: .85,
     gifts: { 1: [5, 'packer'], 2: [9, 'press'], 3: [[7, 'kiln'], [18, 'press']], 4: [[7, 'cooper'], [18, 'press']], 5: [[7, 'stamp'], [18, 'press']] },
     waves: [
       { h: 4.2, L: [G(2.2, 17)] },
       { h: 3.2, a: 1.5, L: [P(6, 17), T(.9, 16, 19)] },
       { h: 6.3, a: 2.5, L: [T(1.1, 17), P(6, 16, 20)] },
-      { h: 18.9, a: 4, L: [P(7, 17), T(1.1, 16, 19), B(2, 37, 4)] },
-      { h: 35, a: 5.5, L: [T(1.2, 17), P(7.5, 17, 20)] },
-      { h: 24.5, a: 6, L: [BOSS(130, 3), P(6, 20, 2), T(1, 20, 24), P(6, 20, 46), T(1, 20, 68)] },
+      { h: 17, a: 4, L: [P(7, 17), T(1.1, 16, 19), B(2, 37, 4)] },
+      { h: 30, a: 5.5, L: [T(1.2, 17), P(7.5, 17, 20)] },
+      { h: 22, a: 6, L: [BOSS(130, 3), P(6, 20, 2), T(1, 20, 24), P(6, 20, 46), T(1, 20, 68)] },
     ],
   },
 };
@@ -89,15 +90,15 @@ const FORM = {
   p: [() => [P(6, 28)], () => [P(7, 15), S(.8, 14, 14)], () => [P(4, 28), R(1.6, 20, 6)]],
   ap: [() => [T(1.2, 16), P(7, 15, 18)]], pa: [() => [P(7, 16), T(1.2, 15, 18)]],
 };
-// How much a small husk takes in wave i. Quickly at first, as the floor fills up, then steadily: an endless run ends when the floor
+// How much a small husk takes in wave i. Gently at first (whoever does not know the machines yet has to get to know them), then faster: an endless run ends when the floor
 // is full and joined up and they still get tougher.
-const tough = i => 2.2 * 1.4 ** Math.min(i, 5) * 1.33 ** Math.max(0, i - 5);
+const tough = i => 2 * 1.24 ** Math.min(i, 5) * 1.42 ** Math.max(0, i - 5);
 const form = (r, i) => {
   // which sort it opens with goes back and forth, and every other wave or so it turns round in the middle
   const k = i & 1 ? 'a' : 'p'; return r.pick(FORM[r.n() < .6 ? (k === 'a' ? 'ap' : 'pa') : k])();
 };
 export function drawn(r, i, o) {
-  const h = tough(i) * o.k * (o.endless ? 1 : .8), a = 9 * (1 - .76 ** i) * 1.14 ** Math.max(0, i - 5); // sharper machines must not outgrow it
+  const h = tough(i) * o.k * (o.endless ? 1 : .87), a = 6 * (1 - .85 ** i) * 1.22 ** Math.max(0, i - 5); // sharper machines must not outgrow it
   if (!i) return { h, L: [G(2.2, 17)] };
   const boss = o.endless ? i % 5 === 4 : i === o.n - 1;
   return { h: h * (boss ? .8 : 1), a, boss: boss && o.endless ? ((o.boss ?? 0) + (i - 4) / 5) % 5 : undefined, L: boss ? [BOSS(105, a / 2), T(1, 18, 2), P(6, 16, 22), T(1, 18, 42), P(6, 16, 64)] : form(r, i) };

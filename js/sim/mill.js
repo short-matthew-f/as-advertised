@@ -588,6 +588,7 @@ export class MillSim {
         f.back -= dt; f.y = Math.min(FIELD.len, f.y + dt * 3.2);
         continue;
       }
+      if (f.k === 'boss' && this.L.stay && !f.met) this.meet(f);
       if (f.k === 'boss' && this.bossStep(f, dt)) continue;
       const stop = FIELD.wall + (f.k === 'boss' ? .7 : f.k === 'brute' ? .3 : 0);
       let sp = f.sp;
@@ -662,6 +663,12 @@ export class MillSim {
   }
   // Who would fall next time.
   sliding() { return this.floor.on().filter(p => p.y + cellsOf(p).h >= this.floor.h); }
+  // Floors differ by far more than big ones do. A good floor meets one that lasts so many seconds of what it does, or he would be gone
+  // before he has done anything; for a modest floor he stays what the level says. There is time enough either way.
+  meet(f) {
+    f.met = 1; const hp = this.does([{ k: 'boss', hp: f.hp / this.power, a: f.a / this.power, all: 1, n: 1 }]) * this.power * this.L.stay;
+    if (hp > f.hp) f.hp = f.max = hp;
+  }
   bossStep(f, dt) {
     if (this.L.night && !this.night && f.hp < f.max * this.L.night && !(f.act > 0)) nightfall(this, f);
     if (this.L.finale && !this.soon && !this.last && f.hp < f.max * this.L.finale && f.did) this.soon = .8;
