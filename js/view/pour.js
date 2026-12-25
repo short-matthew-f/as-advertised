@@ -267,7 +267,7 @@ const ON = {
   },
   crash(e) { shelf('door_bang', { vol: .3, gap: .09, rate: 1.4, vary: .2 }); this.bits.burst(FENCE, .7, e.f.z, 0xe0b27a, 5, { v: 4, up: 4 }); this.shake.add(.05); },
   patch(e) { this.fix = 1; sfx('build', { vol: .6 }); this.labels.pop('+' + Math.round(e.k), FENCE + .2, 1.9, -1.5, COL.good, .8, { jit: 0, life: 1.1, up: .8 }); },
-  clear(e, s) { if (this.first && e.wave === 1) sayOnce('ann_41'); sfx('confirm'); this.fix = 1; if (!s.endless && e.wave >= s.waves) this.shout('Now the boss', BOSSES[s.o.boss ?? s.o.region ?? 0].name, 'bad', 2); else this.shout('Clear!', e.grew.length ? `Your ×${Math.max(...e.grew.map(q => q.n)) - 1} is now ×${Math.max(...e.grew.map(q => q.n))}` : '', 'prize', 1); for (const q of e.grew) { this.newest = q.i; this.newT = 1; const p = this.at(s.f.gx(q), q.y + .75, 1); this.labels.pop('Now ×' + q.n, p[0], p[1], p[2], COL.coin, .7, { jit: 0, life: 1.4, up: .4 }); this.bits.burst(...this.at(s.f.gx(q), q.y, .6), C_GOLD, 16, { v: 4, up: 5, floor: -99, life: .7, glow: .3 }); } },
+  clear(e, s) { if (this.first && e.wave === 1) sayOnce('ann_41'); sfx('confirm'); this.fix = 1; if (!s.endless && e.wave >= s.waves) this.shout('Now the boss', BOSSES[s.o.boss ?? s.o.region ?? 0].name, 'bad', 2); else this.shout('Clear!', '', 'prize', 1); for (const q of e.grew) { this.newest = q.i; this.newT = 1; const p = this.at(s.f.gx(q), q.y + .75, 1); this.labels.pop('Now ×' + q.n, p[0], p[1], p[2], COL.coin, .7, { jit: 0, life: 1.4, up: .4 }); this.bits.burst(...this.at(s.f.gx(q), q.y, .6), C_GOLD, 16, { v: 4, up: 5, floor: -99, life: .7, glow: .3 }); } },
   offer() { sfx('toll', { vol: .5 }); sayOnce('ann_17', .5); },
   built(e, s) {
     if (e.again) { sfx('snap'); this.newest = e.at; this.newT = 1; return; }

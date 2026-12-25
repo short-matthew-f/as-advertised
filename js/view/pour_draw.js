@@ -93,7 +93,7 @@ function board(v, f, dt, t) {
     if (g.kind === 'hot') B(v.part('hot', () => M.toasterGeo(w)), x, y, 0, pop, glow);
     if (g.kind === 'big') {
       const q = f.sockets[g.socket]; B(v.part('funnel', () => M.funnelGeo(PIECES.funnel.w)), q.x, q.y, 0, 1 + (g.socket === v.newest ? v.newT * .2 : 0), glow * .7);
-      if (!v.ghost) for (let i = 0; i < g.every; i++) { const on = i < (g.n0 || 0); v.dots.put(...v.at(q.x + (i - (g.every - 1) / 2) * .19, q.y - .55, .62), 0, on ? 1.05 : .6, on ? BIG : 0x6b4a1c); } // nine small lights, then a big one drops
+      if (!v.ghost) for (let i = 0; i < g.every; i++) { const on = i < (g.n0 || 0); v.dots.put(...v.at(q.x + (i - (g.every - 1) / 2) * .19, q.y - .55, .62), 0, on ? 1.05 : .6, on ? BIG : 0x6b4a1c); } // a light for each ball, then a big one drops
     }
   }
   for (const p of f.pulls) { const x = f.gx(p), here = s.place && p.socket === s.place.at; B(v.part('pull', () => M.magnetGeo()), x, p.y, .1, 1 + (p.socket === v.newest ? v.newT * .3 : 0), here ? .06 + .06 * Math.sin(t * 6) : 0); for (let i = 0; i < 6; i++) { const a = i * 1.047 + t * .8, d = 2.1 - ((t * .8 + i * .37) % 1) * 1.4; v.dots.put(...v.at(x + Math.cos(a) * d, p.y + Math.sin(a) * d * .7 + .2, .1), 0, .7, 0xff9d8a); } }

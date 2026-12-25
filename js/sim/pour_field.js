@@ -75,7 +75,7 @@ export class Field {
       }
       if (p.kind === 'funnel') {
         for (const q of [-1, 1]) this.solids.push(bar(s.x + q * p.w / 2, s.y + 1, s.x + q * .46, s.y - .35, .1, .12, s.i));
-        gate(key, { ...at, w: 1.2, y: s.y - .6, n: 1, kind: 'big', every: 10 });
+        gate(key, { ...at, w: 1.2, y: s.y - .6, n: 1, kind: 'big', every: 8 });
       }
     }
   }

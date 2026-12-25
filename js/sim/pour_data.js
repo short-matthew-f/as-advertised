@@ -25,7 +25,7 @@ export const PIECES = {
   split: { name: 'Swing doors', text: 'Four out. Never runs dry.', short: '×4', kind: 'split', n: 2, w: 2.5 },
   cup: { name: 'Bigger cup', text: '30 more balls, and faster.', short: '', kind: 'cup' },
   planks: { name: 'New planks', text: 'Fence mended, and 25 stronger.', short: '', kind: 'planks' },
-  funnel: { name: 'Funnel', text: 'Catches wide. Every tenth counts ten.', short: '', kind: 'funnel', w: 3.5, alone: 1, still: 1 },
+  funnel: { name: 'Funnel', text: 'Catches wide. Every eighth counts ten.', short: '', kind: 'funnel', w: 3.5, alone: 1, still: 1 },
   hot: { name: 'Toaster', text: 'Burning balls hit twice as hard.', short: '', kind: 'hot', w: 2.4 },
   x5: { name: 'Five for one', text: 'Tiny gate, five for one.', short: '×5', kind: 'gate', n: 5, w: 1.15 },
   pull: { name: 'Magnet', text: 'Draws balls in, doubles them.', short: '×2', kind: 'pull', n: 2, w: 1.2 },
@@ -46,7 +46,7 @@ export const BOSSES = [
   { id: 'install', name: 'Mister Install', line: 'He would like to put a sign on that.' },
   { id: 'cooldown', name: 'The Cooldown', line: 'Your balls are ready in 4 hours.' },
   { id: 'pass', less: .75, name: 'The Battle Pass', line: 'A share of everything. Forever.' },
-  { id: 'algorithm', name: 'The Algorithm', line: 'It leans towards what you like.' },
+  { id: 'algorithm', less: 1.3, name: 'The Algorithm', line: 'It leans towards what you like.' },
   { id: 'terms', name: 'Terms & Conditions', line: 'Pouring constitutes agreement.' },
 ];
 
@@ -57,7 +57,7 @@ const ROWS = [[-2.3, 8.8], [2.3, 8.8], [-2.55, 3.75], [0, 3.75], [2.55, 3.75]];
 export const BOARDS = {
   plain: { goal: 9000, keg: 45000, rails: [SLIDER], sockets: ROWS },
   // a pin lights when it is hit; when all are lit, everything in the air doubles
-  pins: { goal: 7000, keg: 25000, par: .92, rails: [{ ...SLIDER, stay: 2.1 }], sockets: ROWS, pins: [[-2.75, 7.5], [-.95, 7.5], [.95, 7.5], [2.75, 7.5], [-3.55, 5.1], [-1.75, 5.1], [0, 5.1], [1.75, 5.1], [3.55, 5.1]] },
+  pins: { goal: 7000, keg: 35000, par: .92, rails: [{ ...SLIDER, stay: 2.1 }], sockets: ROWS, pins: [[-2.75, 7.5], [-.95, 7.5], [.95, 7.5], [2.75, 7.5], [-3.55, 5.1], [-1.75, 5.1], [0, 5.1], [1.75, 5.1], [3.55, 5.1]] },
   // (par: what a decent player makes on this board, next to the plain one) the right half of the tray builds the fence, and feeds the gun only once the fence is full
   halves: { goal: 7000, keg: 25000, rails: [{ ...SLIDER, stay: 2 }], sockets: ROWS, halves: 1 },
   // the lower row rides to and fro
