@@ -47,7 +47,7 @@ export function brief(look, night) {
   const [w, then] = look, t = [...w.sorts].sort((a, b) => a.has - b.has)[0]; if (!t) return '';
   const notes = look.flatMap((w, i) => [w.turn && `${who(w.sorts.at(-1).k, 17, w.turn)}<b>${TURNS[w.turn].n}:</b> ${TURNS[w.turn].t}`, w.slides && `<b class="sl">↓</b> The floor slides${w.slides > 1 ? ' twice' : ''}${i ? ' after that' : ''}`,
     w.gift && `<b style="background:#${COLOUR[w.gift].toString(16).padStart(6, '0')}">➜</b> ${MACHINES[w.gift].n} arrives`]).concat(night && '<b>At night he takes three machines.</b> Fill the floor again').filter(Boolean);
-  return `<h5 class="${num(t.has) >= num(w.need) ? 'ok' : 'low'}">${who(t.k, 24, t.turn)}<span>${WORD[t.k]}: you hit <b>${num(t.has)}</b>, need ${num(w.need)}</span></h5><p class="two"><span>Next ${marks(w)}</span>${then ? `<span>Then ${marks(then)}</span>` : ''}<em>▾</em></p>${notes.map(n => `<p class="note">${n}</p>`).join('')}`;
+  return `<h5 class="${num(t.has) >= num(w.need) ? 'ok' : 'low'}">${who(t.k, 24, t.turn)}<span>${WORD[t.k]}: you hit <b>${num(t.has)}</b>, need ${num(w.need)}</span></h5><p class="two"><span>Next ${marks(w)}</span>${then ? `<span>Then ${marks(then)}</span>` : ''}<em>▾</em></p>${notes.map(n => `<p class="note${/^<b>At night/.test(n) ? ' dusk' : ''}">${n}</p>`).join('')}`;
 }
 
 // What a card is worth, for its foot (js/sim/mill_reach.js): one line, for the sort that this floor is weakest against. A second one only
