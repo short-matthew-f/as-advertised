@@ -150,8 +150,8 @@ export class PourView extends View {
 
   // ---------- counters and words ----------
   words(dt) {
-    const s = this.s, h = this.h, w = s.fence; const whole = !s.endless && w.low >= .5; h.set('f', 'Fence ' + Math.ceil(w.hp) + (s.board.halves && w.hp >= w.max * OVER - 1 ? ' max' : '') + (whole ? ' ★' : '')); if (!s.endless && !whole && !this.halved && !(s.over < 0)) { this.halved = 1; this.shout('Fence below half', 'That star is gone', 'bad', 5); } this.dryT = Math.max(0, (this.dryT || 0) - dt); h.p.f.e.classList.toggle('bad', w.hp < w.max / 2);
-    if (s.starred && !this.won) { this.won = 1; h.p.b.e.style.display = ''; h.p.b.e.classList.add('got'); h.set('b', full(s.flood > 0 && s.best < s.goal ? s.keg : s.goal) + '!', true); }
+    const s = this.s, h = this.h, w = s.fence; const whole = !s.endless && w.low >= .5; h.set('f', 'Fence ' + Math.ceil(w.hp) + (s.board.halves && w.hp >= w.max * OVER - 1 && !s.starred && !this.mv ? ' max' : '') + (whole ? ' ★' : '')); if (!s.endless && !whole && !this.halved && !(s.over < 0)) { this.halved = 1; this.shout('Fence below half', 'That star is gone', 'bad', 5); } this.dryT = Math.max(0, (this.dryT || 0) - dt); h.p.f.e.classList.toggle('bad', w.hp < w.max / 2);
+    if (s.starred && !this.won) { this.won = 1; h.p.b.e.style.display = ''; h.p.b.e.classList.add('got'); h.set('b', (s.flood > 0 && s.best < s.goal ? s.keg : s.goal) / 1000 + 'K!', true); }
     if (h.br) { h.br.classList.toggle('prhalf', !!s.boss && s.boss.stage === 1); }
     if (s.boss) h.bar(bossBar(s.boss), s.boss.name, 1);
     else if (s.state === 'won' || s.over > 0) h.bar(0, BOSSES[s.o.boss ?? s.o.region ?? 0].name, 1);
