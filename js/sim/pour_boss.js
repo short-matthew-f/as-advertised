@@ -5,6 +5,7 @@ import { BOSSES, FLOODFLOW, FENCE } from './pour_data.js';
 
 const FIRST = d => d <= 1 ? 9 : 11 + d * .3;  // seconds of ordinary pouring that his first half takes
 const SECOND = 4.6; // and seconds of the barrel for his second
+const TIRED = 18;
 const STAG = 1.1, SHOW = 6; // how long he reels, and the least his second half lasts after that
 const HOLD = 1.5;    // where he stops during the first half
 
@@ -19,6 +20,7 @@ export const bossBar = b => b.stage === 1 ? .5 + .5 * b.hp / b.max : .5 * b.hp /
 // Gives back what was more than he could feel; that goes on to whoever stands around him.
 export function bossHurt(s, b, d) {
   if (b.st !== 'fight' || b.hp <= 0) return d;
+  if (b.stage === 1 && b.seen > TIRED) d *= 1 + (b.seen - TIRED) / TIRED; // the longer he has stood in it, the more it hurts: nobody wants to watch the same thing for a minute
   // nobody goes down before we have seen what he does, and the barrel gets its moment however well you have built
   const least = b.stage > 1 ? b.max * (1 - (b.tm - STAG) / SHOW) : b.max * (1 - b.seen / 7), was = b.hp;
   b.hp = Math.max(Math.min(was, least), was - d); b.fl = 1; d -= was - b.hp;
@@ -74,7 +76,7 @@ const TRICKS = {
   algorithm(s, b) { const side = Math.abs(s.cup.x) < .4 ? (s.rng.chance(.5) ? 1 : -1) : Math.sign(s.cup.x); s.tilt = { side, t: 0 }; s.ev.push({ e: 'lean', side }); return 7.5; },
   // Small print, rolled out over the whole field. Tear a hole in it where you want one.
   terms(s, b) {
-    const up = s.f.sockets.filter(q => q.y > 7 && q.id).reduce((a, q) => Math.max(a, q.n), 1), hp = 10 + 4 * up;
+    const up = s.f.sockets.filter(q => q.y > 7 && q.id).reduce((a, q) => Math.max(a, q.n), 1), hp = Math.round(12 + 1.5 * up); // (your upper gate is rarely full, and he knows)
     s.f.sheet = { y: 7.05, t: s.t, panels: Array.from({ length: 5 }, (_, i) => ({ i, hp, max: hp, hit: -9 })) }; s.ev.push({ e: 'unroll' }); return 10.5;
   },
 };

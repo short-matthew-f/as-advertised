@@ -1,6 +1,6 @@
 // The picture of the Pour: what is on the board, what is on the shelf, and everything that is only for show.
 import { T, Kit, C, toy, Crowd, damp, look } from './base.js';
-import { HALF, TRAY, TOP, BALL, HOT, COLD, GILT, PIECES, FENCE, DEEP, MOST, SWING } from '../sim/pour.js';
+import { HALF, TRAY, TOP, BALL, HOT, COLD, GILT, PIECES, FENCE, DEEP, MOST, SWING, OVER } from '../sim/pour.js';
 import { COL } from '../core/fx.js';
 import { clamp, fmt, full as num, ease } from '../core/rng.js';
 import { doll, bossGeo } from './models.js';
@@ -177,7 +177,7 @@ function tray(v, dt, t) {
   const k = clamp(Math.log10(Math.max(1, v.show)) / 4, 0, 1), aim = v.fl ? s.keg : s.goal, won = v.show >= aim, W = TRAY * 2 - .3; v.starT = Math.max(0, (v.starT || 0) - dt); const u = clamp(v.show / aim, 0, 1); v.fill.visible = u > .004; v.fill.scale.set(Math.max(.01, W * u), 1 + v.starT * .6 + (won ? .2 * Math.abs(Math.sin(t * 6)) : 0), 1); v.fill.position.x = -W / 2 + W * u / 2;
   if (v.panel) return; const p = v.at(-1.1, -.5, 1.15), _ = 0; const big = fmt(Math.round(v.show)); L.text(big, p[0], p[1], p[2], Math.min(big.length > 4 ? .8 : v.show > 999 ? 1.1 : 1.5, (v.show > 999 ? .84 : 1) + k * .28 + v.bump * .3 + v.jolt * .05), won ? 0xfff0a0 : 0xffffff);
   // which half does what. Beside a booth, and once the fence is full, the other half is ammunition too, and it says so
-  const toll = s.toll, half = s.board.halves, fullF = s.fence.hp >= s.fence.max * 1.5 - 2;
+  const toll = s.toll, half = s.board.halves, fullF = s.fence.hp >= s.fence.max * OVER - 2;
   if (half || toll) for (const x of [-1, 1]) { if (toll?.side === x || (toll && !half && !toll.on)) continue; const mend = half && x > 0 && !toll?.on && !fullF, e = v.at(x * 1.5, 1.5, .4), w = mend ? 'Fence' : half && x > 0 && !toll ? 'He shoots too' : 'He shoots'; L.text(w, e[0], e[1], e[2], (w.length > 10 ? .34 : .42) + (toll?.on ? .06 + .03 * Math.sin(t * 7) : 0), mend ? 0xa9dcff : 0xffe27a); }
   const u2 = v.at(1.82, -.27, 1.15), d2 = v.at(1.82, -.74, 1.15); L.text(v.fl ? 'Barrel' : 'This cup', u2[0], u2[1], u2[2], .33, 0xffffff); L.text('★' + num(v.fl ? s.keg : s.goal), d2[0], d2[1], d2[2], .43 + v.starT * .3, s.starred ? 0xffe27a : 0xfff1d6);
 }
@@ -202,7 +202,7 @@ function wrecker(v, f, t, tick) {
   const u = clamp((f.swing || 0) / SWING, 0, 1), back = u < .8 ? u / .8 * .55 : .55 - (u - .8) / .2 * 1.3, x = f.x + (f.at ? back * .6 : 0), step = f.moving ? Math.abs(Math.sin(t * 2.4 * Math.PI)) : 0;
   v.foes.brute.hop(x, f.z, -1.0, f.size, FC.wreck, f.moving ? t * 2.4 : t * 2, f.moving, f.fl > .3 && tick % 2 ? .22 : 0, 0, f.at ? -back * .3 : 0);
   v.part('ram', () => M.ramGeo(), 1, {}).put(x - .55 + (f.at ? back * .7 : 0), 1.15 + step * .3, f.z + .85, 0, 1, 0xffffff, f.fl > .3 && tick % 2 ? .2 : 0, 1, 0, f.at ? back * .12 : .06);
-  if (!v.panel) v.labels.text(fmt(Math.ceil(f.hp)), Math.min(3.55, x + .1), 4.15, f.z, .84 + f.fl * .06, 0xff7fa6);
+  if (!v.panel) v.labels.text(fmt(Math.ceil(f.hp)), Math.min(3.55, x + .1), 3.5, f.z, .84 + f.fl * .06, 0xff7fa6);
 }
 // ---------- upstairs ----------
 function upstairs(v, dt, k, t) {

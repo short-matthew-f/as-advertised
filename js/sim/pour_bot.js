@@ -5,7 +5,8 @@
 import { Rng } from '../core/rng.js';
 import { REACH, HALF, PIECES } from './pour_data.js';
 
-const SLOPPY = .45; // how far off the thumb lands, at most
+// how far off the thumb lands at most, how far off the judgement is, when he sets off (seconds after the slider does), how often he looks again
+const HAND = { 1: { off: .45, eye: .2, from: -.35, to: .15, again: [1.1, 1.9] }, 2: { off: .12, eye: .04, from: -.25, to: -.1, again: [.35, .6] } };
 
 export function pourBot(s, skill = 1) {
   const r = s._br ||= new Rng(s.o.seed + 77); // its own dice, so watching a bot does not change the level
@@ -18,8 +19,7 @@ export function pourBot(s, skill = 1) {
     if (s.t > (s._w || 0)) { s._w = s.t + r.r(1.2, 3.5); s.aim(r.r(-REACH, REACH)); s._nap = r.chance(.2); }
     s.hold = !s._nap; return;
   }
-  if (skill === 1) return follow(s, r);
-  if (skill === 2) return keen(s);
+  if (skill === 1 || skill === 2) return follow(s, r, HAND[skill]);
   // goes where the line looks best right now, a little off, and changes his mind slowly.
   if (s.t > (s._w || 0) || !s._on) {
     s._w = s.t + r.r(.7, 1.3); const off = (r.n() + r.n() - 1) * .6; let b = { v: -1 };
@@ -28,26 +28,21 @@ export function pourBot(s, skill = 1) {
   }
   s.aim(s._on); s.hold = Math.abs(s.cup.x - s.cup.tx) < .5;
 }
-// Competent: goes from ring to ring with the slider, now a little early, now a little late, never quite in the middle; and looks again
-// halfway through each stop, because a gate may have run dry. The thumb stays down.
-function follow(s, r) {
+// Goes from ring to ring with the slider, and looks again halfway through each stop, because a gate may have run dry. The thumb stays down.
+// The competent one is now a little early, now a little late, and never quite in the middle; the sharp one hardly ever errs.
+function follow(s, r, H) {
   const g = s.f.gates.find(q => q.heats), n = s.f.next(g), k = Math.floor(s.f.t / (g.stay + g.move)), look = wait => {
-    const off = (r.n() + r.n() - 1) * SLOPPY; let b = { v: -1 };
-    for (let x = -4; x <= 4; x += .5) { const v = like(s, x, wait) * r.r(.8, 1.2) - Math.abs(x - s.cup.x) * .05; if (v > b.v) b = { x, v }; }
-    s._on = b.x + off; s._w = s.t + r.r(1.1, 1.9);
+    const off = (r.n() + r.n() - 1) * H.off; let b = { v: -1 };
+    for (let x = -4; x <= 4; x += .5) { const v = like(s, x, wait) * r.r(1 - H.eye, 1 + H.eye) - Math.abs(x - s.cup.x) * .05; if (v > b.v) b = { x, v }; }
+    s._on = b.x + off; s._w = s.t + r.r(...H.again);
   };
-  if (s._k !== k) { s._k = k; s._late = r.r(-.35, .15); s._went = 0; } // when he sets off, measured from the moment the slider does
+  if (s._k !== k) { s._k = k; s._late = r.r(H.from, H.to); s._went = 0; } // when he sets off, measured from the moment the slider does
   if (!s._went && n.in < s._late) { s._went = 1; look(.3); } else if (s._on == null || s.t > s._w) look(0);
   s.aim(s._on); s.hold = Math.abs(s.cup.x - s.cup.tx) < .5;
 }
 function park(s) {
   if (s._pk !== s.picks) { s._pk = s.picks; let b = { v: -1 }; for (let x = -4; x <= 4; x += .5) { let v = 0; for (let w = 0; w < 12; w += 1.5) v += like(s, x, w); if (v > b.v) b = { x, v }; } s._at = b.x; }
   s.aim(s._at); s.hold = true;
-}
-// Sharp: keeps the stream on the best road while the gates move, and holds back only when it is really worth it.
-function keen(s) {
-  const c = s.cup, at = wait => { let b = { v: -1 }; for (let x = -4; x <= 4; x += .5) { const v = like(s, x, wait) - Math.abs(x - c.x) * .03; if (v > b.v) b = { x, v }; } return b; };
-  const now = at(0), soon = at(.5), go = now.v > soon.v * .45 || s.foes.some(f => f.x < 0); s.aim((go ? now : soon).x); s.hold = go && Math.abs(c.x - c.tx) < .4;
 }
 // How good this place looks to somebody who has understood the level.
 function like(s, x, wait) {
