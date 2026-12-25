@@ -4,7 +4,7 @@
 // place, but never more than the best floor could deal with that can be laid with what you have then (and two more cards come before they do).
 import { Rng } from '../core/rng.js';
 import { MACHINES, FULL_TEMPO, arrow } from './mill_data.js';
-import { search } from './mill_floor.js';
+import { searching } from './mill_floor.js';
 import { against } from './mill_flow.js';
 import { written, canFit } from './mill_waves.js';
 
@@ -42,23 +42,24 @@ function crowd(kind, w, hit) {
   return { ...w, h, L };
 }
 // What the best floor that can be laid with f could do to them, of what it would take.
-function best(s, f, L, r) {
+function* best(s, f, L, r) {
   for (const p of f.p) p.ice = p.jam = 0; f.off = new Set(); f.can = s.cans(); const ask = f.ask = s.census([], L);
-  const pay = f => { const st = f.stats(); return against(st.goods, ask, f.can) * (st.full ? FULL_TEMPO : 1); }; return search(f, r, { runs: 2, steps: 130, worth: pay }).rate / s.need(L, []);
+  const pay = f => { const st = f.stats(); return against(st.goods, ask, f.can) * (st.full ? FULL_TEMPO : 1); }; return (yield* searching(f, r, { runs: 2, steps: 130, worth: pay })).rate / s.need(L, []);
 }
 function scale(k, L, far) { if (k === 'pop') fewer(L, far); else for (const g of L) { g.hp *= far; if (g.a) g.a *= far; } }
 // Called whenever a wave has been dealt with: settles the one after the next, if it is one of these.
-export function turnAhead(s) {
+// Bit by bit as well: it is through long before the cards are there.
+export function* turnAhead(s) {
   if (!s.L.all) return; const i = s.wave + 1, W = (s.turns ||= when(s)), now = s.waves[i - 1];
   // Now they come. Whoever has joined or thrown away since then what would have beaten them still gets a fair fight: they may only get weaker
   // (a third to spare: the next card may be a bigger floor, and then it is not full any more)
-  if (now?.turn) { const v = best(s, s.floor.clone(), now, W.r); if (v < 1.35) scale(now.turn, now, v / 1.35); return; }
+  if (now?.turn) { const v = yield* best(s, s.floor.clone(), now, W.r); if (v < 1.35) scale(now.turn, now, v / 1.35); return; }
   if (!W.T.has(i) || !s.plain?.[i] || s.waves[i]?.turn) return;
   // In the daily one everybody gets the same: rain or balloons, and it does not matter what they have.
   const L = s.endless ? W.r.shuffle(Object.keys(TURNS)).filter(k => k !== W.last && can[k](s)) : [W.r.n() < .5 ? 'wet' : 'pop']; if (!L.length) return;
   const was = s.need(s.waves[i], []), k = W.last = L[0], q = written(s, crowd(k, s.plain[i])), f = s.floor.clone();
   if (k === 'row' && !has(s, 'cooper')) { (s.sends ||= {})[s.wave + 1] = 'cooper'; const p = s.machine('cooper'); s.ids--; p.id = -1; p.at = 'tray'; f.p.push(p); }
-  const v = best(s, f, q, W.r), far = Math.min(k === 'pop' ? 1 : MORE, v / ease(k, i)); scale(k, q, far);
+  const v = yield* best(s, f, q, W.r), far = Math.min(k === 'pop' ? 1 : MORE, v / ease(k, i)); scale(k, q, far);
   q.turn = k; q.best = v / far; q.share = s.need(q, []) / was; s.waves[i] = q;
 }
 // With balloons it is not how much each of them takes but how many there are.

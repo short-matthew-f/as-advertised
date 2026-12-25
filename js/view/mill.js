@@ -13,6 +13,7 @@ import { bake } from './fort_props.js';
 import { COL } from '../core/fx.js';
 import { clamp, back, hash } from '../core/rng.js';
 import { view } from '../core/engine.js';
+import { toyPic } from './thumb.js';
 import { root, el } from '../ui/ui.js';
 import { Band } from './mill_sound.js';
 import { Teach } from './mill_teach.js';
@@ -182,6 +183,7 @@ export class MillView extends View {
   gui() {
     const h = this.hud(), s = this.s;
     h.box.classList.add('ml');
+    this.warm = [...new Set(['crew', 'grease', ...s.L.makes, ...s.L.helps, ...(s.L.arrows || []), ...(s.L.grow ? ['grow'] : [])])];
     h.pill('w', 'wave', s.endless ? '1' : '1/' + s.waves.length);
     h.pill('s', 'shield', '100');
     h.p.s.e.insertAdjacentHTML('beforeend', s.endless ? '' : `<em>${s.L.keep || ''}</em>`);
@@ -362,6 +364,8 @@ export class MillView extends View {
       const ev = s.ev.slice(); s.ev.length = 0;
       for (const e of ev) this.event(e);
     }
+    // the pictures on the cards are taken once: one at a time in the first seconds, and not all three when the cards fly in
+    if (this.warm.length && !this.paused && this.time > .5 && this.time > (this.warmT || 0)) { this.warmT = this.time + .35; toyPic('mill_' + this.warm.pop()); }
     this.soon(this.paused ? 0 : dt);
     this.offerCards(); this.addUp(k); this.risers();
     this.teach.update(dt);
@@ -449,16 +453,16 @@ export class MillView extends View {
   // What each card is worth with a few moves. The deal has worked it out already; if the floor was changed under the cards it is done
   // again, a few milliseconds in every picture. The mark that it joins something stays only where that is the best use of it.
   promise(o) {
-    const s = this.s; this.work = o.options.filter(q => q.reach?.edits !== s.edits).map(q => [q, reach(s, q)]); this.tell(o);
+    const s = this.s; this.work = o.options.filter(q => q.reach?.laid !== s.laid).map(q => [q, reach(s, q)]); this.tell(o);
   }
   think(o) {
-    const t = performance.now(); while (this.work.length && performance.now() - t < 5) { const [q, g] = this.work[0], r = g.next(); if (r.done) { q.reach = r.value; this.work.shift(); } }
+    const t = performance.now(); while (this.work.length && performance.now() - t < 4) { const [q, g] = this.work[0], r = g.next(); if (r.done) { q.reach = r.value; this.work.shift(); } }
     if (!this.work.length) this.tell(o);
   }
   tell(o) {
     this.veil.querySelectorAll('.pcard').forEach((b, i) => {
-      const c = o.options[i], t = doing(c, c.reach); let q = b.querySelector('.does'); if (!q) b.append(q = el('div', 'does'));
-      if (q.innerHTML !== t) q.innerHTML = t; b.classList.toggle('tagged', !!c.tag && (!c.do.machine || !c.reach || c.reach.joins));
+      const c = o.options[i], t = doing(c, c.reach); let q = b.querySelector('.does'); if (!q) b.append(q = el('div', this.s.L.lines ? 'does both' : 'does')); // room for all that may come to stand there
+      if (q.innerHTML !== t) q.innerHTML = t; b.classList.toggle('tagged', !!c.tag && (!c.do.machine || !!c.reach?.joins));
     });
   }
   on_took(e) { this.teach.follow(e.o.reach); }

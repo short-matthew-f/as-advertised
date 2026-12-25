@@ -20,10 +20,10 @@ const joined = (f, p, q) => ({ type: 'merge', into: q, moves: [], x: q.x, y: q.y
 // How the floor lies, for telling whether somebody is still on the way that was found.
 export const lies = f => f.p.filter(p => p.at === 'floor').map(p => [p.k, p.lv, p.x, p.y, p.r].join()).sort().join(' ');
 
-// o: a card. A generator, because it takes a few milliseconds and a phone may do it bit by bit: every yield is a place to stop for now.
+// o: a card. A generator, because it takes a few milliseconds and is done bit by bit: every yield says how many floors were looked at.
 // Returns { was, v, sorts: [{ k, turn, from, to }], way: [{ k, lv, r, x, y, from, lies }], joins, dud }. sorts is empty where there are no lines.
 export function* reach(s, o) {
-  if (o.do.power) { const n = s.need(s.next || [], []); return { was: n, v: n, need: [n, n / o.do.power], sorts: [], way: [], looks: 0, edits: s.edits }; } // the same hits are worth more: they need less
+  if (o.do.power) { const n = s.need(s.next || [], []); return { was: n, v: n, need: [n, n / o.do.power], sorts: [], way: [], looks: 0, laid: s.laid }; } // the same hits are worth more: they need less
   const d = o.do, lines = s.L.lines, ask = lines ? s.census([], s.next || []) : null, start = s.floor.clone(), can = { ...s.cans() }, drum = s.beat(), beat = d.crew === 'drummer' ? drum + .15 : drum;
   if (ask) start.ask = ask; start.can = { ...can };
   const pay = (f, st = f.stats(), t = ask, c = f.can, b = beat) => s.worth(f, st, t, c) * b, was = pay(start, undefined, undefined, undefined, drum);
@@ -34,7 +34,7 @@ export function* reach(s, o) {
   if (d.sharp) sharpen(start, d.sharp);
   const mine = new Set(); for (let i = 0; i < (d.machine ? d.n || 1 : 0); i++) { const p = s.probe(d.machine); p.id = -1 - i; start.p.push(p); mine.add(p.id); }
   const most = MOVES + (d.n > 1 && d.machine ? 1 : 0); start.tray = Math.max(start.tray, start.inTray().length);
-  let best = { f: start, way: [], cost: 0, v: value(start), loose: mine }, beam = d.machine ? [best] : [], looks = 0;
+  let best = { f: start, way: [], cost: 0, v: value(start), loose: mine }, beam = d.machine ? [best] : [], looks = 0, told = 0;
   for (let depth = 0; beam.length && depth < most; depth++) {
     const next = [];
     for (const n of beam) {
@@ -51,7 +51,7 @@ export function* reach(s, o) {
         if (n.f.merge && n.cost < most) for (const q of n.f.on()) if (q !== p && !(q.ice > 0) && alike(p, q)) drop(n.cost + 1, q.x, q.y, p.r, q.id);
         for (let r = 0; r < T.length; r++) {
           const cost = n.cost + 1 + (r !== p.r ? 1 : 0); if (cost > most || (home && r !== p.r)) continue;
-          for (let y = 0; y + T[r].h <= n.f.h; y++) { for (let x = 0; x + T[r].w <= n.f.w; x++) if (!home || x !== p.x || y !== p.y) drop(cost, x, y, r); yield; }
+          for (let y = 0; y + T[r].h <= n.f.h; y++) { for (let x = 0; x + T[r].w <= n.f.w; x++) if (!home || x !== p.x || y !== p.y) drop(cost, x, y, r); yield 1 + looks - told; told = looks; }
         }
       }
     }
@@ -61,7 +61,7 @@ export function* reach(s, o) {
     for (const n of beam) if (n.v > best.v * 1.02 + .01) best = n;
   }
   const to = ask && each(best.f, can, beat), sorts = ask ? ask.map((t, i) => ({ k: t.k, n: t.n, turn: t.wet ? 'wet' : t.pop ? 'pop' : t.row ? 'row' : '', from: from[i], to: to[i] })) : [];
-  return { was, v: best.v, sorts, way: best.way.map(({ f, ...w }) => ({ ...w, lies: lies(f) })), joins: !!best.joins, dud: !d.grow && best.v < was * DUD + .05, looks, edits: s.edits };
+  return { was, v: best.v, sorts, way: best.way.map(({ f, ...w }) => ({ ...w, lies: lies(f) })), joins: !!best.joins, dud: !d.grow && best.v < was * DUD + .05, looks, laid: s.laid };
 }
 // All at once, for the rules and the benches.
 export function reached(s, o) { const g = reach(s, o); let q; do q = g.next(); while (!q.done); return q.value; }

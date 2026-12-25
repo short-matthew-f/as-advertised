@@ -4,7 +4,7 @@ import { Rng, clamp } from '../core/rng.js';
 import { DT, TPS, BEAT, ROLL, FULL_TEMPO, RUSH_TEMPO, TRAY, MOST, MACHINES, CREW, FOES, BOSSES, FIELD, makes, helps, arrow } from './mill_data.js';
 import { Floor, alike, base, cellsOf, turns, ways, halted, lastPiece, solve, places } from './mill_floor.js';
 import { Belt, SPEED, EDGE } from './mill_belt.js';
-import { planWaves, makeOffer, applyOption, growFloor, flood, untaught, anyGift } from './mill_waves.js';
+import { planWaves, makeOffer, dealing, applyOption, growFloor, flood, untaught, anyGift } from './mill_waves.js';
 import { turnAhead } from './mill_turns.js';
 import { LEVELS, OPEN } from './mill_levels.js';
 import { bite, against, sortOf, turnOf } from './mill_flow.js';
@@ -24,6 +24,7 @@ export const SLIDE = 6; // seconds before the floor slides in which it says so
 const BALL = 3, FULL = 6, RARE = 14, LESS = 8;
 const AID = 5; // seconds of the floor that people really get out of one, measured with devtools/mill/sign.mjs: what is needed counts them in
 // seconds to full heat, where the gold begins, when it bursts, rest afterwards
+const DEAL = 64; // floors looked at in one step, about a thousandth of a second
 const SCARE = 2.2; // so near to the wall come the quick ones of level two
 export const RUSH = { up: 2.3, gold: .64, blow: 1.2, cool: 3.4, quick: 2.2 };
 const ROW = .75; // so far in front of or behind the first one is still the same row
@@ -93,8 +94,9 @@ export class MillSim {
   places() { return Math.max(TRAY, ...this.floor.p.map(p => (p.at === 'tray' ? p.slot : p.at === 'hand' && p.from.at === 'tray' ? p.from.slot : -1) + 1)); }
   close() { for (const p of this.floor.p) if (p.at === 'tray' && p.slot >= TRAY) { const i = this.freeSlot(p); if (i >= 0 && i < p.slot) p.slot = i; } }
   // Anything about the floor has changed: work out again who helps whom and what comes of it.
-  changed() {
-    this.edits = (this.edits || 0) + 1; this.close(); const was = this.st, f = this.floor, st = this.st = f.stats(), mul = this.surge > 0 ? 3 : 1, kinds = {};
+  // lid: only a comment came or went. The machines lie as they did, and what a card is worth stays the same (laid).
+  changed(lid) {
+    this.edits = (this.edits || 0) + 1; if (!lid) this.laid = (this.laid || 0) + 1; this.close(); const was = this.st, f = this.floor, st = this.st = f.stats(), mul = this.surge > 0 ? 3 : 1, kinds = {};
     for (const p of f.p) {
       if (p.at !== 'tray') p.slot = -1; else if (p.slot < 0) p.slot = this.freeSlot(p);
       if (p.at === 'floor' && arrow(p.k)) {
@@ -841,15 +843,17 @@ export class MillSim {
       if (this.last && !this.flooded && this.t - this.last.born > 17) this.sendFlood(22); // he does not wait for ever
       if (!this.queue.length && !this.foes.length) {
         this.phase = 'rest'; this.rest = 1.1;
-        turnAhead(this); this.next = this.ahead();
+        this.turning = turnAhead(this); this.deal = null; this.next = this.ahead();
         const grow = this.first ? this.wave === 2 : !!this.L.swell?.includes(this.wave); // the floor gets bigger, and there is room to breathe again
         this.ev.push({ e: 'clear', w: this.wave, grow });
         if (grow) growFloor(this);
       }
-    } else if (this.phase === 'rest' && !this.hand && (this.rest -= dt) <= 0) {
+    } else if (this.phase === 'rest' && (this.dealOn(), !this.hand) && (this.rest -= dt) <= 0) {
       if (this.wave >= this.waves.length) return this.won();
       this.wall = Math.min(100, this.wall + 15); this.phase = 'offer';
-      this.offer = makeOffer(this); if (!this.offer) this.then();
+      while (this.turning) this.dealOn(); // hardly ever
+      const D = this.deal; if (D?.got && D.laid === this.laid) { this.rng.s = D.got.dice; this.offer = D.got.offer; } else this.offer = makeOffer(this, true);
+      this.deal = null; if (!this.offer) this.then();
     }
   }
   // The first ones in armour do not come before the machine that is meant for them has something to do, or has been there for a while.
@@ -858,6 +862,16 @@ export class MillSim {
     const mine = [...this.floor.p, ...this.parcels].filter(p => p.k === k); if (mine.length) this.had = (this.had || 0) + dt;
     if (this.had > 16 || this.wt > 60 || mine.some(p => p.at === 'floor' && this.st.per.get(p.id)?.by)) { this.learnt = 1; return; }
     const i = this.queue.findIndex(g => g.a); if (i >= 0 && this.queue[i].at - this.wt < 1) for (const g of this.queue.slice(i)) g.at += dt;
+  }
+  // The next cards are found while everybody catches his breath: so many floors looked at in every step of the rules, counted and not timed,
+  // so that the same play gets the same cards on every phone. If the floor is changed meanwhile it begins again; if that was too late, the
+  // cards come all the same, and their numbers a moment afterwards (think() in js/view/mill.js).
+  dealOn() {
+    let n = DEAL; const some = g => { while (n > 0) { const q = g.next(); if (q.done) return q; n -= q.value; } };
+    if (this.turning && some(this.turning)) this.turning = null;
+    if (this.turning || this.hand || this.wave >= this.waves.length) return;
+    if (this.deal?.laid !== this.laid) this.deal = { laid: this.laid, g: dealing(this), got: null };
+    const D = this.deal; if (!D.got) D.got = some(D.g)?.value || null;
   }
   take(i) {
     const o = this.offer?.options[i]; if (!o) return;
