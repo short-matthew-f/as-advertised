@@ -21,7 +21,7 @@ export const SLIDE = 6; // seconds before the floor slides in which it says so
 // Where there are lines the Rush is a rare thing and a big one, so that it matters whom it is kept for: a golden ball is worth so many
 // seconds of what the floor makes and everything it takes from the belt, up to a limit. It is there at the start of every wave, and then
 // again after RARE seconds (after LESS, if it was let go too early).
-const BALL = 3, FULL = 6, RARE = 14, LESS = 8;
+const BALL = 3, FULL = 6, RARE = 14, LESS = 8, ONE = .35; // ONE: a single ball takes no more than this share of a big one, or he would be gone in one blow
 const AID = 5; // seconds of the floor that people really get out of one, measured with devtools/mill/sign.mjs: what is needed counts them in
 // seconds to full heat, where the gold begins, when it bursts, rest afterwards
 const DEAL = 64; // floors looked at in one step, about a thousandth of a second
@@ -262,11 +262,13 @@ export class MillSim {
       const b = this.balls.at(-1), one = [this.st.goods, this.before || []].map(g => this.shot(1, g)); b.goods = one[1] > one[0] ? this.before : this.st.goods;
       b.left = this.secs(h, gold, load); b.his = him ? b.left * .6 : 0; b.pow = this.shot(b.left, b.goods);
     }
-    const pow = this.balls.at(-1).pow; this.ev.push({ e: 'big', gold, h, load, pow, poor: this.L.lines && this.covered() && pow < .6 * this.shot(this.secs(h, gold, load), this.bare().goods) });
+    const pow = this.balls.at(-1).pow; this.ev.push({ e: 'big', gold, h, load, pow: this.lands(pow), poor: this.L.lines && this.covered() && pow < .6 * this.shot(this.secs(h, gold, load), this.bare().goods) });
   }
   // Where there are lines: how many seconds of the floor's work one ball is worth, and what that does to those who are there.
   secs(h, gold, load) { return h * (gold ? 1 : .55) * (gold && this.has('plate') ? 1.4 : 1) * BALL + Math.min(FULL, load / Math.max(3, this.st.base)); }
   shot(secs, goods = this.st.goods) { return Math.max(10, against(goods, this.floor.ask || [])) * this.power * secs; }
+  // What is said about a ball: with nobody there but the big one, no more than one ball may take of him.
+  lands(pow) { const f = this.boss; return f?.hp > 0 && !f.idle && f.y < FIELD.range && this.foes.length === 1 ? Math.min(pow, f.max * ONE, f.hp) : pow; }
   // Does a comment or a page lie on the floor? And what the floor does without it: a number that jumps to nothing and back says less than one that stays.
   covered() { return this.floor.lids.some(q => q.on); }
   bare() {
@@ -278,7 +280,7 @@ export class MillSim {
   // How hard it would hit if it were held into the gold now: that is the reason to wait for a full belt.
   promise() {
     const load = this.volley > 0 && !this.L.lines ? 0 : this.belt.slots.reduce((a, q) => a + (q ? worth(q) : 0), 0);
-    if (this.L.lines) return this.shot(this.secs(1, true, load), this.rushing && this.before ? [this.before, this.st.goods].sort((a, b) => this.shot(1, b) - this.shot(1, a))[0] : this.st.goods);
+    if (this.L.lines) return this.lands(this.shot(this.secs(1, true, load), this.rushing && this.before ? [this.before, this.st.goods].sort((a, b) => this.shot(1, b) - this.shot(1, a))[0] : this.st.goods));
     return this.blow(1, true, load) * this.power * (this.has('plate') ? 1.4 : 1);
   }
   // The big shot is made of what lies on the belt just then, so nothing that was made too much is made for nothing.
@@ -833,7 +835,8 @@ export class MillSim {
   }
   // b: a ball that is worth b.left seconds of the floor. f takes as many of them as it needs.
   wear(b, f) {
-    const v = Math.max(10, against(b.goods, [sortOf(f, this.power)])) * this.power, secs = Math.min(Math.max(0, b.left - b.his), f.hp / v);
+    const v = Math.max(10, against(b.goods, [sortOf(f, this.power)])) * this.power, him = f.k === 'boss', most = him ? (b.most ??= f.max * ONE) / v : 1e9, secs = Math.min(Math.max(0, b.left - b.his), f.hp / v, most);
+    if (him) b.most -= secs * v;
     if (secs > 0) this.hurt(f, secs * v + .01, { big: 1 }); b.left -= secs;
   }
   waveStep(dt) {

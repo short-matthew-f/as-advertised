@@ -1164,9 +1164,9 @@ const WHO = { ...NAME, tin: 'The armoured ones', paper: 'The paper ones', boss: 
 const told = (q, s) => {
   const n = v => v < 9.95 ? Math.round(v * 10) / 10 : Math.round(v), many = ['', 'One machine was ', 'Two machines were ', 'Three machines were '], him = q.k === 'boss';
   if (STOP[q.why]) return [`${many[Math.min(3, q.n)] || many[1]}${STOP[q.why]}`, `You hit ${n(q.hit)}, not ${n(q.free)}`];
-  const M = k => MACHINES[k].n, tip = { loose: q.p && `The ${M(q.p.k)} in your tray would have made it ${n(q.with)}`, armour: q.turn === 'wet' ? 'Pack the bullets. Rain puts fire out' : 'Pack the bullets, or burn them', crowd: 'Small shots do more here than crates', bags: 'The gunners stood there with empty bags. Make more', wait: q.slow && `The ${M(q.slow)} was too slow. Bellows beside it`, turn: TURNED[q.turn]?.[1], slow: q.packed ? 'The belt was full: too few gunners' : !q.golds ? 'Hold Rush into the gold, then let go' : '' }[q.why];
+  const M = k => MACHINES[k].n, tip = { loose: q.p && `The ${M(q.p.k)} in your tray would have made it ${n(q.with)}`, armour: q.turn === 'wet' ? 'Pack the bullets. Rain puts fire out' : 'Pack the bullets, or burn them', crowd: 'Small shots do more here than crates', bags: 'Empty bags: make more bullets', wait: q.slow && `The ${M(q.slow)} was too slow. Bellows beside it`, turn: TURNED[q.turn]?.[1], slow: q.packed ? 'The belt was full: too few gunners' : !q.golds ? 'Hold Rush into the gold, then let go' : '' }[q.why];
   if (q.why === 'empty') return [`${WHO[q.k] || 'They'} got in`, 'The gunners’ bags were empty'];
-  if (q.why === 'held') return [`${WHO[q.by] || 'They'} got in behind the others`, `${NAME[q.k] || 'The big one'} held you up: you hit ${n(q.hit)}, not ${n(q.need)}`];
+  if (q.why === 'held') return [`${WHO[q.by] || 'They'} slipped past`, `You hit ${{ tin: 'armour', paper: 'paper' }[q.k] || (q.k === 'boss' ? 'the big one' : 'the others')} ${n(q.hit)}, not ${n(q.need)}`];
   return [`${him ? s.boss?.B?.n || 'The big one' : TURNED[q.turn]?.[0] || NAME[q.k] || 'They'}: you hit ${n(q.hit)}, ${him ? 'he' : 'they'} needed ${n(q.need)}`, tip || ''];
 };
 // Its shape in squares. One with an arrow shows its hole and its nose here too: that is where people meet them first.
