@@ -1,7 +1,8 @@
 // The Mill: who comes, and what you may choose from in between.
 import { FIELD, MACHINES, CREW, FOES, BOSSES, FULL_TEMPO, TPS, makes, helps, arrow, TRAY } from './mill_data.js';
 import { drawn } from './mill_levels.js';
-import { base, pack, places, turns, joinAll, alike } from './mill_floor.js';
+import { base, pack, places, turns, joinAll, alike, search } from './mill_floor.js';
+import { Rng } from '../core/rng.js';
 import { against } from './mill_flow.js';
 import { roomFor } from './mill_yard.js';
 
@@ -24,8 +25,9 @@ function stream(s, k, least, secs, more) {
 export function written(s, w) {
   const L = [], h = w.h * s.ease;
   for (const [k, n, at, o] of w.L) {
-    if (k === 'boss') L.push({ k, x: 0, at, w: .5, hp: o.hp * h, b: w.boss, a: (o.a || 0) * s.ease });
+    const from = L.length; if (k === 'boss') L.push({ k, x: 0, at, w: .5, hp: o.hp * h, b: w.boss, a: (o.a || 0) * s.ease });
     else L.push(...block(s.rng, k, n, at, { ...o, hp: h * FOES[k].hp / FOES.grunt.hp, a: (o.a ?? (FOES[k].a ? w.a : 0)) * s.ease }));
+    if (L[from]) L[from].lead = 1; // the first of a group: that is how the cards know the order
   }
   return L.sort((a, b) => a.at - b.at);
 }
@@ -57,13 +59,15 @@ export function preview(s) {
   const has = s.fired();
   return `Next: ${who}<br>You ${has.hands ? 'can fire' : 'make'} ${f(has.total)}. They need ${f(s.need(L, []))}`;
 }
+// The groups of a wave in the order in which they come. Two of the same sort one after the other are one.
+export const order = w => w.filter(g => g.lead).map(g => g.k).filter((k, i, L) => k !== L[i - 1]);
 // The next two waves, sort by sort in the order in which they come: how many, and what this floor does to them every second.
 // need is one number for the whole wave, the same that the bar shows: if the floor is up to every sort, it is up to the wave.
 // st: another floor than the one that is there, for the drop that is being thought about.
 export function outlook(s, st) {
   if (!st) s.asks(); const g = [s.L.gifts?.[s.wave + 1] || []].flat(2).filter(arrow).find(k => !s.floor.p.some(p => p.k === k));
   return [s.next, s.waves[s.wave + 1]].filter(Array.isArray).map((w, i) => ({
-    need: s.need(w, []), gift: i ? null : g, slides: s.L.scroll?.[s.wave + i]?.length || 0,
+    need: s.need(w, []), order: order(w), gift: i ? null : g, slides: s.L.scroll?.[s.wave + i]?.length || 0,
     sorts: s.census([], w).map(t => ({ k: t.k, n: t.n, has: s.does([t], st || s.st), name: t.k === 'boss' ? BOSSES[w.find(q => q.k === 'boss').b ?? s.o.boss ?? s.o.region ?? 0].n : '' })),
   }));
 }
@@ -86,6 +90,29 @@ export function effect(s, o) {
     if (b.m) { f.put(p, { type: 'merge', into: b.m.q, lay: b.m.lay }); r.joins = true; } else Object.assign(p, { at: 'floor', ...b.q });
   }
   const st = f.stats(); r.sorts = T.map((t, i) => ({ k: t?.k, n: t?.n || 0, from: was[i], to: does(st, t, can) * (d.power || 1) })); return r;
+}
+// The same question for a machine that does nothing as the floor lies, or has no room: what could it do if things were moved? The best floor
+// that can be laid with it against the best one without it, looked for a little at a time, one call for each, because it costs a phone some work.
+// deep.at(i): undefined as long as nobody has looked, null if it is no better than without, else the sorts as in effect().
+export class Deep {
+  constructor(s, options, need) {
+    this.s = s; this.edits = s.edits; this.ask = s.census([], s.next || []); this.can = s.cans(); this.out = {}; this.r = new Rng(s.wave * 7 + 1);
+    this.todo = options.map((o, i) => [o, i]).filter(([o, i]) => o.do.machine && need(i)); if (this.todo.length) this.todo.unshift(null);
+  }
+  at(i) { return this.out[i]; }
+  best(f) {
+    f.can = this.can; f.ask = this.ask; for (const p of f.p) p.ice = p.jam = 0;
+    const pay = f => { const st = f.stats(); return against(st.goods, this.ask, this.can) * (st.full ? FULL_TEMPO : 1); }, q = search(f, this.r, { runs: 2, steps: 90, worth: pay });
+    for (const p of q.at) Object.assign(f.get(p.id), p); return { v: q.rate, st: f.stats() };
+  }
+  // one look. True if there was something to do
+  step() {
+    if (!this.todo.length) return false; const q = this.todo.shift(), s = this.s, f = s.floor.clone();
+    if (!q) { this.bare = this.best(f).v; return true; }
+    const [o, i] = q; for (let j = 0; j < (o.do.n || 1); j++) { const p = s.machine(o.do.machine); s.ids--; p.id = -1 - j; p.at = 'tray'; f.p.push(p); } if (f.merge) joinAll(f);
+    const { v, st } = this.best(f), does = (t, st) => against(st.goods, [t], this.can) * (st.full ? FULL_TEMPO : 1), now = s.floor.clone().stats();
+    this.out[i] = v > this.bare * 1.04 ? this.ask.map(t => ({ k: t.k, n: t.n, from: does(t, now), to: does(t, st) })) : null; return true;
+  }
 }
 const MANY = { press: 'Presses', fletcher: 'Bolt cutters', oven: 'Pie ovens', bellows: 'Bellows', stamp: 'Stamps', kiln: 'Furnaces', packer: 'Packers', cooper: 'Barrel makers', grease: 'cans of Grease' };
 // A new sort of machine comes down the hook first. After that it may be on the cards.

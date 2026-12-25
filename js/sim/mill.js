@@ -239,7 +239,7 @@ export class MillSim {
     if (on === this.rushing || this.over) return;
     if (on) {
       if (this.cool > 0 || this.phase === 'wait' || this.phase === 'plan' || !this.rushOn()) return;
-      this.rushing = true; this.ev.push({ e: 'rush' });
+      this.rushing = true; this.before = this.st.goods; this.ev.push({ e: 'rush' });
       return;
     }
     this.rushing = false; const h = this.heat;
@@ -247,21 +247,32 @@ export class MillSim {
     const gold = h >= RUSH.gold, rare = this.L.lines && !this.night, wind = this.has('wind') ? .6 : 1;
     this.cool = rare ? (gold ? RARE : LESS) * wind : (gold ? RUSH.quick * wind : RUSH.cool) * (this.night ? .4 : 1); this.coolOf = rare ? this.cool : RUSH.cool;
     if (gold) { this.golds++; this.boss && thaw(this); }
-    const load = this.volley > 0 && !this.L.lines ? 0 : this.swallow(gold ? 1 : .4), pow = this.blow(h, gold, load);
-    this.balls.push({ x: this.thick(), y: .3, r: .7 + .4 * h + Math.min(gold ? .9 : .4, load * .022), gold, load, pow: pow * this.power * (gold && this.has('plate') ? 1.4 : 1), hit: new Set() });
+    const load = this.volley > 0 && !this.L.lines ? 0 : this.swallow(gold ? 1 : .4), plain = this.blow(h, gold, load);
+    this.balls.push({ x: this.thick(), y: .3, r: .7 + .4 * h + Math.min(gold ? .9 : .4, load * .022), gold, load, pow: plain * this.power * (gold && this.has('plate') ? 1.4 : 1), hit: new Set() });
     // while the big one is within reach it is thrown at him, and most of it goes through everybody else to get to him
     const him = this.L.lines && this.boss?.hp > 0 && !this.boss.idle && this.boss.y < FIELD.range && this.boss; if (him) this.balls.at(-1).x = him.x;
-    if (this.L.lines) { const b = this.balls.at(-1); b.goods = this.st.goods; b.left = this.secs(h, gold, load); b.his = him ? b.left * .6 : 0; b.pow = this.shot(b.left); }
-    this.ev.push({ e: 'big', gold, h, load, pow: this.balls.at(-1).pow });
+    if (this.L.lines) {
+      // a comment that lands while the button is held takes nothing away: it could not be seen coming
+      const b = this.balls.at(-1), one = [this.st.goods, this.before || []].map(g => this.shot(1, g)); b.goods = one[1] > one[0] ? this.before : this.st.goods;
+      b.left = this.secs(h, gold, load); b.his = him ? b.left * .6 : 0; b.pow = this.shot(b.left, b.goods);
+    }
+    const pow = this.balls.at(-1).pow; this.ev.push({ e: 'big', gold, h, load, pow, poor: this.L.lines && this.covered() && pow < .6 * this.shot(this.secs(h, gold, load), this.bare().goods) });
   }
   // Where there are lines: how many seconds of the floor's work one ball is worth, and what that does to those who are there.
   secs(h, gold, load) { return h * (gold ? 1 : .55) * (gold && this.has('plate') ? 1.4 : 1) * BALL + Math.min(FULL, load / Math.max(3, this.st.base)); }
-  shot(secs) { return Math.max(10, against(this.st.goods, this.floor.ask || [])) * this.power * secs; }
+  shot(secs, goods = this.st.goods) { return Math.max(10, against(goods, this.floor.ask || [])) * this.power * secs; }
+  // Does a comment or a page lie on the floor? And what the floor does without it: a number that jumps to nothing and back says less than one that stays.
+  covered() { return this.floor.lids.some(q => q.on); }
+  bare() {
+    if (!this.covered()) return this.st; const B = this.bareSt;
+    if (B?.edits !== this.edits) { const f = this.floor.clone(); f.can = this.floor.can; f.ask = this.floor.ask; this.bareSt = { edits: this.edits, st: f.stats() }; }
+    return this.bareSt.st;
+  }
   blow(h, gold, load) { return Math.max(3, this.st.base) * (gold ? 1 : .55) * h + load * .35; }
   // How hard it would hit if it were held into the gold now: that is the reason to wait for a full belt.
   promise() {
     const load = this.volley > 0 && !this.L.lines ? 0 : this.belt.slots.reduce((a, q) => a + (q ? worth(q) : 0), 0);
-    if (this.L.lines) return this.shot(this.secs(1, true, load));
+    if (this.L.lines) return this.shot(this.secs(1, true, load), this.rushing && this.before ? [this.before, this.st.goods].sort((a, b) => this.shot(1, b) - this.shot(1, a))[0] : this.st.goods);
     return this.blow(1, true, load) * this.power * (this.has('plate') ? 1.4 : 1);
   }
   // The big shot is made of what lies on the belt just then, so nothing that was made too much is made for nothing.
@@ -314,7 +325,7 @@ export class MillSim {
   // hands: what they are too few for, if they are.
   fired() {
     const st = this.st; let hands = '', worst = 1.05, total = 0;
-    if (this.night) return { total: st.total + this.night.rate, hands }; // the big gun takes everything
+    if (this.night) return { total: this.bare().total + this.night.rate, hands }; // the big gun takes everything
     if (this.L.lines) {
       const n = {}, can = this.cans(); for (const g of st.goods) n[g.k] = (n[g.k] || 0) + g.n;
       for (const k in n) if (n[k] > can[k] * worst) { hands = k; worst = n[k] / Math.max(.1, can[k]); }
@@ -343,9 +354,14 @@ export class MillSim {
     this.left = this.census(this.foes, L); this.weigh();
     this.st.total = this.does(this.floor.ask); if (on && this.foes.length) this.blame();
   }
-  // The sort that this floor finds hardest, out of all who are still to be dealt with. It is the number at the top, before a wave and in it,
-  // so it stays what it is until the floor changes or the last of them is gone.
-  weigh() { this.worst = this.left.map(t => ({ k: t.k, hit: this.does([t]) })).sort((a, b) => a.hit - b.hit)[0] || null; }
+  // The sort that this floor finds hardest, out of all who are there or about to come: the number at the top. Who comes after them, and
+  // whether the floor is up to it, stands below it (see later()). Before a wave: out of the whole wave.
+  weigh() { const st = this.bare(); this.worst = this.floor.ask.map(t => ({ k: t.k, hit: this.does([t], st) })).sort((a, b) => a.hit - b.hit)[0] || null; }
+  // The groups of this wave that are still to come, in their order, and what the floor does to each of them.
+  later() {
+    const all = this.census([], this.queue), st = this.bare(); let was = null;
+    return this.queue.filter(g => g.lead).map(g => g.k).filter(k => { const n = k !== was; was = k; return n; }).map(k => ({ k, hit: this.does([all.find(t => t.k === k)], st) }));
+  }
   // Half a second in which the floor was too weak: against whom, by how much, and what it would have done if nothing had stood still.
   // The last twenty seconds of this are the reason for a loss, with the same numbers that stood at the top.
   blame() {
