@@ -1,7 +1,7 @@
 // The Quest on screen: a tall tilted island, a hero who walks where you tap, and somebody who follows. All rules live in sim/quest*.js.
 // This file: setting up, counters, taps, camera. quest_film.js: what happens, step by step. quest_bell.js: the end. quest_draw.js: every frame.
 import { View, T, Kit, C, toy, Crowd, input, S, sfx, toast, damp, look, pick, theme, drive, REGIONS } from './base.js';
-import { QuestGame, QuestBot, clear, done, him, hunting, running, left, bossNow, value, paid, price, wanted, shut, toShut, toPaste, near, between, REWARD, LAYOUTS } from '../sim/quest.js';
+import { QuestGame, QuestBot, clear, done, him, hunting, running, left, bossNow, value, paid, price, wanted, shut, toShut, toPaste, near, between, REWARD, LAYOUTS, LUNCH, GEAR, MATE } from '../sim/quest.js';
 import { doll, husk, bossGeo } from './models.js';
 import { shoot } from './thumb.js';
 import { Land, pz } from './quest_land.js';
@@ -426,7 +426,7 @@ export class QuestView extends View {
     const G = this.g, end = this.o.endless;
     if (!G.think(8)) { this.wantHint = G.st; return; } // the answer comes a few frames later
     if (G.stuck()) { this.tell('No way through from here. ' + this.undoWord()); return; }
-    if (!end && G.clean && !(G.un.includes('tip') && !G.hints) && !this.twice('warned')) { this.tell(G.tells ? 'A hint costs the star for no hints. Tap again if you want it.' : 'The bulb marks the dead ends for this one step, and costs the star for no hints. Tap again if you want it.', 5200); return; }
+    if (!end && G.clean && !(G.un.includes('whisper') && !G.hints) && !this.twice('warned')) { this.tell(G.tells ? 'A hint costs the star for no hints. Tap again if you want it.' : 'The bulb marks the dead ends for this one step, and costs the star for no hints. Tap again if you want it.', 5200); return; }
     if (G.tells) this.tip = { i: G.hint(), t: 4 };
     else {
       G.show();
@@ -495,9 +495,10 @@ export class QuestView extends View {
     this.settle();
     this.planFor = { st: G.st, aloud: true };
   }
-  // The truth about where this is going, once per wrong turn. Worked out a few milliseconds at a time while you look.
+  /* The truth about where this is going, once per wrong turn. Worked out a few milliseconds at a time while you look.
+     Says whether there was something to say, or nothing to win any more: then no tip may talk over it. */
   mark(aloud) {
-    const G = this.g, M = this.M, p = G.plan(), end = this.o.endless, lost = !end && p.n < M.goal, star = this.g.falls === 1 && !this.g.hints && !end ? ' and the no-falls star' : '';
+    const G = this.g, M = this.M, p = G.plan(), end = this.o.endless, lost = !end && p.n < M.goal, news = aloud && (this.fallen || lost && !this.starLost), star = this.g.falls === 1 && !this.g.hints && !end ? ' and the no-falls star' : '';
     this.sg.classList.toggle('lost', lost);
     if (aloud && !p.n && !this.stuckShown) {
       this.stuckShown = true;
@@ -505,12 +506,21 @@ export class QuestView extends View {
       this.hush();
       this.lesson(this.verdict()); // stays until you do something about it
       this.words.pop('Dead end', this.H.x, this.H.y + 3.7, this.H.z, GREY, .7, { life: 1.6, jit: 0, up: .7 });
-    } else if (aloud && p.n && lost && !this.starLost) this.tell(`That costs a star: ${full(p.n)} is the most you can get to now. ${this.undoWord()}`, 5200);
-    else if (aloud && this.fallen) this.tell(`That cost a quarter${star}. He stands still for three steps, writing it down. Undo gives the quarter back.`, 6000);
+    } else if (aloud && this.fallen) this.tell(`That cost a quarter${star}. He stands still for three steps, writing it down.${lost && !this.starLost ? ` The star at ${full(M.goal)} is out of reach now.` : ''} Undo gives the quarter back.`, 6000);
+    else if (aloud && p.n && lost && !this.starLost) this.lesson(this.starWord(p.n));
     this.fallen = false;
     if (p.n) this.stuckShown = false;
     root.querySelector('.qs [aria-label=Undo]')?.classList.toggle('now', !p.n);
     this.starLost = lost;
+    return news || !p.n;
+  }
+  // A star just went out of reach: what was given up for it, by name, so that there is something to learn from it.
+  starWord(n) {
+    const G = this.g, q = G.gaveUp(), of = x => { const m = this.M.spots[x.i]; return m.prize || m; };
+    const name = x => x.nab ? 'him' : { foe: `the ${num(x.v)}`, sword: `the ×${this.by(of(x))}`, key: 'the key', chest: 'the chest', camp: 'the camp', hat: 'the hats', door: of(x).k === 'mate' ? MATE[of(x).who][0].toLowerCase() : `the ${of(x).k === 'sword' ? '×' + this.by(of(x)) : '+' + num(of(x).n)} house`, food: `the +${num(of(x).n)}` }[x.k];
+    const cap = t => t[0].toUpperCase() + t.slice(1), first = x => x.nab ? 'Catching him' : cap(name(x));
+    const what = !q ? '' : q.card ? (q.card === 'lunch' ? LUNCH[0] : GEAR[q.card][0]) : q.first ? `${first(q.first)} before ${name(q.then)}` : q.go ? `${first(q.go)} right away` : q.skip ? `Leaving ${name(q.skip)} alone` : '';
+    return `<b>The star at ${full(this.M.goal)} is out of reach.</b> ${what ? `${what} was worth <b>${full(q.d)}</b> more at the bell.` : `The most is ${full(n)} now.`} ${this.undoWord()}`;
   }
   // Why nobody can win from here, with the numbers: the nearest you could still come, and what he has at that very moment.
   verdict() {
@@ -565,7 +575,7 @@ export class QuestView extends View {
       }
       if (known && this.planFor && !this.script && !G.offer) {
         if (this.planFor.st !== G.st) this.planFor = null;
-        else if (G.think(5) && (G.plan().n || G.miss(5))) { const q = this.planFor; this.planFor = null; this.mark(q.aloud); this.teach(); }
+        else if (G.think(5) && (G.plan().n || G.miss(5))) { const q = this.planFor; this.planFor = null; if (!this.mark(q.aloud)) this.teach(); }
       }
     }
     this.play(k);

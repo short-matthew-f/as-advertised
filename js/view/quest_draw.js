@@ -82,7 +82,7 @@ export const DRAW = {
       if (risk) L.text('!', p.x + 1.15, p.y + .5, p.z + .5, 1.05, THEIRS, 1, 2.2);
       // What a tap here does to him, under the ring.
       const tag = dead ? { t: 'dead end', c: GREY } : see.tag;
-      if (go && tag && (!this.press || this.press.i === i)) L.text(tag.t, p.x, p.y + .1, p.z + 1.75, .56, tag.c, 1, 1.8);
+      if (go && tag && !this.held && (!this.press || this.press.i === i)) L.text(tag.t, p.x, p.y + .1, p.z + 1.75, .56, tag.c, 1, 1.8);
       if (!here) return;
       const text = (str, y, size, c, dx = 0) => i === this.target || this.ending || this.titled || L.text(str, p.x + dx, p.y + y, p.z + .25, size * fit(str) * (lit ? 1 : .86), c, fade, lit ? 2 : 1);
       if (q.k === 'foe') {
@@ -123,7 +123,10 @@ export const DRAW = {
     const M = this.M, p = this.at[M.hat];
     if (!p || this.ending) return;
     if (done(this.now, M.hat)) this.bars.put(p.x, p.y + .1, p.z - .72, 0, 1.05, 0xffffff);
-    else if (Math.abs(p.z - this.H.z) < 14 && !this.titled) L.text('Hats', p.x, p.y + 1.5, p.z + .3, .66, COL.coin, 1, 1);
+    else if (Math.abs(p.z - this.H.z) < 14 && !this.titled) {
+      L.text('Hats', p.x, p.y + 1.5, p.z + .3, .66, COL.coin, 1, 1);
+      if (!this.g.tells && !this.held && Math.abs(p.z - this.H.z) < 9) L.text(this.men.length > 1 ? 'wakes them' : 'wakes him', p.x, p.y + .85, p.z + .4, .5, PINK, 1, 1.5); // on the first map that is the surprise
+    }
   },
   // The rule of the place, on the ground: which road shuts next, and which are shut.
   rules(L, t, dt) {
@@ -187,7 +190,7 @@ export const DRAW = {
       if (!B.roll && this.shownB > 0) {
         const close = this.at[s.at].z < G.z + 8 || this.held;
         L.text(num(this.shownB), B.x, y + 1.32 * z + .7, B.z, 1.5 * fit(num(this.shownB)), !this.ending && bossNow(M, s) >= s.n ? PINK : OK, 1, this.ending ? 8.8 : 6.8); // at the bell nothing that pops up may push it away
-        if (more && close && !this.ending && !this.shotAt) L.text(`+${num(more)} coming`, B.x, y + 1.32 * z - .35, B.z + .3, .66, THEIRS, 1, 6);
+        if (more && close && !this.ending && !this.shotAt && !this.held) L.text(`+${num(more)} coming`, B.x, G.y + .1, B.z + 2.1, .66, THEIRS, 1, 6); // at his feet, well below his own number
       }
     }
     B.swing = damp(B.swing, 0, .7, dt);
@@ -225,7 +228,7 @@ export const DRAW = {
       (E.sign ? this.hunter : this.bare).put(E.x + (run && idle ? Math.sin(t * 44) * .025 : 0), y, E.z, E.r, z * (met ? 1 : .92) * (this.held ? 1.12 : 1), COATS[E.w], 0, E.sq, E.lean, E.roll);
       if (met && !E.lean) this.shade.put(E.x, E.y + .07, E.z, 0, 1.12 * big1, SHADE);
       if (this.met && !run) { this.hoop.put(E.x, E.y + .16, E.z, 0, (1.2 + Math.sin(t * 4) * .06) * big1, THEIRS); this.hoop.put(E.x, E.y + .16, E.z, 0, (.9 + Math.sin(t * 4) * .06) * big1, THEIRS); }
-      if (run && idle) this.hoop.put(E.x, E.y + .16, E.z, 0, 1.25 + Math.sin(t * 8) * .1, GOLD);
+      if (run && idle && ['go', 'ask'].includes(this.see[q.h].kind)) this.hoop.put(E.x, E.y + .16, E.z, 0, 1.25 + Math.sin(t * 8) * .1, GOLD);
       if (this.ending) continue;
       const P = this.press && !this.script ? him(this.press.p.after, E.w) : null, str = P?.on && P.m !== q.m ? `${num(q.m)} > ${num(P.m)}` : num(E.shown);
       L.text(str, E.x, y + (met ? 1.62 * z + .55 : 3.6), E.z + .1, (P?.on && P.m !== q.m ? .86 : 1.06) * (1 + E.puff * .15) * fit(num(E.shown)), c, 1, met ? 8 : 2);

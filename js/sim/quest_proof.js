@@ -51,7 +51,7 @@ export function trap(M, taps = 3) {
     for (const x of line) for (const { p } of lit(M, x)) {
       const o = p.after;
       if (o.pend >= 0) continue;
-      const k = [o.at, o.a, o.b, o.h, o.m, o.n, o.hs].join();
+      const k = [o.at, o.a, o.b, o.h, o.m, o.n, o.hs, o.k].join();
       if (next.has(k)) continue;
       if (!alive(M, o)) return d;
       next.set(k, o);

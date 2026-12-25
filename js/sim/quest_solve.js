@@ -35,6 +35,7 @@ export class Search {
   }
   key(s) {
     let k = `${s.a},${s.b},${s.keys},${s.hs}${s.hs2},${s.g}`;
+    if (this.M.snow || this.M.posters) k += `,${s.k}`;
     if (this.M.toll) k += `,${s.p},${s.coins}` + (slim(this.M, s) ? `,${s.n}` : '');
     if (tight(s)) return `${k},${s.at + 64 * (s.h + 1) + 4096 * s.hk + 16384 * s.hold + 65536 * s.c},${s.m},${s.n}` + (s.hs2 ? `,${s.h2},${s.m2},${s.hk2}` : '');
     if (running(s)) k += `,${s.m},${s.m2}` + (this.M.snow ? `,${s.h}` : '');
@@ -201,7 +202,7 @@ export function walk(M, route, each = () => { }, s = fresh(M)) {
 export const replay = (M, route, s) => walk(M, route, undefined, s);
 // The same answer by brute force: every step there is, with nothing left out and nothing thought away. Slow, and only here to check the search above.
 export function brute(M, s = fresh(M), limit = 2e6) {
-  const seen = new Set(), line = [s], key = s => [s.n, s.at, s.a, s.b, s.keys, s.coins, s.g, s.p, s.camp, s.pend, s.hs, s.h, s.m, s.hk, s.hs2, s.h2, s.m2, s.hk2, s.hold, s.c].join();
+  const seen = new Set(), line = [s], key = s => [s.n, s.at, s.a, s.b, s.keys, s.coins, s.g, s.p, s.camp, s.pend, s.hs, s.h, s.m, s.hk, s.hs2, s.h2, s.m2, s.hk2, s.hold, s.c, s.k].join();
   let best = 0;
   seen.add(key(s));
   while (line.length) {

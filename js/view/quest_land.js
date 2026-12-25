@@ -20,7 +20,7 @@ const DRESS = {
   toll: [['crates', 'coins', 'fence'], ['mill', 'hutB', 'coins', 'field', 'mill', 'hutA', 'barrels'], ['lamp', 'coins', 'flag']],
   snow: [['logs', 'fence', 'crates'], ['snowman', 'hutC', 'logs', 'hutB', 'snowman', 'well', 'logs'], ['lamp', 'snowman', 'lamp']],
   wanted: [['barrels', 'board', 'crates'], ['board', 'hutC', 'barrels', 'well', 'board', 'hutB'], ['board', 'lamp', 'flag']],
-  pair: [['crates', 'funnel', 'fence'], ['funnel', 'sign', 'hutC', 'funnel', 'sign', 'barrels'], ['sign', 'lamp', 'flag']],
+  pair: [['crates', 'barrels', 'fence'], ['crates', 'sign', 'hutC', 'lamp', 'sign', 'barrels'], ['sign', 'lamp', 'flag']],
 };
 const ROAD = [0xe3bd80, 0xb97a48, 0xc9d3da, 0x9a84b0, 0xb9765c], EDGE = [0xb98a55, 0x8f5a35, 0x98a9b8, 0x5f4d75, 0x743f36];
 
