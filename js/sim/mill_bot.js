@@ -9,7 +9,7 @@ import { Rng } from '../core/rng.js';
 
 const HAND = [1.7, 1.05, .7]; // seconds for one drag
 // style, for the second edition: how somebody plays who never changes their mind (makers, helpers, packed, loose), or rebuild: looks at who
-// is coming and changes the floor for them, also in the middle of a wave. Without one: a normal player of that skill.
+// is coming and changes the floor for them, also in the middle of a wave. between: the best floor for each whole wave, and no change inside it. Without one: a normal player of that skill.
 // cards: choose cards like somebody of that style, if it is to be another one than for the floor.
 export function millBot(s, skill = 1, dt = 1 / 60, style, cards = style) {
   const b = s.bot ||= { r: new Rng((s.o.seed || 1) * 13 + 5), busy: skill > 1 ? .8 : 1.6, todo: [], fail: 0, tries: 0 }, lv = skill < .5 ? 0 : skill < 1.5 ? 1 : 2, r = b.r;
@@ -195,10 +195,12 @@ function taste(s, style) {
   if (style === 'packed') return f => { const st = f.stats(), k = st.goods.reduce((v, g) => v + (g.crate ? g.n * 3 : 0), 0) / Math.max(.01, st.goods.reduce((v, g) => v + g.n * (g.crate ? 3 : 1), 0)); return pay(st, TIN(a)) * (.2 + .8 * k); };
   if (style === 'loose') return f => { const st = f.stats(), k = st.goods.reduce((v, g) => v + (g.crate || g.fire ? g.n * (g.crate ? 3 : 1) : 0), 0) / Math.max(.01, st.made); return pay(st, CROWD(h)) * (1 - .8 * Math.min(1, k)); };
   if (style === 'makers' || style === 'helpers') return f => { const st = f.stats(); return pay(st, [TIN(a)[0], CROWD(h)[0]]); };
+  if (style === 'between') { const ask = sorts(s, L.map(g => ({ ...g, hp: g.hp / s.power, a: (g.a || 0) / s.power }))); return f => { const st = f.stats(); return pay(st, ask); }; }
   return f => f.rate();
 }
 // Has the horde changed so much that the floor is worth another look?
 function feel(s, b, lv, style) {
+  if (style === 'between') return 'w' + s.wave;
   if (style && style !== 'rebuild') return '';
   const now = () => { const L = s.floor.ask || [], all = L.reduce((a, t) => a + t.all, 0) || 1; return L.filter(t => t.all / all > .3).map(t => t.a ? 'a' : t.k === 'paper' ? 'p' : 'n').sort().join('') + s.wave; };
   if (style === 'rebuild' || lv > 1) return now();
@@ -209,7 +211,7 @@ function feel(s, b, lv, style) {
 function rethink(s, b, lv, style, r, loose, take) {
   // a machine in the tray is a machine for nothing, and a floor without a gap is a star as long as that one has not been earned
   const like = taste(s, style), star = s.night ? !s.night.full : !s.fulls && (s.last || s.wave > 2), worth = f => like(f) * (1 - .06 * f.inTray().length) * (star && !f.free() ? 1.3 : 1);
-  const F = s.floor.clone(), hand = HAND[lv] + .15, stays = style && style !== 'rebuild', T = stays ? 40 : 13, tray = 3;
+  const F = s.floor.clone(), hand = HAND[lv] + .15, stays = style && style !== 'rebuild' && style !== 'between', T = stays ? 40 : style === 'between' ? 30 : 13, tray = 3;
   const key = f => f.p.map(p => p.at[0] + p.x + p.y + p.r).join(), at = f => f.p.map(q => ({ id: q.id, at: q.at, x: q.x, y: q.y, r: q.r }));
   const now = worth(F), gain = (v, n) => v * (T - n * hand) + now * n * hand * .5; // while things move about, half of it stands still
   let best = { g: gain(now, 0) * 1.03, n: 0 }, front = [{ f: F, v: now, L: [] }]; const seen = new Set([key(F)]);

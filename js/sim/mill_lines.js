@@ -54,4 +54,8 @@ export function spill(s, p) {
   p.outs = []; p.part = {}; p.box = L.filter(q => !s.belt.put(p.out ?? 0, q));
 }
 // Joined into o: what was left inside goes with it.
-export const pour = (p, o) => { if (p.box?.length) (o.box ||= []).push(...p.box); if (p.held) { (o.box ||= []); if (arrow(o.k)) o.box.push(p.held); else o.held ||= p.held; } };
+export function pour(p, o) {
+  if (arrow(o.k)) { (o.box ||= []).push(...(p.box || [])); return; }
+  if (!p.held) return; const a = o.held, b = p.held;
+  o.held = a ? { ...a, n: a.n + b.n, d: (a.d * a.n + b.d * b.n) / (a.n + b.n) } : b;
+}

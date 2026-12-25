@@ -408,7 +408,7 @@ export class MillSim {
   }
   hurt(f, d, o = {}) {
     if (f.hp <= 0) return 0;
-    if (f.a && o.t != null) d = bite(d, f.a); // a shot: armour takes its bite. Fire gets past it
+    if (f.a && o.t != null && o.k !== 'gun') d = bite(d, f.a); // a shot: armour takes its bite. Fire gets past it, and so does the big gun
     const got = Math.min(f.hp, d);
     f.hp -= d; f.fl = 1;
     if (o.fire && this.L.lines) f.burn += o.fire; else if (o.fire) f.burn = Math.max(f.burn, d * o.fire);
