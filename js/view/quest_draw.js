@@ -79,7 +79,7 @@ export const DRAW = {
       if (dead && (go || near1)) this.snap.put(p.x, p.y + .13, p.z, i, near1 ? .95 : 1.16, GREY);
       else if (lit) { const z = 1.12 + Math.sin(t * 5 + i) * .05; this.hoop.put(p.x, p.y + .13, p.z, 0, wait ? z * .86 : z, risk ? THEIRS : wait ? 0xfff1d6 : ask ? CYAN : GOLD); if (risk || this.press?.i === i) this.hoop.put(p.x, p.y + .13, p.z, 0, z * .74, risk ? THEIRS : 0xffffff); }
       else if (idle && see.kind === 'road' && see.p) this.hoop.put(p.x, p.y + .13, p.z, 0, .8, 0xfff1d6); // a safe step to the side, while somebody hunts you
-      if (this.tip?.i === i) { this.hoop.put(p.x, p.y + .15, p.z, 0, 1.45 + Math.sin(t * 9) * .1, OK); L.text(this.tip.out ? 'Fall here' : 'This one', p.x, p.y + 3.3 + Math.sin(t * 6) * .1, p.z, .62, OK, 1, 5); }
+      if (this.tip?.i === i) { this.hoop.put(p.x, p.y + .15, p.z, 0, 1.45 + Math.sin(t * 9) * .1, OK); L.text(this.tip.out ? 'Fall here' : 'This one', p.x, p.y + (here && q.k === 'foe' ? 1.18 * this.tall(i) + 2.1 : 3.3) + Math.sin(t * 6) * .1, p.z, .62, OK, 1, 5) /* above his number */; }
       if (risk) L.text('!', p.x + 1.15, p.y + .5, p.z + .5, 1.05, THEIRS, 1, 2.2);
       // What a tap here does to him, under the ring.
       const tag = dead ? { t: 'dead end', c: GREY } : see.out ? { t: 'fall here', c: GOLD } : see.only ? { t: 'then only a fall', c: PINK } : see.star ? { t: 'star', c: GOLD } : this.press?.i === i && see.full || see.tag;

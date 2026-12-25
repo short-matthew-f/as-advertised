@@ -713,7 +713,7 @@ export class QuestView extends View {
         const ways = this.see.filter(q => q.p?.after && !q.p.caught && !q.p.after.won), same = this.here === 2 && !n && ways.every(q => !!q.star === !!ways[0].star), i = same ? G.next() : null;
         if (same) for (const q of this.see) q.star = false;
         if (i >= 0 && i !== null) {
-          const what = this.nameOf({ i, v: value(this.M, G.st, i) }), can = keep || this.o.endless || G.tells;
+          const what = clear(this.M, G.st, i) ? '' : this.nameOf({ i, v: value(this.M, G.st, i) }), can = keep || this.o.endless || G.tells;
           this.tip = { i, t: 6 };
           this.lesson(`No dead end among these${keep ? `, and each still leads to ${X}` : ''}. Next I would ${what ? `take <b>${what}</b>` : 'go where the arrow is'}.${can ? '' : ` The star at ${X} is out of reach${G.keeps(G.st) === 0 ? '' : ' without a fall'}.`}`);
         } else this.lesson(`${dead} ${G.tells || this.o.endless || this.here !== 2 ? '' : keep ? `Only what is marked <b>star</b> still leads to ${X} without a fall.` : G.keeps(G.st) === 0 ? `The star at ${X} is out of reach whatever you do.` : `Without a fall the star at ${X} is out of reach.`} Marked for this one step.`);
