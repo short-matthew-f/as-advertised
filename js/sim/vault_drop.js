@@ -4,7 +4,9 @@
 // When: the belt moves on by one cup on a steady beat, so a sharp player pours at where the five is going to be.
 import { Rng, clamp, ease } from '../core/rng.js';
 const DT = 1 / 120, G = 28, e = .25; // e: how much a coin bounces. Measured: with more or less than this it runs off sideways
-export const PEG = .3, COIN = .36, X0 = 1, X1 = 19, ROWS = 6, GAP = 1.8, ROW = 1.8, LOW = 5.4; // pegs start at LOW, GAP apart, ROW between rows
+// The pegs on the walls are big half rounds. With small ones there was a free lane down each wall: whoever waited until the five stood there got nearly all of a handful in.
+// At .9 a pour is worth the same wherever the five stands (devtools/vault_slots.mjs), so there is nothing to wait for.
+export const PEG = .3, BUMPER = .9, COIN = .36, X0 = 1, X1 = 19, ROWS = 6, GAP = 1.8, ROW = 1.8, LOW = 5.4; // pegs start at LOW, GAP apart, ROW between rows
 export const RAIL = LOW + ROW * (ROWS - 1) + 2.6, RIM = 2.7, CUP = 18 / 7, MOVE = .42; // RIM: height of the cup walls. MOVE: seconds one step of the belt takes
 const BELTS = [ // the five has thin company, the four sits in a kinder street
   [1, 5, 0, 2, 4, 1, 0, 0],
@@ -18,6 +20,8 @@ export class DropSim {
     this.o = o; const has = o.has || (() => false), r = this.r = new Rng(o.seed * 7 + 3);
     this.t = 0; this.ev = []; this.x = 10; this.tx = 10;
     this.net = has('net') ? .5 : 0;
+    // From here on it is a jackpot, and this many in the five are worth a shout: about one drop in ten, whatever has been unlocked.
+    this.jackpot = Object.entries({ wide: .35, kind: .35, gold: .6, net: .1, handful: .85 }).reduce((a, [id, more]) => has(id) ? a + more : a, 2.9); this.lucky = has('wide') ? .75 : .6;
     this.moves = o.tier >= 1; this.dir = r.chance(.5) ? 1 : -1; this.beat = clamp(3.9 - o.tier * .06, 3.1, 3.9); this.step = this.moves ? r.i(0, 7) : 0;
     const m = [...(this.moves ? BELTS[r.i(0, BELTS.length - 1)] : STILL)], wide = has('wide') ? .7 : 0;
     if (has('kind')) { const i = m.indexOf(5); m[m[i + 1] ? i - 1 : i + 1] = 2; } // the poorest neighbour of the five
@@ -86,8 +90,8 @@ export class DropSim {
     // nothing may rest up there: a coin that has stopped gets the smallest of pushes
     if (Math.abs(c.vx) + Math.abs(c.vy) < .5) { c.calm = (c.calm || 0) + DT; if (c.calm > .2) { c.vx += c.id % 2 ? 1.6 : -1.6; c.calm = 0; } } else c.calm = 0;
     for (const p of this.pegs) {
-      const dx = c.x - p.x, dy = c.y - p.y; if (dy > .7 || dy < -.7 || dx > .7 || dx < -.7) continue;
-      const d2 = dx * dx + dy * dy, m = PEG + COIN; if (d2 >= m * m || d2 < 1e-9) continue;
+      const dx = c.x - p.x, dy = c.y - p.y, m = (p.wall ? BUMPER : PEG) + COIN; if (dy > m || dy < -m || dx > m || dx < -m) continue;
+      const d2 = dx * dx + dy * dy; if (d2 >= m * m || d2 < 1e-9) continue;
       const d = Math.sqrt(d2), nx = dx / d, ny = dy / d, vn = c.vx * nx + c.vy * ny;
       c.x = p.x + nx * m; c.y = p.y + ny * m;
       if (vn < 0) { c.vx -= (1 + e) * vn * nx; c.vy -= (1 + e) * vn * ny; }

@@ -281,6 +281,7 @@ input[type=range]{width:46%;accent-color:var(--teal);height:28px;touch-action:pa
 .pick.vault .pcard>span{margin-top:auto}
 .pick.vault .pcard b{font-size:18px}.pick.vault .pcard>span{display:flex;flex-direction:column;align-items:center;gap:4px}.pick.vault .vr{max-width:100%;height:22px}
 .pick.vault .crit{grid-column:1/-1;margin:2px auto 0;font-size:14px}.pick.vault .vnote{grid-column:1/-1;margin:0;text-align:center;font-size:14px;text-wrap:balance}
+.pick.vault .vshort{line-height:1.7}.pick.vault .vshort>span{white-space:nowrap;margin:0 .35em}.pick.vault .vshort svg{vertical-align:-3px;margin-right:.3em}
 .hint.vlt{width:88vw}@media (max-height:720px){.hint.vlt{background:#0b2a33d9;border-radius:14px;padding:6px 8px}} /* on a short screen it lies over the pot */
 .hint.stars3{line-height:1.5}.hint.stars3 .g{vertical-align:-3px}.hint.stars3 span{white-space:nowrap;margin:0 .3em}
 #ui:has(.say) .hint.vlt{bottom:calc(var(--sb) + 46px)} /* the rule stays readable while somebody talks */
