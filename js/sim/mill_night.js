@@ -13,7 +13,7 @@ export function nightfall(s, f) {
   s.back(); s.night = { t: 0, rate, load: 0, wait: 1.6, parts: best };
   for (const p of best) { spill(s, p); s.floor.p.splice(s.floor.p.indexOf(p), 1); }
   f.line = null; if (f.mine) { s.give(f.mine); f.mine = null; }
-  s.wall = DOOR; f.y = Math.max(f.y, 7.6); f.at0 = false; // the door is a fresh start
+  s.wall = Math.max(s.wall, DOOR); f.y = Math.max(f.y, 7.6); f.at0 = false; // the door is a fresh start for whoever needs one, and never a loss
   for (const g of s.foes) if (g !== f) { g.y = Math.min(FIELD.len, Math.max(4, g.y + 1)); g.at0 = false; }
   // and he calls everybody he still has
   for (const g of written(s, { h: s.L.waves.at(-1).h, L: s.L.dark })) s.queue.push({ ...g, at: g.at + s.wt + 2 });

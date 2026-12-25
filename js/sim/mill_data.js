@@ -31,6 +31,8 @@ export const MACHINES = {
   grease: { n: 'Grease', t: 'Speeds up what touches it a little', step: 1, lv: [{ c: SHAPE.one, k: .5 }] },
 };
 export const maxLv = k => MACHINES[k].lv.length;
+// How a machine is called in the middle of a sentence. Every one has a name, also one that was cut to a gap.
+export const called = p => (p.name ? p.name.replace(/^The /, 'the ') : 'the ' + (MACHINES[p.k]?.n || 'machine'));
 export const makes = k => !!MACHINES[k].make;
 export const arrow = k => !!MACHINES[k]?.arrow;
 export const helps = k => !!(MACHINES[k].step || MACHINES[k].twin);

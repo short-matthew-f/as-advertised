@@ -178,7 +178,7 @@ export class Floor {
     const mx = this.w - c.w, my = this.h - c.h; if (mx < 0 || my < 0) return null;
     if (fx < -over || fy < -over || fx > mx + over || fy > my + .95) return null; // clearly off the floor
     const X = Math.min(mx, Math.max(0, fx)), Y = Math.min(my, Math.max(0, fy));
-    let free = null, pair = null, swap = null, room;
+    let free = null, pair = null, swap = null, near = null, room;
     for (let y = 0; y <= my; y++) for (let x = 0; x <= mx; x++) {
       const d = Math.hypot(x - X, y - Y) - (o.keep && o.keep.x === x && o.keep.y === y ? .2 : 0);
       if (d > 1.75) continue; // further away than that is somewhere else
@@ -189,10 +189,14 @@ export class Floor {
         continue;
       }
       if (hit.some(q => q.ice > 0)) continue; // ice holds
-      // Two alike join only when one is let go right on top of the other. In a wave (o.fight) not if the bigger one, which has another
-      // shape, has no room there: it would leave the floor in the middle of the fight.
-      if (this.merge && hit.length === 1 && alike(p, hit[0]) && d < .6 && Math.hypot(x - hit[0].x, y - hit[0].y) < 1.2 && (!pair || d < pair.cost)) {
-        const lay = this.grown(p, hit[0], x, y); if (lay.at === 'floor' || !o.fight) pair = { type: 'merge', into: hit[0], moves: [], lay, ...at };
+      // Two alike join when one is let go right on top of the other; not quite on top only if there is nothing else that this could mean.
+      // In a wave (o.fight) not if the bigger one, which has another shape, has no room: it would leave the floor in the middle of the
+      // fight. They never change places: that would be nothing.
+      const q = this.merge && hit.find(q => alike(p, q)), right = q && hit.length === 1 && d < .6 && Math.hypot(x - q.x, y - q.y) < 1.2;
+      if (q) {
+        const lay = (right ? !pair || d < pair.cost : d < 1.3 && !near) && this.grown(p, q, x, y);
+        if (lay && (lay.at === 'floor' || !o.fight)) { const j = { type: 'merge', into: q, moves: [], lay, ...at }; if (right) pair = j; else near = j; }
+        if (hit.length === 1) continue;
       }
       if (!o.deep || d > .85) continue;
       const cost = d + .15 * hit.length; if (swap && cost >= swap.cost) continue;
@@ -202,7 +206,7 @@ export class Floor {
     }
     if (pair && (!free || pair.cost < free.cost)) return pair;
     if (swap && (!free || free.cost > .5)) return swap;
-    return free;
+    return free || near;
   }
   // Would this leave the floor with nothing that makes anything?
   stops(p, moves) {
@@ -237,7 +241,7 @@ export class Floor {
     }
     return out;
   }
-  // Where the next size lies once two are pushed together: over the two of them if it can, else in the tray.
+  // Where the next size lies once two are pushed together: over the two of them if it can, else at the nearest place that is free, else in the tray.
   grown(p, q, x, y) {
     const c = base(q.k, q.lv + 1), m = this.map(p), T = ways({ k: q.k, lv: q.lv + 1, c }), t0 = cellsOf(q), cx = q.x + t0.w / 2, cy = q.y + t0.h / 2;
     for (let i = 0; i < m.length; i++) if (m[i] === q) m[i] = null;
@@ -245,7 +249,7 @@ export class Floor {
     T.forEach((t, r) => {
       for (let v = 0; v + t.h <= this.h; v++) for (let u = 0; u + t.w <= this.w; u++) {
         const d = Math.hypot(u + t.w / 2 - cx, v + t.h / 2 - cy) + r * .01;
-        if (d < 1.8 && (!b || d < b.d) && this.clear(m, t, u, v)) b = { d, x: u, y: v, r };
+        if ((!b || d < b.d) && this.clear(m, t, u, v)) b = { d, x: u, y: v, r };
       }
     });
     return b ? { at: 'floor', x: b.x, y: b.y, r: b.r, c } : { at: 'tray', c, r: 0 };
