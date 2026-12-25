@@ -8,8 +8,10 @@ export const DT = 1 / 120;
 const G = 21, FASTEST = 11;
 const SOFT = 230, HARD = 350; // past SOFT new balls are worth ten and look it; HARD is never passed
 const LIFE = 9;               // seconds. Nothing gets near this; a ball that did would fall straight through everything
-const PASSES = 2;             // a gate multiplies the same ball at most this often, a trampoline throws it as often
-const THROWS = 3;             // and this many throws in all
+const PASSES = 2;             // a gate multiplies the same ball at most this often
+const CLOTH = 75, CROWD = 18; // so many a second it can throw, and so many at once. Of a real flood the rest slips past
+const THROWS = 2;             // a trampoline throws the same ball once, and this many throws are the most in all
+const ASIDE = 2.5;            // how hard the swing doors push to either side
 const GEAR = 1, GEARS = 3;  // the slider goes up one for this many seconds of unbroken stream, and so often
 // A gate you built runs dry while a stream keeps going through it: its number counts down to one. Left alone it fills up again.
 // That is what makes the thumb move: the slider is the only thing that gets better while you stay with it.
@@ -177,7 +179,8 @@ export class Field {
     const X = this.gx(s, t); if (b.y > s.y + .5 || b.y < s.y - .35 || Math.abs(b.x - X) > s.w / 2) return;
     const dx = b.x - X, side = s.side || (dx < 0 ? -1 : 1), at = 4 ** s.i, n = Math.floor(b.sprung / at) % 4;
     if (b.y - BALL > s.y + dx * s.side * -.22) return; // still above the cloth
-    if (n >= PASSES || b.throws >= THROWS) return; // enough: it slips past the front of the cloth, so nothing can bounce about for ever
+    if (n || b.throws >= THROWS) return; // enough: it slips past the front of the cloth, so nothing can bounce about for ever
+    if (real) { if (s.free > t + CROWD / CLOTH) return; s.free = Math.max(s.free || 0, t) + 1 / CLOTH; }
     b.sprung += at; b.throws++; b.vx = side * 2.3 + dx * .35; b.vy = 12.1;
     b.last = null; if (real) { s.seen += b.v; this.on.spring(s, b); }
   }
@@ -197,7 +200,7 @@ export class Field {
   }
   copy(g, b) {
     const k = g.n, up = b.vy > 0, vy = b.vy, vx = b.vx, live = this.balls.length;
-    const fan = i => g.kind === 'split' ? (i % 2 ? 1 : -1) * (3.1 + (i >> 1) * .5) : (i - (k - 1) / 2) * (k > 4 ? 4 / k : 1.05);
+    const fan = i => g.kind === 'split' ? (i % 2 ? 1 : -1) * (ASIDE + (i >> 1) * .5) : (i - (k - 1) / 2) * (k > 4 ? 4 / k : 1.05);
     const give = (i, v) => {
       const c = this.ball(b.x + fan(i) * .05, b.y, (g.kind === 'split' ? 0 : vx * .6) + fan(i) + WOBBLE[(b.id + i) % 9] * .5, 0);
       // new balls hop a little, each a bit later than the last, like popcorn
@@ -236,7 +239,7 @@ export class Field {
           b.used += at; if (!hits.includes(g.key)) hits.push(g.key); first ||= b.stopped ? null : g;
           if (g.kind === 'hot') { if (!(b.k & HOT)) { b.k |= HOT; b.w *= 2; } continue; }
           if (g.kind === 'big') { b.w *= 1 + 9 / g.every; continue; }
-          if (g.kind === 'split') { const c = { ...b, vx: 3.1, vy: 1.5, w: b.w * g.n / 2 }; b.vx = -3.1; b.vy = 1.5; b.w *= g.n / 2; list.push(c); continue; }
+          if (g.kind === 'split') { const c = { ...b, vx: ASIDE, vy: 1.5, w: b.w * g.n / 2 }; b.vx = -ASIDE; b.vy = 1.5; b.w *= g.n / 2; list.push(c); continue; }
           b.w *= g.n; if (!g.bad) b.vx *= .6;
         }
         if (b.y < .7) { if (Math.abs(b.x) < TRAY) { got += b.w; if (b.x > 0) right += b.w; land = Math.max(land, b.age); break; } if (b.y < -.2) { lost += b.w; if (b.x > 0) lostR += b.w; break; } }

@@ -6,20 +6,20 @@ import { Rng } from '../core/rng.js';
 import { REACH, HALF, PIECES } from './pour_data.js';
 
 // how far off the thumb lands at most, how far off the judgement is, when he sets off (seconds after the slider does), how often he looks again
-const HAND = { 1: { off: .45, eye: .2, from: -.35, to: .15, again: [1.1, 1.9] }, 2: { off: .12, eye: .04, from: -.25, to: -.1, again: [.35, .6] } };
+const HAND = { 1: { off: .45, eye: .2, from: -.35, to: .15, again: [1.1, 1.9] }, 2: { off: .12, eye: .04, from: -.25, to: -.1, again: [.35, .6] }, 5: { off: 1.3, eye: .55, from: .2, to: 1.6, again: [1.7, 3.2] } };
 
 export function pourBot(s, skill = 1) {
   const r = s._br ||= new Rng(s.o.seed + 77); // its own dice, so watching a bot does not change the level
   if (s.offer) return s.take(pickOne(s, skill, r));
   if (s.place) { s.spot(where(s, skill, r)); return s.put(); }
-  if (s.cup.lock && !(s.flood > 0)) { if (s.t > (s._tap || 0)) { s._tap = s.t + [.45, .28, .16, .28, .28][skill]; s.hold = false; } else s.hold = s.t > (s._tap || 0) - .08; return; } // tap, tap, tap
+  if (s.cup.lock && !(s.flood > 0)) { if (s.t > (s._tap || 0)) { s._tap = s.t + [.45, .28, .16, .28, .28, .4][skill]; s.hold = false; } else s.hold = s.t > (s._tap || 0) - .08; return; } // tap, tap, tap
   if (skill === 3) return park(s);
-  if (s.t < (s._bt || 0)) return; s._bt = s.t + [.5, .1, .13, 0, .3][skill];
+  if (s.t < (s._bt || 0)) return; s._bt = s.t + [.5, .1, .13, 0, .3, .15][skill];
   if (skill < 1) { // wanders about with the thumb down, and forgets to put it down now and then
     if (s.t > (s._w || 0)) { s._w = s.t + r.r(1.2, 3.5); s.aim(r.r(-REACH, REACH)); s._nap = r.chance(.2); }
     s.hold = !s._nap; return;
   }
-  if (skill === 1 || skill === 2) return follow(s, r, HAND[skill]);
+  if (HAND[skill]) return follow(s, r, HAND[skill]);
   // goes where the line looks best right now, a little off, and changes his mind slowly.
   if (s.t > (s._w || 0) || !s._on) {
     s._w = s.t + r.r(.7, 1.3); const off = (r.n() + r.n() - 1) * .6; let b = { v: -1 };
@@ -59,10 +59,10 @@ function like(s, x, wait) {
 // ---------- what to build and where ----------
 function pickOne(s, skill, r) {
   const O = s.offer.options; if (s.o.like) { const i = O.findIndex(q => q.id === s.o.like); if (i >= 0) return i; }
-  if (skill !== 2 && skill !== 1) return r.i(0, O.length - 1); // (a competent person knows roughly what is good, and likes some things for no reason)
-  const e = skill > 1 ? [.8, 1.25] : [.5, 1.5]; let bi = 0, bv = -1; O.forEach((q, i) => { const k = PIECES[q.id].kind, v = (k === 'cup' ? s.value * 1.3 : k === 'planks' ? s.value * (s.fence.hp < s.fence.max * .5 ? 2 : .9) : s.fit(q.id, undefined, 9).v) * r.r(...e); if (v > bv) { bv = v; bi = i; } }); return bi;
+  if (!HAND[skill]) return r.i(0, O.length - 1); // (a competent person knows roughly what is good, and likes some things for no reason)
+  const e = skill === 2 ? [.8, 1.25] : [.5, 1.5]; let bi = 0, bv = -1; O.forEach((q, i) => { const k = PIECES[q.id].kind, v = (k === 'cup' ? s.value * 1.3 : k === 'planks' ? s.value * (s.fence.hp < s.fence.max * .5 ? 2 : .9) : s.fit(q.id, undefined, 9).v) * r.r(...e); if (v > bv) { bv = v; bi = i; } }); return bi;
 }
 function where(s, skill, r) {
-  const P = s.place.spots, at = s.place.at; s.lift(); if (skill < 1) return r.chance(.6) ? at : r.pick(P); if (skill === 2 || s.o.like === s.place.id) return s.fit(s.place.id, P, 9).i;
+  const P = s.place.spots, at = s.place.at; s.lift(); if (skill < 1 || skill === 5) return r.chance(.6) ? at : r.pick(P); if (skill === 2 || s.o.like === s.place.id) return s.fit(s.place.id, P, 9).i;
   return s.fit(s.place.id, [at, r.pick(P)], 9).i; // looks at the place it was offered and at one other, and takes the better
 }

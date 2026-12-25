@@ -33,6 +33,7 @@ const HINTS = [
   [s => s.tilt, 'He tips the board. Aim against it.', 10],
   [s => s.f.signs.length, 'His sign blocks your gate. Pour on it!', 12],
   [s => s.flood > 0 && !s.starred && s.floodFor - s.flood > 1.5, (s, v) => `A barrel worth ${full(s.keg)} is a star too.`, 3],
+  [s => s.boss?.stage === 2 && s.flood > 0, 'He walks to the fence now. Stay on the slider!'],
   [s => s.flood > 0, 'Stay on the slider: ×4, ×5, ×6!'],
   [s => s.boss?.stage === 1 && s.boss.st === 'fight', s => s.starred ? 'Get him down to half: the barrel breaks.' : `At half the barrel breaks. ${full(s.keg)} out of it is a star.`, 7],
   [(s, v) => s.state === 'won' && !s.starred && s.landing?.flood && s.landing.out > s.keg * .4, s => `Let them land. ${full(s.keg)} is a star.`, 9],
@@ -223,7 +224,7 @@ const ON = {
   knock() { small('hit_wood', { vol: .12, gap: .08, rate: 1.7 }); },
   catch(e, s) {
     this.jolt = 1; small('pour_tray', { vol: .34 + Math.min(.3, e.v * .03), gap: .07, vary: .12 }); if (e.mend) { this.mendT = 1; small('peg_2', { vol: .16, gap: .16, rate: .8 }); }
-    if (s.stock > 260 && this.spill.length < 40 && Math.random() < .35) this.spill.push({ x: e.x, y: .7, d: .5, vx: (Math.random() - .5) * 3, vy: 5 + Math.random() * 4, vd: 3 + Math.random() * 2, big: e.v > 1 });
+    if (s.stock > 260 && s.state !== 'won' && this.spill.length < 40 && Math.random() < .35) this.spill.push({ x: e.x, y: .7, d: .5, vx: (Math.random() - .5) * 3, vy: 5 + Math.random() * 4, vd: 3 + Math.random() * 2, big: e.v > 1 });
   },
   star(e, s) { sfx('star'); sfx('jackpot'); this.punch(.9); this.shake.add(.35); look.flash = .2; this.bump = 2; this.starT = 1; const p = this.at(0, 1.5, 1.2); this.bits.burst(p[0], p[1], p[2], C_GOLD, 60, { v: 7, up: 11, s: 1.4, floor: -99, life: 1.1, glow: .5 }); const n = e.flood ? s.keg : s.goal; this.shouted = Math.max(this.shouted || 0, n); this.shout(full(n) + '!', `Out of ${e.flood ? 'the barrel' : 'one cup'}. That is a star.`, 'huge', 5); },
   lost(e) {
@@ -297,7 +298,7 @@ const ON = {
   // half way: he falls into the barrel. It creaks first, then it goes
   flood(e, s) { this.stop(.38); this.later = .36; sfx('pour_barrel'); this.creak = 1; },
   dry(e, s) { if (s.boss) this.shout('Barrel empty', 'Finish him with the cup', 'bad', 3); },
-  slam() { sfx('boss_step', { vol: 1 }); this.shake.add(.55); this.hurtFx = 1; this.bits.burst(FENCE, .6, -1.5, 0xe0b27a, 16, { v: 5, up: 6 }); },
+  slam() { if (!this.toldSlam) { this.toldSlam = 1; this.shout('He is at the fence', 'Finish him!', 'bad', 5); } sfx('boss_step', { vol: 1 }); this.shake.add(.55); this.hurtFx = 1; this.bits.burst(FENCE, .6, -1.5, 0xe0b27a, 16, { v: 5, up: 6 }); },
   bossdead(e, s) {
     this.bits.burst(e.x, 2, e.z, 0x8a3463, 70, { v: 9, up: 9, s: 2.2 }); this.bits.burst(e.x, 2, e.z, C_GOLD, 60, { v: 8, up: 11, s: 1.4 }); this.rings.add(e.x, e.z, 7, C_GOLD, .8);
     sfx('die'); sfx('jar_burst', { rate: .7 }); sfx('jackpot'); this.stop(.12); this.slow = 1.1; this.punch(1.3); this.shake.add(1); look.flash = .55; this.cheer = 1; for (let i = 0; i < 60; i++) this.spill.push({ x: (Math.random() - .5) * 5.4, y: .5, d: .4, vx: (Math.random() - .5) * 7, vy: 9 + Math.random() * 12, vd: 2 + Math.random() * 4, big: Math.random() < .25 }); this.shout('Gone!', `${full(Math.round(s.caught))} balls in all`, 'huge', 6);

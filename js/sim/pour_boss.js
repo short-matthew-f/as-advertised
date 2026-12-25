@@ -4,11 +4,11 @@ import { clamp } from '../core/rng.js';
 import { BOSSES, FLOODFLOW, FENCE, CUP, FLOW, SWAP } from './pour_data.js';
 
 const FIRST = d => d <= 1 ? 13 : 16 + d * .3; // seconds of ordinary pouring that his first half takes
-const SECOND = d => 4.6 + Math.max(0, d - 6) * .4; // and seconds of the barrel for his second: on the last levels it is a near thing
+const SECOND = d => d <= 1 ? 4.6 : 7; // and seconds of the barrel for his second: from the second level on it is a near thing
 const BARREL = FLOODFLOW / (CUP / (CUP / FLOW + SWAP)) * .8;
 const TIRED = 18;
 const STAG = 1.1, SHOW = 6; // how long he reels, and the least his second half lasts after that
-const WALK = 7;      // seconds from his roar to the fence once the barrel runs: about as long as a decent player needs for him, so that he gets there half the time
+const WALK = 5.5, BLOW = 8; // seconds from his roar to the fence once the barrel runs: about as long as a decent player needs for him, so that he gets there half the time. And what each blow takes
 const HOLD = 1.5;    // where he stops during the first half
 
 export function bossIn(s) {
@@ -39,7 +39,7 @@ function calm(s) { for (const q of [...s.f.signs]) s.unsign(q); if (s.toll) { s.
 // Halfway. He is knocked back into the barrel.
 function crack(s, b) {
   calm(s); b.stage = 2; b.st = 'stagger'; b.tm = 0; b.due = 0; const gold = s.d <= 1 ? 2.2 : 1, make = s.pace * BARREL * gold; // what the barrel should bring in each second
-  b.max = b.hp = make * SECOND(s.d) * (b.less || 1); // (less: he helps himself to half of what you make, so he needs fewer of his own)
+  b.max = b.hp = make * SECOND(s.d);
   s.flood = s.floodFor; s.close(); s.cup.swap = 0; s.ev.push({ e: 'flood' });
   for (let i = 0; i < 4; i++) s.group('grunt', make * .8, s.t + .6 + i * 2, { most: 34 }); // and everybody he knows comes with him
   s.q.sort((a, c) => a.at - c.at);
@@ -54,7 +54,7 @@ export function bossStep(s, b, dt) {
   const sp = b.stage === 1 && b.x > 3.6 ? 1.9 : b.late && b.stage === 1 ? .4 : b.stage === 1 ? .12 : Math.max(.2, (b.from - to) / WALK);
   if (b.x > to) { b.x -= sp * dt; b.moving = 1; }
   if (b.st === 'in') { if (b.x < 5) { b.st = 'fight'; s.ev.push({ e: 'roar' }); } return; }
-  if (b.x <= FENCE + 1.4 && (b.slam += dt) > 1.3) { b.slam = 0; s.ev.push({ e: 'slam' }); b.slams = (b.slams || 0) + 1; s.gnaw(11 * 1.15 ** Math.max(0, b.slams - 6), 'boss'); if (s.over) return; }
+  if (b.x <= FENCE + 1.4 && (b.slam += dt) > 1.3) { b.slam = 0; s.ev.push({ e: 'slam' }); b.slams = (b.slams || 0) + 1; s.gnaw(BLOW * 1.15 ** Math.max(0, b.slams - 6), 'boss'); if (s.over) return; }
   if (b.stage > 1) return;
   if ((b.adds -= dt) <= 0) { b.adds = 5; // his tricks cost you balls; those who come with him know that
     s.group(b.i % 2 ? 'runner' : 'grunt', s.pace * 1.3, s.t, { most: 24 }); s.q.sort((a, c) => a.at - c.at); }

@@ -19,9 +19,9 @@ const LOCKED = new Set(['funnel', 'hot', 'x5', 'pull']);
 // Every wave ends in one moment, and that is where the danger is: runners, who are at the fence in five seconds, so that only what is already
 // in the pipe can stop them; or the Wrecker, who has to be shot in one go.
 const PAR = [42, 115, 200, 310, 520, 600];        // the last one is him. Endless goes on from there
-const ASKS = [[1, .22], [3, .54], [6, .58], [9, .72], [12, .64]]; // (tier, share)
+const ASKS = [[1, .29], [3, .525], [6, .58], [9, .7], [12, .62]]; // (tier, share)
 const ASK = d => { let i = 1; while (i < ASKS.length - 1 && d > ASKS[i][0]) i++; const [a, u] = ASKS[i - 1], [b, v] = ASKS[i]; return u + (v - u) * clamp((d - a) / (b - a), 0, 1); };
-const RISE = (d, w) => d <= 1 ? [1, .85, .65, .6, .5, .5][Math.min(w, 6) - 1] : [1.15, .85, .8, .95, 1.15, 1.15][Math.min(w, 6) - 1]; // the first level hardly gets harder; the others keep some of it for the end
+const RISE = (d, w) => d <= 1 ? [1, .85, .65, .6, .5, .5][Math.min(w, 6) - 1] : [1.15, .74, .65, .84, 1.12, 1.15][Math.min(w, 6) - 1]; // the first level hardly gets harder; the others keep some of it for the end
 const EASE = .85;                                 // lighter for every time you lost here, three times at most, and it says so
 const PUNCH = d => d <= 1 ? 1.9 : 1.4;            // the moment asks for more than the rest of the wave does
 const DASH = 10, WRECK = 12;                      // seconds of that in the runners, and in him
@@ -272,7 +272,7 @@ export class PourSim {
     const p = PIECES[id]; if (p.kind === 'cup' || p.kind === 'planks') return [];
     return this.f.sockets.filter(s => (!s.id && !(p.low && s.y > 6) && !(p.still && s.far) && !(p.alone && this.f.sockets.some(q => q.id === id && Math.abs(q.y - s.y) < 1))) || (s.id && p.kind === 'gate' && PIECES[s.id].kind === 'gate' && s.n + p.n <= MOST)).map(s => s.i);
   }
-  useful(id) { return this.has(id) && (id === 'cup' ? this.picks > 0 && this.cup.max < 100 : id === 'planks' ? this.picks > 0 && (this.fence.hp < this.fence.max * .75 || (this.endless && this.picks > 3)) : this.spots(id).length > 0); }
+  useful(id) { return this.has(id) && (id === 'cup' ? this.picks > 0 && this.cup.max < 110 : id === 'planks' ? this.picks > 0 && (this.fence.hp < this.fence.max * .75 || (this.endless && this.picks > 3)) : this.spots(id).length > 0); }
   choose() {
     const r = this.rng, pool = Object.keys(PIECES).filter(id => this.useful(id)), out = [];
     const add = id => { if (id && pool.includes(id) && !out.includes(id) && out.length < 3) out.push(id); };
@@ -285,7 +285,7 @@ export class PourSim {
   }
   take(i) {
     const o = this.offer; if (!o) return; this.offer = null; const id = (o.options[i] || o.options[0]).id, c = this.cup, w = this.fence; this.took = id; this.ev.push({ e: 'took', id });
-    if (id === 'cup') { c.max += 20; c.flow += 4; c.n = c.max; c.swap = 0; this.close(); }
+    if (id === 'cup') { c.max += 25; c.flow += 8; c.n = c.max; c.swap = 0; this.close(); }
     if (id === 'planks') { w.max += 25; w.hp = Math.max(w.hp, w.max); }
     if (id === 'cup' || id === 'planks') { this.ev.push({ e: 'built', id }); return this.go(); }
     const spots = this.spots(id), free = spots.filter(i => !this.f.sockets[i].id);
