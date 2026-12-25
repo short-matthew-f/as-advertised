@@ -1,11 +1,12 @@
 // The Mill: who comes, and what you may choose from in between.
-import { FIELD, MACHINES, CREW, FOES, BOSSES, FULL_TEMPO, TPS, makes, helps, arrow, TRAY } from './mill_data.js';
+import { FIELD, MACHINES, CREW, FOES, BOSSES, FULL_TEMPO, TPS, makes, helps, arrow, TRAY, grade } from './mill_data.js';
 import { drawn } from './mill_levels.js';
 import { base, pack, places, turns, joinAll } from './mill_floor.js';
 import { turnOf } from './mill_flow.js';
 import { reach } from './mill_reach.js';
 import { Rng } from '../core/rng.js';
 import { roomFor } from './mill_yard.js';
+import { dusk } from './mill_night.js';
 
 // A block of husks walking in rows: n of them, cols wide.
 function block(r, k, n, at, o = {}) {
@@ -68,12 +69,16 @@ export const order = w => w.filter(g => g.lead).map(g => g.k).filter((k, i, L) =
 // The next two waves, sort by sort in the order in which they come: how many, and what this floor does to them every second.
 // need is one number for the whole wave, the same that the bar shows: if the floor is up to every sort, it is up to the wave.
 // st: another floor than the one that is there, for the drop that is being thought about.
+// Every sort and every wave says how sure it is (grade() in mill.js). A wave is as sure as its weakest part, and the last one of the night shift has the night as well.
+const WORST = ['weak', 'close', 'green'], worst = L => WORST.find(k => L.includes(k)) || 'green';
 export function outlook(s, st) {
   if (!st) s.asks(); const g = [s.L.gifts?.[s.wave + 1] || s.sends?.[s.wave + 1] || []].flat(2).filter(arrow).find(k => !s.floor.p.some(p => p.k === k));
-  return [s.next, s.waves[s.wave + 1]].filter(Array.isArray).map((w, i) => ({
-    need: s.need(w, []), turn: w.turn, order: order(w), gift: i ? null : g, slides: s.L.scroll?.[s.wave + i]?.length || 0,
+  return [s.next, s.waves[s.wave + 1]].filter(Array.isArray).map((w, i) => { const need = s.need(w, []), o = {
+    need, turn: w.turn, order: order(w), gift: i ? null : g, slides: s.L.scroll?.[s.wave + i]?.length || 0, late: w.some(g => g.k === 'boss') ? s.L.scroll?.[s.wave + i]?.[0] : 0, // he may be gone before it slides
     sorts: s.census([], w).map(t => ({ k: t.k, n: t.n, turn: turnOf(t), has: s.does([t], st || s.bare()), name: t.k === 'boss' ? BOSSES[w.find(q => q.k === 'boss').b ?? s.o.boss ?? s.o.region ?? 0].n : '' })),
-  }));
+  }; for (const t of o.sorts) t.state = grade(t.has, need);
+    o.night = !i && s.L.night && s.wave === s.waves.length - 1 ? dusk(s, st?.floor) : null; if (o.night) o.night.state = grade(o.night.has, o.night.need);
+    o.state = worst([...o.sorts, o.night].filter(Boolean).map(t => t.state)); return o; });
 }
 const MANY = { press: 'Presses', fletcher: 'Bolt cutters', oven: 'Pie ovens', bellows: 'Bellows', stamp: 'Stamps', kiln: 'Furnaces', packer: 'Packers', cooper: 'Barrel makers', grease: 'cans of Grease' };
 // A new sort of machine comes down the hook first. After that it may be on the cards.

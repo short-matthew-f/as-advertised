@@ -1,7 +1,7 @@
 // The Mill: a small floor, awkward machines, and an army upstairs with empty hands.
 // Rules only. What happened goes into s.ev; the view turns that into noise and sparks.
 import { Rng, clamp } from '../core/rng.js';
-import { DT, TPS, BEAT, ROLL, FULL_TEMPO, RUSH_TEMPO, TRAY, MOST, MACHINES, CREW, FOES, BOSSES, FIELD, makes, helps, arrow } from './mill_data.js';
+import { DT, TPS, BEAT, ROLL, FULL_TEMPO, RUSH_TEMPO, TRAY, MOST, MACHINES, CREW, FOES, BOSSES, FIELD, makes, helps, arrow, shown } from './mill_data.js';
 import { Floor, alike, base, cellsOf, turns, ways, halted, lastPiece, solve, places } from './mill_floor.js';
 import { Belt, SPEED, EDGE } from './mill_belt.js';
 import { planWaves, makeOffer, dealing, applyOption, growFloor, flood, untaught, anyGift } from './mill_waves.js';
@@ -32,7 +32,6 @@ const LET = .75; // where people let go: soon after it has turned gold
 const ROW = .75; // so far in front of or behind the first one is still the same row
 const rolls = q => q.crate === 2 && q.k === 'shot';
 const worth = q => (q.d + (q.fire || 0)) * q.n; // of one thing on the belt
-export const shown = v => (v < 9.95 ? Math.round(v * 10) / 10 : Math.round(v)); // the way a number is written everywhere
 const PHASE = [0, .5, .25, .75, .125, .625, .375, .875]; // so that machines take turns instead of all going at once
 
 // seconds until it is at the wall
@@ -406,6 +405,8 @@ export class MillSim {
     const stop = mine ? 'stolen' : !p ? '' : p.ice > 0 ? 'ice' : p.jam > 0 ? 'jam' : this.floor.off.size ? 'lock' : 'lid';
     this.tale.push({ t: this.t, need, hits, free, n: mine ? 1 : idle.length, stop, slow: slow?.k, empty: gun ? 0 : C.filter(c => !c.bag.length).length / Math.max(1, C.length) });
     if (this.tale.length > 60) this.tale.shift();
+    // and for the whole wave: how long something stood still, and what the floor did meanwhile to those it finds hardest, instead of what it could have done
+    const low = Object.keys(hits).sort((a, b) => hits[a] - hits[b])[0]; if (stop && low) { const q = this.toll[stop] ||= { secs: 0, hit: 0, free: 0, n: 1 }; q.secs += .5; q.hit += hits[low] / 2; q.free += free[low] / 2; q.n = Math.max(q.n, idle.length); }
   }
   // Those in sight and those still to come, sort by sort: how many, what one of them takes on average, and what they have together.
   // Counted in what our machines do without the island's help. The boss counts half: he walks behind the others.
@@ -505,7 +506,7 @@ export class MillSim {
     for (const f of this.foes) f.idle = false;
   }
   beginWave() {
-    this.wave++; this.binned = null; this.wt = this.slid = 0; this.slideT = 99; if (this.L.lines) this.cool = 0; this.fullAt = this.st?.full ? 0 : null; this.tinAt = this.tinWas = null;
+    this.wave++; this.toll = {}; this.binned = null; this.wt = this.slid = 0; this.slideT = 99; if (this.L.lines) this.cool = 0; this.fullAt = this.st?.full ? 0 : null; this.tinAt = this.tinWas = null;
     this.phase = 'wave'; const L = this.next; this.askT = 0; if (this.L.lines) this.must = this.need(L, []);
     this.queue = L.slice(this.shown || 0).map(g => ({ ...g })).sort((a, b) => a.at - b.at);
     this.shown = 0; this.next = this.ahead();
@@ -515,25 +516,25 @@ export class MillSim {
   ahead() { const w = this.waves[this.wave]; return typeof w === 'function' ? w() : w || null; } // some waves are only decided when it is their turn
   // Seconds in which he has to fall, from this far away: he comes in fast, then walks slowly, and half the wall may go. The night shift
   // sends him back once, which is worth another half minute.
-  leftFor(y) {
+  leftFor(y, dark = !!this.night) {
     const F = FOES.boss, slow = this.first ? .58 : .4, far = Math.max(0, y - 5.6) / F.sp / 2.3 + Math.min(y, 5.6) / F.sp / slow;
     if (this.first) return Math.max(8, far);
-    return Math.max(8, far + this.wall / 2 / F.hit * 2.2 + (this.L.night && !this.night ? 30 : 0));
+    return Math.max(8, far + this.wall / 2 / F.hit * 2.2 + (this.L.night && !dark ? 30 : 0));
   }
   // What goes out every second: the floor, and at night the big gun as well.
   made() { return this.st.total + (this.night?.rate || 0); }
   // What has to leave the wall every second so that nobody in this wave gets to it. The cards and the bar both show exactly this.
   // First everything they have, divided by the time there is, and a Rush now and then counts as time won; then L.gauge brings that down to what it really takes, because the Rush
   // and the thrown comments do a part of it: [of the horde, of the boss], measured with devtools/mill/fit.mjs.
-  need(L = this.phase === 'wave' ? this.queue : this.next || [], foes = this.phase === 'plan' ? [] : this.foes) {
+  need(L = this.phase === 'wave' ? this.queue : this.next || [], foes = this.phase === 'plan' ? [] : this.foes, dark) {
     const wt = this.phase === 'wave' ? this.wt : 0, A = [], [few, him] = this.L.gauge; let sum = 0, n = 0;
     for (const f of foes) if (f.k !== 'boss') A.push([far(f.y, f.sp), f.hp]);
     for (const g of L) if (g.k !== 'boss') A.push([g.at - wt + far(FIELD.len, FOES[g.k].sp * (g.sp || 1)), g.hp ?? FOES[g.k].hp * this.hard()]);
     A.sort((a, b) => a[0] - b[0]);
     const c = this.phase === 'wave' ? this.cool : 0, aid = this.L.lines ? t => (t < c ? 0 : 1 + Math.floor((t - c) / (RARE + 2))) * AID : () => 0;
     for (const [t, hp] of A) { sum += hp / this.power * few; n = Math.max(n, sum / (Math.max(5, t) + aid(t))); }
-    const coming = L.find(g => g.k === 'boss'), b = this.boss?.hp > 0 ? this.boss : coming && { hp: this.girth(coming), y: FIELD.len };
-    return b ? Math.max(n, n / 2 + b.hp / this.power / this.leftFor(b.y) * him) : n;
+    const coming = L.find(g => g.k === 'boss'), b = dark || (this.boss?.hp > 0 ? this.boss : coming && { hp: this.girth(coming), y: FIELD.len });
+    return (b ? Math.max(n, n / 2 + b.hp / this.power / this.leftFor(b.y, !!dark) * him) : n) * (dark || this.night ? this.L.dim || 1 : 1);
   }
   hurt(f, d, o = {}) {
     if (f.hp <= 0) return 0;
@@ -919,6 +920,8 @@ export class MillSim {
     const k = Object.keys(D).sort((x, y) => D[y] - D[x])[0], M = L.filter(e => k in e.hits); if (!M.length) return null; // whoever did the damage, and not whoever the floor was weakest against
     const avg = (f, Q = M) => Q.reduce((a, e) => a + f(e), 0) / Q.length, r = { k, hit: avg(e => e.hits[k]), need: this.must || 0, free: avg(e => e.free[k]), empty: avg(e => e.empty) }, top = a => a.sort((x, y) => M.filter(e => e.stop === y).length - M.filter(e => e.stop === x).length)[0];
     if (r.free - r.hit > (r.need - r.hit) * .4 && r.free > r.hit * 1.3) return { ...r, why: top([...new Set(M.map(e => e.stop).filter(Boolean))]), n: Math.max(...M.map(e => e.n)) };
+    // or earlier in this wave, and for so long that it decided it: without it the floor would have been enough, and with it it was not
+    for (const [why, q] of Object.entries(this.toll || {})) { const hit = q.hit / q.secs, free = q.free / q.secs; if (q.secs >= 8 && hit < r.need * .95 && free >= r.need) return { ...r, why, hit, free, n: q.n, secs: Math.round(q.secs) }; }
     if (r.hit > r.need * .95) r.need = avg(e => e.need); // it had been enough, until too many got through
     if (r.hit > r.need * .95) {
       // by the numbers it was enough for them. Then others stood before them for too long, or nothing came out of the guns

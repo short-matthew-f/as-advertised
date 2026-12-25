@@ -62,12 +62,12 @@ export function unscrap(s) {
   f.p.push(p); s.belt.slots = b.belt; s.changed(); s.ev.push({ e: 'undo', p }); return true;
 }
 
-// At which second of the wave it slides next. Never within ten seconds of "Full floor!": it waits. Never within ten seconds of the moment
-// when armour comes: then it does not slide at all this time.
+// At which second of the wave it slides next. Never within ten seconds of "Full floor!" or of the moment when armour comes: it waits. But it
+// does come, because the card has said so.
 export function slideAt(s) {
   const at = s.L.scroll[s.wave - 1]?.[s.slid]; if (!at) return null;
-  const when = Math.max(at, s.st.full && s.fullAt != null ? s.fullAt + QUIET : 0);
-  return s.slideT > 0 && armour(s).some(t => Math.abs(t - when) < QUIET) ? (s.slid++, slideAt(s)) : when;
+  let when = Math.max(at, s.st.full && s.fullAt != null ? s.fullAt + QUIET : 0); if (s.slideT <= 0) return when;
+  for (const t of armour(s).sort((a, b) => a - b)) if (Math.abs(t - when) < QUIET) when = t + QUIET; return when;
 }
 // When those in armour come, group by group: the last group that came, and those that are still to come.
 function armour(s) {

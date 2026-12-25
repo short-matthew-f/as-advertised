@@ -5,7 +5,7 @@ import { cellsOf } from '../sim/mill_floor.js';
 import { MACHINES, arrow } from '../sim/mill_data.js';
 import { outlook, preview } from '../sim/mill_waves.js';
 import { ruins } from '../sim/mill_reach.js';
-import { shown } from '../sim/mill.js';
+import { shown, grade } from '../sim/mill_data.js';
 import { TURNS } from '../sim/mill_turns.js';
 import { turnOf } from '../sim/mill_flow.js';
 import { COLOUR } from './mill_models.js';
@@ -27,6 +27,10 @@ const over = {
 };
 const pair = '<path d="M7 15h11" stroke="#c2185b" stroke-width="3.500"/>';
 export const who = (k, size = 24, turn = '') => `<svg viewBox="0 0 24 24" width="${size}" height="${size}">${turn === 'row' && k !== 'boss' ? `<g transform="translate(-2.500 3.500) scale(.78)">${pic[k]}</g><g transform="translate(8 3.500) scale(.78)">${pic[k]}</g>${pair}` : (pic[k] || pic.grunt) + (k === 'boss' && turn !== 'wet' ? '' : over[turn] || '')}</svg>`;
+// How sure it is, as a class, a sign and a word (grade() in js/sim/mill_data.js): not by colour alone.
+export const SIGN = { weak: ['low', '✗'], close: ['mid', '≈'], green: ['ok', '✓'] };
+const moon = size => `<svg viewBox="0 0 24 24" width="${size}" height="${size}"><path d="M15 2.500a9.700 9.700 0 1 0 6.500 14A8.300 8.300 0 0 1 15 2.500z" fill="#ffe9a8" stroke="#2b1626" stroke-width="1.300" stroke-linejoin="round"/></svg>`;
+const slid = (w, a, b) => (w.slides ? `<p class="${a}"><i${b}>↓</i><span>floor slides${w.late ? ` after ${w.late} s` : w.slides > 1 ? ' twice' : ''}</span></p>` : '');
 const WORD = { grunt: 'plain', runner: 'quick', shield: 'shields', brute: 'big', tin: 'armour', paper: 'paper', boss: 'boss' };
 const num = shown;
 // The order in which they come, where a sort comes back later: whoever takes a machine away too early finds out here.
@@ -36,20 +40,20 @@ const turnLine = w => (w.turn ? `<p class="turn"><b>${TURNS[w.turn].n}</b>${TURN
 // One column for each wave. A row: who, how many, and what you hit of what they need, with a bar. It says ✓ or it does not: not by colour alone.
 export function columns(look) {
   const col = (w, i) => `<div class="mw"><h4>${i ? 'After that' : 'Next'}</h4>${w.sorts.map(t => {
-    const ok = num(t.has) >= num(w.need);
-    return `<p class="${ok ? 'ok' : 'low'}">${who(t.k, 24, t.turn)}<span><b>${WORD[t.k] || ''}${t.n > 1 ? `<small>×${t.n}</small>` : ''}</b><s><u style="width:${Math.min(100, Math.round(t.has / w.need * 100))}%"></u></s></span><em><i>hit</i> ${num(t.has)}<small>need ${num(w.need)}</small></em></p>`;
-  }).join('')}${turnLine(w)}${row(w.order, 17, w.turn)}${w.slides ? `<p class="gift"><i class="sl">↓</i>floor slides${w.slides > 1 ? ' twice' : ''}</p>` : ''}${w.gift ? `<p class="gift"><i style="background:#${COLOUR[w.gift].toString(16).padStart(6, '0')}">➜</i>${MACHINES[w.gift].n} arrives</p>` : ''}</div>`;
+    return `<p class="${SIGN[t.state][0]}">${who(t.k, 24, t.turn)}<span><b>${WORD[t.k] || ''}${t.n > 1 ? `<small>×${t.n}</small>` : ''}</b><s><u style="width:${Math.min(100, Math.round(t.has / w.need * 100))}%"></u></s></span><em><i>hit</i> ${num(t.has)}<small>need ${num(w.need)}</small></em></p>`;
+  }).join('')}${w.night ? `<p class="${SIGN[w.night.state][0]}">${moon(24)}<span><b>night</b><s><u style="width:${Math.min(100, Math.round(w.night.has / w.night.need * 100))}%"></u></s></span><em><i>hit</i> ${num(w.night.has)}<small>need ${num(w.night.need)}</small></em></p>` : ''}${turnLine(w)}${row(w.order, 17, w.turn)}${slid(w, 'gift', ' class="sl"')}${w.gift ? `<p class="gift"><i style="background:#${COLOUR[w.gift].toString(16).padStart(6, '0')}">➜</i>${MACHINES[w.gift].n} arrives</p>` : ''}</div>`;
   return `<h5>Your floor against theirs, each second ▴</h5>${look.map(col).join('')}`;
 }
 
 // What stands over the cards: the sort that this floor is weakest against, in words, and nothing but pictures for the rest. A tap opens the whole table.
 // night: the last wave before he takes three machines.
-const marks = w => w.sorts.map(t => { const ok = num(t.has) >= num(w.need); return `<i class="${ok ? 'ok' : 'low'}">${who(t.k, 21, t.turn)}<b>${ok ? '✓' : '✗'}</b></i>`; }).join('');
+const mark = (pic, state) => `<i class="${SIGN[state][0]}">${pic}<b>${SIGN[state][1]}</b></i>`;
+const marks = w => w.sorts.map(t => mark(who(t.k, 21, t.turn), t.state)).join('') + (w.night ? mark(moon(19), w.night.state) : '');
 export function brief(look, night) {
-  const [w, then] = look, t = [...w.sorts].sort((a, b) => a.has - b.has)[0]; if (!t) return '';
-  const notes = look.flatMap((w, i) => [w.turn && `${who(w.sorts.at(-1).k, 17, w.turn)}<b>${TURNS[w.turn].n}:</b> ${TURNS[w.turn].t}`, w.slides && `<b class="sl">↓</b> The floor slides${w.slides > 1 ? ' twice' : ''}${i ? ' after that' : ''}`,
+  const [w, then] = look, t = [...w.sorts].sort((a, b) => a.has - b.has)[0]; if (!t) return ''; const N = w.night, dark = N && N.has / N.need < t.has / w.need, q = dark ? N : { has: t.has, need: w.need, state: t.state };
+  const notes = look.flatMap((w, i) => [w.turn && `${who(w.sorts.at(-1).k, 17, w.turn)}<b>${TURNS[w.turn].n}:</b> ${TURNS[w.turn].t}`, w.slides && `<b class="sl">↓</b> The floor slides${w.late ? ` after ${w.late} s` : w.slides > 1 ? ' twice' : ''}${i ? ', the wave after' : ''}`,
     w.gift && `<b style="background:#${COLOUR[w.gift].toString(16).padStart(6, '0')}">➜</b> ${MACHINES[w.gift].n} arrives`]).concat(night && '<b>At night he takes three machines.</b> Fill the floor again').filter(Boolean);
-  return `<h5 class="${num(t.has) >= num(w.need) ? 'ok' : 'low'}">${who(t.k, 24, t.turn)}<span>${WORD[t.k]}: you hit <b>${num(t.has)}</b>, need ${num(w.need)}</span></h5><p class="two"><span>Next ${marks(w)}</span>${then ? `<span>Then ${marks(then)}</span>` : ''}<em>▾</em></p>${notes.map(n => `<p class="note${/^<b>At night/.test(n) ? ' dusk' : ''}">${n}</p>`).join('')}`;
+  return `<h5 class="${SIGN[q.state][0]}">${dark ? moon(22) : who(t.k, 24, t.turn)}<span>${dark ? 'at night' : WORD[t.k]}: you hit <b>${num(q.has)}</b>, need ${num(q.need)}${q.state === 'close' ? '. Close!' : ''}</span></h5><p class="two"><span>Next ${marks(w)}</span>${then ? `<span>Then ${marks(then)}</span>` : ''}<em>▾</em></p>${notes.map(n => `<p class="note${/^<b>At night/.test(n) ? ' dusk' : ''}">${n}</p>`).join('')}`;
 }
 
 // What a card is worth, for its foot (js/sim/mill_reach.js): one line, for the sort that this floor is weakest against. A second one only
@@ -71,9 +75,10 @@ export class Fold {
     const s = this.v.s, on = s.phase === 'plan' && !s.over; if (!on) { this.e?.remove(); this.e = null; this.key = ''; return; }
     const key = s.edits + '/' + (fc ? this.v.fcKey : ''); if (key === this.key) return; this.key = key;
     if (!this.e) { this.e = el('div', 'mfold live'); root.append(this.e); }
-    this.e.innerHTML = s.L.lines ? outlook(s, fc).map((w, i) => i ? `<div class="then"><h4>After that</h4><p class="two"><span>${marks(w)}</span></p>${turnLine(w)}${w.slides ? `<p class="sl"><i>↓</i><span>floor slides${w.slides > 1 ? ' twice' : ''}</span></p>` : ''}</div>` : `<div><h4>Wave ${s.wave + 1}<i>hit / need</i></h4>${w.sorts.map(t => {
-      const ok = num(t.has) >= num(w.need); return `<p class="${ok ? 'ok' : 'low'}">${who(t.k, 20, t.turn)}<span>${WORD[t.k]}</span><b>${ok ? '✓ ' : ''}${num(t.has)}</b><small>/ ${num(w.need)}</small></p>`;
-    }).join('')}${turnLine(w)}${row(w.order, 15, w.turn)}${w.slides ? `<p class="sl"><i>↓</i><span>floor slides${w.slides > 1 ? ' twice' : ''}</span></p>` : ''}</div>`).join('') : `<div><h4>Wave ${s.wave + 1}</h4><p><span>${preview(s).split('<br>')[0].replace('Next: ', '')}</span></p></div>`;
+    const line = (pic, name, t, need) => `<p class="${SIGN[t.state][0]}">${pic}<span>${name}</span><b>${t.state === 'weak' ? '' : SIGN[t.state][1] + ' '}${num(t.has)}</b><small>/ ${num(need)}</small></p>`;
+    this.e.innerHTML = s.L.lines ? outlook(s, fc).map((w, i) => i ? `<div class="then"><h4>After that</h4><p class="two"><span>${marks(w)}</span></p>${turnLine(w)}${slid(w, 'sl', '')}</div>` : `<div><h4>Wave ${s.wave + 1}<i>hit / need</i></h4>${w.sorts.map(t => {
+      return line(who(t.k, 20, t.turn), WORD[t.k], t, w.need);
+    }).join('')}${w.night ? line(moon(18), 'night', w.night, w.night.need) : ''}${turnLine(w)}${row(w.order, 15, w.turn)}${slid(w, 'sl', '')}</div>`).join('') : `<div><h4>Wave ${s.wave + 1}</h4><p><span>${preview(s).split('<br>')[0].replace('Next: ', '')}</span></p></div>`;
   }
 }
 

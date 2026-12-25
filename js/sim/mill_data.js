@@ -71,3 +71,8 @@ export const BOSSES = [
   { n: 'Terms & Conditions', line: 'By having a floor you agree to less of it.', does: 'pages' },
 ];
 export const FIELD = { len: 11.5, half: 2.75, wall: .95, range: 6.9 }; // from the wall to where they come from; half the width they use
+export const shown = v => (v < 9.95 ? Math.round(v * 10) / 10 : Math.round(v)); // the way a number is written everywhere
+// Is a floor up to them? weak: it does less than they need. close: it does, by the numbers, but a padlock, a theft or a slow hand is enough to lose it.
+// green: with so much to spare that it held in at least nineteen of twenty games (devtools/mill/green.mjs). By the numbers as they are written.
+export const SURE = 1.25;
+export const grade = (has, need) => (shown(has) < shown(need) ? 'weak' : shown(has) < shown(need) * SURE ? 'close' : 'green');

@@ -1,11 +1,11 @@
 // What the Mill tells you, and when. One line at the foot of the screen, one drawn hand, one outline: never two at a time,
 // and never about something that is already done. Whatever you touch says its name and what it does.
 import { S, sfx, callout } from './base.js';
-import { MACHINES, helps, makes, arrow, called, tells } from '../sim/mill_data.js';
+import { MACHINES, helps, makes, arrow, called, tells, shown } from '../sim/mill_data.js';
 import { gainOf } from '../sim/mill_waves.js';
-import { RUSH, shown } from '../sim/mill.js';
+import { RUSH } from '../sim/mill.js';
 import { alike, cellsOf, ways, halted, solve, places } from '../sim/mill_floor.js';
-import { lies, reach, lesson, taps } from '../sim/mill_reach.js';
+import { lies, reach, lesson, ruins, taps } from '../sim/mill_reach.js';
 import { Rng } from '../core/rng.js';
 import { root, el } from '../ui/ui.js';
 
@@ -34,6 +34,8 @@ export class Teach {
   }
   placed(e) {
     const p = e.p, v = this.v, M = MACHINES[p.k]; this.goal = null;
+    // the red numbers of a drop are gone with the thumb, and a quick one never sees them: so it is said once more, as long as it can be taken back
+    const bad = this.s.L.lines && ruins(this.s, v.wasThen, this.s.st); this.harm = bad ? { ...bad, t: 9, lies: lies(this.s.floor) } : null; // not s.edits: that also counts up when nobody touches anything
     if (this.new === p) this.new = null;
     // it has something to do: say what comes of it, once for each sort
     for (const a of this.s.floor.on()) if (arrow(a.k) && !S.seen['mill_' + a.k] && this.s.st.per.get(a.id)?.by && !this.worsened()) { S.seen['mill_' + a.k] = 1; callout(...LINE[a.k], 'prize'); }
@@ -95,6 +97,7 @@ export class Teach {
     if (p) return `<b>${p.name || MACHINES[p.k].n}</b> ${tells(p)}.`;
     if (s.rushing && !S.seen.mill_gold) return s.heat < RUSH.gold ? 'Keep holding: everything runs double' : '<b>Now let go</b>';
     if (this.worse) return `<b>Too weak now:</b> hit ${this.worse[0]} became ${this.worse[1]}${s.home() || s.binned?.join ? '. Tap BACK' : ''}`;
+    if (this.harm) return `<b>${{ tin: 'Armour', paper: 'Paper', boss: 'The boss' }[this.harm.k] || 'They'}:</b> hit ${shown(this.harm.from)} became ${shown(this.harm.to)}${s.home() || s.binned?.join ? '. Tap BACK' : ''}`;
     if (this.goal?.way) return this.goal.turn ? '<b>Tap</b> it: it turns' : `${this.goal.push ? 'Right on top: the others move over' : `This way you hit <b>${shown(this.best)}</b>`}${this.goal.left > 1 ? `, in ${this.goal.left} moves` : ''}`;
     if (this.line) return this.line.text;
     if (s.L.scroll && !s.slides && (s.phase === 'plan' ? !s.wave && this.t > 5 : s.slideT < 7)) return 'The floor will slide down. Start <b>at the top</b>';
@@ -122,7 +125,7 @@ export class Teach {
       if (P?.length && this.noSpot === q.id) return `<b>${M.n}.</b> Make room at the <b>Packer’s nose</b>`;
       return `<b>${M.n}.</b> ${tells(q)}`;
     }
-    const dry = f.on().find(q => arrow(q.k) && !halted(q) && !s.st.per.get(q.id)?.by); if (dry && this.t % 12 < 7) return `The <b>${MACHINES[dry.k].n}</b> gets nothing. ${MACHINES[dry.k].roll ? 'It wants crates' : 'Put its hole by a Press'}`;
+    const dry = f.on().find(q => arrow(q.k) && !halted(q) && !s.st.per.get(q.id)?.by); if (dry && this.t % 12 < 7) return `The <b>${MACHINES[dry.k].n}</b> gets nothing. ${MACHINES[dry.k].roll ? 'It wants crates' : this.place(dry).best ? 'Put its hole by a Press' : 'It helps nowhere yet: leave it'}`;
     const late = f.on().find(q => arrow(q.k) && !halted(q) && s.st.per.get(q.id)?.pass < .8); if (late && this.t % 14 < 5) return `Too slow: put Bellows beside the <b>${MACHINES[late.k].n}</b>`;
     const alone = this.first && !s.boss && !s.st.full && f.on().find(q => helps(q.k) && !s.st.per.get(q.id)?.by);
     if (alone && f.on().some(q => makes(q.k))) return `Put the <b>${MACHINES[alone.k].n}</b> right next to a Press`;
@@ -191,13 +194,15 @@ export class Teach {
   // some good and no harm (lesson() in js/sim/mill_reach.js); if there is no such place yet, it says so and points nowhere.
   arrowLesson() {
     const s = this.s, f = s.floor, again = (S.seen.mill_lost || 0) > 1, p = s.L.lines && f.p.find(q => arrow(q.k) && (!S.seen['mill_' + q.k] || (again && q.k === 'packer')) && (q.at === 'tray' || !s.st.per.get(q.id)?.by)); if (!p || this.idle < 1.1) return null;
-    const sig = p.id + '.' + p.r + s.phase + s.wave + (s.foes.some(q => q.a) ? 'a' : '') + f.on().map(q => [q.id, q.x, q.y, q.r].join()).join(';');
-    if (sig !== this.asig) {
-      // those of this wave, or, when nobody is here who makes it worth while, those of the next
-      const { best, some } = lesson(s, p, [f.ask, s.phase === 'wave' && s.next && s.census([], s.next)].filter(Boolean)); this.asig = sig; this.aspot = best;
-      this.notYet = some && !best ? p.id : null;
-    }
-    const b = this.aspot; this.noSpot = b ? null : p.id; return b && { p, c: ways(p)[b.r], x: b.x, y: b.y, r: b.r, turn: b.r !== p.r, line: 1 };
+    const { best: b, some } = this.place(p); this.notYet = some && !b ? p.id : null; this.noSpot = b ? null : p.id;
+    return b && { p, c: ways(p)[b.r], x: b.x, y: b.y, r: b.r, turn: b.r !== p.r, line: 1 };
+  }
+  // Where p, a machine with an arrow, does some good and no harm: { best, some }, found out once for every floor.
+  place(p) {
+    const s = this.s, f = s.floor, slip = s.slideT < 12, sig = p.id + '.' + p.r + slip + s.phase + s.wave + (s.foes.some(q => q.a) ? 'a' : '') + f.on().map(q => [q.id, q.x, q.y, q.r].join()).join(';');
+    const known = (this.spots ||= new Map()).get(p.id); if (known?.sig === sig) return known.at;
+    // those of this wave, or, when nobody is here who makes it worth while, those of the next
+    const at = lesson(s, p, [f.ask, s.phase === 'wave' && s.next && s.census([], s.next)].filter(Boolean)); this.spots.set(p.id, { sig, at }); return at;
   }
   // Would another way round do more? Then where, and how it lies there.
   better(p) {
@@ -251,6 +256,7 @@ export class Teach {
     const v = this.v, s = this.s; if (v.paused || v.choosing) dt = 0;
     this.t += dt; this.idle += dt; this.dt = dt;
     if (this.line && (this.line.t -= dt) <= 0) this.line = null;
+    if (this.harm && ((this.harm.t -= dt) <= 0 || this.harm.lies !== lies(s.floor))) this.harm = null;
     if (this.refill > 0) this.refill -= dt;
     if (this.fill > 0 && !this.line) this.fill -= dt;
     if (this.seek) this.look(); else this.again(); this.weigh(); const text = this.now();

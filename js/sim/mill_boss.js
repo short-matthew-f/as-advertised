@@ -1,22 +1,23 @@
 // What each of the five does to the floor. Every trick is announced (windup), happens once in full view, and can be undone by hand.
 // step(s, f, dt) is called while he is alive and in sight; true means he stands still for it.
 import { SHAPE, makes, arrow } from './mill_data.js';
-import { cellsOf } from './mill_floor.js';
+import { cellsOf, places } from './mill_floor.js';
 import { throwLid } from './mill_lids.js';
 
 const best = (s, skip = () => false) => s.floor.on().filter(p => (makes(p.k) || arrow(p.k)) && !skip(p)).sort((a, b) => (s.st.per.get(b.id)?.rate || 0) - (s.st.per.get(a.id)?.rate || 0));
 // Where a padlock hurts, but does not kill: the square that costs this floor the most against those who are there, as long as half of
 // what it does is left. A line of one Press and one Packer would otherwise stop altogether.
-function sore(s) {
+function sore(s, not) {
   const F = s.floor, does = st => s.L.lines ? s.does(F.ask, st) : st.total, now = does(s.st); let b = null, low = null;
   for (const p of F.on()) {
+    if (p.id === not && F.on().length > 1) continue; // never the same one twice running
     const [x, y] = s.rng.pick(cellsOf(p)), i = (p.y + y) * F.w + p.x + x, g = F.clone(); g.off = new Set([i]);
     const v = does(g.stats()); if (v >= now * .5 && (!b || v < b.v)) b = { v, i }; if (!low || v > low.v) low = { v, i };
   }
   return (b || low)?.i;
 }
 const NEAR = 5.6; // he comes well into the picture before he does anything
-export const LOCK = 8; // seconds after which his padlock opens by itself
+export const LOCK = 8, SHORT = 4.5; // seconds after which his padlock opens by itself, and where the machine on it has nowhere to go: a full floor is what the star asks for
 export const REEL = 6; // seconds until he has it, if nobody holds on
 export const TRICKS = {
   // Mister Install: one stamp of his foot and the belt is bare. Once when he arrives, once more at half health.
@@ -59,7 +60,7 @@ export const TRICKS = {
     if (f.act > 0) {
       f.act -= dt;
       if (f.act <= .5 && !f.done) {
-        f.done = 1; F.off = new Set(f.cells); f.open = LOCK; s.changed(); s.ev.push({ e: 'locks', f, cells: f.cells });
+        f.done = 1; F.off = new Set(f.cells); s.changed(); const p = F.on().find(p => p.lock); f.last = p?.id; f.open = p && !places(F, p).length ? SHORT : LOCK; s.ev.push({ e: 'locks', f, cells: f.cells });
       }
       return true;
     }
@@ -70,7 +71,7 @@ export const TRICKS = {
     }
     if (F.off.size && (f.open -= dt) <= 0) { F.off = new Set(); f.wait = 5; s.changed(); s.ev.push({ e: 'opened', f }); }
     f.wait = (f.wait ?? 0) - dt; if (f.wait > 0 || F.off.size) return false;
-    const cell = sore(s); if (cell == null) return false;
+    const cell = sore(s, f.last); if (cell == null) return false;
     f.tier = tier; f.did++; f.act = 1.6;
     f.done = 0; f.cells = [cell];
     s.ev.push({ e: 'windup', f, cells: f.cells }); return true;

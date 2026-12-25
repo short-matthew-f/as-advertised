@@ -8,9 +8,16 @@ export const PASS = .45; // seconds from the hole to the belt
 const WAIT = 36; // ticks after which a crate that is not full goes out as it is
 const room = a => Math.max(6, MACHINES[a.k].lv[a.lv - 1].cap);
 export const inside = p => (p.box || []).reduce((n, q) => n + q.n, 0);
+// No sort of goods may crowd the others off the belt: with two Bolt cutters and one Archer it filled up with bolts that nobody could take, and the gunners
+// stood there empty beside a Press that had no room. So where there are two sorts, one gets this much of it at most, and of three, the second number.
+const SHARE = [1, 1, .6, .45];
+export function crowds(s, k) {
+  if (s.night) return false; const kinds = new Set(s.st?.goods?.map(g => g.k)).size; if (kinds < 2) return false;
+  let n = 0; for (const q of s.belt.slots) if (q?.k === k) n++; return n >= s.belt.n * SHARE[kinds];
+}
 // p hands q over: into a line or onto the belt. False: it has to keep it for now.
 export function send(s, p, q) {
-  const to = (p.to || []).filter(a => !q.via?.includes(a.id) && takes(a, q)); if (!to.length) return !!s.belt.put(p.out, q) && land(p, q);
+  const to = (p.to || []).filter(a => !q.via?.includes(a.id) && takes(a, q)); if (!to.length) return !crowds(s, q.k) && !!s.belt.put(p.out, q) && land(p, q);
   const i = p.whose = (p.whose || 0) + 1;
   for (let k = 0; k < to.length; k++) {
     const a = to[(i + k) % to.length]; a.box ||= [];

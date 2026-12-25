@@ -80,11 +80,12 @@ export function ruins(s, was, st, much = .1) {
 // two. The hand points there, so it may cost nothing that shows: not where the floor is weakest, and the number at the top only a little.
 export function lesson(s, p, asks) {
   const g = s.floor.clone(), c = g.get(p.id), at = c.at; c.at = 'tray'; const bare = g.stats(), base = asks.map(a => s.does(a, bare)), top = s.worst && coming(s).find(t => t.k === s.worst.k), high = top && s.does([top], bare); c.at = at;
-  let best = null, some = false;
+  // the bottom row is no place while it is about to slide away, and before a wave with a slide only if there is no other
+  const slip = s.phase === 'wave' ? s.slideT < 12 : false, soon = s.phase !== 'wave' && s.L.scroll?.[s.wave]; let best = null, some = false;
   for (const q of places(g, c)) {
-    Object.assign(c, { at: 'floor', ...q }); const st = g.stats(); if (!st.per.get(c.id).by) continue; some = true;
+    Object.assign(c, { at: 'floor', ...q }); const low = q.y + ways(c)[q.r].h >= g.h; if (slip && low) continue; const st = g.stats(); if (!st.per.get(c.id).by) continue; some = true;
     const up = Math.max(...asks.map((a, i) => s.does(a, st) - base[i])); if (up < .1 || ruins(s, bare, st, .03) || (top && s.does([top], st) < high * .8)) continue;
-    const v = up - (q.r === p.r ? 0 : .3) - Math.hypot(q.x - g.w / 2, q.y - g.h / 2) * .02; if (!best || v > best.v) best = { v, ...q };
+    const v = up - (q.r === p.r ? 0 : .3) - Math.hypot(q.x - g.w / 2, q.y - g.h / 2) * .02 - (soon && low ? 1e3 : 0); if (!best || v > best.v) best = { v, ...q };
   }
   return { best, some };
 }
