@@ -1,9 +1,9 @@
 // The Mill: who comes, and what you may choose from in between.
 import { FIELD, MACHINES, CREW, FOES, BOSSES, FULL_TEMPO, TPS, makes, helps, arrow, TRAY } from './mill_data.js';
 import { drawn } from './mill_levels.js';
-import { base, pack, places, turns, joinAll, alike, search } from './mill_floor.js';
-import { Rng } from '../core/rng.js';
-import { against, turnOf } from './mill_flow.js';
+import { base, pack, places, turns, joinAll } from './mill_floor.js';
+import { turnOf } from './mill_flow.js';
+import { reached } from './mill_reach.js';
 import { roomFor } from './mill_yard.js';
 
 // A block of husks walking in rows: n of them, cols wide.
@@ -22,7 +22,7 @@ function stream(s, k, least, secs, more) {
   return [...block(s.rng, 'grunt', cols * Math.round(secs / gap), 0, { cols, gap, hp: 1, wide: Math.min(.92, 5.2 / cols) }), ...more];
 }
 // What makes the turned ones different (see mill_turns.js): wet, so many balloons, hand in hand.
-const mark = (o, hp) => (o.wet ? { wet: 1 } : o.pop ? { pop: hp / o.pop, big: o.big } : o.row ? { row: 1, near: ROW, big: o.big } : null);
+const mark = (o, hp) => (o.wet ? { wet: 1 } : o.pop ? { pop: hp / o.pop, big: o.big } : o.row ? { row: 1, near: ROW, big: o.big } : o.dash ? { dash: o.dash } : null);
 export const ROW = [1.9, 1.4, 8]; // how many of a long row a bolt, a pie and a barrel get (devtools/mill/reach.mjs)
 // A wave out of the table. The others take as much more than a small one as they always do.
 export function written(s, w) {
@@ -71,51 +71,8 @@ export function outlook(s, st) {
   if (!st) s.asks(); const g = [s.L.gifts?.[s.wave + 1] || s.sends?.[s.wave + 1] || []].flat(2).filter(arrow).find(k => !s.floor.p.some(p => p.k === k));
   return [s.next, s.waves[s.wave + 1]].filter(Array.isArray).map((w, i) => ({
     need: s.need(w, []), turn: w.turn, order: order(w), gift: i ? null : g, slides: s.L.scroll?.[s.wave + i]?.length || 0,
-    sorts: s.census([], w).map(t => ({ k: t.k, n: t.n, turn: turnOf(t), has: s.does([t], st || s.st), name: t.k === 'boss' ? BOSSES[w.find(q => q.k === 'boss').b ?? s.o.boss ?? s.o.region ?? 0].n : '' })),
+    sorts: s.census([], w).map(t => ({ k: t.k, n: t.n, turn: turnOf(t), has: s.does([t], st || s.bare()), name: t.k === 'boss' ? BOSSES[w.find(q => q.k === 'boss').b ?? s.o.boss ?? s.o.region ?? 0].n : '' })),
   }));
-}
-// What a card would do to this floor as it lies, against each sort of the next wave (before the levels with lines: what the floor makes).
-// A new machine goes where it does the most without anything else being moved, or onto its twin if the bigger one has room there.
-// room: whether it has a place at all. null: a card that cannot be told in numbers.
-export function effect(s, o) {
-  const d = o.do; if (d.grow || (!s.L.lines && d.crew && !d.machine)) return null;
-  const T = s.L.lines ? s.census([], s.next || []) : [null], can = { ...s.cans() }, f = s.floor.clone(), all = T[0] && T; if (T[0]) f.ask = T;
-  const does = (st, t, c) => (t ? against(st.goods, [t], c) * (st.full ? FULL_TEMPO : 1) : st.total), sum = st => (all ? against(st.goods, all, can) * (st.full ? FULL_TEMPO : 1) : st.total);
-  const bare = f.stats(), was = T.map(t => does(bare, t, s.cans())), r = { room: true, joins: false };
-  if (d.crew) { const w = CREW[d.crew].wants; if (w) can[w] += 2 * TPS / CREW[d.crew].every * (d.n || 1); else return null; f.can = can; }
-  if (d.sharp) sharpen(f, d.sharp);
-  for (let i = 0; i < (d.machine ? d.n || 1 : 0); i++) {
-    const p = s.machine(d.machine); s.ids--; p.id = -1 - i; f.p.push(p); let b = null;
-    for (const q of places(f, p)) { Object.assign(p, { at: 'floor', ...q }); const v = sum(f.stats()); if (!b || v > b.v) b = { v, q }; }
-    p.at = 'tray'; const mate = f.merge && f.p.filter(q => q !== p && q.at === 'floor' && alike(p, q)).map(q => ({ q, lay: f.grown(p, q) })).filter(m => m.lay.at === 'floor');
-    for (const m of mate || []) { const g = f.clone(), v = (g.put(g.get(p.id), { type: 'merge', into: g.get(m.q.id), lay: m.lay }), sum(g.stats())); if (!b || v > b.v) b = { v, m }; }
-    if (!b) { r.room = false; break; }
-    if (b.m) { f.put(p, { type: 'merge', into: b.m.q, lay: b.m.lay }); r.joins = true; } else Object.assign(p, { at: 'floor', ...b.q });
-  }
-  const st = f.stats(); r.sorts = T.map((t, i) => ({ k: t?.k, turn: t ? turnOf(t) : '', n: t?.n || 0, from: was[i], to: does(st, t, can) * (d.power || 1) })); return r;
-}
-// The same question for a machine that does nothing as the floor lies, or has no room: what could it do if things were moved? The best floor
-// that can be laid with it against the best one without it, looked for a little at a time, one call for each, because it costs a phone some work.
-// deep.at(i): undefined as long as nobody has looked, null if it is no better than without, else the sorts as in effect().
-export class Deep {
-  constructor(s, options, need) {
-    this.s = s; this.edits = s.edits; this.ask = s.census([], s.next || []); this.can = s.cans(); this.out = {}; this.r = new Rng(s.wave * 7 + 1);
-    this.todo = options.map((o, i) => [o, i]).filter(([o, i]) => o.do.machine && need(i)); if (this.todo.length) this.todo.unshift(null);
-  }
-  at(i) { return this.out[i]; }
-  best(f) {
-    f.can = this.can; f.ask = this.ask; for (const p of f.p) p.ice = p.jam = 0;
-    const pay = f => { const st = f.stats(); return against(st.goods, this.ask, this.can) * (st.full ? FULL_TEMPO : 1); }, q = search(f, this.r, { runs: 2, steps: 90, worth: pay });
-    for (const p of q.at) Object.assign(f.get(p.id), p); return { v: q.rate, st: f.stats() };
-  }
-  // one look. True if there was something to do
-  step() {
-    if (!this.todo.length) return false; const q = this.todo.shift(), s = this.s, f = s.floor.clone();
-    if (!q) { this.bare = this.best(f).v; return true; }
-    const [o, i] = q; for (let j = 0; j < (o.do.n || 1); j++) { const p = s.machine(o.do.machine); s.ids--; p.id = -1 - j; p.at = 'tray'; f.p.push(p); } if (f.merge) joinAll(f);
-    const { v, st } = this.best(f), does = (t, st) => against(st.goods, [t], this.can) * (st.full ? FULL_TEMPO : 1), now = s.floor.clone().stats();
-    this.out[i] = v > this.bare * 1.04 ? this.ask.map(t => ({ k: t.k, turn: turnOf(t), n: t.n, from: does(t, now), to: does(t, st) })) : null; return true;
-  }
 }
 const MANY = { press: 'Presses', fletcher: 'Bolt cutters', oven: 'Pie ovens', bellows: 'Bellows', stamp: 'Stamps', kiln: 'Furnaces', packer: 'Packers', cooper: 'Barrel makers', grease: 'cans of Grease' };
 // A new sort of machine comes down the hook first. After that it may be on the cards.
@@ -197,16 +154,22 @@ export function makeOffer(s) {
     const L = pool.filter(q => q[1].do.machine && q[1].do.machine !== 'grease' && kind(q[1].do.machine)); if (!L.length) continue;
     const q = r.pick(L); pool.splice(pool.indexOf(q), 1); add(q[1]);
   }
-  while (out.length < 3 && pool.length) {
+  const draw = () => {
     let t = pool.reduce((a, q) => a + q[0], 0) * r.n(), i = 0;
     while (i < pool.length - 1 && (t -= pool[i][0]) > 0) i++;
-    add(pool.splice(i, 1)[0][1]);
-  }
+    return pool.splice(i, 1)[0]?.[1];
+  };
+  while (out.length < 3 && pool.length) add(draw());
   // a floor with no room left still has something to choose between: one machine that hits harder, or everything a little faster
-  const best = f.on().filter(p => makes(p.k)).sort((a, b) => (s.st.per.get(b.id)?.rate || 0) - (s.st.per.get(a.id)?.rate || 0))[0];
-  if (out.length < 3 && best) add(card.sharp(best));
-  if (out.length < 3 && !kinds.has('drummer')) add(card.hire('drummer', 1));
-  if (out.length < 3 && s.crew.length < 14) add(card.hire('gunner', 2));
+  const best = f.on().filter(p => makes(p.k)).sort((a, b) => (s.st.per.get(b.id)?.rate || 0) - (s.st.per.get(a.id)?.rate || 0)), last = [best[0] && card.sharp(best[0]), !kinds.has('drummer') && card.hire('drummer', 1), s.crew.length < 14 && card.hire('gunner', 2)].filter(Boolean);
+  for (const o of last) if (out.length < 3) add(o);
+  // One of three may do nothing just now (it may be meant for the wave after the next), never two; and never a Barrel maker, because without
+  // crates to roll it is only in the way. What comes instead does something, and if nothing is left, everything a little harder always does.
+  const nothing = o => (o.reach ||= reached(s, o)).dud, spare = [...pool.map(() => draw), ...last.slice(0, 2).map(o => () => o), ...best.slice(1, 3).map(p => () => card.sharp(p)), () => card.polish()];
+  for (let n = 0; n < spare.length; n++) {
+    const D = out.filter(nothing), bad = D.find(o => MACHINES[o.do.machine]?.roll) || (D.length > 1 && (D.find(o => o.do.crew && !o.do.machine) || D.at(-1))); if (!bad) break;
+    const o = spare[n](); if (o && !out.some(q => q.id === o.id) && !nothing(o)) out[out.indexOf(bad)] = o;
+  }
   return { title, sub: preview(s), look: L.lines ? outlook(s) : null, options: r.shuffle(out) };
 }
 export function growFloor(s) {

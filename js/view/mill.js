@@ -23,8 +23,9 @@ import { Night } from './mill_night.js';
 import { Lids } from './mill_lids.js';
 import { Goods } from './mill_goods.js';
 import { Hits } from './mill_hits.js';
-import { outlook, preview, effect, Deep } from '../sim/mill_waves.js';
-import { waves, columns, doing, who, Drop, Fold } from './mill_card.js';
+import { outlook, preview } from '../sim/mill_waves.js';
+import { reach } from '../sim/mill_reach.js';
+import { columns, brief, doing, who, Drop, Fold } from './mill_card.js';
 import { spare, canRise, canScrap } from '../sim/mill_yard.js';
 import { arrowGeo, crateGeo, barrelGeo, tinGeo, paperGeo, route } from './mill_arrow_models.js';
 
@@ -273,6 +274,12 @@ export class MillView extends View {
     return d;
   }
   onScreen(p) { const w = this.where(p); return this.toPx(w.x, w.z, .2); }
+  // Where a thumb takes hold of it: on one of its own squares. The middle of a bent one often belongs to its neighbour.
+  hold(p) {
+    if (p.at !== 'floor') return this.onScreen(p); const c = cellsOf(p); let b = null;
+    for (const [x, y] of c) { const d = Math.hypot(x + .5 - c.w / 2, y + .5 - c.h / 2); if (!b || d < b.d) b = { d, x, y }; }
+    return this.toPx(p.x + b.x + .5, p.y + b.y + .5, .2);
+  }
   under(x, y) {
     // the machine under the thumb, or the nearest one within reach of it
     const g = this.toGrid(x, y, .25), f = this.s.floor; let b = null, bs = .72;
@@ -342,7 +349,7 @@ export class MillView extends View {
   update(dt) {
     const s = this.s, k = this.tick(dt), bot = window.__bot != null && window.__bot !== 0;
     input.mode = 'tap';
-    this.hand.update(!this.paused && (s.offer || s.phase === 'plan') ? dt : k); // the thumb goes on while time stands still
+    this.hand.update(!this.paused && (s.offer || s.phase === 'plan' || this.time < this.stillT) ? dt : k); // the thumb goes on while time stands still
     if (this.ended && this.h.ab) { this.h.ab.remove(); this.h.ab = null; input.act = false; }
     if (k > 0 && !this.ended) {
       if (bot) millBot(s, window.__bot, k, window.__style);
@@ -414,13 +421,13 @@ export class MillView extends View {
     this.veil?.classList.toggle('held', !!this.hand.held);
     if (o && this.h.ab) { this.h.ab.remove(); this.h.ab = null; input.act = false; } // nothing to press but the cards
     if (o && this.veil?.isConnected && s.edits !== this.looked) { // the floor was changed under the cards: they count along
-      this.looked = s.edits; const w = this.veil.querySelector(o.look ? '.mws' : '.psub'); if (w) w.innerHTML = o.look ? columns(outlook(s)) : preview(s);
+      this.looked = s.edits; if (o.look) this.above(o); else { const w = this.veil.querySelector('.psub'); if (w) w.innerHTML = preview(s); }
       this.promise(o);
     }
-    else if (o && this.deep && this.veil?.isConnected && !this.hand.held && this.time > (this.deepT || 0) && this.deep.step()) { this.deepT = this.time + .05; this.tell(o); }
+    else if (o && this.work?.length && this.veil?.isConnected && !this.hand.held) this.think(o);
     const v = o && root.querySelector('.veil.pick:not(.ml)');
     if (!v) return;
-    this.looked = s.edits; this.veil = v; if (!s.first) this.promise(o); v.classList.add('ml'); if (!s.first) this.peek(v); if (o.look) v.querySelector('h2').insertAdjacentHTML('afterend', waves(o.look));
+    this.looked = s.edits; this.veil = v; if (!s.first) this.promise(o); v.classList.add('ml'); if (!s.first) this.peek(v); if (o.look) this.above(o);
     v.querySelectorAll('.pcard').forEach((b, i) => {
       // The choice counts at once, while the cards are still closing: whoever reaches for the new machine straight away gets it.
       b.addEventListener('click', () => {
@@ -433,18 +440,28 @@ export class MillView extends View {
     });
   }
 
-  // What each card would do to the floor as it lies just now. The mark that it joins something stays only where that is the best use of it.
+  // What stands over the cards. It opens and closes with a tap, and stays the way it was left.
+  above(o) {
+    const s = this.s, look = outlook(s), night = s.L.night && s.wave === s.waves.length - 1; let e = this.veil.querySelector('.mws');
+    if (!e) { e = el('div', 'mws on'); this.veil.querySelector('h2').after(e); e.onclick = () => { sfx('tap'); this.table = !this.table; this.above(o); }; }
+    e.classList.toggle('brief', !this.table); e.innerHTML = this.table ? columns(look) : brief(look, night);
+  }
+  // What each card is worth with a few moves. The deal has worked it out already; if the floor was changed under the cards it is done
+  // again, a few milliseconds in every picture. The mark that it joins something stays only where that is the best use of it.
   promise(o) {
-    const s = this.s, E = o.options.map(q => effect(s, q)); this.effects = E;
-    this.deep = s.L.lines ? new Deep(s, o.options, i => E[i] && (!E[i].room || !E[i].sorts.some(t => t.to - t.from >= .1))) : null; this.tell(o);
+    const s = this.s; this.work = o.options.filter(q => q.reach?.edits !== s.edits).map(q => [q, reach(s, q)]); this.tell(o);
+  }
+  think(o) {
+    const t = performance.now(); while (this.work.length && performance.now() - t < 5) { const [q, g] = this.work[0], r = g.next(); if (r.done) { q.reach = r.value; this.work.shift(); } }
+    if (!this.work.length) this.tell(o);
   }
   tell(o) {
-    const need = this.s.need();
     this.veil.querySelectorAll('.pcard').forEach((b, i) => {
-      const e = this.effects[i], t = doing(e, need, this.deep?.at(i)); let q = b.querySelector('.does'); if (!q) b.append(q = el('div', 'does'));
-      if (q.innerHTML !== t) q.innerHTML = t; b.classList.toggle('tagged', !!o.options[i].tag && (!e || e.joins || !o.options[i].do.machine));
+      const c = o.options[i], t = doing(c, c.reach); let q = b.querySelector('.does'); if (!q) b.append(q = el('div', 'does'));
+      if (q.innerHTML !== t) q.innerHTML = t; b.classList.toggle('tagged', !!c.tag && (!c.do.machine || !c.reach || c.reach.joins));
     });
   }
+  on_took(e) { this.teach.follow(e.o.reach); }
   // The floor under the cards can be used. Where they lie over it, one tap folds them away, another one brings them back.
   peek(v) {
     v.classList.add('open'); const b = el('button', 'peek on', 'Floor'); v.querySelector('.picks').append(b);
@@ -609,7 +626,8 @@ export class MillView extends View {
   on_knock(e) {
     this.shake.add(e.d > 4 ? .3 : .1);
     sfx('door_bang', { vol: e.d > 4 ? .8 : .35, gap: .12 });
-    this.labels.pop('-' + Math.round(e.d), e.f.x, 1.1, -.7, COL.bad, .5, { life: .6 });
+    // many small knocks are one number, and none of them is a nought
+    if ((this.knocks = (this.knocks || 0) + e.d) >= .6 && this.time > (this.knockT || 0)) { this.labels.pop('-' + Math.max(1, Math.round(this.knocks)), e.f.x, 1.1, -.7, COL.bad, .5, { life: .6 }); this.knocks = 0; this.knockT = this.time + .12; }
     this.bits.burst(e.f.x, .5, -.8, C.wood, 3, { v: 2, up: 2.5, s: .6 });
     this.jolt = 1; this.joltX = e.f.x;
     this.hurtFx = Math.min(.45, this.hurtFx + .06);
@@ -640,8 +658,8 @@ export class MillView extends View {
   }
   // A word right by the button, where the eye is, so that the ball stays in sight.
   byRush(text, good = true) {
-    const g = this.toGrid(S.set.left ? 108 : view.w - 108, this.px.tray - 14, .4), a = this.world(g[0], .4, g[1]);
-    this.labels.pop(text, a.x, a.y, a.z, good ? GOLD : COL.me, .34, { life: .9, up: .4 });
+    const half = this.labels.wide(text) * .34 * this.px.cell / 2 + 116, g = this.toGrid(S.set.left ? half : view.w - half, this.px.tray - 14, .4), a = this.world(g[0], .4, g[1]); // it ends where the button begins
+    this.labels.pop(text, a.x, a.y, a.z, good ? GOLD : COL.me, .34, { life: .9, up: .4, jit: 0 });
   }
   on_burst(e) {
     this.band.burst(); this.shake.add(.5);
@@ -699,7 +717,8 @@ export class MillView extends View {
     sfx('shot_mortar', { vol: .45 });
     this.bits.burst(e.f.x, e.f.s * .8, -e.f.y + 1, 0xff7a9c, 8, { v: 2, up: 1, vz: 9, glow: 1, s: .9, life: .4 });
   }
-  on_night(e) { this.night.fall(e); }
+  // He takes three machines: time stands still for a moment, and the thumb does not have to wait for it.
+  on_night(e) { this.night.fall(e); this.stop(3); this.stillT = this.time + 3; }
   on_gunshot(e) { this.night.shot(e); }
   on_feed(e) { this.night.feed(e); }
   // ---------- ice ----------
@@ -749,7 +768,7 @@ export class MillView extends View {
     this.band.full();
     look.flash = .4; this.punch(.8);
     this.shake.add(.35);
-    callout('Full floor!', 'everything runs faster', 'huge');
+    this.unless(() => callout('Full floor!', 'everything runs faster', 'huge'));
     for (const p of this.s.floor.on()) {
       const a = this.centre(p, .6);
       this.disp(p).sq = 1.2;
@@ -757,6 +776,8 @@ export class MillView extends View {
     }
     this.teach.full();
   }
+  // Not over the name of the big one: it waits until he has been announced.
+  unless(say, n = 14) { if (n && root.querySelector('.bossin')) this.after(.25, () => this.unless(say, n - 1)); else if (!this.ended) say(); }
   on_unfull() { this.fullAt = 0; }
   on_volley() {
     this.band.volley(); this.shake.add(.9);
@@ -790,6 +811,7 @@ export class MillView extends View {
     this.h.hint('');
     for (let i = -4; i <= 4; i++) this.bits.burst(i * .7, .5, -.8, C.wood, 7, { v: 4, up: 6, s: 1.3, vz: 3 });
     const [what, then] = r.how ? told(r.how, this.s) : [WHY[r.why] || '', ''];
+    const did = this.s.L.night ? this.s.night?.full : this.s.fulls > 0; if (did && !this.s.endless) r.crit[2] = [`${r.crit[2][0]}<br><small>You did. It counts only with a win</small>`, false];
     big('They are in', what + (then ? '<br>' + then : '')); if (r.how) r.crit[0] = [`${r.crit[0][0]}<br><small>${what}${then ? '. ' + then : ''}</small>`, false]; // it stays to be read on the sheet
     this.finish(r, 3);
   }
@@ -1025,7 +1047,7 @@ export class MillView extends View {
     const px = this.toPx(-.1, f.h + EDGE).x, in0 = Math.max(48, px), at = this.toGrid(S.set.left ? view.w - in0 : in0, this.toPx(0, f.h + EDGE).y, .1);
     const m = this.world(at[0], .1, f.h + EDGE + .02), used = this.usedWas ?? 0; // never closer to the edge than the number is wide
     this.labels.text('★' + used + '/' + f.w * f.h, m.x, m.y, m.z, .3 + this.usedT * .25, s.st.full ? GOLD : COL.me, .95);
-    if (s.parcels.length && !s.first) { const [x, z] = this.px.slots.at(-1), a = this.world(x + .35, .5, z - .5); this.labels.text('+' + s.parcels.length, a.x, a.y, a.z, .4, GOLD); } // even five places can be too few: then it says how many wait
+    if (s.parcels.length && !s.first) { const [x, z] = this.px.slots.at(-1), a = this.world(x - .1, .5, z - .5); this.labels.text('+' + s.parcels.length, a.x, a.y, a.z, .4, GOLD); } // even five places can be too few: then it says how many wait
   }
   people(dt) {
     const s = this.s, Cw = this.crewC, G = this.guns, Bg = this.bags, t = this.time;

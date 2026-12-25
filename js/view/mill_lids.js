@@ -1,6 +1,7 @@
 // Comments and pages on the floor: they come flying with their shadow ahead of them, lie on what they cover, follow the thumb
 // that swipes them off, and go back where they came from.
 import { T, Crowd, sfx, callout, damp } from './base.js';
+import { view } from '../core/engine.js';
 import { cellsOf, turns } from '../sim/mill_floor.js';
 import { SHAPE } from '../sim/mill_data.js';
 import { FALL } from '../sim/mill_lids.js';
@@ -70,8 +71,8 @@ export class Lids {
       }
       const px = d.dx / k, pz = d.dy / v.px.cellY, up = Math.min(1, Math.hypot(d.dx, d.dy) / AWAY) * .5;
       C1.put(x - half + px, .06 + up, y + pz, yaw + px * .3, 1, 0xffffff, 0, 1 - .3 * d.sq * Math.cos(d.sq * 6), up * .5);
-      const a = v.world(x + px, .95 + up, y + pz);
-      v.labels.text(q.kind === 'page' ? 'I AGREE' : SAY[q.say % SAY.length], a.x, a.y, a.z, q.kind === 'page' ? .34 : q.c.length > 2 ? .3 : .27, q.kind === 'page' ? 0xd0386c : 0xffffff);
+      const a = v.world(x + px, .95 + up, y + pz), say = q.kind === 'page' ? 'I AGREE' : SAY[q.say % SAY.length], size = q.kind === 'page' ? .34 : q.c.length > 2 ? .3 : .27, side = Math.max(.2, view.w / 2 / k - .12 - v.labels.wide(say) * size / 2); // never over the edge of the screen
+      v.labels.text(say, Math.max(-side, Math.min(side, a.x)), a.y, a.z, size, q.kind === 'page' ? 0xd0386c : 0xffffff);
     }
     for (const c of this.crowds.values()) c.end();
     // the ones on their way back, spinning

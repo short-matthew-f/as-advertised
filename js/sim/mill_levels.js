@@ -6,6 +6,7 @@
 //   night, gun, dusk: see mill_night.js · kind: after a loss everybody there takes so much less, and so does their armour, up to three times over
 //   soft: how hard they knock from wave four on, all but the boss. Where some get through in every other wave, it must not be the end
 //   stay: how many seconds of what the floor does the boss lasts at least
+//   mop: the last few of a wave run, so that nobody has to wait for them
 //   gauge: how much of the horde's strength, and of the boss's, the guns themselves have to deal with (see need() in mill.js)
 // The first wave is a short one: there is little to decide yet, and something comes down the hook early in it.
 // A wave: h is what one small husk takes, a the bite that armour takes out of every hit, L says who comes: [kind, how many, from second,
@@ -19,6 +20,8 @@ const G = (rate, secs, at, o) => flow('grunt', rate, secs, at, o), R = (rate, se
 const T = (rate, secs, at, o) => flow('tin', rate, secs, at, o), P = (rate, secs, at, o) => flow('paper', rate, secs, at, o); // armour, paper crowds
 // A handful in armour that runs. They are the ones to keep a Rush for: in most wins some of them get as far as the wall.
 const Q = (n, at, sp = 1.8) => ['tin', n, at, { cols: 3, gap: .9, wide: .5, sp }];
+// One scare: a handful that runs for the wall, as strong as it takes to get close to it, whatever the floor is worth (dash() in mill.js).
+const D = (n, at) => ['runner', n, at, { cols: n, wide: 1.1, neat: 1, sp: 2.2, dash: n }];
 const B = (n, at, gap = 4, o) => ['brute', n, at, { cols: n > 3 ? 2 : 1, gap, wide: 2.4, ...o }], BOSS = (hp, a) => ['boss', 1, 0, { hp, a }];
 
 export const LEVELS = {
@@ -26,12 +29,12 @@ export const LEVELS = {
   // Two for One: a floor that never grows, and two of everything. Whoever does not join them runs out of squares.
   pairs: {
     w: 4, h: 4, merge: 1, pairs: 1, start: ['press', 'press'], crew: { gunner: 4 },
-    makes: ['press'], helps: ['bellows', 'stamp', 'grease'], finale: .45, keep: 90, gauge: [.5, 1.2],
+    makes: ['press'], helps: ['bellows', 'stamp', 'grease'], finale: .45, keep: 90, mop: 8, gauge: [.5, 1.2],
     gifts: { 1: [6, 'grease'], 4: [9, 'grease'] },
     waves: [
       { h: 1.6, L: [G(2.4, 15)] },
       { h: 3.2, L: [G(2.4, 29), R(1.2, 12, 12)] },
-      { h: 6, L: [G(2.6, 30), B(3, 5, 7)] },
+      { h: 6, L: [G(2.6, 30), B(3, 5, 7), D(4, 24)] },
       { h: 11, L: [R(4, 26), G(1.6, 24, 6)] },
       { h: 14, L: [G(3, 30), B(5, 4, 5), R(3, 8, 20)] },
       { h: 14, L: [BOSS(345), G(2.7, 66, 1), R(2.2, 9, 9), R(3, 9, 22), R(3, 9, 36)] },

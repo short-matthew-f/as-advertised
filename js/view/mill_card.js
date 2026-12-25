@@ -32,25 +32,33 @@ const row = (L, size, turn) => (L && L.length > new Set(L).size ? `<p class="ord
 // Its name and four words, on the card two waves ahead.
 const turnLine = w => (w.turn ? `<p class="turn"><b>${TURNS[w.turn].n}</b>${TURNS[w.turn].t}</p>` : '');
 // One column for each wave. A row: who, how many, and what you hit of what they need, with a bar. It says ✓ or it does not: not by colour alone.
-export const waves = look => `<div class="mws">${columns(look)}</div>`;
 export function columns(look) {
   const col = (w, i) => `<div class="mw"><h4>${i ? 'After that' : 'Next'}</h4>${w.sorts.map(t => {
     const ok = num(t.has) >= num(w.need);
     return `<p class="${ok ? 'ok' : 'low'}">${who(t.k, 24, t.turn)}<span><b>${WORD[t.k] || ''}${t.n > 1 ? `<small>×${t.n}</small>` : ''}</b><s><u style="width:${Math.min(100, Math.round(t.has / w.need * 100))}%"></u></s></span><em><i>hit</i> ${num(t.has)}<small>need ${num(w.need)}</small></em></p>`;
   }).join('')}${turnLine(w)}${row(w.order, 17, w.turn)}${w.slides ? `<p class="gift"><i class="sl">↓</i>floor slides${w.slides > 1 ? ' twice' : ''}</p>` : ''}${w.gift ? `<p class="gift"><i style="background:#${COLOUR[w.gift].toString(16).padStart(6, '0')}">➜</i>${MACHINES[w.gift].n} arrives</p>` : ''}</div>`;
-  return `<h5>Your floor against theirs, each second</h5>${look.map(col).join('')}`;
+  return `<h5>Your floor against theirs, each second ▴</h5>${look.map(col).join('')}`;
 }
 
-// What one card would do to this floor, for its foot: at most two sorts, the one that is short of the most first.
-// deep: what it could do if things were moved, where it does nothing as the floor lies (undefined: still being worked out).
-export function doing(e, need, deep) {
-  if (!e) return ''; const some = L => L.some(t => num(t.to) - num(t.from) >= .1);
-  if (deep && some(deep)) return `<i class="mv">move things:</i>` + rows(deep, need);
-  if (!e.room) return `<i class="no">${deep === null ? 'not this wave' : 'no room as it lies'}</i>`; return rows(e.sorts, need) || `<i class="no">${deep === null ? 'not this wave' : 'nothing yet'}</i>`;
+// What stands over the cards: the sort that this floor is weakest against, in words, and nothing but pictures for the rest. A tap opens the whole table.
+// night: the last wave before he takes three machines.
+const marks = w => w.sorts.map(t => { const ok = num(t.has) >= num(w.need); return `<i class="${ok ? 'ok' : 'low'}">${who(t.k, 21, t.turn)}<b>${ok ? '✓' : '✗'}</b></i>`; }).join('');
+export function brief(look, night) {
+  const [w, then] = look, t = [...w.sorts].sort((a, b) => a.has - b.has)[0]; if (!t) return '';
+  const notes = look.flatMap((w, i) => [w.turn && `${who(w.sorts.at(-1).k, 17, w.turn)}<b>${TURNS[w.turn].n}:</b> ${TURNS[w.turn].t}`, w.slides && `<b class="sl">↓</b> The floor slides${w.slides > 1 ? ' twice' : ''}${i ? ' after that' : ''}`,
+    w.gift && `<b style="background:#${COLOUR[w.gift].toString(16).padStart(6, '0')}">➜</b> ${MACHINES[w.gift].n} arrives`]).concat(night && '<b>At night he takes three machines.</b> Fill the floor again').filter(Boolean);
+  return `<h5 class="${num(t.has) >= num(w.need) ? 'ok' : 'low'}">${who(t.k, 24, t.turn)}<span>${WORD[t.k]}: you hit <b>${num(t.has)}</b>, need ${num(w.need)}</span></h5><p class="two"><span>Next ${marks(w)}</span>${then ? `<span>Then ${marks(then)}</span>` : ''}<em>▾</em></p>${notes.map(n => `<p class="note">${n}</p>`).join('')}`;
 }
-function rows(sorts, need) {
-  const L = sorts.filter(t => Math.abs(num(t.to) - num(t.from)) >= .1).sort((a, b) => (a.from < need ? 0 : 1) - (b.from < need ? 0 : 1) || b.to - b.from - a.to + a.from).slice(0, 2);
-  return L.length ? L.map(t => `<i class="${t.to < t.from ? 'less' : ''}">${t.k ? who(t.k, 18, t.turn) : ''}${num(t.from)} ➜ <b>${num(t.to)}</b></i>`).join('') : '';
+
+// What a card is worth, for its foot (js/sim/mill_reach.js): one line, for the sort that this floor is weakest against. A second one only
+// if another sort comes off worse. r: undefined as long as it is being worked out.
+export function doing(o, r) {
+  if (o.do.grow) return ''; if (!r) return '<i class="no">…</i>';
+  const line = (a, b, t) => `<i class="${num(b) < num(a) ? 'less' : ''}">${t ? who(t.k, 18, t.turn) : ''}${num(a)} ➜ <b>${num(b)}</b></i>`;
+  if (r.need) return `<i>need ${num(r.need[0])} ➜ <b>${num(r.need[1])}</b></i>`; if (r.dud) return '<i class="no">not this wave</i>';
+  if (!r.sorts.length) return line(r.was, r.v);
+  const L = [...r.sorts].sort((a, b) => a.from - b.from), up = t => num(t.to) - num(t.from), most = [...L].sort((a, b) => up(b) - up(a))[0], first = up(L[0]) > 0 ? L[0] : most, worse = L.filter(t => t !== first && up(t) < 0).sort((a, b) => up(a) - up(b))[0];
+  return line(first.from, first.to, first) + (worse ? line(worse.from, worse.to, worse) : '');
 }
 
 // The same, folded small, for as long as time stands still: it counts along with everything that is moved, also with what is in the hand.
@@ -60,7 +68,7 @@ export class Fold {
     const s = this.v.s, on = s.phase === 'plan' && !s.over; if (!on) { this.e?.remove(); this.e = null; this.key = ''; return; }
     const key = s.edits + '/' + (fc ? this.v.fcKey : ''); if (key === this.key) return; this.key = key;
     if (!this.e) { this.e = el('div', 'mfold live'); root.append(this.e); }
-    this.e.innerHTML = s.L.lines ? outlook(s, fc).map((w, i) => `<div><h4>${i ? 'After that' : `Wave ${s.wave + 1}`}<i>hit / need</i></h4>${w.sorts.map(t => {
+    this.e.innerHTML = s.L.lines ? outlook(s, fc).map((w, i) => i ? `<div class="then"><h4>After that</h4><p class="two"><span>${marks(w)}</span></p>${turnLine(w)}${w.slides ? `<p class="sl"><i>↓</i><span>floor slides${w.slides > 1 ? ' twice' : ''}</span></p>` : ''}</div>` : `<div><h4>Wave ${s.wave + 1}<i>hit / need</i></h4>${w.sorts.map(t => {
       const ok = num(t.has) >= num(w.need); return `<p class="${ok ? 'ok' : 'low'}">${who(t.k, 20, t.turn)}<span>${WORD[t.k]}</span><b>${ok ? '✓ ' : ''}${num(t.has)}</b><small>/ ${num(w.need)}</small></p>`;
     }).join('')}${turnLine(w)}${row(w.order, 15, w.turn)}${w.slides ? `<p class="sl"><i>↓</i><span>floor slides${w.slides > 1 ? ' twice' : ''}</span></p>` : ''}</div>`).join('') : `<div><h4>Wave ${s.wave + 1}</h4><p><span>${preview(s).split('<br>')[0].replace('Next: ', '')}</span></p></div>`;
   }

@@ -63,7 +63,7 @@ export class Night {
     sfx('door_burst'); sfx('breaker_trip', { vol: .9 }); sfx('boss_roar', { vol: .7, rate: .8 });
     for (let i = -5; i <= 5; i++) v.bits.burst(i * .6, .5, -.8, C.wood, 7, { v: 4, up: 6, s: 1.3, vz: 3 });
     for (const c of v.s.crew) c.jump = 1.4;
-    callout('Night shift!', 'three machines, one gun', 'huge');
+    v.unless(() => callout('Night shift!', 'he takes three machines', 'huge'));
   }
   shot(e) {
     const v = this.v; this.kick = 1;

@@ -5,6 +5,7 @@ import { MACHINES, helps, makes, arrow, called } from '../sim/mill_data.js';
 import { gainOf } from '../sim/mill_waves.js';
 import { RUSH } from '../sim/mill.js';
 import { alike, cellsOf, ways, halted, solve, places } from '../sim/mill_floor.js';
+import { lies } from '../sim/mill_reach.js';
 import { Rng } from '../core/rng.js';
 import { root, el } from '../ui/ui.js';
 
@@ -41,7 +42,7 @@ export class Teach {
       if (!S.seen.mill_touch || this.first) {
         if (!this.told) {
           this.told = 1;
-          callout(p.k === 'stamp' ? 'Two at a time!' : 'Twice as fast!', 'because they touch', 'prize');
+          callout(p.k === 'stamp' ? 'Two at a time!' : p.k === 'grease' ? 'Half as fast again!' : 'Twice as fast!', 'because they touch', 'prize');
         }
       }
       S.seen.mill_touch = 1; this.gain(e.p);
@@ -102,11 +103,12 @@ export class Teach {
     if (f.on().some(q => q.lock)) return '<b>Move it</b> off the padlock. It opens by itself, too';
     if (s.boss?.line) return s.boss.line.held ? '<b>Hold on.</b> The line is about to snap' : '<b>Put your thumb on it</b> and hold it back';
     if (s.boss?.mine) return 'He shoots with it. <b>Hurt him</b> and he drops it';
-    if (s.phase === 'wave' && !s.cool && !s.boss && !S.seen.mill_run && s.foes.some(q => q.k === 'tin' && q.sp > 1 && q.y < 9)) { this.ran = (this.ran || 0) + this.dt; if (this.ran > 5) S.seen.mill_run = 1; return 'Some of them run. That is what the <b>Rush</b> is for'; }
+    if (s.phase === 'wave' && !s.cool && !s.boss && !S.seen.mill_run && s.foes.some(q => ((q.k === 'tin' && q.sp > 1) || q.dash) && q.y < 9)) { this.ran = (this.ran || 0) + this.dt; if (this.ran > 5) S.seen.mill_run = 1; return 'Some of them run. That is what the <b>Rush</b> is for'; }
     if (s.night && loose.length) return 'Fill the floor again: <b>the belt feeds the gun</b>';
     const jam = f.p.find(q => q.jam > 0); if (jam) return 'Tap the machine that stopped';
     if (s.landing()) return 'It slid off. <b>Tap BACK</b> or put it elsewhere';
     if (this.pair()) return 'Drop it <b>onto the other one</b>: they join';
+    if (this.goal?.way) return this.goal.turn ? '<b>Tap</b> it: it turns' : `This way you hit <b>${this.best < 9.95 ? Math.round(this.best * 10) / 10 : Math.round(this.best)}</b>`;
     if (this.goal?.line) return this.goal.turn ? '<b>Tap</b> it: it turns' : `Put its <b>hole</b> ${MACHINES[this.goal.p.k].roll ? 'at the Packer’s nose' : 'next to a Press'}`;
     if (this.goal?.lesson) return '<b>Tap</b> it: it turns';
     if (s.last && s.last.at === 'tray') return ways(s.last).length > 1 && f.fits(s.last.c) && !this.v.fitsNow(s.last) ? 'His last gift is in your tray: <b>tap it</b> to turn it' : (this.v.fitsNow(s.last) ? `Put <b>${called(s.last)}</b> on the floor` : `Make room for <b>${called(s.last)}</b>`);
@@ -145,6 +147,8 @@ export class Teach {
   find() {
     const s = this.s, f = s.floor;
     if (this.bot || s.over || this.v.hand.id !== null) return null;
+    // time to think first; whoever has waited for the hand once gets the next step sooner
+    const on = this.next(); if (on && this.idle > (this.led ? 1.2 : 5)) { this.led = 1; return on; } if (on && this.led) return null;
     const two = this.pair(); if (two && this.idle > .8) return { p: two.p, c: cellsOf(two.q), x: two.q.x, y: two.q.y, r: two.q.r, join: 1 };
     const arr = this.arrowLesson(); if (arr) return arr;
     if (!this.first) return null;
@@ -211,6 +215,13 @@ export class Teach {
     return b;
   }
   spot() { return this.goal; }
+  // The way that the number on the card came from (js/sim/mill_reach.js). Whoever knows better goes another way, and then it is forgotten.
+  follow(r) { this.way = r?.way.length ? r.way : null; this.start = lies(this.s.floor); this.best = r && (r.sorts.length ? Math.min(...r.sorts.map(t => t.to)) : r.v); this.led = 0; }
+  next() {
+    const s = this.s, W = this.way; if (!W || s.phase !== 'plan') return null; const now = lies(s.floor), i = now === this.start ? 0 : W.findIndex(w => w.lies === now) + 1; if ((!i && now !== this.start) || i >= W.length) return null;
+    const w = W[i], p = s.floor.p.find(p => p.k === w.k && p.lv === w.lv && (w.from.at === 'tray' ? p.at === 'tray' : p.at === 'floor' && p.x === w.from.x && p.y === w.from.y));
+    return p ? { p, c: ways(p)[w.r], x: w.x, y: w.y, r: w.r, turn: p.r !== w.r, way: 1 } : null;
+  }
 
   update(dt) {
     const v = this.v, s = this.s; if (v.paused || v.choosing) dt = 0;
@@ -237,7 +248,7 @@ export class Teach {
       this.ht = 0;
     }
     this.ht += dt;
-    const a = v.onScreen(g.p), k = this.ht % 2.1, u = g.turn ? 0 : Math.min(1, Math.max(0, (k - .45) / .85)), e = u * u * (3 - 2 * u), b = v.toPx(g.x + g.c.w / 2, g.y + g.c.h / 2, .2), press = g.turn ? (k % .7 < .2 ? .84 : 1) : k > .3 && k < 1.6 ? .88 : 1;
+    const m = v.onScreen(g.p), a = v.hold(g.p), k = this.ht % 2.1, u = g.turn ? 0 : Math.min(1, Math.max(0, (k - .45) / .85)), e = u * u * (3 - 2 * u), t = v.toPx(g.x + g.c.w / 2, g.y + g.c.h / 2, .2), b = { x: t.x + a.x - m.x, y: t.y + a.y - m.y }, press = g.turn ? (k % .7 < .2 ? .84 : 1) : k > .3 && k < 1.6 ? .88 : 1;
     this.he.style.transform = `translate(${a.x + (b.x - a.x) * e}px,${a.y + (b.y - a.y) * e}px) scale(${press})`;
     this.he.style.opacity = k > 1.9 ? 0 : 1;
   }

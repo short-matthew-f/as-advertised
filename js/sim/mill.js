@@ -24,6 +24,7 @@ export const SLIDE = 6; // seconds before the floor slides in which it says so
 const BALL = 3, FULL = 6, RARE = 14, LESS = 8;
 const AID = 5; // seconds of the floor that people really get out of one, measured with devtools/mill/sign.mjs: what is needed counts them in
 // seconds to full heat, where the gold begins, when it bursts, rest afterwards
+const SCARE = 2.2; // so near to the wall come the quick ones of level two
 export const RUSH = { up: 2.3, gold: .64, blow: 1.2, cool: 3.4, quick: 2.2 };
 const ROW = .75; // so far in front of or behind the first one is still the same row
 const rolls = q => q.crate === 2 && q.k === 'shot';
@@ -120,8 +121,9 @@ export class MillSim {
     } else if (was?.full && !st.full) this.ev.push({ e: 'unfull' });
   }
   tempo() {
-    return (this.st.full ? FULL_TEMPO : 1) * (this.rushing ? RUSH_TEMPO : 1) * (1 + .15 * this.crew.filter(c => c.k === 'drummer').length);
+    return (this.st.full ? FULL_TEMPO : 1) * (this.rushing ? RUSH_TEMPO : 1) * this.beat();
   }
+  beat() { return 1 + .15 * this.crew.filter(c => c.k === 'drummer').length; } // everything runs to it, and so do the numbers
   make(p) {
     const M = MACHINES[p.k], q = { k: M.make, d: this.floor.hit(p), n: Math.floor(p.twin + (p.twin % 1 ? (p.odd = !p.odd) : 0)), from: p.id };
     this.ev.push({ e: 'make', p, q, i: this.now }); this.unload(p, q);
@@ -325,23 +327,26 @@ export class MillSim {
   // What really leaves the wall each second. A floor can make more than its gunners can fire; the rest rides round on the belt.
   // hands: what they are too few for, if they are.
   fired() {
-    const st = this.st; let hands = '', worst = 1.05, total = 0;
+    const st = this.st; let hands = '', worst = 1.05;
     if (this.night) return { total: this.bare().total + this.night.rate, hands }; // the big gun takes everything
     if (this.L.lines) {
       const n = {}, can = this.cans(); for (const g of st.goods) n[g.k] = (n[g.k] || 0) + g.n;
       for (const k in n) if (n[k] > can[k] * worst) { hands = k; worst = n[k] / Math.max(.1, can[k]); }
       return { total: st.total, hands }; // it counts the hands already
     }
-    const kinds = {};
-    for (const p of this.floor.p) {
+    const F = this.fires(this.floor, st, this.cans()); return { total: F.total * (st.full ? FULL_TEMPO : 1) * this.beat(), hands: F.hands };
+  }
+  fires(f, st, can) {
+    const kinds = {}; let hands = '', worst = 1.05, total = 0;
+    for (const p of f.p) {
       const q = st.per.get(p.id); if (!q?.rate) continue;
       const k = kinds[MACHINES[p.k].make] ||= { n: 0, d: 0 }; k.n += q.goes * q.n; k.d += q.rate;
     }
     for (const m in kinds) {
-      const can = this.hands(m), { n, d } = kinds[m]; if (n > can * worst) { hands = m; worst = n / Math.max(.1, can); }
-      total += n ? d * Math.min(1, can / n) : 0;
+      const c = can[m], { n, d } = kinds[m]; if (n > c * worst) { hands = m; worst = n / Math.max(.1, c); }
+      total += n ? d * Math.min(1, c / n) : 0;
     }
-    return { total: total * (st.full ? FULL_TEMPO : 1), hands };
+    return { total, hands };
   }
   // The most that these people could fire in a second, bags full.
   hands(k = 'shot') { return this.crew.reduce((a, c) => a + (CREW[c.k].wants === k ? 2 * TPS / CREW[c.k].every : 0), 0); }
@@ -389,7 +394,12 @@ export class MillSim {
     return L;
   }
   // What this floor (or the one of a forecast) and these people really do to those sorts every second.
-  does(ask, st = this.st) { return against(st.goods, ask, this.cans()) * (st.full ? FULL_TEMPO : 1); }
+  does(ask, st = this.st) { return against(st.goods, ask, this.cans()) * (st.full ? FULL_TEMPO : 1) * this.beat(); }
+  // The same for any floor and any people, without the drummer. Where there are no lines: what they can fire of it.
+  worth(f, st, ask, can) {
+    if (ask) return against(st.goods, ask, can) * (st.full ? FULL_TEMPO : 1);
+    return this.fires(f, st, can).total * (st.full ? FULL_TEMPO : 1);
+  }
   // What a shot really takes off f.
   gets(q, f) { return q.k === 'gun' ? q.d : f.pop ? f.pop : bite(q.d, f.a) + (f.wet ? 0 : q.fire || 0); }
   reach(c, dt) {
@@ -441,6 +451,7 @@ export class MillSim {
     const F = FOES[g.k], hp = g.hp ?? F.hp * this.hard();
     const f = { id: this.ids++, k: g.k, x: g.x, y: idle ? 6.7 + (g.at || 0) * .5 : FIELD.len + (g.y || 0), hp, max: hp, inc: 0, sp: F.sp * (g.sp || 1), hit: F.hit * (g.k === 'boss' || this.wave < 4 ? 1 : this.L.soft || 1), r: F.r, s: F.s, w: g.w ?? this.rng.n(), idle: !!idle, at: .6, fl: 0, burn: 0, back: 0, a: g.a || 0 };
     if (g.wet || g.pop || g.row) Object.assign(f, { wet: g.wet, pop: g.pop, row: g.row, near: g.near, s: F.s * (g.big || 1) });
+    if (g.dash) { f.dash = g.dash; f.hit = .8; }
     this.foes.push(f); if (g.k === 'tin') cameIn(this);
     if (g.k === 'boss') {
       f.b = g.b ?? this.o.boss ?? this.o.region ?? 0;
@@ -502,6 +513,7 @@ export class MillSim {
     if (f.hp <= 0) return 0;
     if (f.a && o.t != null && o.k !== 'gun') d = bite(d, f.a); // a shot: armour takes its bite. Fire gets past it, and so does the big gun
     if (f.pop && o.t != null && o.k !== 'gun') d = f.pop; // a balloon, whatever it was
+    if (f.dash && f.y > SCARE && !this.rushing && !(this.fury > 0)) d = Math.min(d, f.hp - .5); // too quick for plain shooting until they are close: a Rush gets them sooner
     const got = Math.min(f.hp, d);
     f.hp -= d; f.fl = 1;
     if (!f.wet && !f.pop) f.burn += o.fire || 0;
@@ -644,6 +656,8 @@ export class MillSim {
       const stop = FIELD.wall + (f.k === 'boss' ? .7 : f.k === 'brute' ? .3 : 0);
       let sp = f.sp;
       if (f.y > FIELD.range && f.k !== 'boss') sp *= 1.9; // no strolling before they can be hit
+      else if (f.dash > 0) this.dash(f);
+      if (this.L.mop && !this.queue.length && L.length <= this.L.mop && f.k !== 'boss' && !f.dash) sp *= 1.9;
       if (f.k === 'boss') sp *= !f.did ? 2.3 : this.first ? .58 : .4; // he comes in fast, so that he can be seen, and takes his time after that
       for (let j = i - 1; j >= 0 && j > i - 14; j--) {
         const g = L[j];
@@ -717,9 +731,11 @@ export class MillSim {
   // Floors differ by far more than big ones do. A good floor meets one that lasts so many seconds of what it does, or he would be gone
   // before he has done anything; for a modest floor he stays what the level says. There is time enough either way.
   meet(f) {
-    f.met = 1; const hp = this.does([{ k: 'boss', hp: f.hp / this.power, a: f.a / this.power, all: 1, n: 1 }]) * this.power * this.L.stay;
+    f.met = 1; const hp = this.does([{ k: 'boss', hp: f.hp / this.power, a: f.a / this.power, all: 1, n: 1 }]) / this.beat() * this.power * this.L.stay; // a drummer is yours, and does not make him stronger
     if (hp > f.hp) f.hp = f.max = hp;
   }
+  // Together they last about as long as they need to the wall, and never less than until they are close to it.
+  dash(f) { f.hp = f.max = Math.max(f.hp, this.fired().total * this.power * (FIELD.range - FIELD.wall) / f.sp * .8 / f.dash); f.dash = -1; }
   bossStep(f, dt) {
     if (this.L.night && !this.night && f.hp < f.max * this.L.night && !(f.act > 0)) nightfall(this, f);
     if (this.L.finale && !this.soon && !this.last && f.hp < f.max * this.L.finale && f.did) this.soon = .8;
