@@ -20,6 +20,7 @@ const shelf = (name, o) => small(name, o, 1);
 const TUNE = [1, 1.122, 1.335, 1.498, 1.682], note = i => TUNE[((i % 5) + 5) % 5] * 2 ** Math.floor(i / 5);
 const STEPS = [100, 250, 500, 1000, 2500, 5000, 10000, 25000];
 const WORDS = { 500: 'Five hundred!', 1000: 'A thousand!', 2500: '2,500!', 5000: 'Five thousand!', 10000: 'Ten thousand!', 25000: 'Too many!' };
+const near = n => { const k = 10 ** Math.max(0, Math.floor(Math.log10(Math.max(1, n))) - 1); return Math.round(n / k) * k; }; // two figures are enough to remember
 const said = new Set(); const sayOnce = (id, p = 1) => { if (said.has(id) || Math.random() > p) return; said.add(id); voice(id); };
 
 // ---------- one line at a time. The first that fits is shown ----------
@@ -146,7 +147,7 @@ export class PourView extends View {
     }
     hum('pour_hose', !this.paused && !this.choosing && s.shots.length && s.stock > 90 ? clamp(Math.log10(s.stock / 60) * .22, .06, .42) : 0, .9 + clamp(s.stock / 4000, 0, .35)); const dr = s.flood > 0 ? 0 : s.boss ? .7 : s.stock > 400 ? .6 : s.foes.length > 40 ? .4 : 0; if (dr !== this.dr) { this.dr = dr; drive(dr); }
     if (this.first && !window.__bot) { const on = s.poured < 14 && !input.down && s.t > .6 && !s.over; if (on !== !!this.teach) { this.teach?.remove(); this.teach = on ? root.appendChild(el('div', 'prthumb', '<i></i><i></i>')) : null; } }
-    if (this.panel || s.over) return h.hint(''); let t = '';
+    if (this.panel || s.over) return h.hint(''); let t = ''; if (this.tell && this.time - (this.shT ?? -9) >= 1.2) { this.shout(...this.tell); this.tell = null; } // the numbers of a wave wait for their turn
     this.hinted ||= HINTS.map(() => 0); // nobody needs to be told the same thing for longer than it takes to read it three times
     for (const [i, [on, text, max = 8]] of HINTS.entries()) if (this.hinted[i] < max && on(s, this)) { this.hinted[i] += dt; t = text; break; }
     if (typeof t === 'function') t = t(s, this);
@@ -236,7 +237,8 @@ const ON = {
   gnaw(e) { this.bitten = (this.bitten || 0) + e.k; if (this.bitten >= 1 && this.time - (this.biteT ?? -9) > .8) { this.biteT = this.time; this.labels.pop('-' + Math.round(this.bitten), FENCE + .3, 1.75, -.9, COL.bad, this.bitten > 9 ? 1 : .66, { jit: 0, life: 1, up: .7 }); this.bitten = 0; } sfx('hit_wood', { vol: .5, gap: .22, rate: .8 }); if (this.time - (this.gn2 || 0) > .5) { this.gn2 = this.time; this.hurtFx = Math.max(this.hurtFx, .35); this.shake.add(.08); this.bits.burst(FENCE, .8, -1.5, 0xe0b27a, 3, { v: 2, up: 3 }); } },
   // the run
   wave(e, s) {
-    if (this.wasBoss) { this.wasBoss = 0; theme('pour'); } if (e.n > 1 || !this.first) this.shout(e.last ? 'Last wave' : 'Wave ' + e.n, full(e.size) + ' coming' + (e.kind === 'wreck' ? ', and the Wrecker' : e.kind ? ', runners last' : ''), e.last ? 'bad' : '', 1); if (e.n > 1) sfx('horn', { vol: .4 });
+    if (this.wasBoss) { this.wasBoss = 0; theme('pour'); } const light = e.n < 2 && s.ease < 1; // how many, and what you make: both numbers, so that a loss is no riddle
+    if (e.n > 1 || !this.first || light) this.tell = [light ? 'Lighter this time' : e.last ? 'Last wave' : 'Wave ' + e.n, light ? Math.round(100 - 100 * s.ease) + '% fewer. The stars still count' : full(e.size) + ' coming' + (e.makes ? `. You make ${full(near(e.makes))} a second` : ''), e.last ? 'bad' : '', 1]; if (e.n > 1) sfx('horn', { vol: .4 });
   },
   // the moment of the wave: runners, or him with the ram
   rush(e, s) {
