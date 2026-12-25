@@ -29,7 +29,7 @@ const PATCH = d => d <= 1 ? 35 : 0;               // what he hammers back on aft
 const REACHES = 6.2, BEHIND = 5;                  // seconds until runners bite, seconds of husks behind them
 const GULP = .1;                                  // a mouth takes this share of a really good cup, then it has to chew
 const LAST = 4;                                   // the last few leave by themselves: nobody should be stuck with one ball in a cup that is only filled when it is empty
-const STUCK = [5.6, 6.6];                         // on the first level a husk gets stuck in the gun once: so long, less if you pour well. The front of the runners is at the fence by then
+const STUCK = [4.7, 6.4];                         // on the first level a husk gets stuck in the gun once: so long, less if you pour well. The front of the runners is at the fence by then
 const SELL = 1000, SOLD = 15;                     // what is left when it is over: a coin for so many, and no more than this
 const LANES = 6, GAP = .56, BEAT = 4.4;
 
@@ -104,7 +104,7 @@ export class PourSim {
       catch: b => {
         const p = find(b), side = b.x > 0 ? 1 : -1;
         if (this.toll?.on && this.toll.side === side) { if (p) p.lost += b.v; this.lost += b.v; const B = this.boss; if (B && B.fed < B.max * .4) { const k = Math.min(b.v * .3 * this.power, B.max - B.hp); B.hp += k; B.fed += k; } return this.ev.push({ e: 'toll', x: b.x, v: b.v }); }
-        if (p) p.out += b.v; this.caught += b.v; if (this.jam) this.jam.p += b.v / (40 * this.pace);
+        if (p) p.out += b.v; this.caught += b.v; if (this.jam) this.jam.p += b.v / (100 * this.pace);
         const w = this.fence, mend = this.board.halves && side > 0 && !this.toll?.on && w.hp < w.max * OVER; // beside a booth, and once the fence is as high as it goes, that half shoots too
         if (mend) w.hp = Math.min(w.max * OVER, w.hp + b.v * MEND / (this.cup.max * this.value * .6));
         else { this.stock += b.v; const q = this.queue.at(-1); if (q && q.k === b.k) q.n += b.v; else this.queue.push({ k: b.k, n: b.v }); }
@@ -180,15 +180,15 @@ export class PourSim {
     while (this.q.length && this.q[0].at <= this.t) {
       const g = this.q[0], T = FOES[g.type]; let n = 0; for (const f of this.foes) if (f.type === g.type) n++;
       if (n >= ROOM[g.type]) break; this.q.shift();
-      this.foes.push({ id: ++this.ids, type: g.type, lane: g.lane, x: DOOR + (g.back || 0), z: g.z, hp: g.hp, max: g.hp, sp: T.sp * g.pace, r: T.r, size: T.size, bite: T.bite, due: 0, fl: 0, ph: (this.ids % 7) * .3 });
+      this.foes.push({ id: ++this.ids, type: g.type, lane: g.lane, x: DOOR + (g.back || 0), z: g.z, hp: g.hp, max: g.hp, sp: T.sp * g.pace, r: T.r, size: T.size, bite: T.bite, leap: g.leap, due: 0, fl: 0, ph: (this.ids % 7) * .3 });
     }
     // Lanes: nobody walks through the one in front. The front of every lane bites.
     const L = this.foes; L.sort((a, b) => a.x - b.x || a.id - b.id); const end = this.ends ||= new Float64Array(LANES + 1); end.fill(-99); let bite = 0;
     for (const f of L) {
       f.fl = Math.max(0, f.fl - dt * 7); if (f.boss) continue;
-      const stop = Math.max(FENCE + .25 + f.r, end[f.lane] + (f.type === 'brute' || f.type === 'wreck' ? 1.1 : GAP));
+      const stop = Math.max(FENCE + .25 + f.r, f.leap ? -9 : end[f.lane] + (f.type === 'brute' || f.type === 'wreck' ? 1.1 : GAP));
       f.at = f.x <= FENCE + .32 + f.r; f.moving = f.x > stop + .01;
-      if (f.moving) f.x = Math.max(stop, f.x - (f.x > SIGHT - .3 ? Math.max(f.sp, 2.5) : f.sp) * dt); if (f.at) bite += f.bite; end[f.lane] = f.x;
+      if (f.moving) f.x = Math.max(stop, f.x - (f.x > SIGHT - .3 ? Math.max(f.sp, 2.5) : f.sp) * dt); if (f.at) bite += f.bite; if (!f.leap) end[f.lane] = f.x; // (leap: over everybody's head)
       if (f.at && f.type === 'wreck' && (f.swing = (f.swing || 0) + dt) > SWING) { f.swing = 0; f.x += BACK; f.hits = (f.hits || 0) + 1; this.ev.push({ e: 'smash', f, k: SMASH }); this.gnaw(SMASH, 'wreck'); if (this.over) return; }
       if (f.at && f.type === 'runner' && (f.swing = (f.swing || 0) + dt) > CRASH) { this.ev.push({ e: 'crash', f }); this.pop(f); this.gnaw(FOES.runner.crash, 'fence'); if (this.over) return; }
     }
@@ -245,7 +245,7 @@ export class PourSim {
   rush(w) {
     const { rush: r, kind, jam } = this.plan, t = this.t; if (jam) { this.jam = { t: 0, p: 0 }; this.ev.push({ e: 'jam' }); } else this.ev.push({ e: 'rush', w, kind });
     if (r.wreck) this.group('wreck', r.wreck, t, { most: 1 });
-    if (r.runner) this.group('runner', r.runner, t, jam ? { most: 10, pace: 1.35 } : { most: 24 }); // (these smell blood) this.group('grunt', r.grunt, t + (r.wreck ? 1.6 : w < 2 ? 0 : .5));
+    if (r.runner) this.group('runner', r.runner, t, jam ? { most: 10, leap: 1 } : { most: 24 }); this.group('grunt', r.grunt, t + (r.wreck ? 1.6 : w < 2 ? 0 : .5));
     if (r.brute) this.group('brute', r.brute, t + 1);
   }
   // A crowd worth hp balls, walking in as a block.
@@ -253,7 +253,7 @@ export class PourSim {
     const T = FOES[type], most = type === 'brute' ? 2 : type === 'runner' ? 18 : 60, n = clamp(Math.round(hp / T.hp), 1, o.most || most), each = Math.max(hp / n, T.hp * .6);
     for (let i = 0; i < n; i++) {
       const lane = type === 'wreck' ? 3 : type === 'brute' ? [2, 4][i % 2] : i % LANES, row = type === 'brute' ? i * 1.2 : Math.floor(i / LANES);
-      this.q.push({ at: at + (type === 'brute' ? i * .5 : 0), type, lane, back: row * GAP * 1.08 + this.rng.r(0, .16), z: -DEEP + .3 + (lane + .5) * DEEP / LANES + this.rng.r(-.07, .07), hp: each, pace: o.pace || 1 });
+      this.q.push({ at: at + (type === 'brute' ? i * .5 : 0), type, lane, back: row * GAP * 1.08 + this.rng.r(0, .16), z: -DEEP + .3 + (lane + .5) * DEEP / LANES + this.rng.r(-.07, .07), hp: each, pace: 1, leap: o.leap });
     }
   }
 

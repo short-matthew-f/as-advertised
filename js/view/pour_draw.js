@@ -236,7 +236,7 @@ function upstairs(v, dt, k, t) {
   if (!v.panel && !dead) { const e = s.stock < 1, w = e ? 'Empty' : fmt(s.stock), X = Math.max(HERO[0] + .1, -5.1 + w.length * .19); L.text(s.jam ? 'Stuck!' : 'Ammo', Math.max(X, -4.55), 3.5, HERO[1], s.jam ? .42 + .05 * Math.sin(t * 12) : .34, e || s.jam ? COL.bad : 0xffe27a); L.text(w, X, 2.95, HERO[1], e ? .52 + .05 * Math.sin(t * 9) : .66, e ? COL.bad : COL.white); }
   // shots: the very balls you caught
   const mx = GUN[0] + 1.75 * Math.cos(v.aimA), mz = GUN[2] - 1.75 * Math.sin(v.aimA);
-  if (s.jam) F.runner.put(mx - .1 + Math.sin(t * 23) * .05, 1.02, mz, Math.sin(t * 17) * .25, 1.5, FC.runner, .06 + .06 * Math.sin(t * 12), 1, 0, -1.15 + Math.sin(t * 19) * .16); // he sticks out of it and struggles
+  if (s.jam) F.runner.put(mx - .1 + Math.sin(t * 23) * .05, 1.02, mz, Math.sin(t * 17) * .25, 1.6, FC.grunt, .03 + .03 * Math.sin(t * 12), 1, 0, -1.15 + Math.sin(t * 19) * .16); // he sticks out of it and struggles
   if (s.sale && s.stock > 0) { v.recoil = 1; v.bits.burst(mx, 1.4, mz, 0xffc845, 3, { v: 3, up: 11, vx: 4, life: 1, s: 1.5, glow: .5 }); }
   for (const q of s.shots) { const u = clamp(q.t / q.T, 0, 1), to = q.to, h = to.boss ? 2.6 : .6 * (to.size || 1), x = mx + (to.x - mx) * u, z = mz + (to.z - mz) * u, y = 1.2 + (h - 1.2) * u + Math.sin(u * Math.PI) * (.3 + (q.j ??= Math.random()) * .5), zz = z + (q.j - .5) * 1.1 * Math.sin(u * Math.PI); if (q.hat) v.hats.put(x, y + .4, z, t * 16, 1.5, 0xffffff); else v.balls.put(x, y, zz, 0, q.v >= 10 ? 1.7 : 1.05, kindTint(q.k, q.v), .12); }
   if (v.recoil > .7) v.bits.burst(mx, 1.25, mz, 0xffe27a, 1, { v: 1.5, up: 1.5, vx: 3, life: .25, s: hose ? 1.3 : .7, glow: .8 });
