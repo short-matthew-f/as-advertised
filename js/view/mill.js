@@ -563,9 +563,9 @@ export class MillView extends View {
     const f = this.s.floor, n = q => MACHINES[q.k].n + ' ' + q.lv, q = this.kin(p, over), same = q && f.merge && q.k !== 'grease';
     if (q?.k === 'grease') return '<b>Grease</b> does not join. It wants a square of its own';
     if (this.wish = this.bigger(p, q)) return `<b>${n(this.wish)}</b> needs all of the red squares`;
-    if (this.s.plan(over[0], over[1], null, true)?.type === 'swap') return '<b>Hold it there</b> a moment: the others move over';
     if (same && q.lv === p.lv) return `<b>${n(q)}</b> does not get any bigger`;
     if (same) return `<b>${n(p)}</b> and <b>${n(q)}</b> do not join. Only two alike`;
+    if (this.s.plan(over[0], over[1], null, true)?.type === 'swap') return '<b>Hold it there</b> a moment: the others move over';
     return ways(p).length > 1 ? '<b>No room there.</b> Tap it to turn it' : '<b>No room there.</b> Try another place';
   }
   // It was let go where it cannot lie: it shakes its head where it belongs, and one line says why.
