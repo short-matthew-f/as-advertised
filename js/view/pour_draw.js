@@ -77,7 +77,7 @@ function board(v, f, dt, t) {
       // a gate you built is a tank: the pane sinks and the number counts down while a stream runs through it, and both come back when you leave it alone
       const N = g.full || g.n, lv = g.full > 1 ? clamp(1 - g.wear * g.full / (g.full - 1), 0, 1) : 1, dry = g.full && g.n < 2, id = w + '_' + Math.min(N, 5) + (g.rail ? 'r' : ''); B(v.part('g' + id, () => M.gateGeo(w, N, g.rail)), x, y, 0, pop, glow);
       if (lv > .03) B(v.part('p' + w, () => M.paneGeo(w), 6, { cast: false, mat: { alpha: .82, glow: 1.15 } }), x, y - .3 * (1 - lv), .02, pop * lv ** (1 / 3), glow * 1.3, 0, M.tone(N), lv ** (2 / 3)); // (a crowd squashes: this keeps the width)
-      tag(v, dry ? 'Dry' : '×' + g.n, x, y, dry ? .56 : .8 + g.hot * .14 + (aim ? .06 : 0) + (g.heats ? (g.n - g.base) * .08 : 0), dry ? 0xff9dbb : lv < .95 ? 0xffe27a : 0xfff8e6);
+      if (!v.s.f.signs.some(q => q.g === g.i)) tag(v, dry ? 'Dry' : '×' + g.n, x, y, dry ? .56 : .8 + g.hot * .14 + (aim ? .06 : 0) + (g.heats ? (g.n - g.base) * .08 : 0), dry ? 0xff9dbb : lv < .95 ? 0xffe27a : 0xfff8e6);
       if (g.heats) { // how warm it is, and where it goes next
         for (let i = 0; i < 9; i++) v.dots.put(...v.at(x + (i - 4) * .22, y - .4, .42), 0, i < g.heat * 3 ? 1.15 : .7, i < g.heat * 3 ? (g.n > 4 ? 0xffa23a : 0xffe27a) : 0x274a50);
         const q = f.next(g), P = (n, X, up, size, col) => { const p = v.at(X, y + up, .5); L.text(n, p[0], p[1], p[2], size, col); }; // its next two stops, always
@@ -175,7 +175,7 @@ function tray(v, dt, t) {
   let j = 0; for (const b of v.spill) { b.vy -= 21 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.d += b.vd * dt; if (b.y < -4) continue; const p = v.at(b.x, b.y, b.d); v.balls.put(p[0], p[1], p[2], 0, b.big ? 1.75 : 1.05, b.big ? BIG : 0xfffaf0); v.spill[j++] = b; } v.spill.length = j;
   // how many this cup has made, and how many it needs: the groove in the lip fills up towards the star
   const k = clamp(Math.log10(Math.max(1, v.show)) / 4, 0, 1), won = v.show >= s.goal, W = TRAY * 2 - .3; v.starT = Math.max(0, (v.starT || 0) - dt); const u = v.fl ? clamp(s.flood / s.floodFor, 0, 1) : clamp(v.show / s.goal, 0, 1); v.fill.visible = u > .004; v.fill.scale.set(Math.max(.01, W * u), 1 + v.starT * .6 + (won && !v.fl ? .2 * Math.abs(Math.sin(t * 6)) : 0), 1); v.fill.position.x = -W / 2 + W * u / 2;
-  if (v.panel) return; const p = v.at(-1.1, -.5, 1.15), _ = 0; L.text(fmt(Math.round(v.show)), p[0], p[1], p[2], (v.show > 999 ? .84 : 1) + k * .28 + v.bump * .3 + v.jolt * .05, won && !v.fl ? 0xfff0a0 : 0xffffff);
+  if (v.panel) return; const p = v.at(-1.1, -.5, 1.15), _ = 0; const big = fmt(Math.round(v.show)); L.text(big, p[0], p[1], p[2], Math.min(4.5 / big.length, (v.show > 999 ? .84 : 1) + k * .28 + v.bump * .3 + v.jolt * .05), won && !v.fl ? 0xfff0a0 : 0xffffff);
   // which half does what. Beside a booth, and once the fence is full, the other half is ammunition too, and it says so
   const toll = s.toll, half = s.board.halves, fullF = s.fence.hp >= s.fence.max * 1.5 - 2;
   if (half || toll) for (const x of [-1, 1]) { if (toll?.side === x || (toll && !half && !toll.on)) continue; const mend = half && x > 0 && !toll?.on && !fullF, e = v.at(x * 1.5, 1.5, .4), w = mend ? 'Fence' : half && x > 0 && !toll ? 'Full: he shoots' : 'He shoots'; L.text(w, e[0], e[1], e[2], (w.length > 10 ? .34 : .42) + (toll?.on ? .06 + .03 * Math.sin(t * 7) : 0), mend ? 0xa9dcff : 0xffe27a); }

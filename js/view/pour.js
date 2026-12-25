@@ -208,7 +208,7 @@ const ON = {
   star(e, s) { sfx('star'); sfx('jackpot'); this.punch(.9); this.shake.add(.35); look.flash = .2; this.bump = 2; this.starT = 1; const p = this.at(0, 1.5, 1.2); this.bits.burst(p[0], p[1], p[2], C_GOLD, 60, { v: 7, up: 11, s: 1.4, floor: -99, life: 1.1, glow: .5 }); this.shouted = Math.max(this.shouted || 0, s.goal); this.shout(full(s.goal) + '!', 'Out of one cup. That is a star.', 'huge', 4); },
   lost(e) {
     this.lostT = this.time; sfx('pour_chute', { vol: .34, gap: .2, vary: .16 }); this.chew = e.x > 0 ? 1 : -1; this.chewT = .25;
-    const k = e.x > 0 ? 'r' : 'l'; (this.eaten ||= { l: 0, r: 0 })[k] += e.v; if (this.time - (this['lp' + k] || 0) > (this.meals < 6 ? 1.1 : .6)) { this['lp' + k] = this.time; const X = this.meals < 5 ? 3.1 : 3.75, p = this.at(e.x > 0 ? X : -X, 1, 1); this.labels.pop(this.meals++ < 5 ? fmt(this.eaten[k]) + ' eaten' : '-' + fmt(this.eaten[k]), p[0], p[1], p[2], COL.bad, this.meals < 6 ? .5 : .62, { up: 1, life: this.meals < 6 ? 1 : .6, jit: 0 }); this.labels.pops.at(-1).eat = k; this.eaten[k] = 0; }
+    const k = e.x > 0 ? 'r' : 'l'; (this.eaten ||= { l: 0, r: 0 })[k] += e.v; if (this.time - (this['lp' + k] || 0) > (this.meals < 6 ? 1.1 : .6)) { this['lp' + k] = this.time; const long = this.meals < 5 && !this.s.board.halves && !this.s.toll, X = long ? 3.1 : 3.75, p = this.at(e.x > 0 ? X : -X, 1, 1); this.meals++; this.labels.pop(long ? fmt(this.eaten[k]) + ' eaten' : '-' + fmt(this.eaten[k]), p[0], p[1], p[2], COL.bad, this.meals < 6 ? .5 : .62, { up: 1, life: this.meals < 6 ? 1 : .6, jit: 0 }); this.labels.pops.at(-1).eat = k; this.eaten[k] = 0; }
   },
   // a cup is down: this is what it came to
   poured(e, s) {
@@ -256,7 +256,7 @@ const ON = {
   unlock(e, s) { sfx('close'); sfx('confirm'); if (!s.flood) this.shout('Open!', '', 'prize', 2); this.cupT = 1; },
   booth(e) { sfx('popup_big'); sfx('toll'); const w = e.side > 0 ? 'left' : 'right'; this.shout(this.toldToll ? 'He swaps sides' : 'Toll booth', this.toldToll ? `Now pour ${w}` : `He keeps the ${e.side > 0 ? 'right' : 'left'}: pour ${w}`, 'bad', 3); this.toldToll = 1; },
   boothdown() { sfx('door_shut'); this.shake.add(.25); },
-  toll(e) { small('coin', { vol: .26, gap: .1, rate: .6 }); if (this.time - (this.tollT || 0) > .5) { this.tollT = this.time; const p = this.at(e.x, 1.6, 1.3); this.labels.pop('His', p[0], p[1], p[2], COL.bad, .55, { up: 1.2, life: .7, jit: .2 }); } },
+  toll() { small('coin', { vol: .26, gap: .1, rate: .6 }); }, // (the booth itself says whose they are)
   lean(e) { sfx('door_bang'); sfx('rush', { vol: .5 }); this.shake.add(.3); this.shout('He tips the board', e.side > 0 ? 'Everything slides right' : 'Everything slides left', 'bad', 3); },
   unroll() { sfx('card'); sfx('popup_big'); this.shake.add(.25); this.shout('Small print', 'Pour on one spot until it tears', 'bad', 3); },
   read(e) { small('card', { vol: .3, gap: .08, vary: .3 }); },
