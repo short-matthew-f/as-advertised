@@ -678,8 +678,8 @@ export class QuestView extends View {
       this.also = key;
       return;
     }
-    const E = this.E, q = him(s, E.w), last = G.last, kind = last && !last.nab && M.spots[last.i].k, more = M.posters ? wanted(M, s, 1) : M.snow && shut(M, s) < M.snow.length ? 0 : -1;
-    if (more >= 0 && kind && !['foe', 'empty'].includes(kind) && s.k && this.once('counts', `${{ food: 'A pie', key: 'A key', hat: 'The hat', chest: 'A chest', camp: 'The camp' }[kind] || 'That'} counts as taken, too. ${M.posters ? toPaste(s) : toShut(s)} more, and ${M.posters ? `the <b>${num(value(M, s, more))}</b> is the one who pays three times` : 'a road shuts'}.`)) return;
+    const E = this.E, q = him(s, E.w), last = s.k && G.last, kind = last && !last.nab && M.spots[last.i]?.k, more = M.posters ? wanted(M, s, 1) : M.snow && shut(M, s) < M.snow.length ? 0 : -1;
+    if (more >= 0 && kind && !['foe', 'empty'].includes(kind) && this.once('counts', `${{ food: 'A pie', key: 'A key', hat: 'The hat', chest: 'A chest', camp: 'The camp' }[kind] || 'That'} counts as taken, too. ${M.posters ? toPaste(s) : toShut(s)} more, and ${M.posters ? `the <b>${num(value(M, s, more))}</b> is the one who pays three times` : 'a road shuts'}.`)) return;
     if (!G.tells && !this.o.endless && this.once('alone', 'From here on no ring says where the dead ends are. Look at what he will have, and think ahead: <b>three undos</b> are free, and each goes back to before the last thing you took.')) return;
     if (G.tells && see.some(q => q.dead && q.kind !== 'road') && this.once('dead', 'A <b class="dim">broken ring</b> is a dead end: from there nobody can win any more. Tap it and I say why.')) return;
     if (he?.tag.good && this.once('tagok', `<b class="ok">he ${num(he.tag.he)}</b> in green: go there, and he gets no further than ${num(he.tag.he)}. Everywhere else he eats more.`)) return;
