@@ -580,8 +580,8 @@ export class QuestView extends View {
     if (ask >= 0 && !see.some((q, i) => q.kind === 'go' && M.spots[i].across) && this.once('pay', `The <b>${num(value(M, s, ask))}</b> is too big to beat, but his bar goes up for <b>${price(s)} ${price(s) === 1 ? 'coin' : 'coins'}</b>.`)) return;
     if (s.keys && M.spots.some((q, i) => q.k === 'door' && see[i].kind !== 'far') && this.once('key', 'A key opens one house. You can see what is in each of them.')) return;
     if (see[M.gate].kind !== 'far' && this.once('bell', 'His bell. When you ring it, everyone you left alive walks up and joins him.')) return;
-    const i = M.foes.find(i => M.spots[i].across && see[i].kind === 'no');
-    if (i !== undefined && !M.toll && this.once('block', `He stands across the only road. He has <b>${num(M.spots[i].n)}</b>.`)) return;
+    const i = M.foes.find(i => M.spots[i].across && see[i].kind === 'no' && value(M, s, i) >= s.n);
+    if (i !== undefined && !M.toll && this.once('block', `He stands across the only road. He has <b>${num(value(M, s, i))}</b>.`)) return;
     if (this.taps > 5 && s.hs !== 1) this.once('drag', 'Drag to look around. The map button shows all of it.');
   }
 
