@@ -8,6 +8,7 @@ const SECOND = d => 4.6 + Math.max(0, d - 6) * .4; // and seconds of the barrel 
 const BARREL = FLOODFLOW / (CUP / (CUP / FLOW + SWAP)) * .8;
 const TIRED = 18;
 const STAG = 1.1, SHOW = 6; // how long he reels, and the least his second half lasts after that
+const WALK = 7;      // seconds from his roar to the fence once the barrel runs: about as long as a decent player needs for him, so that he gets there half the time
 const HOLD = 1.5;    // where he stops during the first half
 
 export function bossIn(s) {
@@ -48,9 +49,9 @@ function crack(s, b) {
 export function bossStep(s, b, dt) {
   if (b.stage === 1 && !b.late && b.seen > (s.endless ? 60 : 110)) { b.late = 1; s.ev.push({ e: 'late' }); }
   b.moving = 0; const to = b.stage === 1 && !b.late ? HOLD : FENCE + 1.35; if (b.stage > 1) b.tm += dt;
-  if (b.st === 'stagger') { b.x = Math.min(4.2, b.x + 1.2 * dt * Math.max(0, 1 - b.tm)); if (b.tm > STAG) { b.st = 'fight'; s.ev.push({ e: 'roar' }); } return; }
+  if (b.st === 'stagger') { b.x = Math.min(4.2, b.x + 1.2 * dt * Math.max(0, 1 - b.tm)); if (b.tm > STAG) { b.st = 'fight'; b.from = b.x; s.ev.push({ e: 'roar' }); } return; }
   if (b.st === 'fight') b.seen += dt;
-  const sp = b.stage === 1 && b.x > 3.6 ? 1.9 : b.late && b.stage === 1 ? .4 : b.stage === 1 ? .12 : clamp((b.x - to) / 9, .3, .55); // he arrives about when the barrel runs out
+  const sp = b.stage === 1 && b.x > 3.6 ? 1.9 : b.late && b.stage === 1 ? .4 : b.stage === 1 ? .12 : Math.max(.2, (b.from - to) / WALK);
   if (b.x > to) { b.x -= sp * dt; b.moving = 1; }
   if (b.st === 'in') { if (b.x < 5) { b.st = 'fight'; s.ev.push({ e: 'roar' }); } return; }
   if (b.x <= FENCE + 1.4 && (b.slam += dt) > 1.3) { b.slam = 0; s.ev.push({ e: 'slam' }); b.slams = (b.slams || 0) + 1; s.gnaw(11 * 1.15 ** Math.max(0, b.slams - 6), 'boss'); if (s.over) return; }

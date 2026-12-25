@@ -12,11 +12,11 @@ import { LEAN } from './pour.js';
 
 export const FC = { grunt: 0x8a3463, runner: 0xb0486f, brute: 0x6b2447, wreck: 0xc22f55 };
 const GUN = [-3.2, 1.02, -1.35], HERO = [-4.25, -1.15], TUBEX = -5.02;
-const GOLD = 0xffb92e, BIG = 0xffc845, HUGE = 0xff9a2e;
+const GOLD = 0xffb92e; let BIG, HUGE; // worth ten, worth a hundred: both gold, whatever light the place has (build says)
 const BOARDC = [0x17525e, 0x5a3a34, 0x2f5470, 0x43355f, 0x5a3548];
 
 export function build(v) {
-  const sc = v.scene, r = v.reg = v.o.region ?? 0, R = v.R, crowd = (geo, max, o) => new Crowd(sc, geo, max, o), flat = { cast: false };
+  const sc = v.scene, r = v.reg = v.o.region ?? 0; [BIG, HUGE] = r === 4 ? [0xfff850, 0xffee30] : [0xffc845, 0xffac1e]; const R = v.R, crowd = (geo, max, o) => new Crowd(sc, geo, max, o), flat = { cast: false };
   // the cabinet and the lawn
   const G = v.G = new T.Group(); G.rotation.x = -LEAN; G.position.set(...v.at(0, 0, 0)); sc.add(G);
   const still = [], mat = (x, y, z, ry = 0, k = 1) => new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(0, ry, 0)), new T.Vector3(k, k, k)); G.updateMatrix(); still.push([M.cabinet(BOARDC[r], [0xc98f55, 0xc98a4c, 0xa99a92, 0x8b6a90, 0x5b4a56][r], [0x8f5c33, 0x9c6a3c, 0x7f7280, 0x5c4468, 0x35242f][r], { halves: v.s.board.halves, belt: v.s.twist === 'belt' }), G.matrix], [M.shelf(R), new T.Matrix4()], [M.standGeo(), mat(GUN[0] - .25, 0, GUN[2])]);
@@ -27,7 +27,7 @@ export function build(v) {
   // on the board
   v.balls = crowd(new Kit().ball(BALL, C.white, { seg: 8, rows: 5, tint: 1 }).geo(), 720, flat);
   v.shads = crowd(M.faceOnly(new Kit().cyl(BALL * 1.05, BALL * 1.05, .01, 0x08191c, { rx: Math.PI / 2, seg: 8 }).geo()), 360, { cast: false, mat: { alpha: .34 } });
-  v.dots = crowd(new Kit().ball(.085, C.white, { seg: 6, rows: 4, tint: 1 }).geo(), 64, { cast: false, mat: { glow: 1.15 } });
+  v.dots = crowd(new Kit().ball(.085, C.white, { seg: 6, rows: 4, tint: 1 }).geo(), 110, { cast: false, mat: { glow: 1.15 } });
   v.rings2 = crowd(M.ringGeo(), 8, flat); v.halos = crowd(M.haloGeo(), 8, { cast: false, mat: { glow: 1.2 } });
   v.parts = new Map(); // pieces, one crowd per shape, made when first needed
   v.part = (key, geo, max = 6, o) => { let c = v.parts.get(key); if (!c) { v.parts.set(key, c = crowd(geo(), max, o)); c.begin(); } return c; };
@@ -75,9 +75,10 @@ function board(v, f, dt, t) {
     if (g.bad) { B(v.part('bad', () => M.badGeo(w)), x, y, 0, pop, glow); B(v.part('badp', () => M.badPane(w), 2, { cast: false, mat: { alpha: .85, glow: 1.1 } }), x, y, .02, pop, glow); const p = v.at(x, y, .55); L.text('÷2', p[0], p[1], p[2], .8 + g.hot * .14, 0xffd0de); continue; }
     if (g.kind === 'gate') {
       // a gate you built is a tank: the pane sinks and the number counts down while a stream runs through it, and both come back when you leave it alone
-      const N = g.full || g.n, lv = g.full > 1 ? clamp(1 - g.wear * g.full / (g.full - 1), 0, 1) : 1, dry = g.full && g.n < 2, id = w + '_' + Math.min(N, 5) + (g.rail ? 'r' : ''); B(v.part('g' + id, () => M.gateGeo(w, N, g.rail)), x, y, 0, pop, glow);
+      const rich = g.fresh && g.rich, N = rich ? g.n : g.full || g.n, lv = g.full > 1 ? clamp(1 - g.wear * g.full / (g.full - 1), 0, 1) : 1, dry = g.full && g.n < 2, id = w + '_' + Math.min(N, 5) + (g.rail ? 'r' : ''); B(v.part('g' + id, () => M.gateGeo(w, N, g.rail)), x, y, 0, pop, glow);
       if (lv > .03) B(v.part('p' + w, () => M.paneGeo(w), 6, { cast: false, mat: { alpha: .82, glow: 1.15 } }), x, y - .3 * (1 - lv), .02, pop * lv ** (1 / 3), glow * 1.3, 0, M.tone(N), lv ** (2 / 3)); // (a crowd squashes: this keeps the width)
-      if (!v.s.f.signs.some(q => q.g === g.i)) tag(v, dry ? 'Dry' : '×' + g.n, x, y, dry ? .56 : .8 + g.hot * .14 + (aim ? .06 : 0) + (g.heats ? (g.n - g.base) * .08 : 0), dry ? 0xff9dbb : lv < .95 ? 0xffe27a : 0xfff8e6);
+      if (!v.s.f.signs.some(q => q.g === g.i)) tag(v, dry ? 'Dry' : '×' + g.n, x, y, dry ? .56 : (rich ? 1.02 + .05 * Math.sin(t * 7) : .8) + g.hot * .14 + (aim ? .06 : 0) + (g.heats ? (g.n - g.base) * .08 : 0), dry ? 0xff9dbb : rich ? 0xffe03a : lv < .95 ? 0xffe27a : 0xfff8e6);
+      if (g.fresh && !v.ghost) for (let i = 0; i < 5; i++) { const on = g.charge * 5 > i + .02; v.dots.put(...v.at(x + (i - 2) * .24, y - .42, .42), 0, on ? 1.1 : .7, on ? 0xffd23d : 0x274a50); } // five lights: when all are on it opens at double
       if (g.heats) { // how warm it is, and where it goes next
         for (let i = 0; i < 9; i++) v.dots.put(...v.at(x + (i - 4) * .22, y - .4, .42), 0, i < g.heat * 3 ? 1.15 : .7, i < g.heat * 3 ? (g.n > 4 ? 0xffa23a : 0xffe27a) : 0x274a50);
         const q = f.next(g), P = (n, X, up, size, col) => { const p = v.at(X, y + up, .5); L.text(n, p[0], p[1], p[2], size, col); }; // its next two stops, always
@@ -179,7 +180,8 @@ function tray(v, dt, t) {
   // which half does what. Beside a booth, and once the fence is full, the other half is ammunition too, and it says so
   const toll = s.toll, half = s.board.halves, fullF = s.fence.hp >= s.fence.max * OVER - 2;
   if (half || toll) for (const x of [-1, 1]) { if (toll?.side === x || (toll && !half && !toll.on)) continue; const mend = half && x > 0 && !toll?.on && !fullF, e = v.at(x * 1.5, 1.5, .4), w = mend ? 'Fence' : half && x > 0 && !toll ? 'He shoots too' : 'He shoots'; L.text(w, e[0], e[1], e[2], (w.length > 10 ? .34 : .42) + (toll?.on ? .06 + .03 * Math.sin(t * 7) : 0), mend ? 0xa9dcff : 0xffe27a); }
-  const u2 = v.at(1.82, -.27, 1.15), d2 = v.at(1.82, -.74, 1.15); L.text(v.fl ? 'Barrel' : 'This cup', u2[0], u2[1], u2[2], .33, 0xffffff); L.text('★' + (v.fl ? s.keg / 1000 + 'K' : num(s.goal)), d2[0], d2[1], d2[2], .43 + v.starT * .3, s.starred ? 0xffe27a : 0xfff1d6);
+  // both ways to the third star, from the start; while the barrel runs only that one counts
+  const u2 = v.at(1.72, -.27, 1.15), d2 = v.at(1.72, -.74, 1.15), lit = s.starred ? 0xffe27a : 0xfff1d6; L.text(v.fl ? 'Barrel' : 'Cup ★' + num(s.goal), u2[0], u2[1], u2[2], v.fl ? .33 : .36 + v.starT * .2, v.fl ? 0xffffff : lit); L.text(v.fl ? '★' + s.keg / 1000 + 'K' : 'Barrel ★' + s.keg / 1000 + 'K', d2[0], d2[1], d2[2], v.fl ? .43 + v.starT * .3 : .33, lit);
 }
 // ---------- the pipe: what he has left, topmost first ----------
 function pipe(v, dt) {

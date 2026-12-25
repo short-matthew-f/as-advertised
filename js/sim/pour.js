@@ -2,7 +2,7 @@
 // Rules only; the view turns s.ev into noise. The field (balls, gates, springs) is in pour_field.js, the five bosses in pour_boss.js.
 import { Rng, clamp } from '../core/rng.js';
 import { Field, DT } from './pour_field.js';
-import { BOARDS, PIECES, FOES, ROOM, BOSSES, CUP, FLOW, SWAP, FLOOD, FLOODFLOW, REACH, FENCE, DOOR, SIGHT, DEEP, HOT, MOST, SWING, SMASH, BACK, CRASH, OVER, MEND } from './pour_data.js';
+import { BOARDS, PIECES, FOES, ROOM, BOSSES, CUP, FLOW, SWAP, FLOOD, FLOODFLOW, REACH, FENCE, DOOR, SIGHT, DEEP, HOT, MOST, GROWN, SWING, SMASH, BACK, CRASH, OVER, MEND } from './pour_data.js';
 import { bossIn, bossStep, bossHurt } from './pour_boss.js';
 export { Field, DT } from './pour_field.js';
 export * from './pour_data.js';
@@ -55,7 +55,7 @@ export class PourSim {
 
   // ---------- the player ----------
   aim(x) { this.cup.tx = clamp(x, -REACH, REACH); }
-  get pouring() { const c = this.cup; return this.flood > 0 || (this.hold && c.n >= 1 && !(c.swap > 0) && !c.lock); }
+  get pouring() { const c = this.cup; return this.flood > 0 || (this.hold && this.state !== 'won' && c.n >= 1 && !(c.swap > 0) && !c.lock); }
 
   // Any step the screen likes; inside, always the same small one.
   update(dt) {
@@ -65,6 +65,7 @@ export class PourSim {
   }
   tick() {
     this.t += 2 * DT; const tap = this.hold && !this.held; this.held = this.hold; if (tap && this.cup.lock) this.skip(1);
+    this.f.calm = !!(this.offer || this.place); // the slider keeps its number while you choose
     for (let i = 0; i < 2; i++) { this.tip(); this.f.step(); }
     this.settle(); this.fight(2 * DT); this.shoot(2 * DT); this.course(2 * DT);
   }
@@ -92,6 +93,8 @@ export class PourSim {
     this.ev.push({ e: 'poured', p });
   }
   get landing() { return this.pours[0]; }
+  // What made a cup so good, in a few words: the three gates that added most, from the top down.
+  recipe(p) { const L = Object.values(p.by || {}).sort((a, b) => b.all - a.all), top = L[0]?.all || 1; return L.slice(0, 3).filter(q => q.all > top * .08).sort((a, b) => b.y - a.y).map(q => '×' + q.n + (q.again > q.all * .3 ? ' twice' : '')).join(', '); }
   skip(tap) { const c = this.cup; c.lock--; c.lockT = 1.7; this.ev.push({ e: 'skip', left: c.lock, tap }); if (c.lock <= 0) { c.lock = 0; this.ev.push({ e: 'unlock' }); } }
   listen() {
     const find = b => this.pours.find(p => p.id === b.pour);
@@ -108,7 +111,10 @@ export class PourSim {
         if (p && !this.starred && p.out >= (p.flood ? this.keg : this.goal)) { this.starred = true; this.ev.push({ e: 'star', flood: p.flood }); }
       },
       lose: b => { const p = find(b); if (p) p.lost += b.v; this.lost += b.v; this.ev.push({ e: 'lost', x: b.x, v: b.v }); },
-      gate: (g, b, n) => this.ev.push({ e: 'gate', g, x: b.x, y: b.y, n, v: b.v }),
+      gate: (g, b, n) => {
+        this.ev.push({ e: 'gate', g, x: b.x, y: b.y, n, v: b.v }); const p = find(b); if (!p || g.bad || n < 2 || g.kind === 'big') return;
+        const q = (p.by ||= {})[g.key] ||= { y: g.y, n: 0, all: 0, again: 0 }, more = (n - 1) * b.v; q.n = Math.max(q.n, g.kind === 'split' ? n * 2 : n); q.all += more; if (g.kind !== 'split' && Math.floor(b.used / 4 ** g.i) % 4 > 1) q.again += more;
+      },
       spring: (s, b) => this.ev.push({ e: 'spring', s, x: b.x }),
       knock: b => this.ev.push({ e: 'knock', x: b.x, y: b.y }),
       dry: (g, d) => this.ev.push({ e: 'dryer', g, d, n: g.n }),
@@ -187,18 +193,18 @@ export class PourSim {
   }
   gnaw(k, why) {
     const w = this.fence; w.hp -= k; w.hit = this.t; this.ev.push({ e: 'gnaw', k });
-    if (w.hp <= 0) { w.hp = 0; this.why = why; this.because = this.reason(why); this.over = -1; this.ev.push({ e: 'end', win: false }); }
+    if (w.hp <= 0) { w.hp = 0; this.why = why; [this.because, this.advice] = this.reason(why); this.over = -1; this.ev.push({ e: 'end', win: false }); }
   }
-  // Why it really went wrong, in one line.
+  // Why it really went wrong, in one line, and what to do about just that.
   reason(why) {
     let left = 0; for (const f of this.foes) left += f.hp; const all = this.lost + this.caught, n = q => Math.max(1, Math.round(q)).toLocaleString('en-US');
-    if (this.idle > this.t * .3) return `The cup stood full for ${n(this.idle)} seconds`;
-    if (all > 60 && this.lost > all * .33) return `${n(this.lost)} of ${n(all)} balls went into the mouths`;
+    if (this.idle > this.t * .3) return [`The cup stood full for ${n(this.idle)} seconds`, 'Keep your thumb down, and slide while you pour.'];
+    if (all > 60 && this.lost > all * .33) return [`${n(this.lost)} of ${n(all)} balls went into the mouths`, 'Where the dotted line turns pink, the mouths get most of it.'];
     const p = this.plan, need = (this.coming - p.stock) / (p.n * BEAT + (p.kind === 'wreck' ? 14 : 5)), made = (this.caught - p.had) / (this.t - p.t); // what the wave took on top of what was in the pipe, from its first to its last at the fence, and what came
-    if (!this.boss && made < need * .8) return `Wave ${this.wave} took ${n(need)} a second. You made ${n(made)}`;
-    if (why === 'boss') return 'He reached it before you were done with him';
-    if (why === 'wreck') return `The Wrecker needed ${n(this.foes.find(f => f.type === 'wreck')?.hp || 1)} more balls`;
-    return left > this.stock + 1 ? `He was ${n(left - this.stock)} balls short` : 'He could not shoot them fast enough';
+    if (!this.boss && made < need * .8) return [`Wave ${this.wave} took ${n(need)} a second. You made ${n(made)}`, this.gears < 6 ? 'Stay on the slider: it climbs from ×3 to ×6.' : 'Ring 1 is where the slider goes next. Pour there as it leaves.'];
+    if (why === 'boss') return ['He reached it before you were done with him', 'Stay on the slider while the barrel pours. He walks until he falls.'];
+    if (why === 'wreck') return [`The Wrecker needed ${n(this.foes.find(f => f.type === 'wreck')?.hp || 1)} more balls`, 'He always comes last. Leave one gate alone until you see him.'];
+    return [left > this.stock + 1 ? `He was ${n(left - this.stock)} balls short` : 'He could not shoot them fast enough', p.kind === 'run' && p.i >= p.n ? 'Runners come last, and all at once. Have balls in the pipe by then.' : 'Your gates run dry while you pour on them. Move, and they fill up.'];
   }
 
   // ---------- the horde, cut to size ----------
@@ -211,11 +217,13 @@ export class PourSim {
   start() {
     const w = this.wave++, v = w + 1, easy = this.d <= 1; this.state = 'wave'; const pace = this.pace, own = pace * PUNCH(this.d);
     const n = easy ? Math.min(5, 3 + (w > 0) + (w > 2)) : [2, 3, 4, 4, 5][Math.min(w, 4)], lots = Array.from({ length: n - 1 }, (_, i) => pace * (i ? 4.8 : easy || w ? 4 : 3));
-    const kind = easy ? (v < 2 ? '' : v === 5 ? 'wreck' : 'run') : v < 2 ? '' : v % 2 ? 'wreck' : 'run';
+    const kind = this.kind(v);
     const rush = kind === 'wreck' ? { wreck: own * (easy ? 8 : WRECK), grunt: own * 2.5 } : kind && !easy ? { runner: own * DASH, grunt: own * 2, brute: v > 3 ? own * 2 : 0 } : kind ? { runner: own * REACHES * (v < 3 ? .9 : 1.12), grunt: own * BEHIND, brute: v > 3 ? own * 2 : 0 } : { grunt: own * (easy ? 7.5 : 3.8) };
     this.coming = Math.round(lots.reduce((a, b) => a + b, 0) + Object.values(rush).reduce((a, b) => a + b, 0)); this.plan = { lots, rush, kind, n, i: 0, at: this.t, since: this.t - 3.5, crowd: 1, t: this.t, had: this.caught, stock: this.stock };
     this.f.gulp = Math.max(25, GULP * this.value * this.cup.max); this.ev.push({ e: 'wave', n: this.wave, size: this.coming, makes: this.makes, kind, last: !this.endless && this.wave === this.waves });
   }
+  // How a wave ends: with runners, or with him who has the ram.
+  kind(v) { return v < 2 ? '' : (this.d <= 1 ? v === 5 : v % 2) ? 'wreck' : 'run'; }
   get left() { let n = 0; for (const f of this.foes) if (!f.boss) n += f.hp; for (const g of this.q) n += g.hp; return n; }
   feed() {
     const p = this.plan; if (p.i >= p.n) return; if (this.t < p.at && !(this.left < p.crowd * .3 && this.t > p.since + 1)) return; // never stand about waiting for the next lot
@@ -247,12 +255,13 @@ export class PourSim {
   course(dt) {
     if (this.flood > 0) { this.flood -= dt; if (this.flood <= 0) { this.flood = 0; this.close(); this.cup.n = this.cup.max; this.cup.swap = 0; if (this.boss) this.ev.push({ e: 'dry' }); } }
     if (this.state === 'rest') { this.rest -= dt; if (this.rest <= 0) { if (this.wave >= this.waves * (this.round + 1)) { this.state = 'boss'; bossIn(this); } else this.start(); } return; }
-    if (this.state === 'wave' && this.plan.i >= this.plan.n && !this.foes.length && !this.q.length) { this.state = 'clear'; this.rest = .75; this.ev.push({ e: 'clear', wave: this.wave });
+    if (this.state === 'wave' && this.plan.i >= this.plan.n && !this.foes.length && !this.q.length) { this.state = 'clear'; this.rest = .75;
       this.makes = (this.caught - this.plan.had) / (this.t - this.plan.t); this.sway = clamp((this.makes / this.par()) ** SWAY, LESS, MORE);
+      const grew = this.f.sockets.filter(q => q.grow && q.n < GROWN); for (const q of grew) q.n++; this.f.build(); this.ev.push({ e: 'clear', wave: this.wave, grew });
       const w = this.fence, k = Math.min(PATCH(this.d), w.max - w.hp); if (k >= 1 && w.hp < w.max * .66) { w.hp += k; this.ev.push({ e: 'patch', k }); } return; }
     if (this.state === 'clear') { this.rest -= dt; if (this.rest <= 0) this.choose(); }
     if (this.state === 'won') {
-      this.rest -= dt; if (this.rest > 0) return;
+      this.rest -= dt; if (this.rest > 0 || (this.rest > -3.5 && this.pours.length)) return; // what is still in the air is counted first
       if (this.endless) { this.round++; this.flood = 0; this.close(); this.cup.n = this.cup.max; this.cup.swap = 0; this.fence.hp = this.fence.max; this.choose(); } else { this.over = 1; this.ev.push({ e: 'end', win: true }); }
     }
   }
@@ -271,7 +280,7 @@ export class PourSim {
     if (this.fence.hp < this.fence.max * .45) add('planks');
     add(r.pick(['x2', 'x3', 'x5'].filter(id => pool.includes(id)))); add(r.pick(pool.filter(id => PIECES[id].kind !== 'gate'))); for (const id of r.shuffle([...pool])) add(id);
     this.picks++; this.state = 'pick';
-    this.offer = { kind: 'piece', title: 'Build your field', sub: 'Pick one. Then you put it where you like.', options: r.shuffle(out).map(id => ({ id, name: PIECES[id].name, text: PIECES[id].text, toy: 'pr_' + id })) };
+    this.offer = { kind: 'piece', title: 'Build your field', sub: this.picks < 2 ? 'Pick one. Then you put it where you like.' : this.wave >= this.waves * (this.round + 1) ? `Next: ${BOSSES[((this.o.boss ?? this.o.region ?? 0) + this.round) % 5].name}` : this.kind(this.wave + 1) === 'wreck' ? 'Next wave: the Wrecker comes last.' : 'Next wave: runners come last.', options: r.shuffle(out).map(id => ({ id, name: PIECES[id].name, text: PIECES[id].text, toy: 'pr_' + id })) };
     this.ev.push({ e: 'offer' });
   }
   take(i) {
@@ -285,17 +294,17 @@ export class PourSim {
   // It goes straight onto the board, so you see it standing there; until you say so it can still go somewhere else.
   spot(i) {
     const p = this.place; if (!p?.spots.includes(i)) return false; this.lift();
-    p.at = i; p.was = [this.f.sockets[i].id, this.f.sockets[i].n]; this.set(this.f, i, p.id); return true;
+    p.at = i; p.was = this.f.sockets[i].got(); this.set(this.f, i, p.id); return true;
   }
-  lift() { const p = this.place; if (p.at < 0) return; const q = this.f.sockets[p.at]; [q.id, q.n] = p.was; p.at = -1; this.f.build(); }
+  lift() { const p = this.place; if (p.at < 0) return; this.f.sockets[p.at].put(p.was); p.at = -1; this.f.build(); }
   put() { const p = this.place; if (!p) return; this.place = null; this.ev.push({ e: 'built', id: p.id, at: p.at, stacked: !!p.was[0] }); this.go(); }
-  set(f, i, id) { const s = f.sockets[i], p = PIECES[id]; if (s.id) s.n += p.n; else { s.id = id; s.n = p.n || 1; } f.build(); }
+  set(f, i, id) { const s = f.sockets[i], p = PIECES[id]; if (s.id) s.n += p.n; else { s.id = id; s.n = p.n || 1; } s.grow = Math.max(s.grow, p.grow || 0); s.fresh = Math.max(s.fresh, p.fresh || 0); f.build(); }
   go() { this.value = this.f.worth(); this.state = 'rest'; this.rest = .5; }
 
   result() {
     const win = this.over > 0, b = BOSSES[(this.o.boss ?? this.o.region ?? 0) % 5], half = this.fence.hp >= this.fence.max / 2, rich = this.starred, N = n => Math.round(n).toLocaleString('en-US');
     return {
-      win, stars: win ? 1 + half + rich : 0, wave: this.wave, pops: this.pops, coins: this.coins, because: win ? '' : this.because,
+      win, stars: win ? 1 + half + rich : 0, wave: this.wave, pops: this.pops, coins: this.coins, because: win ? '' : this.because, tip: win ? '' : this.advice,
       crit: [['Beat ' + b.name, win], ['Keep half the fence', win && half], [`Make ${N(this.goal)} out of one cup, or ${N(this.keg)} out of the barrel`, win && rich]],
       facts: [{ k: 'pour', t: 'Best cup', v: Math.round(this.best) }, { k: 'flood', t: 'The barrel', v: Math.round(Math.max(this.flooded, ...this.pours.filter(p => p.flood).map(p => p.out))) || null }],
       bonus: Math.round((rich ? 8 : 0) + 8 * clamp(this.fence.hp / this.fence.max, 0, 1)),

@@ -2,7 +2,7 @@
 // Balls never touch each other. That is what makes it honest: nothing can jam, and the same pour at the same moment
 // always lands the same way. Everything that moves is a plain function of the clock, so a ball can also be followed
 // into the future (trace), which is what the dotted line and the bots use.
-import { HALF, TOP, TRAY, BALL, HOT, COLD, GILT, PIECES } from './pour_data.js';
+import { HALF, TOP, TRAY, BALL, HOT, COLD, GILT, PIECES, MOST } from './pour_data.js';
 
 export const DT = 1 / 120;
 const G = 21, FASTEST = 11;
@@ -16,7 +16,8 @@ const GEAR = 1, GEARS = 3;  // the slider goes up one for this many seconds of u
 // One cup empties an upper gate, and refilling takes longer than the slider is away: what you pour through now you will not have in a moment, and that is the question.
 const DRIES = 4, LASTS = 9, FILLS = 7, FILLSLOW = 3, REST = 1, DENSE = .12; // seconds from full to dry (the lower row gets everything the slider makes, so it lasts longer) and back, how long it must be left alone first, and how close together balls must come to count as a stream
 // How full your gates are on the average while somebody pours through them who moves about. The bigger the gate, the longer people stay on it, and the emptier it is.
-const LONG = 1.2, LOW = .8;
+const LONG = 1.2, LOW = .8, OFTEN = .4;
+const RICH = .55;             // a gate that opens at double does so for this share of the time it lasts, and only when it has rested all the way
 const CHEWS = 4;              // seconds a full mouth stays shut; what falls on it hops into the tray
 const NAP = 5;                // seconds the pins stay down after they have paid out
 const GO = .05;               // a ball falls for about as long as the slider needs to get to the ring, so the ring calls when it leaves and not before
@@ -32,9 +33,9 @@ export class Field {
     this.t = 0; this.balls = []; this.ids = 0; this.board = board; this.seed = seed;
     this.gates = []; this.springs = []; this.solids = []; this.pulls = []; this.signs = []; this.sheet = null;
     this.mouths = [{ side: -1, fed: 0, shut: 0 }, { side: 1, fed: 0, shut: 0 }]; this.gulp = 1e9; // what a mouth can take before it has to chew
-    this.nap = 0; this.lean = 0; // sideways pull, for a boss who tilts the board
+    this.nap = 0; this.calm = 0; this.lean = 0; // sideways pull, for a boss who tilts the board
     this.on = { catch() { }, lose() { }, gate() { }, spring() { }, knock() { }, sign() { }, gear() { }, dry() { }, pin() { }, pins() { }, sheet() { }, spit() { }, stuffed() { } };
-    this.sockets = board.sockets.map(([x, y, ride], i) => ({ i, x, y, far: ride?.far || 0, beat: ride?.beat || 1, id: null, n: 0 }));
+    this.sockets = board.sockets.map(([x, y, ride], i) => ({ i, x, y, far: ride?.far || 0, beat: ride?.beat || 1, id: null, n: 0, grow: 0, fresh: 0, got() { return [this.id, this.n, this.grow, this.fresh]; }, put(was) { [this.id, this.n, this.grow, this.fresh] = was; } })); // grow: more after every wave. fresh: opens at double when it has rested
     this.rails = board.rails.map((r, k) => {
       if (!r.stops) return { ...r }; const seq = []; let a = 1, z = seed * 7919 + k * 104729 + 13;
       let was = -1, back = 1; // it may turn back now and then, but only from one side straight to the other, and never twice running: so neither side ever waits for more than two stops
@@ -55,16 +56,16 @@ export class Field {
     this.gates = []; this.springs = []; this.pulls = []; this.solids = [...this.fixed];
     const gate = (key, o) => {
       const was = old.get(key);
-      this.gates.push({ key, i: this.gates.length, far: 0, beat: 1, kind: 'gate', debt: was?.debt || 0, seen: was?.seen || 0, heat: was?.heat || 0, wear: was?.wear || 0, busy: was?.busy ?? -9, last: was?.last ?? -9, odd: was?.odd || 0, n0: was?.n0 || 0, ...o });
+      this.gates.push({ key, i: this.gates.length, far: 0, beat: 1, kind: 'gate', debt: was?.debt || 0, seen: was?.seen || 0, heat: was?.heat || 0, wear: was?.wear ?? (o.fresh ? -RICH : 0), rich: was ? was.rich : 1, busy: was?.busy ?? -9, last: was?.last ?? -9, odd: was?.odd || 0, n0: was?.n0 || 0, ...o });
     };
     this.rails.forEach((r, i) => { gate('rail' + i, { ...r, base: r.n, rail: 1 }); const g = this.gates.at(-1); if (g.heats) g.n = g.base + Math.floor(g.heat); });
     for (const s of this.sockets) {
       const p = s.id && PIECES[s.id]; if (!p) continue;
       const key = 'socket' + s.i, at = { x: s.x, y: s.y, w: p.w, socket: s.i, far: s.far, beat: s.beat };
-      if (p.kind === 'gate') { gate(key, { ...at, n: s.n, full: s.n, lasts: p.lasts || 1 }); this.drain(this.gates.at(-1)); }
+      if (p.kind === 'gate') { gate(key, { ...at, n: s.n, full: s.n, lasts: p.lasts || 1, quick: p.quick || 1, fresh: s.fresh, top: Math.min(MOST, s.n + s.fresh) }); this.drain(this.gates.at(-1)); }
       if (p.kind === 'split') gate(key, { ...at, n: s.n, kind: 'split' });
       if (p.kind === 'hot') gate(key, { ...at, n: 1, kind: 'hot' });
-      if (p.kind === 'pull') this.pulls.push({ ...at });
+      if (p.kind === 'pull') { this.pulls.push({ ...at }); gate(key, { ...at, n: 2 }); }
       if (p.kind === 'tramp') {
         // It leans towards the middle of the board. The one in the middle is a dome: left half left, right half right.
         const side = Math.abs(s.x) < .6 ? 0 : -Math.sign(s.x);
@@ -78,7 +79,7 @@ export class Field {
   }
   // The same field without its balls, for trying things out.
   twin() {
-    const f = new Field(this.board, this.seed); f.t = this.t; f.gates = this.gates.map(g => ({ ...g })); f.sockets.forEach((q, i) => { q.id = this.sockets[i].id; q.n = this.sockets[i].n; });
+    const f = new Field(this.board, this.seed); f.t = this.t; f.gates = this.gates.map(g => ({ ...g })); f.sockets.forEach((q, i) => q.put(this.sockets[i].got()));
     f.nap = this.nap; f.pins.forEach((p, i) => p.lit = this.pins[i].lit); f.build(); return f;
   }
   gx(g, t = this.t) {
@@ -112,13 +113,16 @@ export class Field {
   // Keep the stream on the slider and it gets better, one at a time. Leave it and it cools.
   gears() {
     for (const g of this.gates) {
-      if (g.full) { const was = g.n, idle = this.t - g.busy; if (idle < DENSE) g.wear = Math.min(1, g.wear + DT / (g.y > 6 ? DRIES : LASTS) / g.lasts); else if (idle > REST) g.wear = Math.max(0, g.wear - DT / (g.y > 6 ? FILLS : FILLSLOW) * (g.lasts > 1 ? 2 : 1)); this.drain(g); if (g.n !== was) this.on.dry(g, g.n - was); continue; }
-      if (!g.heats) continue; const gap = this.t - g.last, was = Math.floor(g.heat + 1e-9);
+      if (g.full) { const was = g.n, idle = this.t - g.busy; if (idle < DENSE) g.wear = Math.min(1, g.wear + DT / (g.y > 6 ? DRIES : LASTS) / g.lasts); else if (idle > REST) g.wear = Math.max(g.fresh ? -RICH : 0, g.wear - DT / (g.y > 6 ? FILLS : FILLSLOW) * g.quick); this.drain(g); if (g.n !== was) this.on.dry(g, g.n - was); continue; }
+      if (!g.heats) continue; if (this.calm) { g.last += DT; continue; } const gap = this.t - g.last, was = Math.floor(g.heat + 1e-9);
       if (gap < .3) g.heat = Math.min(GEARS, g.heat + DT / GEAR); else if (gap > GRACE) g.heat = Math.max(0, g.heat - DT / COOL);
       const now = Math.floor(g.heat + 1e-9); if (now !== was) { g.n = g.base + now; if (now < was) g.heat = now + .5; this.on.gear(g, now - was); }
     }
   }
-  drain(g) { const n = g.full - 1; g.n = g.full - Math.min(n, Math.floor(g.wear * (n + 1) + 1e-9)); }
+  drain(g) {
+    const n = g.full - 1, w = Math.max(0, g.wear); if (g.fresh && g.wear <= -RICH + 1e-9) g.rich = 1; else if (g.wear >= 0) g.rich = 0;
+    g.charge = Math.min(1, Math.max(0, -g.wear / RICH)); g.n = g.fresh && g.rich ? g.top : g.full - Math.min(n, Math.floor(w * (n + 1) + 1e-9));
+  }
   // Every pin is lit: whatever is in the air becomes two.
   double() {
     this.full = 0; this.nap = NAP; const L = this.balls, n = L.length; for (const p of this.pins) p.lit = 0;
@@ -234,7 +238,7 @@ export class Field {
   }
   // What this field is worth to somebody who aims well: the best third of all places to stand, over a few moments. The slider counts one gear up, and your gates are as full as they usually are.
   worth(n = 13, times = [.4, 4.1, 8.2, 12.6, 16.1]) {
-    const all = [], S = this.signs, P = this.sheet, L = this.lean; this.signs = []; this.sheet = null; this.lean = 0; for (const g of this.gates) { g.keep = g.n; g.n = g.heats ? g.base + 1 : g.full ? 1 + (g.full - 1) * usual(g) : g.n; }
+    const all = [], S = this.signs, P = this.sheet, L = this.lean; this.signs = []; this.sheet = null; this.lean = 0; for (const g of this.gates) { g.keep = g.n; g.n = g.heats ? g.base + 1 : g.full ? 1 + (g.full - 1) * usual(g) + (g.fresh && g.top - g.full) * OFTEN : g.n; }
     for (const at of times) {
       const row = []; for (let i = 0; i < n; i++) row.push(this.trace(-REACHX + i * 2 * REACHX / (n - 1), { wait: at }).got);
       row.sort((a, b) => b - a); all.push((row[0] + row[1] + row[2]) / 3);

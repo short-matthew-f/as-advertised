@@ -33,7 +33,7 @@ const HINTS = [
   [s => s.f.signs.length, 'His sign blocks your gate. Pour on it!', 12],
   [s => s.flood > 0 && !s.starred && s.floodFor - s.flood > 1.5, (s, v) => `A barrel worth ${full(s.keg)} is a star too.`, 3],
   [s => s.flood > 0, 'Stay on the slider: ×4, ×5, ×6!'],
-  [s => s.boss?.stage === 1 && s.boss.st === 'fight', 'Get him down to half: the barrel breaks.', 5],
+  [s => s.boss?.stage === 1 && s.boss.st === 'fight', s => s.starred ? 'Get him down to half: the barrel breaks.' : `At half the barrel breaks. ${full(s.keg)} out of it is a star.`, 7],
   [s => s.stock < 1 && !s.pouring && s.foes.some(f => f.x < 2.4), 'He is out of balls. Pour!', 20],
   [s => s.foes.some(f => f.type === 'wreck'), 'Stop the Wrecker before he reaches the fence.', 6],
   [s => s.foes.some(f => f.at) && s.fence.hp < s.fence.max * .97, 'They bite the fence. If it falls, you lose.'],
@@ -143,7 +143,7 @@ export class PourView extends View {
     else if (s.state === 'won' || s.over > 0) h.bar(0, BOSSES[s.o.boss ?? s.o.region ?? 0].name, 1);
     else { // how much of this wave is still coming
       const p = s.plan, k = s.state === 'wave' ? clamp((p.i - (p.crowd ? Math.min(1, s.left / p.crowd) : 0)) / p.n, 0, 1) : s.wave ? 1 : 0;
-      h.bar(k, !s.endless && s.wave >= s.waves && s.state !== 'wave' ? 'Now: ' + BOSSES[s.o.boss ?? s.o.region ?? 0].name : s.endless ? 'Wave ' + Math.max(1, s.wave) : `Wave ${Math.max(1, s.wave)} of ${s.waves}`);
+      h.bar(k, !s.endless && s.wave >= s.waves && s.state !== 'wave' ? 'Now: ' + BOSSES[s.o.boss ?? s.o.region ?? 0].name : (s.endless ? 'Wave ' + Math.max(1, s.wave) : `Wave ${Math.max(1, s.wave)} of ${s.waves}`) + (s.state !== 'wave' || !p.kind ? '' : p.kind === 'wreck' ? ', then the Wrecker' : ', then runners')); // who comes last is no secret
     }
     hum('pour_hose', !this.paused && !this.choosing && s.shots.length && s.stock > 90 ? clamp(Math.log10(s.stock / 60) * .22, .06, .42) : 0, .9 + clamp(s.stock / 4000, 0, .35)); const dr = s.flood > 0 ? 0 : s.boss ? .7 : s.stock > 400 ? .6 : s.foes.length > 40 ? .4 : 0; if (dr !== this.dr) { this.dr = dr; drive(dr); }
     if (this.first && !window.__bot) { const on = s.poured < 14 && !input.down && s.t > .6 && !s.over; if (on !== !!this.teach) { this.teach?.remove(); this.teach = on ? root.appendChild(el('div', 'prthumb', '<i></i><i></i>')) : null; } }
@@ -166,7 +166,7 @@ export class PourView extends View {
   // The barrel has creaked long enough.
   bursts(s) {
     if (this.o.demo) return; S.seen.pourflood = 1; theme('pour_flood', { cut: 1 }); this.punch(1.2); this.shake.add(.9); look.flash = .45; this.burst = 1;
-    this.shout('Half way!', 'The barrel breaks', 'huge', 5); this.bits.burst(-4.3, 1.6, -2.7, 0xe0b27a, 40, { v: 8, up: 9, s: 1.7 }); this.bits.burst(-4.3, 1.8, -2.7, 0xffffff, 40, { v: 7, up: 11, s: 1 }); this.rings.add(-4.3, -2.7, 5, C_GOLD, .6);
+    this.shout('Half way!', s.starred ? 'The barrel breaks' : `${full(s.keg)} out of the barrel is a star`, 'huge', 5); this.bits.burst(-4.3, 1.6, -2.7, 0xe0b27a, 40, { v: 8, up: 9, s: 1.7 }); this.bits.burst(-4.3, 1.8, -2.7, 0xffffff, 40, { v: 7, up: 11, s: 1 }); this.rings.add(-4.3, -2.7, 5, C_GOLD, .6);
     sayOnce('ann_06');
   }
   dispose() { hum('pour_hose', 0); super.dispose(); }
@@ -175,7 +175,7 @@ const C_GOLD = 0xffb92e;
 
 // ---------- what the rules report, as noise, sparks and words ----------
 const ON = {
-  pour(e, s) { sfx('pour_tip', { vol: .5, gap: .3 }); if (this.first && !this.toldRings) { this.toldRings = 1; this.shout('Follow the ×3', 'It goes to ring 1, then ring 2', 'prize', 3); } },
+  pour(e, s) { sfx('pour_tip', { vol: .5, gap: .3 }); if (this.first && !this.toldRings) { this.toldRings = 1; this.shout('Follow the slider', 'It goes to ring 1, then ring 2', 'prize', 3); } },
   drop() { },
   swap() { this.swapT = 1; },
   cup() { sfx('cup', { vol: .25, rate: .9 }); },
@@ -194,8 +194,11 @@ const ON = {
     if (!this.toldGear && this.first && this.time - (this.shT ?? -9) > (this.toldCool ? 1.5 : 3.6)) { this.toldGear = 1; this.shout('The slider: ×' + e.n + '!', 'Stay with it', 'prize', 3); } else if (e.n >= g.base + 3 && !this.toldTop) { this.toldTop = 1; this.shout('Slider at ×' + e.n + '!', 'That is all it has', 'prize', 3); } else { const L = this.labels; L.pops = L.pops.filter(q => !q.gear); L.pop('×' + e.n + '!', p[0], p[1] + .25, p[2], COL.coin, 1.1, { jit: 0, life: .9, up: 1.1 }); L.pops.at(-1).gear = 1; } // one at a time, never a pile
   },
   // a gate you built counts down while you pour on it, and up again when you do not
-  dryer(e) {
-    const g = e.g; if (e.d > 0) { if (g.n === g.full) small('peg_2', { vol: .3, rate: 1.5, gap: .2 }); return; }
+  dryer(e, s) {
+    const g = e.g; if (g.fresh && g.rich && e.d > 0) { // it has rested all the way
+      const p = this.at(s.f.gx(g), g.y + .3, .9); sfx('coin', { vol: .5, rate: 1.4 }); this.bits.burst(...p, C_GOLD, 14, { v: 4, up: 4, floor: -99, life: .6, glow: .4 }); if (!this.toldRich) { this.toldRich = 1; this.shout(`Rested: ×${g.n}!`, 'Pour on it while it lasts', 'prize', 2); } return;
+    }
+    if (e.d > 0) { if (g.n === g.full) small('peg_2', { vol: .3, rate: 1.5, gap: .2 }); return; }
     small('peg', { vol: .22, rate: .6 + .5 * g.n / g.full, gap: .1 }); // the first time it says so at once, not when the gate is empty
     if (!this.toldDry && !S.seen.pourdry) { this.toldDry = 1; this.shout(`×${g.n - e.d} is now ×${g.n}`, 'Your gates run dry. Rest them', 'bad', 4); }
     if (g.n > 1) return; this.dryT = 2.5; sfx('pour_chute', { vol: .2, rate: 1.6, gap: .5 });
@@ -220,6 +223,7 @@ const ON = {
   poured(e, s) {
     const p = e.p; if (p.flood || p.out < 1) return; const best = p.out >= (this.top || 1), q = this.at(-.9, s.toll ? 2.1 : 1.5, 1.6); this.top = Math.max(this.top || 1, p.out);
     this.labels.pop(fmt(p.out), q[0], q[1], q[2], best ? COL.coin : COL.white, best ? 1.1 : .8, { jit: 0, life: best ? 1.3 : .9, up: s.toll ? .4 : 1.1 }); if (best && p.out > 60) sfx('coin', { vol: .5, rate: .8 });
+    const how = best && p.out >= 150 && s.recipe(p); if (how) { const L = this.labels, r = this.at(0, s.toll ? 2.9 : 2.35, 1.6); L.pops = L.pops.filter(q => !q.how); L.pop('Best cup: ' + how, r[0], r[1], r[2], COL.coin, .52, { jit: 0, life: 2.4, up: .3 }); L.pops.at(-1).how = 1; }
   },
   // upstairs
   fire(e, s) {
@@ -243,7 +247,7 @@ const ON = {
   // the moment of the wave: runners, or him with the ram
   rush(e, s) {
     sfx('horn', { vol: .55, rate: .8 }); this.shake.add(.12); if (!e.kind) return; const k = 'told_' + e.kind, w = e.kind === 'wreck'; if (w) { sfx('boss_step', { vol: .7 }); this.shake.add(.2); }
-    this.shout(w ? 'The Wrecker!' : 'Runners!', this[k] ? '' : w ? 'One good cup stops him' : 'Five seconds to the fence', 'bad', 3); this[k] = 1;
+    this.shout(w ? 'The Wrecker!' : 'Runners!', w ? `${full(s.plan.rush.wreck)} balls stop him` : this[k] ? '' : 'Five seconds to the fence', 'bad', 3); this[k] = 1;
   },
   smash(e, s) {
     sfx('door_bang'); sfx('boss_step', { vol: .9 }); this.shake.add(.6); this.hurtFx = .5; this.stop(.06); this.bits.burst(FENCE, .8, -1.5, 0xe0b27a, 26, { v: 6, up: 7 });
@@ -251,7 +255,7 @@ const ON = {
   },
   crash(e) { shelf('door_bang', { vol: .3, gap: .09, rate: 1.4, vary: .2 }); this.bits.burst(FENCE, .7, e.f.z, 0xe0b27a, 5, { v: 4, up: 4 }); this.shake.add(.05); },
   patch(e) { this.fix = 1; sfx('build', { vol: .6 }); this.labels.pop('+' + Math.round(e.k), FENCE + .2, 1.9, -1.5, COL.good, .8, { jit: 0, life: 1.1, up: .8 }); },
-  clear(e, s) { if (this.first && e.wave === 1) sayOnce('ann_41'); sfx('confirm'); this.fix = 1; if (!s.endless && e.wave >= s.waves) this.shout('Now the boss', BOSSES[s.o.boss ?? s.o.region ?? 0].name, 'bad', 2); else this.shout('Clear!', '', 'prize', 1); },
+  clear(e, s) { if (this.first && e.wave === 1) sayOnce('ann_41'); sfx('confirm'); this.fix = 1; if (!s.endless && e.wave >= s.waves) this.shout('Now the boss', BOSSES[s.o.boss ?? s.o.region ?? 0].name, 'bad', 2); else this.shout('Clear!', e.grew.length ? `Your ×${Math.max(...e.grew.map(q => q.n)) - 1} is now ×${Math.max(...e.grew.map(q => q.n))}` : '', 'prize', 1); for (const q of e.grew) { this.newest = q.i; this.newT = 1; this.bits.burst(...this.at(s.f.gx(q), q.y, .6), C_GOLD, 16, { v: 4, up: 5, floor: -99, life: .7, glow: .3 }); } },
   offer() { sfx('toll', { vol: .5 }); sayOnce('ann_17', .5); },
   built(e, s) {
     if (e.id === 'cup') { sfx('evolve', { vol: .6 }); this.shout('Bigger cup', `Now ${s.cup.max} balls`, 'prize', 2); this.cupT = 1; return; }
