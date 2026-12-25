@@ -1,7 +1,8 @@
 // The Mill: who comes, and what you may choose from in between.
-import { FIELD, MACHINES, CREW, FOES, BOSSES, makes, helps, arrow, TRAY } from './mill_data.js';
+import { FIELD, MACHINES, CREW, FOES, BOSSES, FULL_TEMPO, TPS, makes, helps, arrow, TRAY } from './mill_data.js';
 import { drawn } from './mill_levels.js';
-import { base, pack, places, turns, joinAll } from './mill_floor.js';
+import { base, pack, places, turns, joinAll, alike } from './mill_floor.js';
+import { against } from './mill_flow.js';
 
 // A block of husks walking in rows: n of them, cols wide.
 function block(r, k, n, at, o = {}) {
@@ -64,6 +65,26 @@ export function outlook(s, st) {
     need: s.need(w, []), gift: i ? null : g, slides: s.L.scroll?.[s.wave + i]?.length || 0,
     sorts: s.census([], w).map(t => ({ k: t.k, n: t.n, has: s.does([t], st || s.st), name: t.k === 'boss' ? BOSSES[w.find(q => q.k === 'boss').b ?? s.o.boss ?? s.o.region ?? 0].n : '' })),
   }));
+}
+// What a card would do to this floor as it lies, against each sort of the next wave (before the levels with lines: what the floor makes).
+// A new machine goes where it does the most without anything else being moved, or onto its twin if the bigger one has room there.
+// room: whether it has a place at all. null: a card that cannot be told in numbers.
+export function effect(s, o) {
+  const d = o.do; if (d.grow || (!s.L.lines && d.crew && !d.machine)) return null;
+  const T = s.L.lines ? s.census([], s.next || []) : [null], can = { ...s.cans() }, f = s.floor.clone(), all = T[0] && T; if (T[0]) f.ask = T;
+  const does = (st, t, c) => (t ? against(st.goods, [t], c) * (st.full ? FULL_TEMPO : 1) : st.total), sum = st => (all ? against(st.goods, all, can) * (st.full ? FULL_TEMPO : 1) : st.total);
+  const bare = f.stats(), was = T.map(t => does(bare, t, s.cans())), r = { room: true, joins: false };
+  if (d.crew) { const w = CREW[d.crew].wants; if (w) can[w] += 2 * TPS / CREW[d.crew].every * (d.n || 1); else return null; f.can = can; }
+  if (d.sharp) sharpen(f, d.sharp);
+  for (let i = 0; i < (d.machine ? d.n || 1 : 0); i++) {
+    const p = s.machine(d.machine); s.ids--; p.id = -1 - i; f.p.push(p); let b = null;
+    for (const q of places(f, p)) { Object.assign(p, { at: 'floor', ...q }); const v = sum(f.stats()); if (!b || v > b.v) b = { v, q }; }
+    p.at = 'tray'; const mate = f.merge && f.p.filter(q => q !== p && q.at === 'floor' && alike(p, q)).map(q => ({ q, lay: f.grown(p, q) })).filter(m => m.lay.at === 'floor');
+    for (const m of mate || []) { const g = f.clone(), v = (g.put(g.get(p.id), { type: 'merge', into: g.get(m.q.id), lay: m.lay }), sum(g.stats())); if (!b || v > b.v) b = { v, m }; }
+    if (!b) { r.room = false; break; }
+    if (b.m) { f.put(p, { type: 'merge', into: b.m.q, lay: b.m.lay }); r.joins = true; } else Object.assign(p, { at: 'floor', ...b.q });
+  }
+  const st = f.stats(); r.sorts = T.map((t, i) => ({ k: t?.k, n: t?.n || 0, from: was[i], to: does(st, t, can) * (d.power || 1) })); return r;
 }
 const MANY = { press: 'Presses', fletcher: 'Bolt cutters', oven: 'Pie ovens', bellows: 'Bellows', stamp: 'Stamps', kiln: 'Furnaces', packer: 'Packers', cooper: 'Barrel makers', grease: 'cans of Grease' };
 // A new sort of machine comes down the hook first. After that it may be on the cards.

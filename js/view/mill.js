@@ -21,8 +21,8 @@ import { Night } from './mill_night.js';
 import { Lids } from './mill_lids.js';
 import { Goods } from './mill_goods.js';
 import { Hits } from './mill_hits.js';
-import { outlook, preview } from '../sim/mill_waves.js';
-import { waves, columns, who, Drop, Fold } from './mill_card.js';
+import { outlook, preview, effect } from '../sim/mill_waves.js';
+import { waves, columns, doing, who, Drop, Fold } from './mill_card.js';
 import { arrowGeo, crateGeo, barrelGeo, tinGeo, paperGeo, route } from './mill_arrow_models.js';
 
 const FOV = 34, PITCH = 36 * Math.PI / 180, TILT = 36 * Math.PI / 180, TAN = Math.tan(FOV * Math.PI / 360);
@@ -283,7 +283,7 @@ export class MillView extends View {
   // Its twin right under it, on the floor or in the tray: then they join.
   twin(p, cx, cy) {
     const f = this.s.floor; if (!f.merge) return null;
-    let b = null, bs = .85;
+    let b = null, bs = .7;
     for (const q of f.p) if (q !== p && q.at !== 'hand' && alike(p, q)) {
       const o = this.onScreen(q), d = Math.hypot(o.x - cx, o.y - cy) / this.px.cell * (q.at === 'tray' ? 1.1 : 1);
       if (d < bs) { bs = d; b = q; }
@@ -393,10 +393,11 @@ export class MillView extends View {
     if (o && this.h.ab) { this.h.ab.remove(); this.h.ab = null; input.act = false; } // nothing to press but the cards
     if (o && this.veil?.isConnected && s.edits !== this.looked) { // the floor was changed under the cards: they count along
       this.looked = s.edits; const w = this.veil.querySelector(o.look ? '.mws' : '.psub'); if (w) w.innerHTML = o.look ? columns(outlook(s)) : preview(s);
+      this.promise(o);
     }
     const v = o && root.querySelector('.veil.pick:not(.ml)');
     if (!v) return;
-    this.looked = s.edits; this.veil = v; v.classList.add('ml'); if (!s.first) this.peek(v); if (o.look) v.querySelector('h2').insertAdjacentHTML('afterend', waves(o.look));
+    this.looked = s.edits; this.veil = v; if (!s.first) this.promise(o); v.classList.add('ml'); if (!s.first) this.peek(v); if (o.look) v.querySelector('h2').insertAdjacentHTML('afterend', waves(o.look));
     v.querySelectorAll('.pcard').forEach((b, i) => {
       // The choice counts at once, while the cards are still closing: whoever reaches for the new machine straight away gets it.
       b.addEventListener('click', () => {
@@ -409,6 +410,14 @@ export class MillView extends View {
     });
   }
 
+  // What each card would do to the floor as it lies just now. The mark that it joins something stays only where that is the best use of it.
+  promise(o) {
+    const s = this.s, need = s.need();
+    this.veil.querySelectorAll('.pcard').forEach((b, i) => {
+      const e = effect(s, o.options[i]), t = doing(e, need); let q = b.querySelector('.does'); if (!q) b.append(q = el('div', 'does'));
+      q.innerHTML = t; b.classList.toggle('tagged', !!o.options[i].tag && (!e || e.joins || !o.options[i].do.machine));
+    });
+  }
   // The floor under the cards can be used. Where they lie over it, one tap folds them away, another one brings them back.
   peek(v) {
     v.classList.add('open'); const b = el('button', 'peek on', 'Floor'); v.querySelector('.picks').append(b);
@@ -464,6 +473,17 @@ export class MillView extends View {
   }
   on_undo(e) { this.disp(e.p).sq = .9; sfx('flip', { vol: .5, rate: .7 }); }
   on_back() { sfx('back', { vol: .5 }); }
+  // Why not? There are four answers, and each has words of its own: beside the floor, two that do not join, the bigger one has no room,
+  // or simply no room.
+  whyNot(p, over) {
+    if (!over) return 'Missed. Let go <b>over the floor</b>';
+    const f = this.s.floor, m = f.map(p), n = q => MACHINES[q.k].n + ' ' + q.lv, on = cellsOf(p).map(([a, b]) => m[(over[1] + b) * f.w + over[0] + a]).filter(q => q?.k === p.k);
+    const q = on.find(q => alike(p, q)) || on[0], same = q && f.merge && q.k !== 'grease';
+    if (same && alike(p, q)) return `<b>${MACHINES[q.k].n} ${q.lv + 1}</b> is bigger and has no room there yet`;
+    if (same && q.lv === p.lv) return `<b>${n(q)}</b> does not get any bigger`;
+    if (same) return `<b>${n(p)}</b> and <b>${n(q)}</b> do not join. Only two alike`;
+    return ways(p).length > 1 ? '<b>No room there.</b> Tap it to turn it' : '<b>No room there.</b> Try another place';
+  }
   // It was let go where it cannot lie: it shakes its head where it belongs, and one line says why.
   missed(p, why) {
     this.disp(p).wob = 1.4; sfx('snap', { vol: .5, rate: .6 });

@@ -136,11 +136,13 @@ export class MillSim {
     return p;
   }
   // deep: the thumb has stayed there on purpose, so what lies there may have to move
-  plan(fx, fy, keep, deep) { return this.hand ? this.floor.plan(this.hand, fx, fy, { keep, deep }) : null; }
+  plan(fx, fy, keep, deep) { return this.hand ? this.floor.plan(this.hand, fx, fy, { keep, deep, fight: this.phase === 'wave' }) : null; }
   // Dropped right onto its twin, on the floor or in the tray.
   joins(q) {
     const p = this.hand, f = this.floor; if (!p || !q || q === p || !f.merge || !alike(p, q)) return null;
-    return { type: 'merge', into: q, moves: [], x: q.x, y: q.y, r: q.r, lay: q.at === 'floor' ? f.grown(p, q) : { at: 'tray', c: base(q.k, q.lv + 1), r: 0 } };
+    const lay = q.at === 'floor' ? f.grown(p, q) : { at: 'tray', c: base(q.k, q.lv + 1), r: 0 };
+    if (this.phase === 'wave' && q.at === 'floor' && lay.at === 'tray') return null; // the bigger one has no room there, and this is no time to lose it
+    return { type: 'merge', into: q, moves: [], x: q.x, y: q.y, r: q.r, lay };
   }
   guess(q) {
     // what the floor would make if it were dropped like this

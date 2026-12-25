@@ -1,7 +1,7 @@
 // The thumb on the floor of the Mill. Press a machine and it answers at once; pull and it floats clear above the thumb;
 // let go and it lands where the bright outline is, or goes back. A tap turns it. It cannot be lost: every way of losing touch puts it back.
 // Its own listeners, not input.js: that one reports a cancelled touch the same way as a finger lifted on purpose.
-import { cellsOf, ways } from '../sim/mill_floor.js';
+import { cellsOf } from '../sim/mill_floor.js';
 import { view } from '../core/engine.js';
 
 // px before a press is a drag; seconds after which holding still lifts it; a tap may wander this far and last this long
@@ -10,7 +10,6 @@ const DEEP = .38; // seconds over one spot before a machine that lies there make
 const AGAIN = 1.2, NEAR = 30; // so soon after a tap, and so close to it, another one means the same machine, wherever the turn has put it
 const CLEAR = 42; // px between the thumb and the lowest edge of what it holds
 
-const turnable = p => ways(p).length > 1;
 export class Hand {
   constructor(v) {
     this.v = v; this.id = null;
@@ -78,10 +77,10 @@ export class Hand {
       v.s.back(); this.clear();
       this.tapped(p); return;
     }
-    this.aim(0); const q = this.plan, tray = this.overTray(), over = this.over, g = v.toGrid(this.x, this.y);
+    this.aim(0); const q = this.plan, tray = this.overTray(), why = v.whyNot(p, this.over);
     this.clear();
     if (tray) return v.s.stow(); if (q) return v.s.put(q);
-    v.s.back(); v.missed(p, over || g[1] > 0 ? turnable(p) ? '<b>No room there.</b> Tap it to turn it' : '<b>No room there.</b> Try another place' : 'Let go <b>over the floor</b>');
+    v.s.back(); v.missed(p, why);
   }
   tapped(p) { this.last = { p, x: this.x, y: this.y, t: this.v.time }; this.v.tapped(p); }
   drop() {

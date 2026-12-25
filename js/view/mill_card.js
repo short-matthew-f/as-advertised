@@ -24,9 +24,16 @@ export const waves = look => `<div class="mws">${columns(look)}</div>`;
 export function columns(look) {
   const col = (w, i) => `<div class="mw"><h4>${i ? 'After that' : 'Next'}</h4>${w.sorts.map(t => {
     const ok = num(t.has) >= num(w.need);
-    return `<p class="${ok ? 'ok' : 'low'}">${who(t.k)}<span><b>${WORD[t.k] || ''}${t.n > 1 ? ' ×' + t.n : ''}</b><s><u style="width:${Math.min(100, Math.round(t.has / w.need * 100))}%"></u></s></span><em><i>hit</i> ${num(t.has)}<small>need ${num(w.need)}</small></em></p>`;
+    return `<p class="${ok ? 'ok' : 'low'}">${who(t.k)}<span><b>${WORD[t.k] || ''}${t.n > 1 ? `<small>×${t.n}</small>` : ''}</b><s><u style="width:${Math.min(100, Math.round(t.has / w.need * 100))}%"></u></s></span><em><i>hit</i> ${num(t.has)}<small>need ${num(w.need)}</small></em></p>`;
   }).join('')}${w.slides ? `<p class="gift"><i class="sl">↓</i>floor slides${w.slides > 1 ? ' twice' : ''}</p>` : ''}${w.gift ? `<p class="gift"><i style="background:#${COLOUR[w.gift].toString(16).padStart(6, '0')}">➜</i>${MACHINES[w.gift].n} arrives</p>` : ''}</div>`;
   return `<h5>Your floor against theirs, each second</h5>${look.map(col).join('')}`;
+}
+
+// What one card would do to this floor, for its foot: at most two sorts, the one that is short of the most first.
+export function doing(e, need) {
+  if (!e) return ''; if (!e.room) return '<i class="no">no room as it lies</i>';
+  const L = e.sorts.filter(t => Math.abs(num(t.to) - num(t.from)) >= .1).sort((a, b) => (a.from < need ? 0 : 1) - (b.from < need ? 0 : 1) || b.to - b.from - a.to + a.from).slice(0, 2);
+  return L.length ? L.map(t => `<i class="${t.to < t.from ? 'less' : ''}">${t.k ? who(t.k, 18) : ''}${num(t.from)} ➜ <b>${num(t.to)}</b></i>`).join('') : '<i class="no">nothing yet</i>';
 }
 
 // The same, folded small, for as long as time stands still: it counts along with everything that is moved, also with what is in the hand.
