@@ -364,7 +364,7 @@ export class QuestView extends View {
       return { r: 'ask' };
     }
     // One tap, several steps, and he eats at every one of them: that is said before, with what he has afterwards.
-    const w = this.see[i].p, eaten = !sure && !window.__bot && w?.after && !w.caught && !w.ask && hunting(w.after) ? w.path.slice(1).flatMap((x, k) => [x.ate, x.ate2].filter(j => j >= 0).map(j => this.nameOf({ i: j, v: value(M, w.path[k], j) }))) : [];
+    const w = this.see[i].p, eaten = !sure && !window.__bot && w?.after && !w.caught && !w.ask && hunting(w.after) && !G.warns(w) ? w.path.slice(1).flatMap((x, k) => [x.ate, x.ate2].filter(j => j >= 0).map(j => this.nameOf({ i: j, v: value(M, w.path[k], j) }))) : [];
     if (eaten.length > 1) {
       const he = x => Math.max(...[0, 1].map(k => him(x, k)).filter(q => q.on).map(q => q.m));
       this.dare1 = { i, s, t: asked };
