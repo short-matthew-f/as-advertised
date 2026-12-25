@@ -13,8 +13,9 @@ const THROWS = 3;             // and this many throws in all
 const GEAR = 1, GEARS = 3;  // the slider goes up one for this many seconds of unbroken stream, and so often
 // A gate you built runs dry while a stream keeps going through it: its number counts down to one. Left alone it fills up again.
 // That is what makes the thumb move: the slider is the only thing that gets better while you stay with it.
-const DRIES = 3, LASTS = 8, FILLS = 2, REST = 1, DENSE = .12; // seconds from full to dry (the lower row gets everything the slider makes, so it lasts longer) and back, how long it must be left alone first, and how close together balls must come to count as a stream
-const USED = .6, USEDLOW = .4; // how full your gates are on the average, upper and lower, for somebody who moves about
+// Refilling takes longer than the slider is away: what you pour through now you will not have in a moment, and that is the question.
+const DRIES = 3, LASTS = 8, FILLS = 6, FILLSLOW = 3, REST = 1, DENSE = .12; // seconds from full to dry (the lower row gets everything the slider makes, so it lasts longer) and back, how long it must be left alone first, and how close together balls must come to count as a stream
+const USED = .42, USEDLOW = .28; // how full your gates are on the average, upper and lower, for somebody who moves about
 const CHEWS = 4;              // seconds a full mouth stays shut; what falls on it hops into the tray
 const NAP = 5;                // seconds the pins stay down after they have paid out
 const GRACE = 1.6, COOL = .45; // it forgives a gap this long (a new cup, a move), then loses one every so often
@@ -107,7 +108,7 @@ export class Field {
   // Keep the stream on the slider and it gets better, one at a time. Leave it and it cools.
   gears() {
     for (const g of this.gates) {
-      if (g.full) { const was = g.n, idle = this.t - g.busy; if (idle < DENSE) g.wear = Math.min(1, g.wear + DT / (g.y > 6 ? DRIES : LASTS)); else if (idle > REST) g.wear = Math.max(0, g.wear - DT / FILLS); this.drain(g); if (g.n !== was) this.on.dry(g, g.n - was); continue; }
+      if (g.full) { const was = g.n, idle = this.t - g.busy; if (idle < DENSE) g.wear = Math.min(1, g.wear + DT / (g.y > 6 ? DRIES : LASTS)); else if (idle > REST) g.wear = Math.max(0, g.wear - DT / (g.y > 6 ? FILLS : FILLSLOW)); this.drain(g); if (g.n !== was) this.on.dry(g, g.n - was); continue; }
       if (!g.heats) continue; const gap = this.t - g.last, was = Math.floor(g.heat + 1e-9);
       if (gap < .3) g.heat = Math.min(GEARS, g.heat + DT / GEAR); else if (gap > GRACE) g.heat = Math.max(0, g.heat - DT / COOL);
       const now = Math.floor(g.heat + 1e-9); if (now !== was) { g.n = g.base + now; if (now < was) g.heat = now + .5; this.on.gear(g, now - was); }
