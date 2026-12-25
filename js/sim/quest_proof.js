@@ -61,9 +61,12 @@ export function trap(M, taps = 3) {
   return 0;
 }
 /* Why there is no way on: the true reason, found by taking one thing after another out of the way and asking again.
-   him: without him it could be won · snow: with the roads open · coins: with a full purse · key: with one more key · small: nothing helps. */
+   fed: with his number from the beginning it could be won, so he has eaten too much · him: only with him gone, so he stands between you and what you need · snow: with the roads open · coins: with a full purse · key: with one more key · small: nothing helps. */
 export function reason(M, s) {
-  if (hunting(s) && alive(M, { ...s, hs: 2, h: -1, hs2: s.hs2 && 2, h2: -1 })) return 'him';
+  if (hunting(s) && alive(M, { ...s, hs: 2, h: -1, hs2: s.hs2 && 2, h2: -1 })) {
+    const m = Math.min(s.m, M.him[0].n), m2 = s.hs2 === 1 ? Math.min(s.m2, M.him[1].n) : s.m2;
+    return (m < s.m || m2 < s.m2) && alive(M, { ...s, m, m2 }) ? 'fed' : 'him';
+  }
   if (M.snow && alive({ ...M, snow: null, you: [M.you[0], M.you[1]] }, s)) return 'snow';
   if (M.toll && alive(M, { ...s, coins: s.coins + 9 })) return 'coins';
   if (alive(M, { ...s, keys: s.keys + 1 })) return 'key';

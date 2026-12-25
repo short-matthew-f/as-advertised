@@ -1,10 +1,10 @@
 // The Quest: every frame. Everybody and everything put in its place, and the numbers over their heads.
 import { damp, look, sfx } from './base.js';
-import { clear, done, him, hunting, running, left, bossNow, value, paid, wanted, shut, toShut, has, HAVE, MATE, REWARD } from '../sim/quest.js';
+import { clear, done, him, hunting, running, left, bossNow, value, paid, wanted, shut, toShut, has, useful, HAVE, MATE, SHORT, REWARD } from '../sim/quest.js';
 import { COL } from '../core/fx.js';
 import { clamp, lerp, full, angDiff } from '../core/rng.js';
 import { PRIZE, THEIRS, COAT, COAT2, SHADE } from './quest_models.js';
-import { OK, GOLD, PINK, CYAN, NEAR, num, fit } from './quest_base.js';
+import { OK, GOLD, PINK, CYAN, GREY, NEAR, num, fit } from './quest_base.js';
 const PI = Math.PI, FOOD = Object.keys(PRIZE), HUSK = 0x8a3463, ICE = 0xe0f0ff;
 const COATS = [COAT, COAT2];
 
@@ -25,6 +25,7 @@ export const DRAW = {
     this.others(L, t);
     this.spots(L, t);
     this.rules(L, t, dt);
+    this.stall(L);
     this.steps(L, t);
     if (this.tip) { this.tip.t -= dt; if (this.tip.t <= 0 || this.script) this.tip = null; }
     this.badges();
@@ -44,8 +45,8 @@ export const DRAW = {
       const i = M.foes.find(i => M.spots[i].across && !done(s, i) && !paid(M, s, i));
       if (i !== undefined) P.put('block', 'block', this.at[i].x, this.at[i].y + 1, this.at[i].z, num(value(M, s, i)), value(M, s, i) >= n ? 'bad' : 'good');
       if (!this.script) {
-        const j = this.see.findIndex((q, j) => q.kind === 'go' && j !== M.gate && this.manOn(s, j) < 0 && ['sword', 'food', 'door', 'camp'].includes(M.spots[j].k)), q = M.spots[j], w = q && (q.prize || q);
-        if (q) P.put('prize', 'prize', this.at[j].x, this.at[j].y + 1, this.at[j].z, w.k === 'sword' ? '×' + w.n : w.k === 'food' ? '+' + num(w.n) : w.k === 'mate' ? MATE[w.who][0] : 'Camp', 'mine');
+        const j = this.see.findIndex((q, j) => q.kind === 'go' && !q.dead && j !== M.gate && this.manOn(s, j) < 0 && ['sword', 'food', 'door', 'camp'].includes(M.spots[j].k)), q = M.spots[j], w = q && (q.prize || q);
+        if (q) P.put('prize', 'prize', this.at[j].x, this.at[j].y + 1, this.at[j].z, w.k === 'sword' ? '×' + this.by(w) : w.k === 'food' ? '+' + num(w.n) : w.k === 'mate' ? MATE[w.who][0] : 'Camp', 'mine');
       }
     }
     P.end();
@@ -62,6 +63,7 @@ export const DRAW = {
     look.tint.setRGB(1 + .07 * this.joy - .05 * this.scare, 1 + .02 * this.joy - .08 * this.scare, 1 - .06 * this.joy + .03 * this.scare);
     if (hunt && !this.script) { const b = .85 - .4 * this.scare; if ((this.pulse = (this.pulse || 0) + dt) > b) { this.pulse = 0; sfx('heartbeat', { vol: .15 + .4 * this.scare }); } }
   },
+  by(q) { return q.n + (has(this.now, 'two') ? 1 : 0); }, // what a sword does for you, now that you may carry the big one
   has(i) { // still standing there, in the picture
     if (i === this.gone || this.gone2?.has(i)) return false;
     return !clear(this.M, this.now, i) || this.keep !== -1 && this.keep.includes(i);
@@ -73,11 +75,14 @@ export const DRAW = {
       const far = Math.hypot(p.x - H.x, p.z - H.z), fade = this.held ? 1 : clamp(1.35 - far / 24, .5, 1), side = this.side(p);
       this.pad.put(p.x, p.y, p.z, 0, q.k === 'gate' ? 1.25 : .98, mine ? 0xf2bd4e : 0xe2cfa4);
       if (mine && q.k !== 'hat' && i !== s.at && q.k !== 'door' && q.k !== 'camp') this.flags.put(p.x + .62, p.y + .05, p.z - .35, Math.sin(t * 2 + i) * .15, 1.05, 0xffffff);
-      if (lit) { const z = 1.12 + Math.sin(t * 5 + i) * .05; this.hoop.put(p.x, p.y + .13, p.z, 0, z, risk ? THEIRS : ask ? CYAN : GOLD); if (risk || this.press?.i === i) this.hoop.put(p.x, p.y + .13, p.z, 0, z * .74, risk ? THEIRS : 0xffffff); }
+      const dead = idle && !!see.dead, wait = idle && !dead && go && !see.known, near1 = idle && see.kind === 'road' && dead;
+      if (dead && (go || near1)) this.snap.put(p.x, p.y + .13, p.z, i, near1 ? .95 : 1.16, GREY);
+      else if (lit) { const z = 1.12 + Math.sin(t * 5 + i) * .05; this.hoop.put(p.x, p.y + .13, p.z, 0, wait ? z * .86 : z, risk ? THEIRS : wait ? 0xfff1d6 : ask ? CYAN : GOLD); if (risk || this.press?.i === i) this.hoop.put(p.x, p.y + .13, p.z, 0, z * .74, risk ? THEIRS : 0xffffff); }
       if (this.tip?.i === i) { this.hoop.put(p.x, p.y + .15, p.z, 0, 1.45 + Math.sin(t * 9) * .1, OK); L.text('This one', p.x, p.y + 3.3 + Math.sin(t * 6) * .1, p.z, .62, OK, 1, 5); }
       if (risk) L.text('!', p.x + 1.15, p.y + .5, p.z + .5, 1.05, THEIRS, 1, 2.2);
       // What a tap here does to him, under the ring.
-      if (go && see.tag && (!this.press || this.press.i === i)) L.text(see.tag.t, p.x, p.y + .1, p.z + 1.75, .56, see.tag.c, 1, 1.8);
+      const tag = dead ? { t: 'dead end', c: GREY } : see.tag;
+      if (go && tag && (!this.press || this.press.i === i)) L.text(tag.t, p.x, p.y + .1, p.z + 1.75, .56, tag.c, 1, 1.8);
       if (!here) return;
       const text = (str, y, size, c, dx = 0) => i === this.target || this.ending || this.titled || L.text(str, p.x + dx, p.y + y, p.z + .25, size * fit(str) * (lit ? 1 : .86), c, fade, lit ? 2 : 1);
       if (q.k === 'foe') {
@@ -93,7 +98,7 @@ export const DRAW = {
         text('+' + num(q.n), 1.45, .92, CYAN);
       } else if (q.k === 'sword') {
         this.things.sword.put(p.x, p.y + .08, p.z, .35 + Math.sin(t * .9) * .2, 1.25, 0xffffff);
-        text('×' + q.n, 2.75, 1.08, CYAN);
+        text('×' + this.by(q), 2.75, 1.08, CYAN);
       } else if (q.k === 'key') {
         this.things.key.put(p.x, p.y + .12 + Math.sin(t * 2.2) * .08, p.z, t * 1.4, 1.2, 0xffffff);
         text('Key', 1.95, .66, COL.coin);
@@ -106,11 +111,19 @@ export const DRAW = {
         if (this.opened !== i) this.bars.put(X, p.y, p.z - 1.45, 0, 1.05, 0xffffff);
         if (pr.k === 'mate') this.mate.c.put(X, p.y + .4, p.z - 1.35, Math.sin(t * 1.3) * .5, .95, 0xffffff);
         else this.things[pr.k === 'food' ? FOOD[i % FOOD.length] : 'sword'].put(X, p.y + .42, p.z - 1.35, pr.k === 'food' ? .4 : t * .9, pr.k === 'food' ? 1.15 : .72, 0xffffff);
-        const str = pr.k === 'mate' ? MATE[pr.who][0] : pr.k === 'food' ? '+' + num(pr.n) : '×' + pr.n;
+        const str = pr.k === 'mate' ? MATE[pr.who][0] : pr.k === 'food' ? '+' + num(pr.n) : '×' + this.by(pr);
+        if (pr.k === 'mate' && !this.ending && far < 11) { const use = useful(M, s, pr.who); L.text(use ? SHORT[pr.who] : 'no use now', X, p.y + 1.5, p.z - .2, .5, use ? COL.white : GREY, fade, 1.9); }
         if (!this.ending) L.text(str, X, p.y + 2.5, p.z - .6, (pr.k === 'mate' ? .72 : 1.02 * fit(str)) * (lit ? 1.08 : .9), CYAN, fade, 2);
       }
     });
     for (const o of this.poles) { o.up = damp(o.up, o.open ? 0 : 1, 7, this.dt); if (o.up > .02) { const y = this.land.y(o.z); this.bar.put(o.x, y - (1 - o.up) * 1.1, o.z, o.r, .92, 0xffffff); } }
+  },
+  // The stall where you looked at a hat, once. After that it is shut: there was never anything to buy.
+  stall(L) {
+    const M = this.M, p = this.at[M.hat];
+    if (!p || this.ending) return;
+    if (done(this.now, M.hat)) this.bars.put(p.x, p.y + .1, p.z - .72, 0, 1.05, 0xffffff);
+    else if (Math.abs(p.z - this.H.z) < 14 && !this.titled) L.text('Hats', p.x, p.y + 1.5, p.z + .3, .66, COL.coin, 1, 1);
   },
   // The rule of the place, on the ground: which road shuts next, and which are shut.
   rules(L, t, dt) {
@@ -183,6 +196,12 @@ export const DRAW = {
       if (o.out) continue;
       const y = this.land.y(o.pz), z = this.size(o.n) * .92;
       if (o.w === undefined) this.foes[this.face[o.i].look].hop(o.px, o.pz, o.in ? 0 : PI, z, HUSK, o.in ? t * .7 + o.k : o.hop, !o.in, 0, y); else this.hunter.put(o.px, y, o.pz, o.in ? 0 : PI, z, COATS[o.w]);
+    }
+    for (const o of this.come || []) { // the rest, on their way to you with whatever they have
+      if (o.in) continue;
+      const q = M.spots[o.i], hop = Math.sin(o.w * PI), y = this.land.y(o.z) + hop * 2.2, r = Math.atan2(H.x - o.x0, H.z - o.z0);
+      if (q.k === 'foe') this.foes[this.face[o.i].look].put(o.x, y, o.z, r, this.size(q.n) * (1 - .35 * o.w), HUSK, 0, 1 + hop * .12, .3 * hop);
+      else this.things[q.k === 'food' ? this.face[o.i].food : q.k].put(o.x, y + .2, o.z, t * 5, 1.1, 0xffffff);
     }
     let j = 0;
     for (const f of this.fly) {

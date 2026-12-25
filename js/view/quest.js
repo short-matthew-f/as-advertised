@@ -1,7 +1,7 @@
 // The Quest on screen: a tall tilted island, a hero who walks where you tap, and somebody who follows. All rules live in sim/quest*.js.
 // This file: setting up, counters, taps, camera. quest_film.js: what happens, step by step. quest_bell.js: the end. quest_draw.js: every frame.
-import { View, T, Kit, C, toy, Crowd, input, S, sfx, toast, damp, look, pick, theme, REGIONS } from './base.js';
-import { QuestGame, QuestBot, clear, done, him, hunting, running, left, bossNow, value, paid, price, wanted, shut, toShut, toPaste, near, REWARD, LAYOUTS } from '../sim/quest.js';
+import { View, T, Kit, C, toy, Crowd, input, S, sfx, toast, damp, look, pick, theme, drive, REGIONS } from './base.js';
+import { QuestGame, QuestBot, clear, done, him, hunting, running, left, bossNow, value, paid, price, wanted, shut, toShut, toPaste, near, between, REWARD, LAYOUTS } from '../sim/quest.js';
 import { doll, husk, bossGeo } from './models.js';
 import { shoot } from './thumb.js';
 import { Land, pz } from './quest_land.js';
@@ -15,7 +15,7 @@ import { Words } from './quest_words.js';
 import { FILM } from './quest_film.js';
 import { BELL } from './quest_bell.js';
 import { DRAW } from './quest_draw.js';
-import { OK, PINK, TILT, FOV, NEAR, num, say } from './quest_base.js';
+import { OK, PINK, GREY, TILT, FOV, NEAR, num, say } from './quest_base.js';
 
 const PI = Math.PI, FOOD = Object.keys(PRIZE), LOOKS = ['grunt', 'runner'];
 const v3 = new T.Vector3();
@@ -24,11 +24,11 @@ export class QuestView extends View {
   constructor(o) {
     super(o, { fov: FOV, near: 62, far: 130, bits: 360, labels: 460 });
     this.g = new QuestGame(o);
-    this.help = 'Tap somebody smaller than you and take their number. Every step you take, he takes one. Drag to look around, hold the button for the whole map. Undo is free.';
+    this.help = 'Tap somebody smaller than you and take their number. Every step you take, he takes one. Drag to look around, or press the map button for all of it. Undo is free.';
     this.light({ size: 15 });
     this.addSea({ y: -1.28, far: 125, size: 300 });
     this.look = { focus: .5, band: .4, soft: .3, blur: .75 };
-    this.points = new Pointers(this.camera);
+    this.points = new Pointers(this.camera, (x, z) => { if (!this.script && !this.ending && !this.choosing) this.goTo(x, z); });
     this.words = new Words(this.labels, this.camera);
     this.load();
   }
@@ -60,7 +60,10 @@ export class QuestView extends View {
     this.dares = this.taps = 0;
     this.cleanWas = undefined;
     this.planFor = { st: this.g.st }; // so that the most there is to get is known from the start
-    this.wantHint = null;
+    this.wantHint = this.gone2 = this.come = this.undoAt = null;
+    this.todo = [];
+    this.again = new Set();
+    this.mapOn = this.walking = this.held = false;
     this.head();
     this.ready();
     this.script = this.intro();
@@ -103,6 +106,10 @@ export class QuestView extends View {
     this.flags = one(flagGeo(), 40, flat);
     this.hoop = one(new Kit().add(new T.RingGeometry(.84, 1, 40).rotateX(-PI / 2), W, { tint: 1 }).geo(), 40, { cast: false, mat: { glow: 1.15, alpha: .96 } });
     this.hoop.m.renderOrder = 4;
+    const K = new Kit(); // the same ring, broken: a dead end
+    for (let k = 0; k < 5; k++) K.add(new T.RingGeometry(.8, 1, 7, 1, k * PI * .4, PI * .24).rotateX(-PI / 2), W, { tint: 1 });
+    this.snap = one(K.geo(), 16, { cast: false, mat: { glow: 1.05, alpha: .95 } });
+    this.snap.m.renderOrder = 4;
     const mate = M.spots.find(q => q.prize?.k === 'mate')?.prize.who;
     this.mate = mate ? { who: mate, c: one(mateGeo(mate)), x: 0, z: 0, r: 0 } : null;
     this.gear = Object.fromEntries(Object.keys(GEARS).map(k => [k, one(gearGeo(k))]));
@@ -111,7 +118,7 @@ export class QuestView extends View {
     this.poster = M.posters ? one(posterGeo(), 2) : null;
     this.boat = M.ferry?.length ? one(boatGeo()) : null;
     this.heaps = (M.snow || []).map(([a, b]) => ({ a: this.at[a], b: this.at[b], up: 0 }));
-    this.crowds = [this.hero, this.hunter, this.bare, this.board, this.boss, this.bar, this.bars, this.bell, this.pad, this.shade, this.prints, this.flags, this.hoop, this.heap, this.warn, this.poster, this.boat, this.mate?.c, ...Object.values(this.gear), ...Object.values(this.foes), ...Object.values(this.things)].filter(Boolean);
+    this.crowds = [this.hero, this.hunter, this.bare, this.board, this.boss, this.bar, this.bars, this.bell, this.pad, this.shade, this.prints, this.flags, this.hoop, this.snap, this.heap, this.warn, this.poster, this.boat, this.mate?.c, ...Object.values(this.gear), ...Object.values(this.foes), ...Object.values(this.things)].filter(Boolean);
     // Who stands with his back to which road: the pole goes across the way on.
     this.poles = M.spots.filter(q => q.across).map(q => { const on = M.next[q.id].find(j => M.spots[j].r > q.r), a = this.at[q.id], b = this.at[on]; return { i: q.id, x: lerp(a.x, b.x, .36), z: lerp(a.z, b.z, .36), r: Math.atan2(b.x - a.x, b.z - a.z), up: 1 }; });
     this.face = M.spots.map((q, i) => ({ look: q.across || i === M.foes.reduce((a, b) => (M.spots[b].n > M.spots[a].n ? b : a), M.foes[0]) ? 'brute' : LOOKS[(q.n * 7 + i) % 2], food: FOOD[(q.n + i) % FOOD.length], yaw: (i % 3 - 1) * .25 }));
@@ -130,6 +137,7 @@ export class QuestView extends View {
     h.gap();
     h.btn('undo', 'Undo', () => this.undo());
     h.btn('hint', 'Hint', () => this.hint());
+    this.mb = h.btn('map', 'Map', () => this.showMap(!this.mapOn));
     this.pauseBtn();
     const box = h.goal('<div class="tgoals"><button class="stargoal on"></button><button class="stargoal on"></button></div><div class="qrule"></div>');
     [this.sg, this.cl] = box.querySelectorAll('.stargoal');
@@ -138,14 +146,26 @@ export class QuestView extends View {
     this.cl.innerHTML = end ? `${g('heart', 18)}<span>Three falls and out</span>` : `${g('star', 18)}<span>No falls, no hints</span>`;
     this.sg.onclick = () => { sfx('tap'); this.tell(end ? 'Beat him, take one thing along, and on to the next map.' : `A star for ${full(this.M.goal)} or more before you ring his bell.${this.g.most ? ` ${full(this.g.most)} is the most there is to get here without a fall.` : ''}`, 4600); };
     this.cl.onclick = () => { sfx('tap'); this.tell(end ? 'He may catch you three times on the whole road. Undo is free.' : 'A star for no falls and no hints. Undo is free and costs nothing.', 4600); };
-    h.action('Hold:<br>map', input).addEventListener('pointerdown', e => { const r = root.getBoundingClientRect(); this.actAt = [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; });
     this.measure();
   }
-  // Where the counters end and the button begins, on this very screen.
+  // The whole map, until you tap it (then you look at that part) or press again.
+  showMap(on) {
+    if (on && (this.ending || this.ended || this.choosing)) return;
+    this.mapOn = on;
+    this.mb?.classList.toggle('lit', on);
+  }
+  // Look at a place, and stay there until the next tap.
+  goTo(x, z) {
+    sfx('tap');
+    this.showMap(false);
+    const b = this.base || this.H;
+    Object.assign(this.pan, { x: x - b.x, z: z + 1.5 - b.z, go: false });
+  }
+  // Where the counters end, on this very screen.
   measure() {
-    const r = root.getBoundingClientRect(), box = this.h.gl.getBoundingClientRect(), act = this.h.ab.getBoundingClientRect();
+    const r = root.getBoundingClientRect(), box = this.h.gl.getBoundingClientRect();
     this.top = box.bottom - r.top;
-    this.low = act.top - r.top;
+    this.low = r.height - 76;
     this.points.up = this.top + 30;
     this.points.down = this.low - 26;
     this.words.top = this.top;
@@ -204,6 +224,21 @@ export class QuestView extends View {
     return best;
   }
   manOn(s, i) { return [0, 1].findIndex(w => { const q = him(s, w); return q.on && q.h === i; }); }
+  /* Which of them are dead ends: from there nobody can win any more. Worked out a few milliseconds at a time, the nearest first; a ring stays
+     pale until it is known. If all is lost already there is nothing to warn of. */
+  scan(ms = 5) {
+    const G = this.g, t0 = performance.now();
+    while (this.todo.length) {
+      const q = this.todo[0], ok = G.fate(q.p ? q.p.after : G.st, ms);
+      if (ok === undefined) return false;
+      this.todo.shift();
+      if (!q.p) { if (!ok) { for (const x of this.todo) x.known = true; this.todo = []; } continue; }
+      q.known = true;
+      q.dead = !ok;
+      if (this.todo.length && performance.now() - t0 > ms) return false;
+    }
+    return true;
+  }
   /* What each spot is to you right now: worked out once per state, used for rings, colours and taps.
      tag: what a tap there does to him, which is the whole question while he is about. Nothing here can turn out false: it comes from the tap itself, played ahead. */
   ready() {
@@ -218,6 +253,8 @@ export class QuestView extends View {
       if (p.caught) return { kind: 'risk', p, quiet: p.path.length > 3 };
       return { kind: p.ask ? 'ask' : 'go', p, tag: this.tagOf(s, p) };
     });
+    this.todo = this.see.filter(q => q.p?.after && !q.p.caught && !q.p.after.won).sort((a, b) => a.p.steps - b.p.steps);
+    if (this.todo.length) this.todo.unshift({});
     // Where they step next, if that is the same whatever you do.
     const ways = this.see.filter(q => q.p?.path).map(q => q.p.path[1]);
     this.next = [0, 1].map(w => { const h = him(s, w), all = ways.map(x => him(x, w)); return h.on && all.length && all.every(x => x.on && x.h === all[0].h) && all[0].h !== h.h ? all[0].h : -1; });
@@ -244,6 +281,7 @@ export class QuestView extends View {
     }
     const res = G.tap(i, sure);
     this.dare1 = null;
+    if (this.mapOn) this.showMap(false);
     if (res.r === 'no' || res.r === 'here') { this.H.puff = .3; return res; }
     const pop = (t, c = PINK) => this.words.pop(t, p.x, p.y + 2.5, p.z + .3, c, .72, { life: 1.35, jit: 0, up: .7 });
     if (res.r !== 'ok') {
@@ -253,7 +291,10 @@ export class QuestView extends View {
       return res;
     }
     if (!S.seen.quest) S.seen.quest = 1;
-    if (this.taught && this.time - this.taughtAt < 1.2) delete S.seen['q_' + this.taught]; // nobody can have read that: say it again some time
+    if (this.taught && this.time - this.taughtAt < 1.2 && !this.again.has(this.taught)) { // nobody can have read that: say it once more
+      this.again.add(this.taught);
+      delete S.seen['q_' + this.taught];
+    }
     this.taught = '';
     this.lesson('');
     this.hush();
@@ -274,6 +315,11 @@ export class QuestView extends View {
       pop('He gets you');
       const n = res.path.at(-1).n;
       this.lesson(`He would catch you on the way. You lose a quarter (<b>${num(Math.ceil(n / 4))}</b> of ${num(n)}) and start again at the ${s.camp === M.start ? 'boat' : 'camp'}${this.g.clean && !this.o.endless ? ', and the no-falls star is gone' : ''}. Tap again to go anyway.`);
+    } else if (res.r === 'dead') {
+      this.dare1 = { i, s, t: asked };
+      pop('Dead end', GREY);
+      const o = res.path.at(-1), he = Math.max(...[0, 1].map(w => him(o, w)).filter(q => q.on && !q.runs).map(q => q.m), 0);
+      this.lesson(`<b>Dead end.</b> ${{ fed: `By then he has <b>${num(he)}</b>, and nothing left makes you bigger.`, him: 'He then stands between you and everything you need.', snow: 'The snow then shuts the road you need.', coins: 'Then your coins do not reach for the bars in your way.', key: 'That key is needed for another house.', small: `What is left is not enough to get past ${full(M.boss)}.` }[this.g.why(o)]} Tap again to go anyway.`);
     } else if (res.r === 'pay') {
       this.dare1 = { i, s, t: asked };
       this.lesson(`Too big to beat, but he lets you by for <b>${price(s)} of your ${s.coins} ${s.coins === 1 ? 'coin' : 'coins'}</b>. The next bar costs one more, and he stays alive. Tap again to pay.`);
@@ -289,10 +335,17 @@ export class QuestView extends View {
       pop(`${num(res.by)} short`);
       const m = left(M, s);
       if (m) this.lesson(`He has ${full(M.boss)}, and everyone you leave alive joins him when it rings: ${full(m)} more.`);
-    } else pop(res.r === 'blocked' ? 'He is in the way' : 'No way there yet', COL.white);
+    } else {
+      const j = between(M, s, i);
+      pop(j >= 0 ? this.inWay(j) : res.r === 'blocked' ? 'He is in the way' : 'No way there yet', COL.white);
+    }
   }
+  // Who or what stands in the way, by name.
+  inWay(j) { const q = this.M.spots[j]; return q.k === 'foe' ? `First the ${num(value(this.M, this.now, j))}` : q.k === 'door' ? 'A house is in the way' : `First the ${{ food: '+' + num(q.n), sword: 'sword', key: 'key', chest: 'chest', hat: 'hat', camp: 'camp' }[q.k] || 'gate'}`; }
+  // Undo works at any moment, in the middle of a step too: then everything simply stops and goes back.
   undo() {
-    if (this.script || this.ended || this.g.offer) return;
+    if (this.ended || this.ending || this.won || this.choosing || this.g.offer || this.script && !this.walking) return;
+    if (this.script) this.halt();
     if (!this.g.undo()) { this.tell('Nothing to undo.', 2000); return; }
     sfx('rewind', { vol: .6 });
     this.hush();
@@ -301,6 +354,16 @@ export class QuestView extends View {
     this.stuckShown = false;
     this.settle();
     this.planFor = { st: this.g.st };
+  }
+  halt() {
+    this.script = this.beat = this.shotAt = this.sum = this.come = this.want = null;
+    this.walking = this.chasing = this.turning = this.known = this.rowing = false;
+    this.target = -1;
+    this.slow = 0;
+    this.tune = '';
+    for (const E of this.men) E.up = 0;
+    drive(0);
+    root.querySelectorAll('.bossin,.callout').forEach(e => e.remove());
   }
   // Put everyone where the state says they are, at once.
   settle() {
@@ -314,6 +377,7 @@ export class QuestView extends View {
     this.met = s.hs > 0;
     this.num = s.n;
     this.gone = this.opened = this.keep = -1;
+    this.gone2 = null;
     this.poleState();
     const tune = hunting(s) ? 'hunted' : running(s) ? 'chase' : 'quest';
     if (tune !== this.tune) { this.tune = tune; if (tune === 'quest') music('quest'); else theme(tune); }
@@ -342,6 +406,8 @@ export class QuestView extends View {
     if (this.ended || this.won || this.g.offer?.go) return;
     const G = this.g, s = this.now = G.st;
     this.gone = this.opened = this.keep = -1;
+    this.gone2 = this.come = null;
+    this.walking = false;
     this.sum = null;
     this.target = -1;
     this.tune = hunting(s) ? 'hunted' : running(s) ? 'chase' : 'quest';
@@ -357,16 +423,20 @@ export class QuestView extends View {
   cards() {
     const G = this.g, o = G.offer;
     if (!o || this.asked === o || this.script || window.__bot || this.ended) return;
+    // A card can be a dead end like any ring, and says so before it is taken. A few milliseconds at a time: the cards wait until it is known.
+    const end = o.next ? o.options.map((q, i) => G.fate(o.next(i), 6)) : [];
+    if (end.includes(undefined)) return;
     this.asked = o;
     this.choosing = true;
     this.lesson('');
     this.hush();
     input.act = input.actHit = false;
-    pick({ ...o, options: o.options.map(q => ({ ...q, pic: GEARS[q.id] ? `<img src="${shoot('quest_' + q.id, () => gearGeo(q.id))}" alt="" draggable="false">` : '' })) }, i => {
+    const box = pick({ ...o, options: o.options.map((q, i) => ({ ...q, tag: end.includes(true) && end[i] === false ? 'Dead end' : q.tag, pic: GEARS[q.id] ? `<img src="${shoot('quest_' + q.id, () => gearGeo(q.id))}" alt="" draggable="false">` : '' })) }, i => {
       this.choosing = false;
       input.act = input.actHit = false;
       if (!this.dead) this.chose(i);
     });
+    box.querySelectorAll('.pcard').forEach((e, i) => e.classList.toggle('nowhere', end.includes(true) && end[i] === false));
   }
   chose(i) {
     const G = this.g, M = G.M;
@@ -374,6 +444,13 @@ export class QuestView extends View {
     sfx('join');
     if (G.M !== M) { this.load(); return; }
     this.H.puff = 1;
+    if (G.gave) { // the thing you took makes the rest give up
+      this.now = G.gave.from;
+      this.ready();
+      this.walking = true;
+      this.script = this.giveUp(G.gave);
+      return;
+    }
     this.settle();
     this.planFor = { st: G.st, aloud: true };
   }
@@ -384,7 +461,7 @@ export class QuestView extends View {
     if (aloud && !p.n && !this.stuckShown) {
       this.stuckShown = true;
       sfx('gate_bad', { vol: .5 });
-      const why = { him: hunting(G.st) && 'He has eaten too much: nothing left here makes you bigger than him.', snow: 'The snow has shut the road you needed.', coins: 'Not enough coins left for the bars in your way.', key: 'You spent the key you needed.', small: 'There is not enough left on the map to get past him.' }[G.why()] || 'No way past him from here.';
+      const why = { fed: 'He has eaten too much: nothing left here makes you bigger than him.', him: 'He stands between you and everything you need.', snow: 'The snow has shut the road you needed.', coins: 'Not enough coins left for the bars in your way.', key: 'You spent the key you needed.', small: 'There is not enough left on the map to get past him.' }[G.why()] || 'No way past him from here.';
       this.tell(this.fallen ? `That cost a quarter${star}, and now he is too big for you. Undo is free and gives the quarter back.` : why + ' Undo is free.', 5600);
     } else if (aloud && p.n && lost && !this.starLost) this.tell(`That costs a star: ${full(p.n)} is the most you can get to now. Undo is free.`, 5200);
     else if (aloud && this.fallen) this.tell(`That cost a quarter${star}. He stands still for three steps, writing it down. Undo is free and gives the quarter back.`, 6000);
@@ -398,15 +475,20 @@ export class QuestView extends View {
     const s = this.now, M = this.M, see = this.see, ask = see.findIndex(q => q.kind === 'ask' && q.p.ask === 'pay');
     if (root.querySelector('.toast') || this.h.ht) return;
     const E = this.E, q = him(s, E.w);
-    if (running(s) && !hunting(s) && q.on && this.once('chase', `He has <b>${num(q.m)}</b> and you have <b>${num(s.n)}</b>. Tap him.`)) return;
+    if (see.some(q => q.dead && q.kind !== 'road') && this.once('dead', 'A <b class="dim">broken ring</b> is a dead end: from there nobody can win any more. Tap it and I say why.')) return;
+    if (running(s) && !hunting(s) && q.on) { // never told to tap somebody you cannot get at
+      const j = see[q.h].kind === 'go' ? -1 : between(M, s, q.h), v = j >= 0 && M.spots[j].k === 'foe' ? value(M, s, j) : 0;
+      if (see[q.h].kind === 'go' && this.once('chase', `He has <b>${num(q.m)}</b> and you have <b>${num(s.n)}</b>. Tap him.`)) return;
+      if (j >= 0 && !S.seen.q_chase && this.once('wayto', v >= s.n ? `He runs from you now, but the <b>${num(v)}</b> stands in between.` : v ? `He runs from you now. The <b>${num(v)}</b> stands in between: beat him first.` : 'He runs from you now. Clear the road to him first.')) return;
+    }
     if (see.some(q => q.kind === 'risk' && !q.quiet) && this.once('risk', 'A <b class="bad">pink ring</b> means he gets you if you go there now.')) return;
     if (see.some(q => q.tag?.c === PINK) && this.once('tag', 'Below a ring: what he will have if you go there.')) return;
-    if (ask >= 0 && this.once('pay', `Too big to beat, but the bar goes up for <b>${price(s)} ${price(s) === 1 ? 'coin' : 'coins'}</b>. Tap him.`)) return;
+    if (ask >= 0 && !see.some((q, i) => q.kind === 'go' && M.spots[i].across) && this.once('pay', `The <b>${num(value(M, s, ask))}</b> is too big to beat, but his bar goes up for <b>${price(s)} ${price(s) === 1 ? 'coin' : 'coins'}</b>.`)) return;
     if (s.keys && M.spots.some((q, i) => q.k === 'door' && see[i].kind !== 'far') && this.once('key', 'A key opens one house. You can see what is in each of them.')) return;
     if (see[M.gate].kind !== 'far' && this.once('bell', 'His bell. When you ring it, everyone you left alive walks up and joins him.')) return;
     const i = M.foes.find(i => M.spots[i].across && see[i].kind === 'no');
     if (i !== undefined && !M.toll && this.once('block', `He stands across the only road. He has <b>${num(M.spots[i].n)}</b>.`)) return;
-    if (this.taps > 5 && s.hs !== 1) this.once('drag', 'Drag to look around. Hold the button for the whole map.');
+    if (this.taps > 5 && s.hs !== 1) this.once('drag', 'Drag to look around. The map button shows all of it.');
   }
 
   // ---------- every frame ----------
@@ -421,7 +503,8 @@ export class QuestView extends View {
       if (window.__bot && !this.script) this.botTurn(k);
       if (this.wantHint && (this.script || this.wantHint !== G.st)) this.wantHint = null;
       if (this.wantHint && G.think(12)) { this.wantHint = null; this.hint(); }
-      if (this.planFor && !this.script && !G.offer) {
+      const known = this.script || G.offer || this.scan();
+      if (known && this.planFor && !this.script && !G.offer) {
         if (this.planFor.st !== G.st) this.planFor = null;
         else if (G.think(5)) { const q = this.planFor; this.planFor = null; this.mark(q.aloud); this.teach(); }
       }
@@ -431,36 +514,36 @@ export class QuestView extends View {
     this.fx(dt);
   }
   touch(dt) {
-    const P = this.pan, on = input.act && !this.ending && !(this.actBusy && this.time < this.actBusy);
-    this.actFor = on ? (this.actFor || 0) + dt : this.actFor;
-    const held = on && this.actFor > .14;
-    if (!on && this.actFor) { // a quick tap on the button is meant for whatever stands under it
-      if (this.actFor <= .25 && this.actAt && !this.ending) { const i = this.spotAt(...this.actAt); if (i >= 0 && ['go', 'ask', 'risk'].includes(this.see[i].kind)) this.want = { i, t: this.time }; }
-      this.actFor = 0;
-    }
+    const P = this.pan, held = this.mapOn && !this.ending;
     if (held !== this.held) this.h.box.classList.toggle('qmap', held);
     this.held = held;
     if (input.taps.length) {
       const t = input.taps[0];
       this.skip = true;
       if (this.ending) this.hit = this.time;
+      else if (held) this.pickOnMap(t);
       else { const i = this.spotAt(t.x, t.y); if (i >= 0) this.want = { i, t: this.time }; }
     }
     if (input.actHit && this.ending) this.hit = this.time;
     // A thumb that stays down shows what that tap would do, before it is one.
-    if (input.down && !this.ending && !this.script) {
+    if (input.down && !this.ending && !this.script && !held) {
       if (!this.thumb) this.thumb = { t: this.time, x: input.px, y: input.py };
       const T1 = this.thumb, still = Math.hypot(input.px - T1.x, input.py - T1.y) < .035;
       if (!still) T1.off = true;
       this.press = null;
       if (!T1.off && this.time - T1.t > .1) { const i = this.spotAt(input.px, input.py), q = this.see[i]; if (i >= 0 && q.p?.path) this.press = { i, p: q.p }; }
     } else this.thumb = this.press = null;
-    if (input.down && !this.ending) {
+    if (input.down && !this.ending && !held) {
       const w = (this.cam?.d || NEAR) * 2 * Math.tan(FOV * PI / 360) / root.clientHeight; // world units in one pixel
       if (Math.abs(input.dragX) + Math.abs(input.dragY) > 0) { P.x -= input.dragX * w; P.z -= input.dragY * w / Math.sin(TILT); P.go = false; }
       if (this.thumb?.off) S.seen.q_drag = 1;
     }
     if (P.go || this.script) { P.x = damp(P.x, 0, 6, dt); P.z = damp(P.z, 0, 6, dt); }
+  }
+  // On the whole map a tap means: show me that part.
+  pickOnMap(t) {
+    const w = t.x * root.clientWidth, h = t.y * root.clientHeight, d = this.at.map(p => { const [a, b] = this.screen(p.x, p.y, p.z); return Math.hypot(a - w, b - h); }), i = d.indexOf(Math.min(...d));
+    this.goTo(this.at[i].x, this.at[i].z);
   }
   botTurn(k) {
     if ((this.bt = (this.bt || 0) + k) < .3) return;
@@ -513,7 +596,7 @@ export class QuestView extends View {
       }
     }
     if (this.shotAt) ({ x, y, z, d } = this.shotAt);
-    else { x += P.x; z += P.z; }
+    else { this.base = { x, z }; x += P.x; z += P.z; }
     z = clamp(z, pz(this.land.top) - 1, 1);
     if (this.held) { ({ x, z, d } = this.wholeMap()); y = 1; }
     const c = this.cam ||= { x, y, z, d }, q = this.shotAt?.q || (this.held || this.shotAt ? 5 : 3.6);

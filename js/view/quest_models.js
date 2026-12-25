@@ -138,6 +138,7 @@ export const GEARS = {
   spoon: k => { k.cyl(.05, .065, 1.15, C.woodL, { y: .58, seg: 8 }).ball(.24, C.woodL, { y: 1.28, sy: 1.25, sz: .45, seg: 12, rows: 8 }).ball(.17, C.woodD, { y: 1.29, z: .07, sy: 1.25, sz: .3, seg: 10, rows: 7 }); },
   two: k => { k.box(.26, 1.25, .07, 0xd8f4f7, { y: 1, r: .02 }).box(.07, 1.2, .09, 0xffffff, { y: 1, ...F }).box(.8, .13, .17, C.gold, { y: .38, r: .03 }).cyl(.06, .06, .42, C.woodD, { y: .16, seg: 8 }).ball(.11, C.gold, { y: -.06, seg: 9, rows: 7 }); },
   bait: PRIZE_HAM,
+  lunch: PRIZE.pie,
   shield: k => { k.cyl(.52, .5, .1, C.wood, { y: .6, rx: PI / 2, seg: 20 }).tor(.52, .06, C.stone, { y: .6, seg: 22, tseg: 6 }).ball(.17, C.brass, { y: .6, z: .07, sz: .5, seg: 12, rows: 8 }); for (const s of [-1, 1]) k.box(.09, .92, .04, C.teal, { x: s * .22, y: .6, z: .06, ...F }); },
 };
 export const MATES = {
