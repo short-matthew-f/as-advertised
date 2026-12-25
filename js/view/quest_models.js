@@ -73,6 +73,8 @@ export const stallGeo = () => build(k => { // the hat stall
   k.lathe([[.2, 0], [.19, .1], [.1, .19], [0, .2]], C.brass, { x: 0, y: .63, seg: 12 }).cyl(.27, .27, .03, C.goldD, { x: 0, y: .64, seg: 14 });
   k.cone(.2, .4, 0xb277d6, { x: .55, y: .83, seg: 12 }).ball(.06, C.cream, { x: .55, y: 1.05, seg: 7, rows: 5 }).cyl(.25, .25, .03, 0x8f55b0, { x: .55, y: .64, seg: 12 });
 });
+// The hat you get there, at the height of your head: it is drawn in the same place and with the same turns as the hero.
+export const capGeo = () => build(k => { k.cyl(.4, .4, .04, C.tealD || C.teal, { y: 1.13, z: -.02, rx: -.1, seg: 20 }).lathe([[.27, 0], [.27, .14], [.2, .26], [0, .3]], C.teal, { y: 1.13, z: -.02, rx: -.1, seg: 16 }).tor(.27, .032, C.cream, { y: 1.17, z: -.02, rx: PI / 2 - .1, seg: 18, tseg: 5 }); });
 // A pole across the road. Whoever stands in front of it is in the way.
 export const barGeo = () => build(k => {
   for (const s of [-1, 1]) k.box(.2, .95, .2, 0x5b2044, { x: s * 1.02, y: .47, r: .04 }).ball(.14, THEIRS, { x: s * 1.02, y: 1.02, seg: 8, rows: 6 });

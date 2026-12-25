@@ -63,6 +63,7 @@ export class Words {
       for (let k = 0; k < 4; k++) { // up, just above whatever is in the way
         const o = put.find(o => Math.abs(o.x - x) < o.w + w - 2 && Math.abs(o.y - y) < (o.h + h) * .86);
         if (!o) break;
+        if (q.rank < 1) { a *= .12; break; } // the least of them steps back at once
         let to = o.y - (o.h + h) * .88;
         down ||= q.rank >= 8 && to - h < this.top + 8; // no room above it: then below, and below the next one too, never behind it
         if (down) to = o.y + (o.h + h) * .92;

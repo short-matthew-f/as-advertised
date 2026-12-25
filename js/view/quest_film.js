@@ -1,6 +1,6 @@
 // The Quest: what you see happen. Everything here is a generator that yields [seconds, u => ...] and only plays what the rules have already decided.
 import { C, S, sfx, big, look, callout, bossCard, theme, drive } from './base.js';
-import { clear, him, hunting, running, value, MATE, wanted } from '../sim/quest.js';
+import { clear, him, hunting, running, value, MATE, wanted, napping, pays } from '../sim/quest.js';
 import { COL } from '../core/fx.js';
 import { clamp, lerp, ease, full, angDiff } from '../core/rng.js';
 import { root } from '../ui/ui.js';
@@ -119,6 +119,7 @@ export const FILM = {
   },
   *swallow(b) {
     const w = b.swal - 1, E = this.men[w], O = this.men[1 - w], q = him(b, w);
+    if (E.y > this.land.y(E.z) + .1) E.y = this.land.y(E.z); // up from his chair
     this.aim(E.x, E.y + 1.4, E.z, 27, 9);
     yield [.3];
     this.stop(.12);
@@ -131,7 +132,7 @@ export const FILM = {
     E.num = q.m;
     E.puff = 2;
     E.sign = !q.runs;
-    callout('They merged', `Now there is one of ${full(q.m)}`, q.runs ? 'prize' : 'bad');
+    callout('Two in one coat', `${full(q.m)}, and he pays double`, q.runs ? 'prize' : 'bad');
     yield [.7, u => { E.sq = 1 + Math.sin(u * PI) * .25; }];
     this.shotAt = null;
     if (hunting(b)) theme('hunted');
@@ -280,7 +281,7 @@ export const FILM = {
       yield [.08];
       return;
     }
-    if (k === 'hat') { sfx('flip'); yield* this.hats(b); return; }
+    if (k === 'hat') { sfx('flip'); yield* this.hats(b); this.gain(b, a, p); yield [.35]; return; }
     if (k === 'camp') { sfx('confirm'); this.words.pop('Camp', H.x, H.y + 3, H.z, COL.coin, .8, { life: 1.1, jit: 0 }); yield [.15]; return; }
     if (k === 'mate') {
       const [name, what] = MATE[prize.who];
@@ -320,15 +321,17 @@ export const FILM = {
   *hats() {
     const H = this.H, r0 = H.r;
     this.words.pop('Nice hat', H.x, H.y + 3.4, H.z, COL.white, .62, { life: 1.3, jit: 0 });
+    this.bits.burst(H.x, H.y + 1.6, H.z, C.teal, 16, { v: 3, up: 5 });
     yield [.55, u => { H.r = r0 + Math.sin(u * PI * 2) * .5; H.sq = 1 + Math.sin(u * PI * 3) * .06; }];
     H.r = r0;
   },
-  // He has seen you. Over to his booth, one look, his card, and back. The second one gets the same.
+  // He has seen you. Over to his booth, one look, his card, and back. The second one gets the same, when his turn comes.
   *meet(b) {
     const H = this.H;
     music(null);
     yield [.12];
     for (const E of this.men) {
+      if (!him(b, E.w).on) continue;
       const p = E.home, again = S.seen['q_met' + E.w];
       sfx('spotted');
       this.aim(p.x, p.y + 1.1, p.z + .4, 25);
@@ -339,7 +342,7 @@ export const FILM = {
       const r0 = E.r, r1 = r0 + angDiff(r0, Math.atan2(H.x - E.x, H.z - E.z));
       this.words.pop('!', E.x, E.y + 3.4, E.z, PINK, 1.6, { life: 1.1, jit: 0, up: .5 });
       yield [.22, u => { E.r = lerp(r0, r1, ease(u)); E.sq = 1 + Math.sin(u * PI) * .22; }];
-      if (!E.w) theme('hunted');
+      if (!E.w || hunting(b)) theme('hunted');
       this.met = true;
       if (!window.__bot) { bossCard({ img: 'por_hunter', name: NAMES[E.w][0], line: NAMES[E.w][1], ms: again ? 1300 : 2200 }); if (!E.w) say('ann_35'); S.seen['q_met' + E.w] = 1; }
       this.skip = false;
@@ -348,7 +351,9 @@ export const FILM = {
       E.up = 0;
     }
     this.shotAt = null;
-    this.once('him', `He has <b>${num(b.m)}</b>, you <b>${num(b.n)}</b>, and he eats what he passes. Get bigger than him.`);
+    const m = Math.max(...[0, 1].map(w => him(b, w)).filter(q => q.on).map(q => q.m));
+    if (b.woke) this.once('woke', `That woke the other one. He has <b>${num(m)}</b>, you <b>${num(b.n)}</b>${b.n > m ? ': catch him, too.' : `, and he needs ${b.hold + 1} steps to get going. Get past him.`}`);
+    else this.once('him', `He has <b>${num(m)}</b>, you <b>${num(b.n)}</b>, and he eats what he passes. Get bigger than him.`);
     yield [.25];
   },
   // The heart of it: you have just become bigger than the man who follows you. You, then him, then both.
@@ -388,7 +393,7 @@ export const FILM = {
     this.bits.burst(E.x, E.y + .2, E.z + .7, 0xe8d3a6, 18, { v: 5, up: 3 });
     const both = who.length > 1;
     if (last) theme('chase'); else theme('hunted');
-    callout(both ? 'Now they run' : 'Now he runs', last ? `${num(b.n)} against ${num(m)}` : `to the big one. Together: ${num(b.m + b.m2)}`, 'huge');
+    callout(both ? 'Now they run' : 'Now he runs', last && !napping(b) ? `${num(b.n)} against ${num(m)}` : `to the other one. Together: ${num(b.m + b.m2)}`, 'huge');
     if (!window.__bot) { say('ann_40'); this.cheered = this.time; }
     const r1 = E.r, r2 = e1 + PI;
     this.shotAt = null;
@@ -403,7 +408,7 @@ export const FILM = {
   },
   // Caught him. The biggest prize on the map, so it is allowed to take a second.
   *nab(a, b, n) {
-    const H = this.H, E = this.men[b.nab - 1], p = { x: E.x, y: E.y, z: E.z }, m = him(a, E.w).m, x0 = H.x, z0 = H.z, y0 = H.y;
+    const H = this.H, E = this.men[b.nab - 1], p = { x: E.x, y: E.y, z: E.z }, m = him(a, E.w).m, got = pays(a, E.w), x0 = H.x, z0 = H.z, y0 = H.y;
     this.aim(p.x, p.y + 1, p.z, 25);
     this.slow = .4;
     yield [.26, u => { H.x = lerp(x0, p.x, u * .86); H.z = lerp(z0, p.z, u * .86); H.y = lerp(y0, p.y, u) + Math.sin(u * PI) * 1.7; H.r = Math.atan2(p.x - x0, p.z - z0); H.lean = .5 * u; E.sq = 1 - .25 * u; }];
@@ -422,7 +427,7 @@ export const FILM = {
     this.fly.push({ k: 'bare', x: p.x, y: p.y + .4, z: p.z, vx: dx / l * 7, vy: 13, vz: (p.z - z0) / l * 5, r: E.r, roll: 0, s: this.size(m), t: 0, w: E.w });
     this.now = b;
     this.chasing = false;
-    callout('Got him', `+${full(m)}`, 'huge');
+    callout(got > m ? 'Got them both' : 'Got him', got > m ? `${full(m)}, twice: +${full(got)}` : `+${full(m)}`, 'huge');
     this.gain(b, a, p, true);
     H.puff = 1.8;
     const his = this.hisPath(a, b); // the other one does not wait
@@ -433,6 +438,7 @@ export const FILM = {
     H.y = this.land.y(H.z);
     this.shotAt = null;
     yield* this.bite(a, b);
+    if (b.woke) { yield [.35]; yield* this.meet(b); if (running(b)) theme('chase'); return; }
     if (b.turned > 0 || b.turned2 > 0) yield* this.turn(a, b);
     if (hunting(b)) theme('hunted'); else if (!running(b)) music('quest');
     drive(.45);

@@ -1,11 +1,11 @@
 // The Quest on screen: a tall tilted island, a hero who walks where you tap, and somebody who follows. All rules live in sim/quest*.js.
 // This file: setting up, counters, taps, camera. quest_film.js: what happens, step by step. quest_bell.js: the end. quest_draw.js: every frame.
 import { View, T, Kit, C, toy, Crowd, input, S, sfx, toast, damp, look, pick, theme, drive, REGIONS } from './base.js';
-import { QuestGame, QuestBot, clear, done, him, hunting, running, left, bossNow, value, paid, price, wanted, shut, toShut, toPaste, near, between, REWARD, LAYOUTS, LUNCH, GEAR, MATE, SHORT, useful } from '../sim/quest.js';
+import { QuestGame, QuestBot, clear, done, him, hunting, running, left, bossNow, value, paid, pays, napping, price, wanted, shut, toShut, toPaste, near, between, REWARD, LAYOUTS, LUNCH, GEAR, MATE, SHORT, useful } from '../sim/quest.js';
 import { doll, husk, bossGeo } from './models.js';
 import { shoot } from './thumb.js';
 import { Land, pz } from './quest_land.js';
-import { PRIZE, GEARS, build, hunterGeo, signGeo, boothGeo, swordGeo, keyGeo, chestGeo, stallGeo, campGeo, barGeo, shopGeo, barsGeo, gateGeo, bellGeo, padGeo, ringGeo, printGeo, flagGeo, mateGeo, gearGeo, heapGeo, warnGeo, posterGeo, boatGeo } from './quest_models.js';
+import { PRIZE, GEARS, build, hunterGeo, signGeo, boothGeo, swordGeo, keyGeo, chestGeo, stallGeo, capGeo, campGeo, barGeo, shopGeo, barsGeo, gateGeo, bellGeo, padGeo, ringGeo, printGeo, flagGeo, mateGeo, gearGeo, heapGeo, warnGeo, posterGeo, boatGeo } from './quest_models.js';
 import { Pointers } from './quest_points.js';
 import { COL } from '../core/fx.js';
 import { clamp, lerp, full } from '../core/rng.js';
@@ -17,6 +17,7 @@ import { BELL } from './quest_bell.js';
 import { DRAW } from './quest_draw.js';
 import { OK, PINK, GREY, TILT, FOV, NEAR, HIM, num, say } from './quest_base.js';
 
+const CLEARLY = 1.2; // so much bigger is a difference
 const PI = Math.PI, FOOD = Object.keys(PRIZE), LOOKS = ['grunt', 'runner'];
 const v3 = new T.Vector3();
 
@@ -89,6 +90,7 @@ export class QuestView extends View {
   cast() {
     const sc = this.world, M = this.M, one = (geo, n = 1, o) => new Crowd(sc, geo, n, o), W = C.white, flat = { cast: false }, kinds = k => M.spots.filter(q => q.k === k).length;
     this.hero = one(doll('hero', false));
+    this.cap = one(capGeo());
     this.foes = Object.fromEntries([...LOOKS, 'brute'].map(k => [k, one(husk(k, false), 20)]));
     this.hunter = one(hunterGeo(true), 2);
     this.bare = one(hunterGeo(false), 2);
@@ -119,7 +121,7 @@ export class QuestView extends View {
     this.poster = M.posters ? one(posterGeo(), 2) : null;
     this.boat = M.ferry?.length ? one(boatGeo()) : null;
     this.heaps = (M.snow || []).map(([a, b]) => ({ a: this.at[a], b: this.at[b], up: 0 }));
-    this.crowds = [this.hero, this.hunter, this.bare, this.board, this.boss, this.bar, this.bars, this.bell, this.pad, this.shade, this.prints, this.flags, this.hoop, this.snap, this.heap, this.warn, this.poster, this.boat, this.mate?.c, ...Object.values(this.gear), ...Object.values(this.foes), ...Object.values(this.things)].filter(Boolean);
+    this.crowds = [this.hero, this.cap, this.hunter, this.bare, this.board, this.boss, this.bar, this.bars, this.bell, this.pad, this.shade, this.prints, this.flags, this.hoop, this.snap, this.heap, this.warn, this.poster, this.boat, this.mate?.c, ...Object.values(this.gear), ...Object.values(this.foes), ...Object.values(this.things)].filter(Boolean);
     // Who stands with his back to which road: the pole goes across the way on.
     this.poles = M.spots.filter(q => q.across).map(q => { const on = M.next[q.id].find(j => M.spots[j].r > q.r), a = this.at[q.id], b = this.at[on]; return { i: q.id, x: lerp(a.x, b.x, .36), z: lerp(a.z, b.z, .36), r: Math.atan2(b.x - a.x, b.z - a.z), up: 1 }; });
     this.face = M.spots.map((q, i) => ({ look: q.across || i === M.foes.reduce((a, b) => (M.spots[b].n > M.spots[a].n ? b : a), M.foes[0]) ? 'brute' : LOOKS[(q.n * 7 + i) % 2], food: FOOD[(q.n + i) % FOOD.length], yaw: (i % 3 - 1) * .25 }));
@@ -146,9 +148,9 @@ export class QuestView extends View {
     const box = h.goal('<div class="tgoals"><button class="stargoal on"></button><button class="stargoal on"></button></div><div class="qrule"></div>');
     [this.sg, this.cl] = box.querySelectorAll('.stargoal');
     this.rule = box.querySelector('.qrule');
-    this.sg.innerHTML = end ? `${g('map', 18)}<span>Map <b>${this.g.wave + 1}</b></span>` : `${g('star', 18)}<span>Get to <b>${full(this.M.goal)}</b></span>`;
+    this.sg.innerHTML = end ? `${g('map', 18)}<span>Map <b>${this.g.wave + 1}</b></span>` : `${g('star', 18)}<span>Ring with <b>${full(this.M.goal)}</b></span>`;
     this.cl.innerHTML = end ? `${g('heart', 18)}<span>Three falls and out</span>` : `${g('star', 18)}<span>No falls, no hints</span>`;
-    this.sg.onclick = () => { sfx('tap'); this.tell(end ? 'Beat him, take one thing along, and on to the next map.' : `A star for ${full(this.M.goal)} or more before you ring his bell.${this.g.most ? ` ${full(this.g.most)} is the most there is to get here without a fall.` : ''}`, 4600); };
+    this.sg.onclick = () => { sfx('tap'); this.tell(end ? 'Beat him, take one thing along, and on to the next map.' : `A star for ringing his bell with ${full(this.M.goal)} or more.${this.g.most ? ` ${full(this.g.most)} is the most there is to get here without a fall.` : ''}`, 4600); };
     this.cl.onclick = () => { sfx('tap'); this.tell(end ? 'He may catch you three times on the whole road. Three undos a map are free, after that each one counts as a fall.' : 'A star for no falls, no hints and no more than three undos.', 4600); };
     this.measure();
   }
@@ -204,7 +206,10 @@ export class QuestView extends View {
     else if (M.posters) {
       const i = wanted(M, s), j = wanted(M, s, 1);
       t = `${i >= 0 ? `Wanted for ×${REWARD}: ${B(value(M, s, i))}` : 'Nobody wanted'}${j >= 0 ? ` · ${toPaste(s)} more taken: ${B(value(M, s, j))}` : ''}`;
-    } else if (M.him.length > 1) t = s.hs === 1 && s.hs2 === 1 ? (running(s) && hunting(s) ? `He runs to the big one. Together: ${B(num(s.m + s.m2))}` : `If they meet, one eats the other: ${B(num(s.m + s.m2))}`) : '';
+    } else if (M.him.length > 1) { // what the two of them are worth, one by one or in one coat
+      if (napping(s)) t = running(s) ? `Let them meet: ${B(num(s.m + s.m2))}, and he pays double` : `Catch him, and the ${B(num(s.m2))} wakes up`;
+      else if (s.two && (s.hs === 1 || s.hs2 === 1)) t = `Two in one coat: he pays double, ${B(num(pays(s, s.hs === 1 ? 0 : 1)))}`;
+    }
     if (this.ruleWas === t && this.ruleBox === this.rule) return;
     this.ruleWas = t;
     this.ruleBox = this.rule;
@@ -291,12 +296,19 @@ export class QuestView extends View {
       if (p.caught) return { kind: 'risk', p, quiet: p.path.length > 3 };
       return { kind: p.ask || p.round || G.lastKey(i) ? 'ask' : 'go', p, tag: this.tagOf(s, p) };
     });
+    this.spare(s);
     if (!G.told) { for (const q of this.see) q.known = true; } // nothing is marked, so nothing waits
     this.todo = !G.told ? [] : this.see.filter(q => q.p?.after && !q.p.caught && !q.p.after.won).sort((a, b) => a.p.steps - b.p.steps);
     if (this.todo.length) this.todo.unshift({});
     // Where they step next, if that is the same whatever you do.
     const ways = this.see.filter(q => q.p?.path).map(q => q.p.path[1]);
     this.next = [0, 1].map(w => { const h = him(s, w), all = ways.map(x => him(x, w)); return h.on && all.length && all.every(x => x.on && x.h === all[0].h) && all[0].h !== h.h ? all[0].h : -1; });
+  }
+  /* A number under a ring only where it is worth a thought: where he ends up clearly bigger than on the other ways you could go.
+     Without one he stays about as big as he is. */
+  spare(s) {
+    const all = this.see.filter(q => q.tag?.he), low = Math.min(...this.see.filter(q => q.p?.after && !q.p.caught && q.kind !== 'road').map(q => Math.max(0, ...[0, 1].map(w => him(q.p.after, w)).filter(h => h.on && !h.runs).map(h => h.m))));
+    for (const q of all) if (q.tag.he < low * CLEARLY) q.tag = q.tag.short || null;
   }
   tagOf(s, p) {
     const o = p.after, a = [him(s, 0), him(s, 1)], b = [him(o, 0), him(o, 1)];
@@ -306,8 +318,9 @@ export class QuestView extends View {
     if (!hunting(o)) return { t: this.men.length > 1 && a[0].on && a[1].on ? 'they run' : 'he runs', c: OK };
     const w = [0, 1].filter(w => b[w].on && b[w].m > a[w].m).sort((x, y) => b[y].m - b[x].m)[0];
     const t = w === undefined ? '' : `he ${num(b[w].m)}`;
-    if (p.round) return { t: `${p.round} steps${t && ', ' + t}`, c: PINK };
-    return t ? { t, c: PINK } : null;
+    const he = w === undefined ? 0 : b[w].m;
+    if (p.round) return { t: `${p.round} steps${t && ', ' + t}`, c: PINK, he, short: { t: `${p.round} steps`, c: PINK } };
+    return t ? { t, c: PINK, he } : null;
   }
   tap(i) {
     const G = this.g, M = this.M, s = G.st, p = this.at[i], asked = this.dare1?.i === i && this.dare1.s === s ? this.dare1.t : this.time, sure = this.time - asked > .4; // a double tap is one tap
@@ -410,6 +423,7 @@ export class QuestView extends View {
       return;
     }
     G.undo();
+    const what = this.backTo(G.undone);
     sfx('rewind', { vol: .6 });
     this.hush();
     this.lesson('');
@@ -419,7 +433,14 @@ export class QuestView extends View {
     this.planFor = { st: this.g.st };
     this.clean();
     this.undoCount();
+    this.words.pop(what, this.H.x, this.H.y + 3.7, this.H.z, COL.white, .66, { life: 1.8, jit: 0, up: .6 });
     if (G.over) this.finish(G.result(), 1.2);
+  }
+  // What an undo has just taken back, by name.
+  backTo(u) {
+    if (u.fall) return 'Before he got you';
+    if (u.walk) return 'Back again';
+    return `Before ${u.nab ? 'you caught him' : this.nameOf({ i: u.i, v: value(this.M, u.was, u.i) })}`;
   }
   halt() {
     this.script = this.beat = this.shotAt = this.sum = this.come = this.want = null;
@@ -436,8 +457,8 @@ export class QuestView extends View {
     const s = this.now = this.g.st, a = this.at[s.at];
     Object.assign(this.H, { x: a.x, y: a.y, z: a.z, sq: 1, lean: 0, roll: 0, puff: .4 });
     this.men.forEach((E, w) => {
-      const q = him(s, w), p = q.on ? this.at[q.h] : E.home, met = s.hs > 0;
-      Object.assign(E, { x: p.x, y: p.y + (met ? 0 : .16), z: p.z, sq: 1, lean: 0, roll: 0, gone: met && !q.on, sign: !q.runs, up: 0, num: q.on ? q.m : this.M.him[w].n });
+      const q = him(s, w), p = q.on ? this.at[q.h] : E.home, met = s.hs > 0 && !q.nap; // whoever sleeps sits in his booth as before
+      Object.assign(E, { x: p.x, y: p.y + (met ? 0 : .16), z: p.z, sq: 1, lean: 0, roll: 0, gone: met && !q.on, sign: !q.runs, up: 0, num: q.on || q.nap ? q.m : this.M.him[w].n });
       if (E.sign) this.boards = this.boards.filter(b => b.w !== w);
     });
     this.met = s.hs > 0;
@@ -528,8 +549,9 @@ export class QuestView extends View {
   /* The truth about where this is going, once per wrong turn. Worked out a few milliseconds at a time while you look.
      Says whether there was something to say, or nothing to win any more: then no tip may talk over it. */
   mark(aloud) {
-    const G = this.g, M = this.M, p = G.plan(), end = this.o.endless, lost = !end && p.n < M.goal, news = aloud && (this.fallen || lost && !this.starLost), star = this.g.falls === 1 && !this.g.hints && !end ? ' and the no-falls star' : '';
+    const G = this.g, M = this.M, p = G.plan(), end = this.o.endless, safe = !end && G.st.n >= M.goal && [0, 1].every(w => { const q = him(G.st, w); return !q.on && !q.nap; }), lost = !end && p.n < M.goal, news = aloud && (this.fallen || lost && !this.starLost), star = this.g.falls === 1 && !this.g.hints && !end ? ' and the no-falls star' : '';
     this.sg.classList.toggle('lost', lost);
+    this.sg.classList.toggle('won', safe); // nobody is left who could take anything away again
     if (aloud && !p.n && !this.stuckShown) {
       this.stuckShown = true;
       sfx('gate_bad', { vol: .5 });
@@ -546,11 +568,15 @@ export class QuestView extends View {
   }
   // A star just went out of reach: what was given up for it, by name, so that there is something to learn from it.
   starWord(n) {
-    const G = this.g, q = G.gaveUp(), of = x => { const m = this.M.spots[x.i]; return m.prize || m; };
-    const name = x => x.nab ? 'him' : { foe: `the ${num(x.v)}`, sword: `the ×${this.by(of(x))}`, key: 'the key', chest: 'the chest', camp: 'the camp', hat: 'the hats', door: of(x).k === 'mate' ? `the ${MATE[of(x).who][0]}` : `the ${of(x).k === 'sword' ? '×' + this.by(of(x)) : '+' + num(of(x).n)} house`, food: `the +${num(of(x).n)}` }[x.k];
+    const G = this.g, q = G.gaveUp();
+    const name = x => this.nameOf(x);
     const cap = t => t[0].toUpperCase() + t.slice(1), first = x => x.nab ? 'Catching him' : cap(name(x));
-    const what = !q ? '' : q.card ? (q.card === 'lunch' ? LUNCH[0] : GEAR[q.card][0]) : q.first ? `${first(q.first)} before ${name(q.then)}` : q.go ? `${first(q.go)} right away` : q.skip ? `Leaving ${name(q.skip)} alone` : '';
+    const what = !q ? '' : q.meet ? 'Letting the two of them meet' : q.card ? (q.card === 'lunch' ? LUNCH[0] : GEAR[q.card][0]) : q.first ? `${first(q.first)} before ${name(q.then)}` : q.go ? `${first(q.go)} right away` : q.skip ? `Leaving ${name(q.skip)} alone` : '';
     return `<b>The star at ${full(this.M.goal)} is out of reach.</b> ${what ? `${what} was worth <b>${full(q.d)}</b> more at the bell.` : `The most is ${full(n)} now.`} ${this.undoWord()}`;
+  }
+  nameOf(x) {
+    const q = this.M.spots[x.i], m = q.prize || q;
+    return x.nab ? 'him' : { foe: `the ${num(x.v)}`, sword: `the ×${this.by(m)}`, key: 'the key', chest: 'the chest', camp: 'the camp', hat: 'the hat', door: m.k === 'mate' ? `the ${MATE[m.who][0]}` : `the ${m.k === 'sword' ? '×' + this.by(m) : '+' + num(m.n)} house`, food: `the +${num(m.n)}` }[q.k] || 'that';
   }
   // Why nobody can win from here, with the numbers: the nearest you could still come, and what he has at that very moment.
   verdict() {
@@ -567,8 +593,13 @@ export class QuestView extends View {
     const G = this.g, s = this.now, M = this.M, see = this.see, ask = see.findIndex(q => q.kind === 'ask' && q.p.ask === 'pay');
     if (root.querySelector('.toast') || this.h.ht) return;
     const E = this.E, q = him(s, E.w);
-    if (!G.tells && !this.o.endless && this.once('alone', 'From here on no ring says where the dead ends are. Look at what he will have, and think ahead: <b>three undos</b> are free.')) return;
+    if (!G.tells && !this.o.endless && this.once('alone', 'From here on no ring says where the dead ends are. Look at what he will have, and think ahead: <b>three undos</b> are free, and each goes back to before the last thing you took.')) return;
     if (G.tells && see.some(q => q.dead && q.kind !== 'road') && this.once('dead', 'A <b class="dim">broken ring</b> is a dead end: from there nobody can win any more. Tap it and I say why.')) return;
+    // The small words below the rings are drawn only from the moment they have been explained (quest_draw.js).
+    const he = see.find(q => q.tag?.he), late = see.some(q => q.kind === 'late');
+    if ((he || late) && this.once('tag', he ? `<b class="bad">he ${num(he.tag.he)}</b> below a ring: go there, and he eats enough on the way to have ${num(he.tag.he)}. No number: he stays about as he is.` : '<b class="bad">He eats it</b>: he gets there before you do.')) return;
+    if (napping(s) && running(s) && this.once('two', `He runs to the one who sleeps. Catch him now for <b>${num(s.m)}</b>, and the other wakes up. Or let them meet: then there is one of <b>${num(s.m + s.m2)}</b>, and he <b>pays double</b>.`)) return;
+    if (s.hs === 0 && M.hat >= 0 && see[M.hat].kind === 'go' && this.once('hat', `A hat makes you bigger: <b>+${num(M.spots[M.hat].n)}</b>. But look at one hat, and somebody follows you about.`)) return;
     if (running(s) && !hunting(s) && q.on) { // never told to tap somebody you cannot get at
       const j = see[q.h].kind === 'go' ? -1 : between(M, s, q.h), v = j >= 0 && M.spots[j].k === 'foe' ? value(M, s, j) : 0;
       if (see[q.h].kind === 'go' && this.once('chase', `He has <b>${num(q.m)}</b> and you have <b>${num(s.n)}</b>. Tap him.`)) return;
@@ -576,7 +607,6 @@ export class QuestView extends View {
     }
     if (see.some(q => q.kind === 'risk' && !q.quiet) && this.once('risk', 'A <b class="bad">pink ring</b> means he gets you if you go there now. To get round him, step from disc to disc.')) return;
     if (this.strolled && (M.snow || M.posters) && this.once('still', M.snow ? 'Walking shuts no road. Only what you <b>take</b> counts, three things at a time.' : 'Walking does not move the posters on. Only what you <b>take</b> counts, three things at a time.')) return;
-    if (see.some(q => q.tag?.c === PINK && q.kind !== 'late') && this.once('tag', 'Below a ring: what he will have if you go there.')) return;
     if (ask >= 0 && !see.some((q, i) => q.kind === 'go' && M.spots[i].across) && this.once('pay', `The <b>${num(value(M, s, ask))}</b> is too big to beat, but his bar goes up for <b>${price(s)} ${price(s) === 1 ? 'coin' : 'coins'}</b>.`)) return;
     if (s.keys && M.spots.some((q, i) => q.k === 'door' && see[i].kind !== 'far') && this.once('key', 'A key opens one house. You can see what is in each of them.')) return;
     if (see[M.gate].kind !== 'far' && this.once('bell', 'His bell. When you ring it, everyone you left alive walks up and joins him.')) return;
@@ -589,6 +619,7 @@ export class QuestView extends View {
   update(dt) {
     const k = this.tick(dt), G = this.g;
     this.dt = dt;
+    if (!this.ended && !this.ending) this.ruler(); // always the same moment as the picture, in the middle of a walk too
     input.mode = 'tap';
     if (!this.paused && !this.ended && !this.choosing) this.touch(dt);
     if (k > 0 && !this.ended) {
@@ -658,7 +689,7 @@ export class QuestView extends View {
       a = G.offer ? { do: 'take', i: p.n && i <= -2 ? -2 - i : 0 } : p.n ? { do: 'tap', i, sure: true } : { do: 'undo' };
     }
     if (a.do === 'take') { this.chose(a.i); return; }
-    if (a.do === 'undo') { this.undo(); this.bot.regret(); return; }
+    if (a.do === 'undo') { const n = G.hist.length; this.undo(); this.bot.regret(n - G.hist.length); return; }
     if (a.sure) this.dare1 = { i: a.i, s: G.st, t: -9 };
     const at = this.bot.where(G.st);
     this.bot.note(at, a.i, this.tap(a.i));
