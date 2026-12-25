@@ -269,7 +269,7 @@ export class PourSim {
     if (this.state === 'won') {
       this.rest -= dt; if (this.sale) this.stock = Math.max(0, this.stock - this.sale * dt);
       const full = this.starred && !this.endless && (this.spare || this.stock >= SOLD * SELL); if (full) { this.flood = Math.min(this.flood, 1.5); this.lap = this.flood > 0 ? 0 : (this.lap || 0) + dt; } // nothing more to be had out of the barrel, so a lap of honour and no longer
-      if (this.flood > 0 || this.rest > 0 || (this.rest > -9 && this.pours.length && !(full && this.lap > 2))) return; // what is still in the air is counted first
+      if (this.flood > 0 || this.rest > 0 || (this.rest > -9 && this.pours.length && !(full && this.lap > 3.6))) return; // what is still in the air is counted first
       if (!this.endless && !this.spare) { // and what he did not need is sold
         const n = Math.floor(this.stock), coins = Math.min(SOLD, Math.floor(n / SELL)); this.spare = { n, coins }; if (coins) { this.rest = 1.5; this.sale = n / 1.2; this.ev.push({ e: 'sell', n, coins }); return; }
       }
