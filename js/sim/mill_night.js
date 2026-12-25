@@ -4,21 +4,25 @@
 import { FIELD, makes } from './mill_data.js';
 import { turns } from './mill_floor.js';
 import { written } from './mill_waves.js';
+import { spill } from './mill_lines.js';
 
 const DOOR = 60, EVERY = .2; // seconds between two shots of the gun
 export function nightfall(s, f) {
   const best = s.floor.on().filter(p => makes(p.k)).sort((a, b) => (s.st.per.get(b.id)?.rate || 0) - (s.st.per.get(a.id)?.rate || 0)).slice(0, 3);
-  const rate = Math.max(4, best.reduce((a, p) => a + (s.st.per.get(p.id)?.rate || 0), 0)), lv = Math.max(1, ...best.map(p => p.lv));
+  const rate = Math.max(4, best.reduce((a, p) => a + (s.st.per.get(p.id)?.rate || 0), 0) * s.L.gun), lv = Math.max(1, ...best.map(p => p.lv));
   s.back(); s.night = { t: 0, rate, load: 0, wait: 1.6, parts: best };
-  for (const p of best) s.floor.p.splice(s.floor.p.indexOf(p), 1);
+  for (const p of best) { spill(s, p); s.floor.p.splice(s.floor.p.indexOf(p), 1); }
   f.line = null; if (f.mine) { s.give(f.mine); f.mine = null; }
   s.wall = DOOR; f.y = Math.max(f.y, 7.6); f.at0 = false; // the door is a fresh start
   for (const g of s.foes) if (g !== f) { g.y = Math.min(FIELD.len, Math.max(4, g.y + 1)); g.at0 = false; }
   // and he calls everybody he still has
-  for (const g of written(s, { h: s.L.waves.at(-1).h, L: s.L.dark || [] })) s.queue.push({ ...g, at: g.at + s.wt + 2 });
+  for (const g of written(s, { h: s.L.waves.at(-1).h, L: s.L.dark })) s.queue.push({ ...g, at: g.at + s.wt + 2 });
   s.queue.sort((a, b) => a.at - b.at);
   s.shots.length = 0; for (const g of s.foes) g.inc = 0;
   s.changed(); s.ev.push({ e: 'night', f, parts: best, rate });
+  // floors differ by far more than bosses do. So what he has left for the night goes by what is left of yours: there is always time to
+  // lay the spare parts, and never a night without end
+  f.hp = Math.min(f.max, Math.max(f.max * .3, s.L.dusk * (rate + s.st.total) * s.power));
   // spare parts, cut to what is open now: together they close the floor again. One more board to fill, against the clock.
   const kinds = ['press', 'bellows', 'press', 'stamp', 'press', 'bellows', 'press'], hit = Math.max(1, ...best.map(p => s.floor.hit(p))) * .7;
   cut(s).forEach((c, i) => {
@@ -55,12 +59,12 @@ export function nightStep(s, dt) {
   const i = B.index(B.H + B.W / 2);
   for (const k of [0, -1, 1]) {
     const j = (i + k + B.n) % B.n, q = B.slots[j]; if (!q || q.air > 0) continue;
-    B.slots[j] = null; N.load += q.d * q.n * ({ bolt: 1.6, pie: 2.2 }[q.k] || 1);
+    B.slots[j] = null; N.load += (q.d + (q.fire || 0)) * q.n * ({ bolt: 1.6, pie: 2.2 }[q.k] || 1);
     s.ev.push({ e: 'feed', j, q });
   }
   if (N.blast > 0 && (N.blast -= dt) <= 0) { N.load += s.st.total * 5; s.ev.push({ e: 'volley' }); } // the floor is full: everything at once
   if ((N.wait -= dt) > 0) return;
-  const f = s.aim({ x: 0, side: null }); if (!f) return;
+  const f = s.aim({ x: 0 }); if (!f) return;
   N.wait = EVERY; const d = (N.rate * EVERY + N.load) * s.power * (s.rushing ? 1.5 : 1);
   N.load = 0; f.inc += d;
   s.shots.push({ k: 'gun', x: 0, y: 0, x0: 0, y0: 0, f, d, t: 0, T: Math.hypot(f.x, f.y) / 24 });

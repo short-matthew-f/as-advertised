@@ -1,15 +1,16 @@
 // The thumb on the floor of the Mill. Press a machine and it answers at once; pull and it floats clear above the thumb;
 // let go and it lands where the bright outline is, or goes back. A tap turns it. It cannot be lost: every way of losing touch puts it back.
 // Its own listeners, not input.js: that one reports a cancelled touch the same way as a finger lifted on purpose.
-import { cellsOf, turns } from '../sim/mill_floor.js';
+import { cellsOf, ways } from '../sim/mill_floor.js';
 import { view } from '../core/engine.js';
 
 // px before a press is a drag; seconds after which holding still lifts it; a tap may wander this far and last this long
 const PULL = 9, SLOW = .26, TAP = 14, TAPT = .45;
 const DEEP = .38; // seconds over one spot before a machine that lies there makes room
+const AGAIN = 1.2, NEAR = 30; // so soon after a tap, and so close to it, another one means the same machine, wherever the turn has put it
 const CLEAR = 42; // px between the thumb and the lowest edge of what it holds
 
-const turnable = p => turns(p.c).length > 1;
+const turnable = p => ways(p).length > 1;
 export class Hand {
   constructor(v) {
     this.v = v; this.id = null;
@@ -37,7 +38,9 @@ export class Hand {
     this.pos(e);
     const lid = v.lids?.under(this.x, this.y); // something lies on top: that is what the thumb gets
     if (lid) { this.id = e.pointerId; this.lid = lid; this.x0 = this.x; this.y0 = this.y; return; }
-    const p = v.under(this.x, this.y);
+    const l = this.last, again = l && l.p.at !== 'hand' && v.s.floor.p.includes(l.p) && v.time - l.t < AGAIN && Math.hypot(this.x - l.x, this.y - l.y) < NEAR;
+    if (!again && v.overHome(this.x, this.y)) { this.id = e.pointerId; this.home = true; this.x0 = this.x; this.y0 = this.y; return; } // the place it came from: a tap takes the move back
+    const p = again ? l.p : v.under(this.x, this.y);
     if (!p) return; this.id = e.pointerId;
     this.p = p; this.up = this.tug = false;
     this.x0 = this.x; this.y0 = this.y;
@@ -48,6 +51,7 @@ export class Hand {
   }
   move(e) {
     if (e.pointerId !== this.id) return; this.pos(e);
+    if (this.home) return;
     if (this.lid) { if (this.v.lids.pull(this.lid, this.x - this.x0, this.y - this.y0)) { this.v.s.toss(this.lid.id); this.clear(); } return; }
     this.far = Math.max(this.far, Math.hypot(this.x - this.x0, this.y - this.y0));
     if (!this.up && this.far > (this.tug ? 30 : PULL)) this.take(); if (this.up) this.aim(0);
@@ -63,21 +67,23 @@ export class Hand {
   lift(e) {
     if (e.pointerId !== this.id) return; this.pos(e);
     if (this.lid) { this.v.lids.nudge(this.lid); return this.clear(); }
+    if (this.home) { this.clear(); if (Math.hypot(this.x - this.x0, this.y - this.y0) < TAP * 2) this.v.s.undo(); return; }
     const v = this.v, p = this.p, quick = this.far < TAP && this.t < TAPT;
     if (!this.up) {
-      this.clear(); if (quick) v.tapped(p);
+      this.clear(); if (quick) this.tapped(p);
       return;
     }
     // lifted a hair by accident: that was a tap
     if (quick) {
       v.s.back(); this.clear();
-      v.tapped(p); return;
+      this.tapped(p); return;
     }
     this.aim(0); const q = this.plan, tray = this.overTray(), over = this.over, g = v.toGrid(this.x, this.y);
     this.clear();
     if (tray) return v.s.stow(); if (q) return v.s.put(q);
     v.s.back(); v.missed(p, over || g[1] > 0 ? turnable(p) ? '<b>No room there.</b> Tap it to turn it' : '<b>No room there.</b> Try another place' : 'Let go <b>over the floor</b>');
   }
+  tapped(p) { this.last = { p, x: this.x, y: this.y, t: this.v.time }; this.v.tapped(p); }
   drop() {
     if (this.id === null) return; if (this.up) this.v.s.back();
     this.clear();
@@ -85,14 +91,14 @@ export class Hand {
   clear() {
     if (this.lid) { this.v.lids.let(this.lid); this.lid = null; }
     this.id = null; this.p = null;
-    this.up = false; this.plan = null;
+    this.up = this.home = false; this.plan = null;
     this.v.s.holding = null; this.v.released();
   }
   overTray() { return !this.plan && this.cy > this.v.px.tray - 30; }
   // Called every frame and on every move: where the machine floats and where it would land.
   update(dt) {
     if (this.id === null) return; if (this.v.blocked()) return this.drop();
-    if (this.lid) return;
+    if (this.lid || this.home) return;
     this.t += dt;
     // the Algorithm pulls at it: this thumb is there to hold it down, not to lift it
     if (this.v.s.boss?.line?.id === this.p.id && !this.up) this.tug = true;
