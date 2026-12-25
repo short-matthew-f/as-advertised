@@ -40,15 +40,15 @@ export const LEVELS = {
   // A/B Test: two versions of the same horde. A wears armour, B is a crowd of paper. The Packer comes down the hook before the first A.
   ab: {
     w: 6, h: 4, merge: 1, lines: 1, start: ['press', 'press', 'bellows'], crew: { gunner: 4 },
-    makes: ['press', 'fletcher'], helps: ['bellows', 'stamp', 'grease'], arrows: ['packer'], team: ['archer'], finale: .45, stay: 16, keep: 80, soft: .4, gauge: [.9, 1.2], kind: .85,
+    makes: ['press', 'fletcher'], helps: ['bellows', 'stamp', 'grease'], arrows: ['packer'], team: ['archer'], finale: .45, stay: 22, keep: 80, soft: .4, gauge: [.9, 1.2], kind: .85,
     gifts: { 1: [5, 'bellows'], 2: [[4, 'press'], [17, 'packer']], 3: [[8, 'grease'], [20, 'press']], 4: [[8, 'bellows'], [20, 'grease']], 5: [[6, 'stamp'], [18, 'grease']] },
     waves: [
       { h: 2.6, L: [G(2.2, 16)] },
       { h: 3.2, a: .5, until: 'packer', L: [P(6, 20), T(.6, 6, 21)] },
       { h: 5, a: .6, L: [T(1.2, 26)] },
       { h: 12.5, a: 4, L: [P(7, 19), T(1.1, 17, 21), Q(4, 34)] },
-      { h: 16, a: 5, L: [T(1.2, 17), Q(6, 8), P(7, 18, 19), T(1.2, 9, 38), Q(6, 46)] },
-      { h: 13, a: 6, L: [BOSS(68, 3), T(1, 18, 2), P(6.5, 18, 22), T(1, 18, 42), P(6.5, 18, 62), Q(6, 40), Q(6, 60)] },
+      { h: 13.4, a: 5, L: [T(1.2, 17), Q(5, 8), P(7, 18, 19), T(1.2, 9, 38), Q(5, 46)] },
+      { h: 12, a: 6, L: [BOSS(104, 3), T(1, 18, 2), P(6.5, 18, 22), T(1, 18, 42), P(6.5, 18, 62), Q(5, 14), Q(6, 40), Q(6, 60)] },
     ],
   },
   // Infinite Scroll: now and then the whole floor slides down one row. What sticks out at the bottom lands in the tray, and one tap
@@ -56,29 +56,29 @@ export const LEVELS = {
   // ten seconds of the moment when armour comes: two things at once was one too many.
   scroll: {
     w: 5, h: 5, merge: 1, lines: 1, scroll: [[10], [40], [7, 32], [32], [7], [30, 76]], start: ['press', 'press', 'bellows'], crew: { gunner: 4 },
-    makes: ['press', 'fletcher'], helps: ['bellows', 'stamp', 'grease'], arrows: ['packer', 'kiln'], team: ['archer'], finale: .45, stay: 16, keep: 80, soft: .3, gauge: [.9, 1.2], kind: .85,
-    gifts: { 1: [5, 'stamp'], 2: [[5, 'kiln'], [18, 'press']], 3: [5, 'packer'], 4: [9, 'press'], 5: [9, 'press'] },
+    makes: ['press', 'fletcher'], helps: ['bellows', 'stamp', 'grease'], arrows: ['packer', 'kiln'], team: ['archer'], finale: .6, stay: 26, keep: 80, soft: .3, gauge: [.9, 1.2], kind: .85,
+    gifts: { 1: [5, 'stamp'], 2: [[5, 'kiln'], [18, 'press']], 3: [[5, 'packer'], [20, 'grease']], 4: [[9, 'press'], [20, 'bellows']], 5: [[17, 'press'], [28, 'grease']] },
     waves: [
       { h: 2.6, L: [G(2.2, 17)] },
       { h: 2.8, a: .5, until: 'kiln', L: [P(6, 14), T(.6, 10, 15), P(6, 10, 27)] },
       { h: 5.5, a: .7, L: [P(6, 17), T(1, 16, 19)] },
       { h: 7.2, a: 4, L: [T(1.1, 17), Q(6, 12, 2.1), P(7, 17, 20)] },
-      { h: 8.2, a: 5.5, L: [P(7, 16), T(1.2, 16, 18), Q(6, 20, 2.1), Q(6, 34, 2.1)] },
-      { h: 9, a: 5, L: [BOSS(95, 3), T(1, 20, 2), P(6, 20, 24), T(1, 20, 46), P(6, 20, 68)] },
+      { h: 7.8, a: 5.5, L: [P(7, 16), T(1.2, 16, 18), Q(5, 20, 3), Q(5, 34, 3)] },
+      { h: 9, a: 5, L: [BOSS(142, 3), T(1, 20, 2), P(6, 20, 24), T(1, 20, 46), P(6, 20, 68), Q(6, 14, 3)] },
     ],
   },
   // Comments Section: they write, and what they write lands on your floor. Swipe it off and it goes back to them. Everything is on.
   junk: {
     w: 5, h: 4, merge: 1, lines: 1, start: ['press', 'press', 'bellows'], crew: { gunner: 4 }, junk: { every: [13, 11, 9, 8, 7, 9], most: 3 }, swell: [2, 4],
-    makes: ['press', 'fletcher', 'oven'], helps: ['bellows', 'stamp', 'grease'], arrows: ['packer', 'kiln', 'cooper'], team: ['archer', 'baker'], night: .78, gun: .4, dusk: 24, keep: 80, soft: .4, dark: [P(6, 30), T(1, 30, 3), B(5, 5, 6)], gauge: [.6, .4], kind: .85,
+    makes: ['press', 'fletcher', 'oven'], helps: ['bellows', 'stamp', 'grease'], arrows: ['packer', 'kiln', 'cooper'], team: ['archer', 'baker'], night: .6, gun: .4, dusk: 24, keep: 80, soft: .4, dark: [P(6, 30), T(1, 30, 3), B(4, 5, 7)], gauge: [.6, .9], kind: .85,
     gifts: { 1: [5, 'grease'], 2: [[5, 'packer'], [14, 'press']], 3: [[7, 'kiln'], [18, 'press']], 4: [[7, 'cooper'], [18, 'press']], 5: [[7, 'stamp'], [18, 'press']] },
     waves: [
       { h: 4.2, L: [G(2.2, 17)] },
       { h: 3.2, a: 1.5, L: [P(6, 17), T(.9, 16, 19)] },
       { h: 6.3, a: 2.5, L: [T(1.1, 17), P(6, 16, 20)] },
       { h: 19, a: 4, L: [P(7, 17), T(1.1, 16, 19), Q(6, 30), B(2, 37, 4)] },
-      { h: 33, a: 5.5, L: [T(1.2, 17), Q(6, 12), P(7.5, 17, 20), Q(6, 34)] },
-      { h: 22, a: 6, L: [BOSS(130, 3), P(6, 20, 2), T(1, 20, 24), P(6, 20, 46), T(1, 20, 68)] },
+      { h: 31, a: 5.5, L: [T(1.2, 17), Q(6, 10, 3), P(7.5, 17, 20), Q(6, 34, 3)] },
+      { h: 23.5, a: 6, L: [BOSS(170, 3), P(6, 20, 2), T(1, 20, 22), Q(6, 14, 3), P(6, 20, 44), T(1, 20, 66)] },
     ],
   },
 };
