@@ -23,8 +23,10 @@ export const MACHINES = {
   // Machines with an arrow. They take what the makers at their tail turn out and hand it on at the head. at: tail square,
   // head square, which way it looks. cap: pieces a second. pack: so many go into one, k: what a crate hits more than its pieces would.
   // burn: what every piece that goes through does on top, and armour does not stop fire.
+  // roll: turns out barrels, and takes nothing but crates. A barrel hits less than its crate did (k), but it rolls on over everybody who falls.
   packer: { n: 'Packer', t: 'Three go in, one crate comes out', arrow: 1, pack: 3, lv: [{ c: SHAPE.two, at: [[0, 0], [1, 0], [1, 0]], cap: 6, k: 1.25 }, { c: SHAPE.corner, at: [[0, 1], [1, 0], [1, 0]], cap: 14, k: 1.25 }, { c: SHAPE.ess, at: [[0, 1], [2, 0], [1, 0]], cap: 30, k: 1.25 }] },
   kiln: { n: 'Furnace', t: 'What goes through comes out burning', arrow: 1, lv: [{ c: SHAPE.three, at: [[0, 0], [2, 0], [1, 0]], cap: 3, burn: 2 }, { c: SHAPE.el, at: [[0, 0], [1, 2], [1, 0]], cap: 7, burn: 6 }, { c: SHAPE.pee, at: [[0, 2], [1, 0], [1, 0]], cap: 16, burn: 16 }] },
+  cooper: { n: 'Barrel maker', t: 'Crates go in, barrels roll out', arrow: 1, roll: 1, lv: [{ c: SHAPE.corner, at: [[0, 1], [1, 0], [1, 0]], cap: 3, k: .7 }, { c: SHAPE.box, at: [[0, 1], [1, 0], [1, 0]], cap: 7, k: .7 }, { c: SHAPE.pee, at: [[0, 2], [1, 0], [1, 0]], cap: 15, k: .7 }] },
   grease: { n: 'Grease', t: 'Speeds up what touches it a little', step: 1, lv: [{ c: SHAPE.one, k: .5 }] },
 };
 export const maxLv = k => MACHINES[k].lv.length;
@@ -51,8 +53,9 @@ export const FOES = {
   tin: { hp: 6, sp: .7, hit: 2, r: .32, s: 1, a: 1 },
   paper: { hp: .7, sp: 1.05, hit: .8, r: .25, s: .74 },
 };
-// How many one bolt, one pie really gets out of them, measured in real waves (devtools/mill/reach.mjs).
-const NEAR = { grunt: [1.9, 1.5], runner: [1.9, 1.5], shield: [1.9, 1.6], brute: [2.4, 1.6], boss: [1.5, 1.05], tin: [2.6, 1.7], paper: [1.9, 1.4] };
+export const ROLL = 10; // a barrel knocks over so many at most
+// How many one bolt, one pie, one barrel that knocks them over really gets out of them, measured in real waves (devtools/mill/reach.mjs).
+const NEAR = { grunt: [1.9, 1.5, 4], runner: [1.9, 1.5, 4], shield: [1.9, 1.6, 2.5], brute: [2.4, 1.6, 1.3], boss: [1.5, 1.05, 1], tin: [2.6, 1.7, 1.6], paper: [1.9, 1.4, 6] };
 for (const k in NEAR) FOES[k].near = NEAR[k];
 export const BOSSES = [
   { n: 'Mister Install', line: 'Your belt will restart in 3, 2, 2.', does: 'stomp' },

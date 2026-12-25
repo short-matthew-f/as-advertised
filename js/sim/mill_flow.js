@@ -5,6 +5,7 @@
 //   A maker gives to every tail that touches it, in turn. If none does, onto the belt.
 //   An arrow gives to the machine in front of its head, if that square is the tail of another arrow machine. Anything else in front of
 //   it (the edge, a maker, a helper, another nose) means: onto the belt.
+//   The Barrel maker takes crates and nothing else. Whatever else would go in there goes onto the belt.
 //   Nothing goes through the same machine twice. So in a ring everything goes round once and then onto the belt.
 //   A line waits. Whoever is full or stands still (jam, ice, lock) takes nothing, and what is behind it holds what it has.
 import { MACHINES, FOES, arrow, makes } from './mill_data.js';
@@ -12,15 +13,24 @@ import { cellsOf, halted, WORTH } from './mill_floor.js';
 
 const at = (f, m, x, y) => x >= 0 && y >= 0 && x < f.w && y < f.h ? m[y * f.w + x] : null;
 const level = p => MACHINES[p.k].lv[p.lv - 1];
-// The arrow machine that p points into, or null.
-export function ahead(f, m, p) {
+// The arrow machine whose hole is right in front of p's nose, or null.
+function front(f, m, p) {
   const c = cellsOf(p), x = p.x + c.head[0] + c.dir[0], y = p.y + c.head[1] + c.dir[1], q = at(f, m, x, y);
   if (!q || q === p || !arrow(q.k)) return null;
   const t = cellsOf(q).tail; return q.x + t[0] === x && q.y + t[1] === y ? q : null;
 }
+// The one that p gives to, or null.
+export function ahead(f, m, p) { const q = front(f, m, p); return q && (!MACHINES[q.k].roll || boxes(f, m, p)) ? q : null; }
+// Do crates come out of p? Out of a Packer always, out of a Furnace if one of those that point into it sends some.
+function boxes(f, m, p, seen = []) {
+  const M = MACHINES[p.k]; if (M.pack) return true; if (M.roll || seen.includes(p)) return false;
+  return f.p.some(b => b.at === 'floor' && b !== p && arrow(b.k) && front(f, m, b) === p && boxes(f, m, b, [...seen, p]));
+}
+// Would a take q? The rest is up to how much room there is.
+export const takes = (a, q) => !MACHINES[a.k].roll || q.crate === 1;
 // The makers that touch the tail of p.
 export function behind(f, m, p) {
-  const t = cellsOf(p).tail, x = p.x + t[0], y = p.y + t[1], L = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => at(f, m, x + a, y + b));
+  if (MACHINES[p.k].roll) return []; const t = cellsOf(p).tail, x = p.x + t[0], y = p.y + t[1], L = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => at(f, m, x + a, y + b));
   return [...new Set(L)].filter(q => q && q !== p && makes(q.k));
 }
 // What gets past armour a: every hit loses the same bite, and something always gets through.
@@ -44,7 +54,8 @@ export function flow(f, m, per) {
     const q = per.get(p.id), g = { p, k: MACHINES[p.k].make, d: f.hit(p), n: q.goes * q.n, fire: 0, crate: 0 }; q.rate = 0;
     if (!q.to.length) goods.push(g);
     for (const a of q.to) {
-      const way = []; for (let b = a; b && !way.includes(b); b = per.get(b.id).to[0]) way.push(b);
+      const way = []; let crate = 0; // 1: a crate, 2: a barrel
+      for (let b = a; b && !way.includes(b) && takes(b, { crate }); b = per.get(b.id).to[0]) { const M = MACHINES[b.k]; way.push(b); crate = M.roll ? 2 : M.pack ? 1 : crate; }
       S.push({ ...g, share: 1 / q.to.length, way });
     }
   }
@@ -65,7 +76,7 @@ export function flow(f, m, per) {
     const g = { p: s.p, k: s.k, d: s.d, n: through(s), fire: 0, crate: 0, last: s.way.at(-1).id };
     for (const a of s.way) {
       const M = MACHINES[a.k], L = level(a);
-      if (M.pack) { g.d *= M.pack * L.k; g.fire *= M.pack; g.crate = 1; } else g.fire += L.burn;
+      if (M.pack) { g.d *= M.pack * L.k; g.fire *= M.pack; g.crate = 1; } else if (M.roll) { g.d *= L.k; g.crate = 2; } else g.fire += L.burn;
     }
     if (g.n > 1e-6) goods.push(g);
     for (const a of s.way) per.get(a.id).out += g.n * (g.d + g.fire) * WORTH[g.k];
@@ -76,9 +87,10 @@ export function flow(f, m, per) {
 }
 
 // What one piece takes off somebody of this sort, all in all. t: { k, hp, a }.
-// A loose shot that has something left over goes on to the next one, a crate bursts on the one it hits. Bolts and pies reach several.
+// A loose shot that has something left over goes on to the next one, a crate bursts on the one it hits, a barrel rolls on as long as they fall. Bolts and pies reach several.
 export function does(g, t) {
   const hit = bite(g.d, t.a) + g.fire; if (g.k === 'shot' && !g.crate && !g.fire) return hit;
+  if (g.k === 'shot' && g.crate === 2) return hit < t.hp ? hit : t.hp * FOES[t.k].near[2];
   const each = t.hp / Math.ceil(t.hp / hit - 1e-6); // so many hits it takes, and the last one is rarely needed whole
   return g.k === 'shot' ? each : each * FOES[t.k].near[g.k === 'bolt' ? 0 : 1];
 }

@@ -1,7 +1,7 @@
 // The Mill: a small floor, awkward machines, and an army upstairs with empty hands.
 // Rules only. What happened goes into s.ev; the view turns that into noise and sparks.
 import { Rng, clamp } from '../core/rng.js';
-import { DT, TPS, BEAT, FULL_TEMPO, RUSH_TEMPO, TRAY, MACHINES, CREW, FOES, BOSSES, FIELD, makes, helps, arrow } from './mill_data.js';
+import { DT, TPS, BEAT, ROLL, FULL_TEMPO, RUSH_TEMPO, TRAY, MACHINES, CREW, FOES, BOSSES, FIELD, makes, helps, arrow } from './mill_data.js';
 import { Floor, alike, base, cellsOf, turns, ways, halted, lastPiece, solve } from './mill_floor.js';
 import { Belt, SPEED, EDGE } from './mill_belt.js';
 import { planWaves, makeOffer, applyOption, growFloor, flood, untaught, anyGift } from './mill_waves.js';
@@ -18,6 +18,8 @@ const BACK = 6; // seconds in which a move can be taken back
 const BALL = 1.5; // where there are lines a golden ball is worth so many seconds of what the floor makes, and everything it takes from the belt
 // seconds to full heat, where the gold begins, when it bursts, rest afterwards
 export const RUSH = { up: 2.3, gold: .64, blow: 1.2, cool: 3.4, quick: 2.2 };
+const ROW = .75; // so far in front of or behind the first one is still the same row
+const rolls = q => q.crate === 2 && q.k === 'shot';
 const worth = q => (q.d + (q.fire || 0)) * q.n; // of one thing on the belt
 const PHASE = [0, .5, .25, .75, .125, .625, .375, .875]; // so that machines take turns instead of all going at once
 
@@ -355,10 +357,17 @@ export class MillSim {
     }
     return b;
   }
+  // A barrel goes for the fullest row in sight, for the end of it that is nearer to x, and from there to the other: [who is first, which way].
+  row(x) {
+    const L = this.foes.filter(g => !g.idle && g.y < FIELD.range && g.hp - g.inc - g.burn > .01); let R = [];
+    for (const f of L) { const r = L.filter(g => Math.abs(g.y - f.y) < ROW); if (r.length > R.length) R = r; }
+    R.sort((a, b) => a.x - b.x); const way = R[0].x + R.at(-1).x > 2 * x ? 1 : -1; return [way > 0 ? R[0] : R.at(-1), way];
+  }
   shoot(c) {
-    const f = this.aim(c); if (!f) return false;
-    const q = c.bag.shift(), d = q.d * this.power, dist = Math.hypot(f.x - c.x, f.y);
-    const o = { k: q.k, x: c.x, y: 0, x0: c.x, y0: 0, f, d, fire: q.fire * this.power || 0, crate: q.crate };
+    let f = this.aim(c), way = 0; if (!f) return false;
+    const q = c.bag.shift(), d = q.d * this.power; if (rolls(q)) [f, way] = this.row(c.x);
+    const dist = Math.hypot(f.x - c.x, f.y);
+    const o = { k: q.k, x: c.x, y: 0, x0: c.x, y0: 0, f, d, fire: q.fire * this.power || 0, crate: q.crate, way };
     f.inc += o.inc = this.gets(o, f); c.fl = 1;
     this.shots.push({ ...o, t: 0, T: dist / (q.k === 'pie' ? 12 : 21), by: c });
     this.ev.push({ e: 'shot', c, k: q.k, big: q.d > 2, i: this.now, f }); return true;
@@ -446,22 +455,22 @@ export class MillSim {
       for (const g of this.foes) if (g.hp > 0 && Math.hypot(g.x - q.x, g.y - q.y) < 1.15 && n++ < 6) this.hurt(g, q.d, q);
       this.ev.push({ e: 'splat', x: q.x, y: q.y }); return;
     }
-    f.inc -= q.inc ?? q.d; let left = q.d;
+    f.inc -= q.inc ?? q.d; let left = q.d; const barrel = rolls(q);
     if (f.hp > 0) {
-      this.ev.push({ e: 'tick', x: f.x, y: f.y, f, q, lost: f.a ? 1 - this.gets(q, f) / (q.d + (q.fire || 0)) : 0, spare: q.crate ? q.d / Math.max(.01, f.hp) : 0 }); // lost: what armour kept out. spare: how much too big a crate was
-      left = q.k === 'bolt' ? q.d : q.crate ? 0 : q.d - f.hp - (f.a || 0); this.hurt(f, q.d, q);
+      this.ev.push({ e: 'tick', x: f.x, y: f.y, f, q, lost: f.a ? 1 - this.gets(q, f) / (q.d + (q.fire || 0)) : 0, spare: q.crate === 1 ? q.d / Math.max(.01, f.hp) : 0 }); // lost: what armour kept out. spare: how much too big a crate was
+      left = barrel ? (this.gets(q, f) >= f.hp ? q.d : 0) : q.k === 'bolt' ? q.d : q.crate ? 0 : q.d - f.hp - (f.a || 0); this.hurt(f, q.d, q);
     }
     q.n = (q.n || 0) + 1;
-    if (left < .05 || (q.k === 'bolt' && q.n > 2)) return; // what is left over goes on to the next one behind
+    if (left < .05 || (q.k === 'bolt' && q.n > 2) || (barrel && q.n >= ROLL)) return; // what is left over goes on to the next one behind. A barrel does so as long as they fall
     let b = null, bs = 1e9;
     for (const g of this.foes) {
-      if (g === f || g.hp - g.inc <= 0 || g.y < f.y - 1 || g.y > FIELD.range + 1) continue;
+      if (g === f || g.hp - g.inc <= 0 || g.y < f.y - 1 || g.y > FIELD.range + 1 || (barrel && Math.hypot(g.x - q.x, g.y - q.y) > 2.2)) continue;
       const v = Math.hypot((g.x - q.x) * 1.4, g.y - q.y);
       if (v < bs && v < 4.5) { bs = v; b = g; }
     }
     if (b) {
       const inc = this.gets({ ...q, d: left }, b); b.inc += inc;
-      Object.assign(q, { f: b, d: left, inc, x0: q.x, y0: q.y, t: 0, T: Math.max(.03, bs / 21) });
+      Object.assign(q, { f: b, d: left, inc, x0: q.x, y0: q.y, t: 0, T: Math.max(.03, bs / (barrel ? 9 : 21)) });
       this.shots.push(q);
     }
   }

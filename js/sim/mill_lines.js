@@ -2,6 +2,7 @@
 // Nothing is ever lost in here: what cannot go on is held, and whoever is lifted throws what is inside onto the belt.
 import { MACHINES, TPS, arrow } from './mill_data.js';
 import { halted } from './mill_floor.js';
+import { takes } from './mill_flow.js';
 
 export const PASS = .45; // seconds from the hole to the belt
 const WAIT = 36; // ticks after which a crate that is not full goes out as it is
@@ -9,7 +10,7 @@ const room = a => Math.max(6, MACHINES[a.k].lv[a.lv - 1].cap);
 export const inside = p => (p.box || []).reduce((n, q) => n + q.n, 0);
 // p hands q over: into a line or onto the belt. False: it has to keep it for now.
 export function send(s, p, q) {
-  const to = (p.to || []).filter(a => !q.via?.includes(a.id)); if (!to.length) return !!s.belt.put(p.out, q) && land(p, q);
+  const to = (p.to || []).filter(a => !q.via?.includes(a.id) && takes(a, q)); if (!to.length) return !!s.belt.put(p.out, q) && land(p, q);
   const i = p.whose = (p.whose || 0) + 1;
   for (let k = 0; k < to.length; k++) {
     const a = to[(i + k) % to.length]; a.box ||= [];
@@ -29,7 +30,7 @@ export function work(s, a, i) {
   a.did = Math.min((a.did || 0) + one, Math.max(1, a.box[0]?.n || 0) + one);
   while (a.box.length && a.did >= a.box[0].n && !a.outs.length) {
     const q = a.box.shift(); a.did -= q.n;
-    if (!M.pack) { a.outs.push({ ...q, fire: (q.fire || 0) + L.burn }); empty(s, a); continue; }
+    if (!M.pack) { a.outs.push(M.roll ? { ...q, d: q.d * L.k, crate: 2, from: a.id } : { ...q, fire: (q.fire || 0) + L.burn }); empty(s, a); continue; }
     for (let j = 0; j < q.n; j++) {
       const c = a.part[q.k] ||= { n: 0, d: 0, fire: 0, w: 0, via: [] };
       c.n++; c.d += q.d; c.fire += q.fire || 0; c.w += q.w || 1; c.via = [...new Set([...c.via, ...q.via])];
@@ -37,7 +38,7 @@ export function work(s, a, i) {
     }
     empty(s, a);
   }
-  if (M.pack && !a.box.length && i - (a.got || 0) > WAIT) for (const k in a.part) crate(a, k, L);
+  if (M.pack && !a.box.length && i - (a.got || 0) > WAIT) for (const k in a.part) crate(a, k, L); // not full, but nothing more is coming
 }
 function crate(a, k, L) {
   const c = a.part[k]; delete a.part[k];

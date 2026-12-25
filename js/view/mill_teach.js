@@ -10,7 +10,7 @@ import { root, el } from '../ui/ui.js';
 
 const HAND = '<svg viewBox="0 0 74 74" width="74" height="74"><path d="M27 8c4 0 6 3 6 7v18l18 4c6 1 9 5 8 11l-3 17H31L15 46c-3-4 1-9 6-7l1 1V15c0-4 1-7 5-7z" fill="#fff" stroke="#2b1626" stroke-width="3" stroke-linejoin="round"/></svg>';
 
-const LINE = { packer: ['Three in, one out!', 'a crate goes through armour'], kiln: ['Fire!', 'armour does not stop it'] };
+const LINE = { packer: ['Three in, one out!', 'a crate goes through armour'], kiln: ['Fire!', 'armour does not stop it'], cooper: ['Crates in, barrels out!', 'they roll over a whole crowd'] };
 export class Teach {
   constructor(v) {
     this.v = v;
@@ -90,7 +90,7 @@ export class Teach {
     const s = this.s, f = s.floor, loose = f.inTray(), H = this.v.hand;
     if (this.bot || s.over || s.offer) return '';
     const p = this.what;
-    if (p && arrow(p.k) && H.held === p && H.plan && !this.v.forecast()?.per.get(p.id)?.by) return 'Nothing goes in. Its <b>hole</b> wants a Press beside it';
+    if (p && arrow(p.k) && H.held === p && H.plan && !this.v.forecast()?.per.get(p.id)?.by) return MACHINES[p.k].roll ? 'It takes only crates: put its hole at a <b>Packer’s nose</b>' : 'Nothing goes in. Its <b>hole</b> wants a Press beside it';
     if (p) { const M = MACHINES[p.k]; return `<b>${p.name || M.n}</b> ${M.t}.`; }
     if (s.rushing && !S.seen.mill_gold) return s.heat < RUSH.gold ? 'Keep holding: everything runs double' : '<b>Now let go</b>';
     if (this.line) return this.line.text;
@@ -104,14 +104,14 @@ export class Teach {
     if (s.night && loose.length) return 'Fill the floor again: <b>the belt feeds the gun</b>';
     const jam = f.p.find(q => q.jam > 0); if (jam) return 'Tap the machine that stopped';
     if (this.pair()) return 'Drop it <b>onto the other one</b>: they join';
-    if (this.goal?.line) return this.goal.turn ? '<b>Tap</b> it: it turns' : `Put its <b>hole</b> next to a Press`;
+    if (this.goal?.line) return this.goal.turn ? '<b>Tap</b> it: it turns' : `Put its <b>hole</b> ${MACHINES[this.goal.p.k].roll ? 'at the Packer’s nose' : 'next to a Press'}`;
     if (this.goal?.lesson) return '<b>Tap</b> it: it turns';
     if (s.last && s.last.at === 'tray') return ways(s.last).length > 1 && f.fits(s.last.c) && !this.v.fitsNow(s.last) ? '<b>Make it fit.</b> Tap it to turn it' : '<b>Make it fit.</b> You may move the others';
     if (loose.length) {
       const q = loose[loose.length - 1], M = MACHINES[q.k];
       return `<b>${M.n}.</b> ${M.t}`;
     }
-    const dry = f.on().find(q => arrow(q.k) && !halted(q) && !s.st.per.get(q.id)?.by); if (dry && this.t % 12 < 7) return `The <b>${MACHINES[dry.k].n}</b> gets nothing. Put its hole by a Press`;
+    const dry = f.on().find(q => arrow(q.k) && !halted(q) && !s.st.per.get(q.id)?.by); if (dry && this.t % 12 < 7) return `The <b>${MACHINES[dry.k].n}</b> gets nothing. ${MACHINES[dry.k].roll ? 'It wants crates' : 'Put its hole by a Press'}`;
     const late = f.on().find(q => arrow(q.k) && !halted(q) && s.st.per.get(q.id)?.pass < .8); if (late && this.t % 14 < 5) return `Too slow: put Bellows beside the <b>${MACHINES[late.k].n}</b>`;
     const alone = this.first && !s.boss && !s.st.full && f.on().find(q => helps(q.k) && !s.st.per.get(q.id)?.by);
     if (alone && f.on().some(q => makes(q.k))) return `Put the <b>${MACHINES[alone.k].n}</b> right next to a Press`;

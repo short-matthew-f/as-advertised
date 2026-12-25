@@ -1,4 +1,5 @@
-// What a hit did, for all to see: small shots bounce off armour, a crate goes through it, and a crate on a paper husk is a waste.
+// What a hit did, for all to see: small shots bounce off armour, a crate goes through it, a crate on a paper husk is
+// a waste, and a barrel rolls on for as long as they fall.
 // One word at most, and only the first few times.
 import { sfx } from './base.js';
 
@@ -17,6 +18,11 @@ export class Hits {
       const side = Math.random() < .5 ? -1 : 1; if (this.fly.length < 24) this.fly.push({ x: f.x, y: top, z: z + .3, vx: side * (1.6 + Math.random() * 1.6), vy: 4 + Math.random() * 1.5, vz: 2.2 + Math.random(), t: 0, fire: q.fire });
       v.bits.burst(f.x, top, z + .32, SPARK, 2, { v: 2, up: 2, s: .45, life: .2, glow: 1 }); f.clang = 1;
       sfx('jar_crack', { vol: .16, rate: 2.3, gap: .09 }); this.word('bounce', 'bounced', f.x, f.s * 1.35, z, 0xdfe8ee);
+    } else if (q.crate === 2) {
+      // on and on, until one of them stays on his feet
+      f.clang = 0; const up = f.hp <= 0, n = q.n || 0; v.bits.burst(f.x, .5, z, up ? PAPER : WOOD, up ? 4 : 14, { v: 3.4, up: up ? 5 : 3.6, s: .8, life: .6 });
+      sfx(up ? 'knock' : 'door_bang', { vol: up ? .22 : .3, rate: up ? 1.1 + n * .07 : 1.4, gap: .05 });
+      if (up && n === 4) this.word('strike', 'strike!', f.x, f.s * 1.5, z, 0xffcf4d, 3); else if (!up && f.a && !n) this.word('stop', 'stopped', f.x, f.s * 1.35, z, 0xff9dbb, 2);
     } else if (q.crate) {
       f.clang = 0;
       v.bits.burst(e.x, .5, z, WOOD, 9, { v: 3.4, up: 3.6, s: .8, life: .5 });

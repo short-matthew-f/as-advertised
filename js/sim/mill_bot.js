@@ -8,7 +8,7 @@ import { sharpen } from './mill_waves.js';
 import { Rng } from '../core/rng.js';
 
 const HAND = [1.7, 1.05, .7]; // seconds for one drag
-// style, for levels with lines: how somebody plays who never changes their mind (makers, helpers, packed, loose), or rebuild: looks at who
+// style, for levels with lines: how somebody plays who never changes their mind (makers, helpers, packed, rolled, loose), or rebuild: looks at who
 // is coming and changes the floor for them, also in the middle of a wave. between: the best floor for each whole wave, and no change inside it. Without one: a normal player of that skill.
 // cards: choose cards like somebody of that style, if it is to be another one than for the floor.
 export function millBot(s, skill = 1, dt = 1 / 60, style, cards = style) {
@@ -192,6 +192,7 @@ function taste(s, style) {
   const w = s.waves[Math.max(0, s.wave - 1)], L = Array.isArray(w) ? w : [], a = Math.max(1.5, ...L.map(g => g.k === 'boss' ? 0 : g.a || 0)), h = Math.max(.5, ...L.filter(g => g.k === 'paper').map(g => g.hp)), can = s.cans();
   const pay = (st, ask) => against(st.goods, ask, can) * (st.full ? 4 / 3 : 1);
   if (style === 'packed') return f => { const st = f.stats(), k = st.goods.reduce((v, g) => v + (g.crate ? g.n * 3 : 0), 0) / Math.max(.01, st.goods.reduce((v, g) => v + g.n * (g.crate ? 3 : 1), 0)); return pay(st, TIN(a)) * (.2 + .8 * k); };
+  if (style === 'rolled') return f => { const st = f.stats(), k = st.goods.reduce((v, g) => v + (g.crate === 2 ? g.n * 6 : 0), 0) / Math.max(.01, st.goods.reduce((v, g) => v + g.n * [1, 3, 6][g.crate], 0)); return pay(st, CROWD(h)) * (.2 + .8 * k); };
   if (style === 'loose') return f => { const st = f.stats(), k = st.goods.reduce((v, g) => v + (g.crate || g.fire ? g.n * (g.crate ? 3 : 1) : 0), 0) / Math.max(.01, st.made); return pay(st, CROWD(h)) * (1 - .8 * Math.min(1, k)); };
   if (style === 'makers' || style === 'helpers') return f => { const st = f.stats(); return pay(st, [TIN(a)[0], CROWD(h)[0]]); };
   if (style === 'between') { const ask = sorts(s, L.map(g => ({ ...g, hp: g.hp / s.power, a: (g.a || 0) / s.power }))); return f => { const st = f.stats(); return pay(st, ask); }; }
@@ -235,7 +236,7 @@ function rethink(s, b, lv, style, r, loose, take) {
 }
 function pick(s, skill, r, style) {
   const L = s.offer.options; if (skill < .5) return Math.floor(r.n() * L.length);
-  const first = { makers: k => makes(k), helpers: k => helps(k), packed: k => arrow(k) }[style], want = first && L.findIndex(o => o.do.machine && first(o.do.machine));
+  const first = { makers: k => makes(k), helpers: k => helps(k), packed: k => arrow(k), rolled: k => arrow(k) }[style], want = first && L.findIndex(o => o.do.machine && first(o.do.machine));
   if (want >= 0 && want != null) return want;
   // otherwise: what is best against the next wave, and the one after it
   const asks = [s.next, s.waves[s.wave + 1]].filter(Array.isArray).map(w => sorts(s, w)), worth = style && style !== 'rebuild' ? taste(s, style) : null;

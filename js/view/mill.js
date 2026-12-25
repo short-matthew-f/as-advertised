@@ -22,7 +22,7 @@ import { Lids } from './mill_lids.js';
 import { Goods } from './mill_goods.js';
 import { Hits } from './mill_hits.js';
 import { waves, who, Drop } from './mill_card.js';
-import { arrowGeo, crateGeo, tinGeo, paperGeo, route } from './mill_arrow_models.js';
+import { arrowGeo, crateGeo, barrelGeo, tinGeo, paperGeo, route } from './mill_arrow_models.js';
 
 const FOV = 34, PITCH = 36 * Math.PI / 180, TILT = 36 * Math.PI / 180, TAN = Math.tan(FOV * Math.PI / 360);
 const HUSK = { grunt: 0x8a3463, runner: 0xb0486f, shield: 0x5b3f7a, brute: 0x6b2447, tin: 0x8a3463, paper: 0xffd3df }, RED = 0xff7a9c, GOLD = 0xffcf4d, HOME = 0xe9d3b4;
@@ -110,7 +110,7 @@ export class MillView extends View {
     this.chev = new Crowd(G, K().box(.2, .05, .075, C.white, { x: .05, z: .055, ry: .75, ...tint }).box(.2, .05, .075, C.white, { x: .05, z: -.055, ry: -.75, ...tint }).geo(), 140, glow);
     // All machines throw their shadows through these plain blocks: one draw call instead of one for each kind and size. Nobody sees the blocks.
     this.shade = new Crowd(G, K().box(.9, .42, .9, C.white, { y: .25, flat: 1 }).geo(), 110); this.shade.m.material = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); // its own: crowds share theirs
-    this.goods = new Goods(this); this.strike = new Hits(this); this.crates = new Crowd(sc, crateGeo(), 40, { cast: false }); this.bags = new Crowd(sc, goodsGeo.shot(), 130, { cast: false });
+    this.goods = new Goods(this); this.strike = new Hits(this); this.crates = new Crowd(sc, crateGeo(), 40, { cast: false }); this.rolling = new Crowd(sc, barrelGeo(), 24); this.bags = new Crowd(sc, goodsGeo.shot(), 130, { cast: false });
     // people and husks stand on a plain dark disc: real shadows of a hundred of them would cost as much as all the rest
     this.discs = new Crowd(sc, K().cyl(.5, .5, .01, C.white, { seg: 10, ...tint }).geo(), 220, { cast: false, mat: { glow: 1, alpha: .3 } });
     this.crewC = new Crowd(sc, gunnerGeo(), 16, { cast: false });
@@ -927,9 +927,13 @@ export class MillView extends View {
     }
     P.end();
     const S2 = this.shotsC, Bl = this.balls;
-    S2.begin(); Bl.begin(); this.crates.begin(); this.strike.draw(this.paused || this.choosing ? 0 : dt, S2.put.bind(S2));
+    S2.begin(); Bl.begin(); this.crates.begin(); this.rolling.begin(); this.strike.draw(this.paused || this.choosing ? 0 : dt, S2.put.bind(S2));
     for (const q of s.shots) {
       const u = q.t / q.T, a = Math.atan2(q.f.x - q.x0, q.f.y - q.y0);
+      if (q.crate === 2 && q.k === 'shot') { // thrown to the first of them, and from there it rolls
+        const y = q.y ?? 0, y0 = q.y0 ?? 0, air = q.n ? 0 : 1 - u;
+        this.rolling.put(q.x, .4 + air * .4 + (q.n ? 0 : Math.sin(u * Math.PI) * .9), -y - .5 * air, Math.atan2(q.f.x - q.x0, y0 - q.f.y), 1.7, q.fire ? 0xffb07a : 0xffffff, 0, 1, this.time * 14); continue;
+      }
       if (q.crate) { this.crates.put(q.x, .55 + Math.sin(u * Math.PI) * .5, -(q.y ?? 0) - .5 * (1 - u), u * 7, 1.15, q.fire ? 0xff9a4a : 0xffd27a, 0, 1, u * 5); continue; }
       S2.put(q.x, .62 + (q.k === 'pie' ? Math.sin(u * Math.PI) * 2 : 0), -(q.y ?? 0) - .5 * (1 - u), Math.PI - a, q.k === 'gun' ? 1.5 + Math.min(1.8, q.d / 30) : q.d > 2 ? 1.6 : 1, q.fire ? 0xff9a4a : 0xffe58a);
     }
@@ -944,7 +948,7 @@ export class MillView extends View {
       Bl.put(b.x, b.r * .8, -b.y, 0, b.r * 1.7, b.gold ? 0xffc23d : 0x8b9296, b.gold ? .15 : 0, 1, -b.y * 1.4);
       if (b.gold) this.bits.burst(b.x, .2, -b.y + .4, C.gold, 1, { v: 1, up: 2, glow: 1, life: .4 });
     }
-    S2.end(); Bl.end(); this.crates.end();
+    S2.end(); Bl.end(); this.crates.end(); this.rolling.end();
   }
   // He swells up, goes white, and then there is confetti where he was.
   lastOf(dt) {

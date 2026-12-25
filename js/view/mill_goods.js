@@ -5,7 +5,7 @@ import { FULL_TEMPO, arrow, makes } from '../sim/mill_data.js';
 import { cellsOf, halted } from '../sim/mill_floor.js';
 import { PASS } from '../sim/mill_lines.js';
 import { goodsGeo } from './mill_models.js';
-import { crateGeo, flameGeo, route, fireplace } from './mill_arrow_models.js';
+import { crateGeo, barrelGeo, flameGeo, route, fireplace } from './mill_arrow_models.js';
 
 const LID = { shot: 0xffd27a, bolt: 0xb9e08a, pie: 0xffffff }, FIRE = 0xff8a2a, LINE = 0xffe08a, BAD = 0xff7a9c, ME = 0xfff4d8;
 const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]], HOP = .3; // seconds from a maker to the belt
@@ -16,11 +16,11 @@ export class Goods {
   }
   set(k) {
     let c = this.sets[k]; if (c) return c;
-    c = this.sets[k] = new Crowd(this.v.G, k === 'crate' ? crateGeo() : goodsGeo[k](), 240, { cast: false }); c.begin(); return c;
+    c = this.sets[k] = new Crowd(this.v.G, k === 'crate' ? crateGeo() : k === 'barrel' ? barrelGeo() : goodsGeo[k](), 240, { cast: false }); c.begin(); return c;
   }
   // One piece, wherever it is just now, in the coordinates of the factory.
   piece(q, x, y, z, r = 0, s = 1, hot = 0) {
-    if (q.crate) this.set('crate').put(x, y, z, r, s * 1.05, LID[q.k], hot); else this.set(q.k).put(x, y, z, r, s * (q.d > 2 ? 1.4 : 1.12), 0xffffff, hot);
+    if (q.crate === 2) this.set('barrel').put(x, y + .12, z, r, s * 1.1, 0xffffff, hot); else if (q.crate) this.set('crate').put(x, y, z, r, s * 1.05, LID[q.k], hot); else this.set(q.k).put(x, y, z, r, s * (q.d > 2 ? 1.4 : 1.12), 0xffffff, hot);
     if (q.fire > 0) { const t = this.v.time * 13 + x * 9 + z * 7; this.flames.put(x, y + .05, z, t, s * (1 + .2 * Math.sin(t)), FIRE, .1, 1.1 + .25 * Math.sin(t * 1.7)); }
   }
   // From the hole of p to the tip of its nose.

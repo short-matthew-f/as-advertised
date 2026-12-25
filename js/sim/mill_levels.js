@@ -64,22 +64,22 @@ export const LEVELS = {
   // Comments Section: they write, and what they write lands on your floor. Swipe it off and it goes back to them. Everything is on.
   junk: {
     w: 5, h: 4, merge: 1, lines: 1, start: ['press', 'press', 'bellows'], crew: { gunner: 4 }, junk: { every: [13, 11, 9, 8, 7, 9], most: 3 }, swell: [2, 4],
-    makes: ['press', 'fletcher', 'oven'], helps: ['bellows', 'stamp', 'grease'], arrows: ['packer', 'kiln'], team: ['archer', 'baker'], night: .78, gun: .4, dusk: 24, keep: 90, dark: [P(6, 30), T(1, 30, 3), B(5, 5, 6)], gauge: [.5, .4],
-    gifts: { 1: [5, 'packer'], 2: [9, 'press'], 3: [[7, 'kiln'], [18, 'press']], 4: [[7, 'stamp'], [18, 'press']], 5: [[7, 'press'], [18, 'grease']] },
+    makes: ['press', 'fletcher', 'oven'], helps: ['bellows', 'stamp', 'grease'], arrows: ['packer', 'kiln', 'cooper'], team: ['archer', 'baker'], night: .78, gun: .4, dusk: 24, keep: 90, dark: [P(6, 30), T(1, 30, 3), B(5, 5, 6)], gauge: [.5, .4],
+    gifts: { 1: [5, 'packer'], 2: [9, 'press'], 3: [[7, 'kiln'], [18, 'press']], 4: [[7, 'cooper'], [18, 'press']], 5: [[7, 'stamp'], [18, 'press']] },
     waves: [
       { h: 4.2, L: [G(2.2, 17)] },
       { h: 3.2, a: 1.5, L: [P(6, 17), T(.9, 16, 19)] },
       { h: 6.3, a: 2.5, L: [T(1.1, 17), P(6, 16, 20)] },
       { h: 18.9, a: 4, L: [P(7, 17), T(1.1, 16, 19), B(2, 37, 4)] },
       { h: 35, a: 5.5, L: [T(1.2, 17), P(7.5, 17, 20)] },
-      { h: 26, a: 6, L: [BOSS(130, 3), P(6, 20, 2), T(1, 20, 24), P(6, 20, 46), T(1, 20, 68)] },
+      { h: 24.5, a: 6, L: [BOSS(130, 3), P(6, 20, 2), T(1, 20, 24), P(6, 20, 46), T(1, 20, 68)] },
     ],
   },
 };
 // Without a twist and past the first sea (endless, daily, the finale): everything is on, and the waves are drawn, not written.
 export const OPEN = {
   all: 1, w: 4, h: 4, merge: 1, grow: 1, drum: 1, lines: 1, keep: 90, gauge: [.8, 1.3], start: ['press', 'press', 'bellows'], crew: { gunner: 4 },
-  makes: ['press', 'fletcher', 'oven'], helps: ['bellows', 'stamp', 'grease'], arrows: ['packer', 'kiln'], team: ['archer', 'baker'],
+  makes: ['press', 'fletcher', 'oven'], helps: ['bellows', 'stamp', 'grease'], arrows: ['packer', 'kiln', 'cooper'], team: ['archer', 'baker'],
 };
 // Drawn waves: armour, crowds, or one after the other, and never the same sort twice running.
 const FORM = {

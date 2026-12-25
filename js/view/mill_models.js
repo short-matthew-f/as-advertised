@@ -4,8 +4,8 @@ import { Kit, C } from '../core/kit.js';
 import { TOYS } from './models.js';
 import { MACHINES, SHAPE } from '../sim/mill_data.js';
 
-export const COLOUR = { press: 0xf6ab2e, fletcher: 0x7fae45, oven: 0xf0dcb4, bellows: 0x23a89f, stamp: 0x5c9c48, grease: 0xffe0a0, packer: 0x4b93d8, kiln: 0x75616a };
-export const DARK = { press: 0xb87415, fletcher: 0x4d7a2c, oven: 0xb08a58, bellows: 0x126a66, stamp: 0x35692b, grease: 0xc99a3e, packer: 0x27578c, kiln: 0x3a2b31 };
+export const COLOUR = { press: 0xf6ab2e, fletcher: 0x7fae45, oven: 0xf0dcb4, bellows: 0x23a89f, stamp: 0x5c9c48, grease: 0xffe0a0, packer: 0x4b93d8, kiln: 0x75616a, cooper: 0xb9824a };
+export const DARK = { press: 0xb87415, fletcher: 0x4d7a2c, oven: 0xb08a58, bellows: 0x126a66, stamp: 0x35692b, grease: 0xc99a3e, packer: 0x27578c, kiln: 0x3a2b31, cooper: 0x6b4424 };
 const STEEL = 0xe9e4d6, BRASS = 0xe9b13c, COPPER = 0xd5703a;
 
 const has = (c, x, y) => c.some(p => p[0] === x && p[1] === y);
