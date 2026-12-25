@@ -18,7 +18,7 @@ const LOCKED = new Set(['funnel', 'hot', 'x5', 'pull']);
 // The moment is cut to what you have been making so far on purpose: it is meant to get to the fence now and then.
 const OWN = .55;
 const HARD = 1.42, REF = d => d <= 1 ? .25 : Math.min(HARD, .86 + d * .055);
-const RUSH = (d, q) => d <= 1 ? .66 + .56 * q : .9 + d * .038; // how much of your own output the moment asks for. q: how good you are, 0 to 1
+const RUSH = (d, q) => d <= 1 ? .66 + .56 * q : Math.min(1.36, 1.02 + d * .038); // how much of your own output the moment asks for. q: how good you are, 0 to 1
 const FLOOR = .55;                                // but at least this much of what the rest of the wave is measured by
 const DASH = 10, WRECK = 12;                       // seconds of that output in the runners, and in him
 const PATCH = d => d <= 1 ? 35 : 0;              // what he hammers back on after a wave, once it is down to two thirds: small bites stay to be seen
