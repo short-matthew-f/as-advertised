@@ -1,14 +1,14 @@
 // Balance of the Quest: every place with its real tier, seed and twist, three kinds of player, many times over.
 // First the proof is done again: what is stored about a map must be what the search still finds.
-// node tools/sim_quest.mjs [runs] [tier] · BANK=1 also proves every map of the endless road and the map of the day
+// node tools/sim_quest.mjs [runs] [tier] · BLIND=1: players who are not told where a dead end is, to compare maps by · BANK=1 also proves every map of the endless road and the map of the day
 const { QuestGame, QuestBot, playStep, mapOf, makeMap, solve, replay, story, reason, trap, bossNow, bankSize, bankMap, LAYOUTS } = await import('../js/sim/quest.js');
 const N = +(process.argv[2] || 200), only = process.argv[3];
 const PLACES = [
-  { tier: 1, seed: 1035, region: 0, twist: '', name: 'My Grandma Passed This' },
+  { tier: 1, seed: 1035, region: 0, twist: '', name: 'The First Road' },
   { tier: 3, seed: 1142, region: 1, twist: 'toll', name: '99% Take the Wrong Road' },
   { tier: 5, seed: 1214, region: 2, twist: 'snow', name: 'Roads Closing Soon' },
   { tier: 9, seed: 1335, region: 3, twist: 'wanted', name: 'Wanted, Conditions Apply' },
-  { tier: 11, seed: 1414, region: 4, twist: 'pair', name: 'The Conversion Funnel' },
+  { tier: 11, seed: 1414, region: 4, twist: 'pair', name: 'Frequently Bought Together' },
 ];
 const pc = x => (x * 100).toFixed(0).padStart(3) + '%', med = a => a.sort((x, y) => x - y)[a.length >> 1] ?? 0;
 let bad = 0;
@@ -25,7 +25,9 @@ for (const p of PLACES) {
     let win = 0, three = 0, falls = 0, undos = 0;
     const taps = [], ends = [], hunted = [], tight = [];
     for (let i = 0; i < N; i++) {
-      const g = new QuestGame({ ...p, un: [] }), b = new QuestBot(skill, i + 1);
+      const g = new QuestGame({ ...p, un: [] });
+      if (process.env.BLIND) g.dead = () => false;
+      const b = new QuestBot(skill, i + 1);
       let k = 0, h = 0;
       while (!g.over && k++ < 400 && playStep(g, b)) if (g.st.hs === 1) h++;
       const q = g.result();

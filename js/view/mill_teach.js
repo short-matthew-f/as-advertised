@@ -49,7 +49,7 @@ export class Teach {
   gain(p) {
     const v = this.v, now = this.s.st.total, was = v.liftWas ?? now;
     if (this.s.st.full || now - was < .05) return;
-    const a = v.centre(p, .9);
+    const a = v.centre(p, .9); v.gained = { x: a.x, y: a.y, z: a.z, t: v.time };
     v.labels.pop('+' + (Math.round((now - was) * 10) / 10), a.x, a.y, a.z, 0xffcf4d, .7, { life: 1, up: .6 });
   }
   full() { this.helping = false; }
@@ -62,7 +62,7 @@ export class Teach {
   // After every early release it says what was missing; after the first good one, what it was good for.
   rushed(e) {
     if (e.gold) {
-      if (!S.seen.mill_gold) this.once('gold', '<b>The whole belt</b> in one big shot', 4);
+      if (!S.seen.mill_gold) this.once('gold', 'A <b>full belt</b> makes a bigger shot', 4);
       S.seen.mill_gold = 1; S.seen.mill_rush = 1; return;
     }
     if (this.early = (this.early || 0) + 1, this.early < 4) this.once('early', 'Hold on until the button turns <b>gold</b>', 4);
@@ -118,10 +118,11 @@ export class Teach {
       const N = s.needs(s.queue, s.foes, 9), i = [0, 1].find(i => s.st.side[i] < N[i] * .8 && s.st.side[1 - i] > N[1 - i] * 1.1);
       if (i != null && this.t % 9 < 6) return `Side <b>${'AB'[i]}</b> runs short. Put more on the ${i ? 'right' : 'left'} half`;
     }
+    if (s.fired().hands === 'shot' && s.phase === 'wave' && !s.night && !(this.few > 7)) { this.few = (this.few || 0) + this.dt; return 'Too few gunners: the rest waits <b>for the Rush</b>'; }
     if (this.fill > 0) return 'Fill <b>every square</b>: that is a star';
     return '';
   }
-  isShort() { const s = this.s; return s.st.total < s.need(); }
+  isShort() { const s = this.s; return s.fired().total < s.need(); }
   // Where the drawn hand points: the first machine, the first neighbour, and the last piece if it takes long.
   find() {
     const s = this.s, f = s.floor;
@@ -174,7 +175,7 @@ export class Teach {
 
   update(dt) {
     const v = this.v, s = this.s; if (v.paused || v.choosing) dt = 0;
-    this.t += dt; this.idle += dt;
+    this.t += dt; this.idle += dt; this.dt = dt;
     if (this.line && (this.line.t -= dt) <= 0) this.line = null;
     if (this.refill > 0) this.refill -= dt;
     if (this.fill > 0 && !this.line) this.fill -= dt;
