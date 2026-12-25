@@ -4,7 +4,7 @@ import { clamp } from '../core/rng.js';
 import { BOSSES, FLOODFLOW, FENCE } from './pour_data.js';
 
 const FIRST = d => d <= 1 ? 9 : 11 + d * .3;  // seconds of ordinary pouring that his first half takes
-const SECOND = 4.6; // and seconds of the barrel for his second
+const SECOND = d => 4.6 + Math.max(0, d - 6) * .4; // and seconds of the barrel for his second: on the last levels it is a near thing
 const TIRED = 18;
 const STAG = 1.1, SHOW = 6; // how long he reels, and the least his second half lasts after that
 const HOLD = 1.5;    // where he stops during the first half
@@ -37,7 +37,7 @@ function calm(s) { for (const q of [...s.f.signs]) s.unsign(q); if (s.toll) { s.
 // Halfway. He is knocked back into the barrel.
 function crack(s, b) {
   calm(s); b.stage = 2; b.st = 'stagger'; b.tm = 0; b.due = 0; const gold = s.d <= 1 ? 2.2 : 1, make = s.pace / s.supply * FLOODFLOW * .8 * gold; // what the barrel should bring in each second, going by how well you have done
-  b.max = b.hp = (s.stock * .8 + make * SECOND) * s.climb;
+  b.max = b.hp = (s.stock * .8 + make * SECOND(s.d)) * s.climb;
   s.flood = s.floodFor; s.close(); s.cup.swap = 0; s.ev.push({ e: 'flood' });
   for (let i = 0; i < 4; i++) s.group('grunt', make * .8, s.t + .6 + i * 2, { most: 34 }); // and everybody he knows comes with him
   s.q.sort((a, c) => a.at - c.at);
