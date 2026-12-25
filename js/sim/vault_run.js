@@ -35,10 +35,10 @@ const FIRST = [17, 36, 126];
 // The vaults with something new in them are set by hand, [plain, marked] for each stage. Every pair passes pair() below. On the marked ones looking one pull ahead is not enough. The third pair holds the most gold.
 // ask: how many times the gold of a fair mix of cards the third star wants. Tuned with tools/sim_vault.mjs so that a sharp player gets it about every other time.
 export const SETS = {
-  gas: { ask: 3.2, boards: [[47, 130], [121, 29], [51, 48]] },
-  bombs: { ask: 3.1, boards: [[53, 128], [55, 130], [118, 132]] },
-  key: { ask: 2.9, boards: [[61, 141], [110, 7], [112, 48]] },
-  slide: { ask: 3.05, boards: [[123, 135], [119, 67], [66, 132]] }, // the last vault has all of it
+  gas: { ask: 2.95, boards: [[47, 130], [121, 29], [51, 48]] },
+  bombs: { ask: 2.8, boards: [[53, 128], [22, 141], [118, 132]] },
+  key: { ask: 2.85, boards: [[61, 141], [110, 7], [36, 48]] },
+  slide: { ask: 2.85, boards: [[123, 135], [19, 67], [66, 132]] }, // the last vault has all of it
 };
 export function plan(o) {
   if (o.boards) return Array.from({ length: STAGES }, (_, k) => ({ plain: o.boards[k % o.boards.length], marked: o.boards[(k + 1) % o.boards.length] })); // tools: exactly these
@@ -110,7 +110,7 @@ export class HeistSim {
     const g = b => (b.L.take || new VaultSim(b.L).gold) + (this.has('magnet') ? 5 : 0), sum = this.plan.reduce((a, s) => a + (this.easy ? g(s.plain) : (g(s.plain) + 2 * g(s.marked)) / 2), 0);
     // What you have unlocked brings more gold home. The goal grows by about half of that, so it still helps and the star is still earned.
     const more = Object.entries({ handful: 1.33, gold: 1.1, kind: 1.07, wide: 1.05 }).reduce((a, [id, f]) => this.has(id) ? a * f : a, 1);
-    return Math.max(20, Math.round(sum * more * (this.easy ? 2.55 : SETS[this.o.twist]?.ask || 2.8) / 5) * 5);
+    return Math.max(20, Math.round(sum * more * (this.easy ? 2.85 : SETS[this.o.twist]?.ask || 2.8) / 5) * 5);
   }
 
   // ---------- before a board ----------
