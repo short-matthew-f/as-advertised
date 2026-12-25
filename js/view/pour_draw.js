@@ -193,9 +193,9 @@ function pipe(v, dt) {
 
 // What it takes to be rid of them, in balls, over their heads: the number to compare his with.
 function horde(v, dt) {
-  const s = v.s; let hp = 0, x = 9, n = 0, top = 0; for (const f of s.foes) if (!f.boss && f.type !== 'wreck' && f.x < 5.6) { hp += f.hp; n++; x = Math.min(x, f.x); if (f.type === 'brute') top = 1; }
+  const s = v.s, big = s.boss || s.foes.find(f => f.type === 'wreck'); let hp = 0, x = 9, n = 0, top = 0; for (const f of s.foes) if (!f.boss && f.type !== 'wreck' && f.x < 5.6) { hp += f.hp; n++; x = Math.min(x, f.x); if (f.type === 'brute') top = 1; }
   v.need = hp; if (n < 1) { v.hx = null; return; } const X = Math.max(-1, Math.min(4.05, x + 1.1)); v.hx = v.hx == null ? X : damp(v.hx, X, 5, dt); v.hy = damp(v.hy ?? 2.2, top ? 3.3 : 2.35, 5, dt);
-  v.hn = v.hn > hp ? Math.max(hp, v.hn - Math.max(20, (v.hn - hp) * 9) * dt) : hp; if (!v.panel && !(s.boss && Math.abs(s.boss.x - v.hx) < 1.6)) v.labels.text(fmt(Math.ceil(v.hn)), v.hx, v.hy, -1.2, .62 + clamp(hp / 1500, 0, .3), 0xff9dbb);
+  v.hn = v.hn > hp ? Math.max(hp, v.hn - Math.max(20, (v.hn - hp) * 9) * dt) : hp; if (!v.panel && !(big && Math.abs((s.boss ? big.x : Math.min(3.55, big.x)) - v.hx) < (s.boss ? 1.6 : 1.9))) v.labels.text(fmt(Math.ceil(v.hn)), v.hx, v.hy, -1.2, .62 + clamp(hp / 1500, 0, .3), 0xff9dbb);
 }
 // The Wrecker: a big one with a ram. His number is his own, his ram goes back before it goes forward.
 function wrecker(v, f, t, tick) {

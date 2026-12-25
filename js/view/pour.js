@@ -43,7 +43,8 @@ const HINTS = [
   [(s, v) => v.newRule === 'halves' && s.wave < 3, 'Gold half: he shoots it. Blue half: it mends the fence.', 12],
   [(s, v) => v.newRule === 'belt' && s.wave && s.wave < 4 && s.f.sockets.some(q => q.far && q.id), 'Your lower pieces ride to and fro. Aim ahead.', 12],
   [(s, v) => v.newRule === 'divide' && s.wave < 3, 'The plum gate halves your balls. Pour past it.', 12],
-  [(s, v) => v.first && s.poured < 90 && v.gated > 0, 'Every ball through the ×3 becomes three.', 3],
+  [(s, v) => v.first && s.wave < 2, 'Follow the ×3: ring 1, then ring 2.', 4],
+  [(s, v) => v.first && s.wave < 2 && v.gated > 0, s => { const n = s.f.gates[0].n; return `Every ball through the ×${n} becomes ${['three', 'four', 'five', 'six'][n - 3]}.`; }, 3],
   [(s, v) => (v.first || !S.seen.pourdry) && s.wave < 3, 'Follow the ×3: ring 1, then ring 2.', 9],
   [(s, v) => v.first && s.wave < 3 && v.time - v.lostT < 2, 'The mouths at the sides eat your balls.', 4],
   [(s, v) => v.first && !s.boss && s.f.balls.some(b => b.v >= 10), 'A gold ball is worth ten.', 4],
@@ -189,7 +190,7 @@ const ON = {
     const g = s.f.gates[e.g.i] || e.g, p = this.at(s.f.gx(g), g.y + .75, 1.1);
     if (e.d < 0) { sfx('peg', { vol: .3, rate: .7 }); if (!this.toldCool && this.first && !s.flood) { this.toldCool = 1; this.shout('The slider cools', 'No balls: back to ×3', 'bad', 3); } return; }
     sfx('streak', { vol: .7, rate: e.n > 4 ? 1.5 : 1.25, vary: 0 }); this.bits.burst(p[0], p[1], p[2], C_GOLD, 16 + e.n * 4, { v: 4, up: 6, floor: -99, life: .7, glow: .4 }); this.punch(.16); this.gearT = 1;
-    if (!this.toldGear && this.first && this.time - (this.shT ?? -9) > 2.2) { this.toldGear = 1; this.shout('The slider: ×' + e.n + '!', 'Stay with it', 'prize', 3); } else if (e.n >= g.base + 3 && !this.toldTop) { this.toldTop = 1; this.shout('Slider at ×' + e.n + '!', 'That is all it has', 'prize', 3); } else { const L = this.labels; L.pops = L.pops.filter(q => !q.gear); L.pop('×' + e.n + '!', p[0], p[1] + .25, p[2], COL.coin, 1.1, { jit: 0, life: .9, up: 1.1 }); L.pops.at(-1).gear = 1; } // one at a time, never a pile
+    if (!this.toldGear && this.first && this.time - (this.shT ?? -9) > (this.toldCool ? 1.5 : 3.6)) { this.toldGear = 1; this.shout('The slider: ×' + e.n + '!', 'Stay with it', 'prize', 3); } else if (e.n >= g.base + 3 && !this.toldTop) { this.toldTop = 1; this.shout('Slider at ×' + e.n + '!', 'That is all it has', 'prize', 3); } else { const L = this.labels; L.pops = L.pops.filter(q => !q.gear); L.pop('×' + e.n + '!', p[0], p[1] + .25, p[2], COL.coin, 1.1, { jit: 0, life: .9, up: 1.1 }); L.pops.at(-1).gear = 1; } // one at a time, never a pile
   },
   // a gate you built counts down while you pour on it, and up again when you do not
   dryer(e) {
@@ -243,7 +244,7 @@ const ON = {
     this.shout(w ? 'The Wrecker!' : 'Runners!', this[k] ? '' : w ? 'One good cup stops him' : 'Five seconds to the fence', 'bad', 3); this[k] = 1;
   },
   smash(e, s) {
-    sfx('door_bang'); sfx('boss_step', { vol: .9 }); this.shake.add(.6); this.hurtFx = .7; this.stop(.06); this.bits.burst(FENCE, .8, -1.5, 0xe0b27a, 26, { v: 6, up: 7 });
+    sfx('door_bang'); sfx('boss_step', { vol: .9 }); this.shake.add(.6); this.hurtFx = .5; this.stop(.06); this.bits.burst(FENCE, .8, -1.5, 0xe0b27a, 26, { v: 6, up: 7 });
     this.shout('He hit the fence', this.toldSmash ? '' : 'He will come back', 'bad', 4); this.toldSmash = 1;
   },
   crash(e) { shelf('door_bang', { vol: .3, gap: .09, rate: 1.4, vary: .2 }); this.bits.burst(FENCE, .7, e.f.z, 0xe0b27a, 5, { v: 4, up: 4 }); this.shake.add(.05); },
