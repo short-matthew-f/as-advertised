@@ -19,7 +19,7 @@ const LOCKED = new Set(['funnel', 'hot', 'x5', 'pull']);
 // Every wave ends in one moment, and that is where the danger is: runners, who are at the fence in five seconds, so that only what is already
 // in the pipe can stop them; or the Wrecker, who has to be shot in one go.
 const PAR = [42, 115, 200, 310, 520, 600];        // the last one is him. Endless goes on from there
-const ASKS = [[1, .29], [3, .525], [6, .58], [9, .7], [12, .61]]; // (tier, share)
+const ASKS = [[1, .29], [3, .525], [6, .575], [9, .715], [12, .61]]; // (tier, share)
 const ASK = d => { let i = 1; while (i < ASKS.length - 1 && d > ASKS[i][0]) i++; const [a, u] = ASKS[i - 1], [b, v] = ASKS[i]; return u + (v - u) * clamp((d - a) / (b - a), 0, 1); };
 const RISE = (d, w) => d <= 1 ? [1, .85, .65, .6, .5, .5][Math.min(w, 6) - 1] : [1.15, .74, .65, .84, 1.12, 1.15][Math.min(w, 6) - 1]; // the first level hardly gets harder; the others keep some of it for the end
 const EASE = .85;                                 // lighter for every time you lost here, three times at most, and it says so

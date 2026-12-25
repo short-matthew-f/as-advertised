@@ -39,7 +39,7 @@ function calm(s) { for (const q of [...s.f.signs]) s.unsign(q); if (s.toll) { s.
 // Halfway. He is knocked back into the barrel.
 function crack(s, b) {
   calm(s); b.stage = 2; b.st = 'stagger'; b.tm = 0; b.due = 0; const gold = s.d <= 1 ? 2.2 : 1, make = s.pace * BARREL * gold; // what the barrel should bring in each second
-  b.max = b.hp = make * SECOND(s.d);
+  b.max = b.hp = make * SECOND(s.d) * Math.sqrt(b.less || 1); // (less: he helps himself to half of what you make, and what he took is missing here too)
   s.flood = s.floodFor; s.close(); s.cup.swap = 0; s.ev.push({ e: 'flood' });
   for (let i = 0; i < 4; i++) s.group('grunt', make * .8, s.t + .6 + i * 2, { most: 34 }); // and everybody he knows comes with him
   s.q.sort((a, c) => a.at - c.at);
