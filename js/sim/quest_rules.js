@@ -257,8 +257,8 @@ export const fall = (M, s, hold = CHEW) => ({ ...s, ...QUIET, n: Math.max(1, s.n
 const where = s => { const k = s.at + 64 * (s.h + 1) + 4096 * s.hk + 16384 * s.hold + 65536 * s.c + 262144 * s.m; return s.hs2 ? k + '/' + s.h2 + ',' + s.hk2 + ',' + s.m2 : k; };
 /* Everything a tap on spot i would do, before it is done: the one source for the sum in the preview, the ring round the spot,
    the warning and the film. why: '' or the reason it cannot be; ask: 'pay' or 'push'; path: the states you go through;
-   caught: he gets you on the way. pass: whoever has your coins already and is smaller than you by now is beaten in passing. */
-export function peek(M, s, i, pass) {
+   caught: he gets you on the way. pass: whoever has your coins already and is smaller than you by now is beaten in passing. off: how far every spot is from there; then only steps that bring you nearer are looked at. */
+export function peek(M, s, i, pass, off) {
   const man = manAt(s, i), q = M.spots[i];
   if (man >= 0 && s.n <= s[MEN[man].m]) return { why: 'him', by: s[MEN[man].m] - s.n + 1 };
   if (i === s.at) return { why: 'here' };
@@ -269,6 +269,7 @@ export function peek(M, s, i, pass) {
   for (let d = 0; line.length && d < 60; d++) {
     const next = [];
     for (const x of line) for (const j of near(M, x.s, x.s.at)) {
+      if (off && off.get(j) !== off.get(x.s.at) - 1) continue;
       const last = man < 0 && j === i;
       if (last) { close = 1; if (w && why(M, x.s, j)) continue; }
       if (!last && !open(M, x.s, j) && !(pass && paid(M, x.s, j) && x.s.n > value(M, x.s, j))) continue;
@@ -290,6 +291,27 @@ export function peek(M, s, i, pass) {
 }
 const trail = y => { const p = []; for (; y; y = y.from) p.push(y.s); return p.reverse(); };
 
+// How many steps every spot is away from spot i: by the open road, or (drawn) by every road on the map, whatever stands there or has shut it.
+function away(M, s, i, drawn, pass) {
+  const d = new Map([[i, 0]]), free = j => drawn || j === s.at || open(M, s, j) || pass && paid(M, s, j) && s.n > value(M, s, j);
+  for (const [y, n] of d) for (const j of drawn ? M.you[has(s, 'fisher') ? 1 : 0][y] : near(M, s, y)) if (!d.has(j) && free(j)) d.set(j, n + 1);
+  return d;
+}
+/* What a tap on spot i does, in the game and for its players: he walks the shortest way there, and nothing else. He never dodges for you: if somebody
+   gets you on every shortest way, then he gets you, and the dodging is yours to do, disc by disc. Only somebody who runs is chased, until he is caught.
+   round: while you are hunted, a way longer than the roads make it look, because of what still stands in between. why 'late': he eats it before you are there. */
+function way(M, s, i, pass) {
+  if (!hunting(s) || manAt(s, i) >= 0) return peek(M, s, i, pass);
+  const off = away(M, s, i, false, pass), n = off.get(s.at), p = peek(M, s, i, pass, n && off);
+  if (!p.path || p.caught) return p;
+  const o = p.path.find(x => x.ate === i || x.ate2 === i);
+  if (o) return { why: 'late', by: p.after };
+  return n > away(M, s, i, true).get(s.at) ? { ...p, round: n } : p;
+}
+export function tapWay(M, s, i) {
+  const p = way(M, s, i);
+  return M.toll && (p.why === 'blocked' || p.why === 'far') ? way(M, s, i, true) : p;
+}
 // Who or what is in the way to spot i: the first closed place on the shortest road there, of two the one you can deal with. -1: nothing.
 export function between(M, s, i) {
   const edge = new Set(), seen = new Set([s.at]), d = new Map([[i, 0]]);

@@ -1,6 +1,6 @@
 // The Quest: a hero worth 3, a road up the hill, and somebody enormous at the top of it. The game itself.
 // Rules are in quest_rules.js, exact answers in quest_solve.js, map making in quest_map.js, players in quest_bot.js.
-import { CHEW, fresh, peek, pick, fall, clear, open, near, hunting, him, bossNow, value, wanted, yields, clock, useful, cards, LUNCH, GEAR, HAVE } from './quest_rules.js';
+import { CHEW, fresh, tapWay, pick, fall, clear, open, near, hunting, him, bossNow, value, wanted, yields, clock, useful, cards, LUNCH, GEAR, HAVE } from './quest_rules.js';
 import { Search, Miss, solve, walk, PICK, CATCH } from './quest_solve.js';
 import { reason } from './quest_proof.js';
 import { mapOf, bankMap, LAYOUTS } from './quest_map.js';
@@ -54,29 +54,19 @@ export class QuestGame {
   // Undos that still cost nothing. After those one costs the star for no falls and no hints; on the endless road, where there is no star, one of the three falls.
   get free() { return Math.max(0, FREE - this.undos); }
   get lives() { return FALLS + (this.o.forgive || 0) - this.falls; }
-  look(i) {
-    const p = peek(this.M, this.st, i);
-    return this.M.toll && (p.why === 'blocked' || p.why === 'far') ? peek(this.M, this.st, i, true) : p;
-  }
-  /* One tap never runs a whole lap to get round him: where something comes within reach that was not before, the hero stops and you decide again.
-     Only the first part of the same way is walked, so everything proven about it still holds. */
-  lap(p, to) {
-    const M = this.M, s = this.st;
-    if (!p.path || p.caught || p.path.length < 6 || !hunting(s)) return p;
-    const close = x => M.spots.map((q, i) => i).filter(i => i !== to && i !== M.gate && !open(M, x, i) && near(M, x, x.at).some(j => j === i || open(M, x, j) && near(M, x, j).includes(i))).filter(i => { const y = peek(M, x, i); return y.after && !y.caught && !y.ask && y.steps < 3; });
-    const now = new Set(close(s));
-    for (let k = 2; k < p.path.length - 2; k++) if (close(p.path[k]).some(i => !now.has(i))) return { ...p, path: p.path.slice(0, k + 1), after: p.path[k], steps: k, got: 0, cut: 1 };
-    return p;
-  }
+  look(i) { return tapWay(this.M, this.st, i); }
   /* Tap spot i. r says what happened: 'ok', or why not ('big', 'locked', 'short', 'him', 'far', 'blocked', 'here').
-     'danger': he would catch you on the way; 'pay', 'push': it costs coins, or the shield. Nothing has happened yet, only a second tap (sure) goes through with it. */
+     'danger': he would catch you on the way; 'pay', 'push': it costs coins, or the shield; 'round': there is no short way; 'key': your last key, and more than one house.
+     Nothing has happened yet, only a second tap (sure) goes through with it. A tap always ends where you tapped, or where he gets you. */
   tap(i, sure) {
     if (this.over || this.offer) return { r: 'no' };
-    const p = this.lap(this.look(i), i), was = this.st;
+    const p = this.look(i), was = this.st;
     if (p.why) return { r: p.why, by: p.by };
     if (p.caught && !sure) return { r: 'danger', path: p.path };
     if (!sure && this.told && this.dead(p)) return { r: 'dead', path: p.path, ask: p.ask };
     if (p.ask && !sure) return { r: p.ask, path: p.path };
+    if (p.round && !sure) return { r: 'round', path: p.path };
+    if (this.lastKey(i) && !sure) return { r: 'key', path: p.path };
     // A stroll with nobody about changes nothing, so there is nothing to undo.
     if (him(p.after, 0).on || him(p.after, 1).on || p.after.got || p.after.p !== was.p || p.after.a !== was.a || p.after.b !== was.b || p.after.won) this.hist.push(was);
     this.last = { was, i: p.after.at, nab: p.after.nab };
@@ -91,6 +81,11 @@ export class QuestGame {
     this.camp();
     this.rest();
     return { r: 'ok', path: p.path, was, after: this.st, caught: !!p.caught, won: !!p.after.won };
+  }
+  // The houses that will stay shut if this one takes your last key. None: nothing to think about.
+  lastKey(i) {
+    const M = this.M, s = this.st, rest = M.spots[i].k === 'door' && !clear(M, s, i) && s.keys === 1 ? M.spots.filter((q, j) => q.k === 'door' && j !== i && !clear(M, s, j)) : [];
+    return rest.length ? rest : null;
   }
   // At a camp: one of three, and then on. Answered with take(i).
   camp() {
@@ -171,6 +166,16 @@ export class QuestGame {
     this.ends.set(k, q.best > 0);
     return q.best > 0;
   }
+  // The same for the number star: can it still be had from state s? Asked for by the bulb only.
+  keeps(s, ms = Infinity) {
+    const k = 'star' + this.key(s), old = this.ends.get(k);
+    if (old !== undefined) return old;
+    if (this.wishing?.k !== k) this.wishing = { k, q: new Search(this.M, s, { enough: this.M.goal }) };
+    const q = this.wishing.q, t0 = performance.now();
+    while (!q.run(ms === Infinity ? ms : 12)) if (performance.now() - t0 > ms) return undefined;
+    this.ends.set(k, q.best >= this.M.goal);
+    return q.best >= this.M.goal;
+  }
   // A tap that throws the map away: you could still win, and after it nobody could.
   dead(p) { return !!p.after && !p.caught && !p.after.won && this.fate(p.after) === false && this.fate(this.st); }
   // What was worked out about a map once is kept with the map: after an undo the answer is there at once.
@@ -197,7 +202,7 @@ export class QuestGame {
     /* Of all that came before it, the one that mattered most: a poster, then a sword, then a house or him. Otherwise the next thing on
        the better way. Either is only named if going there at once would really have left more than there is now. */
     const weight = q => q.wanted ? 3 : (M.spots[q.i].prize || q).k === 'sword' && !q.nab ? 2 : q.nab || q.k === 'door' || q.k === 'camp' ? 1 : 0;
-    const holds = q => { const p = peek(M, was, q.nab ? him(was, q.nab - 1).h : q.i); return !!p?.after && !p.caught && solve(M, p.after, { enough: now.n + 1, limit: 1500 }).n > now.n; };
+    const holds = q => { const p = tapWay(M, was, q.nab ? him(was, q.nab - 1).h : q.i); return !!p?.after && !p.caught && solve(M, p.after, { enough: now.n + 1, limit: 1500 }).n > now.n; };
     const main = list => list.length && [...list.filter(weight).sort((a, b) => weight(b) - weight(a)).slice(0, 2), list[0]].find(holds);
     if (at < 0 && line.length && !(clear(M, was, tapped.i) && !tapped.nab)) return { d, skip: thing(was, tapped.i, tapped.nab) };
     const name = main(line.slice(0, at < 0 ? 3 : at));
@@ -226,7 +231,7 @@ export class QuestGame {
     if (w === 0 || w === 1) return him(s, w).h;
     if (p.route[0] <= PICK(0)) return -2 - Math.max(0, this.offer?.options.findIndex(q => q.k === PICK(0) - p.route[0]) ?? 0); // at a camp: which of the cards
     const k = p.route.findIndex(i => i < 0 || !clear(this.M, s, i)), q = k < 0 || p.route[k] < 0 ? {} : this.look(p.route[k]);
-    return q.after && !q.caught && q.steps === k + 1 ? p.route[k] : p.route[0];
+    return q.after && !q.caught && !q.round && this.key(q.after) === this.key(walk(this.M, p.route.slice(0, k + 1), undefined, s)) ? p.route[k] : p.route[0];
   }
   get clean() { return this.falls <= (this.o.forgive || 0) && this.hints <= (this.un.includes('whisper') ? 1 : 0) && (!!this.o.endless || this.undos <= FREE); }
   result() {

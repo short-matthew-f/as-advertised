@@ -1,6 +1,6 @@
 // The Quest: players made of habits. They tap the same spots you do, with only so much patience for undoing.
 import { Rng } from '../core/rng.js';
-import { open, peek, pick, near, him, hunting, running, shut } from './quest_rules.js';
+import { open, tapWay, pick, near, him, hunting, running, shut } from './quest_rules.js';
 
 export const PATIENCE = [4, 10, 24], STUBBORN = 3; // undos before they put the phone down, and extra ones for a star
 // What there is to tap: every spot at the edge of the cleared road, and him when he runs.
@@ -8,9 +8,9 @@ export function options(M, s) {
   const seen = new Set([s.at]), o = new Set();
   for (const y of seen) for (const j of near(M, s, y)) if (open(M, s, j)) seen.add(j); else o.add(j);
   for (const w of [0, 1]) { const q = him(s, w); if (q.runs) o.add(q.h); }
-  return [...o].map(i => ({ i, p: peek(M, s, i) }));
+  return [...o].map(i => ({ i, p: tapWay(M, s, i) }));
 }
-const strolls = (M, s) => near(M, s, s.at).filter(j => open(M, s, j)).map(i => ({ i, p: peek(M, s, i) }));
+const strolls = (M, s) => near(M, s, s.at).filter(j => open(M, s, j)).map(i => ({ i, p: tapWay(M, s, i) }));
 // Steps between you and the nearest one who hunts you, by the road that is open: how close is too close.
 function gap(M, s) {
   const men = [him(s, 0), him(s, 1)].filter(q => q.on && !q.runs).map(q => q.h);
@@ -49,7 +49,7 @@ export class QuestBot {
     can.sort((a, b) => b.w - a.w);
     if (this.skill === 2) { can.length = Math.min(can.length, 3); this.dream(M, can); can.sort((a, b) => b.w - a.w); }
     this.paced = can[0].stroll ? this.paced + 1 : 0;
-    return { do: 'tap', i: can[0].i, sure: can[0].p.ask && !(g.told && g.dead(can[0].p)) };
+    return { do: 'tap', i: can[0].i, sure: !(g.told && g.dead(can[0].p)) };
   }
   drift(g, all) {
     const M = g.M, s = g.st, r = this.r;
@@ -64,7 +64,7 @@ export class QuestBot {
     if (him && r.chance(.7)) return { do: 'tap', i: him.i };
     go.sort((a, b) => a.p.steps - b.p.steps);
     const q = go[Math.min(go.length - 1, r.i(0, 2))];
-    return { do: 'tap', i: q.i, sure: q.p.caught || q.p.ask || r.chance(.5) }; // told that it is a dead end, he listens half the time
+    return { do: 'tap', i: q.i, sure: q.p.caught || q.p.ask || q.p.round || M.spots[q.i].k === 'door' || r.chance(.5) }; // told that it is a dead end, he listens half the time
   }
   // Ring once nothing else is to be had.
   ready(M, s) { return !options(M, s).some(q => q.i !== M.gate && !q.p.why && M.spots[q.i].k !== 'key' && M.spots[q.i].k !== 'chest'); }

@@ -78,11 +78,13 @@ export const DRAW = {
       const dead = idle && !!see.dead, wait = idle && !dead && go && !see.known, near1 = idle && see.kind === 'road' && dead;
       if (dead && (go || near1)) this.snap.put(p.x, p.y + .13, p.z, i, near1 ? .95 : 1.16, GREY);
       else if (lit) { const z = 1.12 + Math.sin(t * 5 + i) * .05; this.hoop.put(p.x, p.y + .13, p.z, 0, wait ? z * .86 : z, risk ? THEIRS : wait ? 0xfff1d6 : ask ? CYAN : GOLD); if (risk || this.press?.i === i) this.hoop.put(p.x, p.y + .13, p.z, 0, z * .74, risk ? THEIRS : 0xffffff); }
+      else if (idle && see.kind === 'road' && see.p) this.hoop.put(p.x, p.y + .13, p.z, 0, .8, 0xfff1d6); // a safe step to the side, while somebody hunts you
       if (this.tip?.i === i) { this.hoop.put(p.x, p.y + .15, p.z, 0, 1.45 + Math.sin(t * 9) * .1, OK); L.text('This one', p.x, p.y + 3.3 + Math.sin(t * 6) * .1, p.z, .62, OK, 1, 5); }
       if (risk) L.text('!', p.x + 1.15, p.y + .5, p.z + .5, 1.05, THEIRS, 1, 2.2);
       // What a tap here does to him, under the ring.
-      const tag = dead ? { t: 'dead end', c: GREY } : see.tag;
-      if (go && tag && !this.held && (!this.press || this.press.i === i)) L.text(tag.t, p.x, p.y + .1, p.z + 1.75, .56, tag.c, 1, 1.8);
+      const tag = dead ? { t: 'dead end', c: GREY } : see.star ? { t: 'star', c: GOLD } : see.tag;
+      if (see.star && !go && idle) this.hoop.put(p.x, p.y + .13, p.z, 0, .95, GOLD); // an empty disc can be the way to it, too
+      if ((go || see.kind === 'late' && idle || see.star && idle) && tag && !this.held && (!this.press || this.press.i === i)) L.text(tag.t, p.x, p.y + .1, p.z + 1.75, .56, tag.c, 1, see.kind === 'late' ? 1.3 : 1.8);
       if (!here) return;
       const text = (str, y, size, c, dx = 0) => i === this.target || this.ending || this.titled || L.text(str, p.x + dx, p.y + y, p.z + .25, size * fit(str) * (lit ? 1 : .86), c, fade, lit ? 2 : 1);
       if (q.k === 'foe') {
@@ -148,12 +150,13 @@ export const DRAW = {
   /* Where he goes next. Only ever a promise: footprints without a thumb down mean he goes there whatever you do;
      with a thumb on a place they show his whole way while you go there, and what he eats. */
   steps(L, t) {
-    const s = this.now, idle = !this.script && !this.ended && !this.ending, trail = (a, b, runs, j0) => {
+    const s = this.now, idle = !this.script && !this.ended && !this.ending, trail = (a, b, runs, j0, mine) => {
       const r = Math.atan2(b.x - a.x, b.z - a.z);
-      for (let j = 0; j < 4; j++) { const u = .26 + j * .17, x = lerp(a.x, b.x, u), z = lerp(a.z, b.z, u), w = .5 + .5 * Math.sin(t * 6 - (j0 * 4 + j) * 1.1); this.prints.put(x, this.land.y(z) + .1, z, r, 1.05 + w * .25, runs ? OK : THEIRS); }
+      for (let j = 0; j < 4; j++) { const u = .26 + j * .17, x = lerp(a.x, b.x, u), z = lerp(a.z, b.z, u), w = .5 + .5 * Math.sin(t * 6 - (j0 * 4 + j) * 1.1); this.prints.put(x, this.land.y(z) + .1, z, r, 1.05 + w * .25, mine ? GOLD : runs ? OK : THEIRS); }
     };
     if (!idle) return;
-    const P = this.press?.p;
+    const P = this.ahead;
+    if (P) for (let k = 1; k < P.path.length; k++) trail(this.at[P.path[k - 1].at], this.at[P.path[k].at], 0, k, 1);
     for (const E of this.men) {
       const q = him(s, E.w), w = E.w;
       if (!q.on) continue;
@@ -172,9 +175,9 @@ export const DRAW = {
     if (idle) this.turnTo(dt);
     this.hero.put(H.x, H.y + .08 + bob, H.z, H.r + (H.nope ? Math.sin(H.nope * 38) * .45 : 0), hs, 0xffc23d, 0, H.sq, H.lean, H.roll);
     if (this.rowing) this.boat.put(H.x, -1.02, H.z, H.r, 1, 0xffffff);
-    const top = H.y + 1.25 * hs + .58, sum = this.sum || (this.press && !this.script && this.press.p.got > 0 && M.spots[this.press.i].k !== 'sword' ? { a: s.n, d: this.press.p.got } : null);
+    const top = H.y + 1.25 * hs + .58, P = !this.script && this.ahead, sum = this.sum || (P && P.got > 0 ? { a: s.n, d: P.got, by: ['sword', 'door'].includes(P.k) && P.got % s.n === 0 ? P.got / s.n + 1 : 0 } : null);
     if (this.ending) L.text(num(this.shownN), H.x, H.y + .1, H.z + 1.9, (1.1 + H.puff * .2) * fit(num(this.shownN)), COL.me, 1, 9);
-    else if (sum && !this.chasing) L.text(`${num(sum.a)} + ${num(sum.d)}`, H.x, top, H.z + .3, .98 * fit(num(sum.a)), COL.me, 1, 9);
+    else if (sum && !this.chasing) L.text(sum.by ? `${num(sum.a)} × ${sum.by}` : `${num(sum.a)} + ${num(sum.d)}`, H.x, top, H.z + .3, .98 * fit(num(sum.a)), COL.me, 1, 9);
     else L.text(num(this.shownN), H.x, top, H.z + .3, (1.16 + H.puff * .22) * fit(num(this.shownN)), COL.me, 1, 9);
     if (this.closing) for (const k of [0, .12]) this.hoop.put(H.x, H.y + .16, H.z, 0, 1.25 + (this.closing + k) * 3.2, k ? GOLD : 0xffffff);
     if (this.closing) this.hoop.put(H.x, H.y + .15, H.z, 0, 1.25, GOLD);
@@ -230,7 +233,7 @@ export const DRAW = {
       if (this.met && !run) { this.hoop.put(E.x, E.y + .16, E.z, 0, (1.2 + Math.sin(t * 4) * .06) * big1, THEIRS); this.hoop.put(E.x, E.y + .16, E.z, 0, (.9 + Math.sin(t * 4) * .06) * big1, THEIRS); }
       if (run && idle && ['go', 'ask'].includes(this.see[q.h].kind)) this.hoop.put(E.x, E.y + .16, E.z, 0, 1.25 + Math.sin(t * 8) * .1, GOLD);
       if (this.ending) continue;
-      const P = this.press && !this.script ? him(this.press.p.after, E.w) : null, str = P?.on && P.m !== q.m ? `${num(q.m)} > ${num(P.m)}` : num(E.shown);
+      const P = !this.script && this.ahead ? him(this.ahead.after, E.w) : null, str = P?.on && P.m !== q.m ? `${num(q.m)} > ${num(P.m)}` : num(E.shown);
       L.text(str, E.x, y + (met ? 1.62 * z + .55 : 3.6), E.z + .1, (P?.on && P.m !== q.m ? .86 : 1.06) * (1 + E.puff * .15) * fit(num(E.shown)), c, 1, met ? 8 : 2);
       if (idle && s.hold > 0 && q.on && !q.runs) L.text(`waits ${s.hold}`, E.x, E.y + .1, E.z + 1.75, .56, OK, 1, 2.5);
     }
