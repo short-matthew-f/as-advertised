@@ -38,6 +38,7 @@ const RULE = {
   pairs: ['Two of everything!', 'Drop one on the other: they join'], ab: ['', '', 2], // the line at the foot says it all
   scroll: ['It scrolls!', 'Now and then the floor slides down'], junk: ['They comment!', 'Swipe what they write off your floor'],
 };
+const PINK = .62; // paper shines by itself, so that it is as pink in the dark as in its picture
 const GEO = { boss: f => bossGeo(f.b), tin: tinGeo, paper: paperGeo }, ONE = [[0, 0]], HOT = new T.Color(), HOT2 = new T.Color(0xff8a5c);
 const V3 = new T.Vector3(), V4 = new T.Vector3(), RAY = new T.Ray(), INV = new T.Matrix4();
 
@@ -391,6 +392,7 @@ export class MillView extends View {
     if (!on && this.h.ab) { this.h.ab.remove(); this.h.ab = null; }
     if (!on) return;
     const b = this.h.ab, hot = s.heat >= RUSH.gold, fresh = input.act && !this.actWas; this.actWas = input.act;
+    if (fresh && !plan && s.cool > .3 && !bot) { b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); sfx('snap', { vol: .5, rate: .6 }); } // not yet: it shakes its head
     b.classList.toggle('go', plan); if (!plan) b.classList.remove('bin');
     if (plan) {
       // the same button says Go while time stands still. Only a new press counts, and that press does not go on as a Rush
@@ -415,7 +417,7 @@ export class MillView extends View {
     b.style.setProperty('--b', full.toFixed(2)); b.classList.toggle('brim', !s.rushing && !s.cool && full > .8);
     // a comment on a machine that matters: the Rush is worth little as long as it lies there, and the button is the place to say so
     const poor = s.L.lines && !s.night && s.covered() && s.shot(1) < .6 * s.shot(1, s.bare().goods); b.classList.toggle('poor', !!poor && !s.rushing && !s.cool);
-    this.h.act(s.rushing ? (hot ? 'Let go!' : 'Hold') : s.cool > 3 ? `Rush<small>in ${Math.ceil(s.cool)}</small>` : `Rush<small>${poor ? 'only' : 'hits'} ${n}</small>`);
+    this.h.act(s.rushing ? (hot ? 'Let go!' : 'Hold') : s.cool > 0 ? `Rush<small>in ${Math.ceil(s.cool)}</small>` : `Rush<small>${poor ? 'only' : 'hits'} ${n}</small>`);
     if (s.rushing) this.band.hold(s.heat, RUSH); else if (this.band.bell || this.band.pot) this.band.letGo();
   }
   // The cards stand at the top, so that the floor they are meant for stays in sight. Each shows its shape in squares.
@@ -531,9 +533,11 @@ export class MillView extends View {
   // One tap, and everything goes up a row: before a floor that slides.
   // The same place offers to get back what was scrapped, for as long as time stands still.
   risers() {
-    const s = this.s, bin = s.phase === 'plan' && s.binned && !this.hand.held; if (!bin) { this.binB?.remove(); this.binB = null; }
-    else if (!this.binB) { const b = this.binB = this.small('get it back', () => s.unscrap()); b.classList.add('back'); }
-    const on = !bin && !!s.L.scroll && !this.ended && !this.veil && (s.phase === 'plan' ? s.L.scroll[s.wave] : s.slideT < 12) && !this.hand.held && canRise(s); if (!on) { this.upB?.remove(); this.upB = null; return; }
+    const s = this.s, bin = s.phase === 'plan' && !this.hand.held ? s.binned : null; if (!bin || this.binB?.of !== bin) { this.binB?.remove(); this.binB = null; }
+    if (bin && !this.binB) { const b = this.binB = this.small(bin.join ? 'BACK' : 'get it back', () => s.unscrap()); b.of = bin; b.classList.add('back'); }
+    // the number of the card that was taken, or that this floor is too weak: a tap, and the hand shows how
+    const how = bin || this.hand.held || this.paused || this.ended || this.veil?.isConnected ? '' : this.teach.how(); if (how !== this.howT) { this.howT = how; this.howB?.remove(); this.howB = how ? this.small(how, () => this.teach.call()) : null; }
+    const on = !bin && !how && !!s.L.scroll && !this.ended && !this.veil && (s.phase === 'plan' ? s.L.scroll[s.wave] : s.slideT < 12) && !this.hand.held && canRise(s); if (!on) { this.upB?.remove(); this.upB = null; return; }
     this.upB ||= this.small('▲ all up', () => s.rise());
   }
   small(text, f) {
@@ -555,6 +559,7 @@ export class MillView extends View {
   whyNot(p, over) {
     this.wish = null; if (!over) return 'Missed. Let go <b>over the floor</b>';
     const f = this.s.floor, n = q => MACHINES[q.k].n + ' ' + q.lv, q = this.kin(p, over), same = q && f.merge && q.k !== 'grease';
+    if (q?.k === 'grease') return '<b>Grease</b> does not join. It wants a square of its own';
     if (this.wish = this.bigger(p, q)) return `<b>${n(this.wish)}</b> needs all of the red squares`;
     if (same && q.lv === p.lv) return `<b>${n(q)}</b> does not get any bigger`;
     if (same) return `<b>${n(p)}</b> and <b>${n(q)}</b> do not join. Only two alike`;
@@ -904,7 +909,7 @@ export class MillView extends View {
       const jam = halted(p), sq = 1 - .22 * d.sq * Math.cos(d.sq * 5) - (on ? .07 * d.kick : 0), shiver = d.wob * .06 + (rush > .5 && on && !jam ? (rush - .5) * .05 : 0);
       // red-hot, not pale
       const x = d.x - half + Math.sin(t * 50 + p.id) * shiver, plain = p.sharp ? 0xffe27a : 0xffffff, tint = jam ? 0x8a7a80 : on && rush > .3 ? HOT.setHex(plain).lerp(HOT2, Math.min(1, (rush - .3) * 1.3)).getHex() : plain, hot = 0;
-      q.body.put(x, d.y, d.z, d.r, d.s, tint, d.hit * .04 + hot + (held ? .012 : 0) + (on && s.st.full ? d.kick * .02 : 0), sq);
+      q.body.put(x, d.y, d.z, d.r, d.s, tint, d.hit * .04 + hot + (held ? .012 : 0), sq); // no flash with every stroke: where it is dark that makes them pale, as if they were switched off
       const B = boxOf(p.c), cr = Math.cos(d.r) * d.s, sr = Math.sin(d.r) * d.s;
       for (const [a, b] of p.c) {
         const u = a + .5 - B.w / 2, v = b + .5 - B.h / 2;
@@ -1067,7 +1072,7 @@ export class MillView extends View {
       c.aimT = damp(c.aimT || 0, turn, 8, dt);
       const y = -1.2 * (1 - back(born)) + Math.max(0, Math.sin((c.jump || 0) * 3)) * .4 + (this.party ? Math.abs(Math.sin(t * 7 + c.id)) * .35 : empty ? Math.abs(Math.sin(t * 3 + c.id)) * .04 : 0), r = c.rot - c.aimT, back1 = (c.kick || 0) * .12;
       this.discs.put(c.x + .07, .05, z - .04, 0, .72 * born, 0x2a1408);
-      Cw.put(c.x, y, z + back1, r, .95, C.gold, (c.nod || 0) * .15, 1 - (c.nod || 0) * .1, empty ? .06 : 0, empty ? Math.sin(t * 3 + c.id) * .07 : 0);
+      Cw.put(c.x, y, z + back1, r, .95, C.gold, 0, 1 - (c.nod || 0) * .1, empty ? .06 : 0, empty ? Math.sin(t * 3 + c.id) * .07 : 0);
       const gx = Math.cos(r), gz = -Math.sin(r), fx = Math.sin(r), fz = Math.cos(r); // right hand and forwards
       G.put(c.x + gx * -.26 + fx * .12, y + (empty ? .3 : .5), z + gz * -.26 + fz * .12 + back1 * 1.6, r, 1.05, 0xffffff, 0, 1, empty ? .9 : -.05);
       if (!empty) for (let j = 0; j < Math.min(6, c.bag.length); j++) Bg.put(c.x - fx * .36 + (j % 2 ? .08 : -.08) * gx, y + .3 + (j >> 1) * .14, z - fz * .36 + back1, r + Math.PI / 2, .85, 0xffffff);
@@ -1128,7 +1133,7 @@ export class MillView extends View {
     this.lastOf(dt);
     for (const f of s.foes) {
       if (f.hp <= 0) continue;
-      const q = this.foes[f.k === 'boss' ? 'boss' + f.b : f.k] ||= fresh(new Crowd(this.scene, GEO[f.k]?.(f) || husk(f.k), { boss: 1, grunt: 90, paper: 130 }[f.k] || 40, { cast: f.k === 'boss' || f.k === 'brute' })), bang = f.at0 && f.at > .85 ? .25 : 0;
+      const q = this.foes[f.k === 'boss' ? 'boss' + f.b : f.k] ||= fresh(new Crowd(this.scene, GEO[f.k]?.(f) || husk(f.k), { boss: 1, grunt: 90, paper: 130 }[f.k] || 40, f.k === 'paper' ? { cast: false, mat: { glow: PINK } } : { cast: f.k === 'boss' || f.k === 'brute' })), bang = f.at0 && f.at > .85 ? .25 : 0;
       f.walk = (f.walk ?? f.w * 9) + live * (f.mv || f.idle ? f.sp * 2.4 : 1);
       if (f.k === 'boss') {
         const jump = f.B.does === 'stomp', w = f.act > 0 ? 1.5 - f.act : 0, up = jump && w > 0 && w < .95 ? Math.sin(w / .95 * Math.PI) * 1.5 : 0, sq = !jump && f.act > 0 ? 1 + .16 * Math.sin(Math.min(1, w) * Math.PI / 2) * (w < 1 ? 1 : 2 - w * 1.2) : f.act > 0 && w > .95 ? 1 - .35 * Math.max(0, 1 - (w - .95) * 4) : 1;
@@ -1155,10 +1160,13 @@ export const WHY = { jam: 'A machine stood still. Tap it to start it again', loo
 // Where there are lines the reason has numbers, the ones that stood at the top, and one thing to do about it.
 const NAME = { grunt: 'The crowd', runner: 'The quick ones', shield: 'The shields', brute: 'The big ones', tin: 'Armour', paper: 'Paper' }, STOP = { ice: 'under ice', lock: 'locked', lid: 'under their comments', jam: 'at a standstill', stolen: 'on his line' };
 const TURNED = { wet: ['The wet ones', 'Rain puts fire out. Crates and plain hits work'], pop: ['The balloons', 'A crate pops one. Three bullets pop three'], row: ['The long row', 'A barrel rolls all of them over'] };
+const WHO = { ...NAME, tin: 'The armoured ones', paper: 'The paper ones', boss: 'The big one' };
 const told = (q, s) => {
   const n = v => v < 9.95 ? Math.round(v * 10) / 10 : Math.round(v), many = ['', 'One machine was ', 'Two machines were ', 'Three machines were '], him = q.k === 'boss';
   if (STOP[q.why]) return [`${many[Math.min(3, q.n)] || many[1]}${STOP[q.why]}`, `You hit ${n(q.hit)}, not ${n(q.free)}`];
-  const M = k => MACHINES[k].n, tip = { loose: q.p && `The ${M(q.p.k)} in your tray would have made it ${n(q.with)}`, armour: q.turn === 'wet' ? 'Pack the bullets. Rain puts fire out' : 'Pack the bullets, or burn them', crowd: 'Small shots do more here than crates', wait: q.slow && `The ${M(q.slow)} was too slow. Bellows beside it`, turn: TURNED[q.turn]?.[1], slow: q.packed ? 'The belt was full: too few gunners' : !q.golds ? 'Hold Rush into the gold, then let go' : '' }[q.why];
+  const M = k => MACHINES[k].n, tip = { loose: q.p && `The ${M(q.p.k)} in your tray would have made it ${n(q.with)}`, armour: q.turn === 'wet' ? 'Pack the bullets. Rain puts fire out' : 'Pack the bullets, or burn them', crowd: 'Small shots do more here than crates', bags: 'The gunners stood there with empty bags. Make more', wait: q.slow && `The ${M(q.slow)} was too slow. Bellows beside it`, turn: TURNED[q.turn]?.[1], slow: q.packed ? 'The belt was full: too few gunners' : !q.golds ? 'Hold Rush into the gold, then let go' : '' }[q.why];
+  if (q.why === 'empty') return [`${WHO[q.k] || 'They'} got in`, 'The gunners’ bags were empty'];
+  if (q.why === 'held') return [`${WHO[q.by] || 'They'} got in behind the others`, `${NAME[q.k] || 'The big one'} held you up: you hit ${n(q.hit)}, not ${n(q.need)}`];
   return [`${him ? s.boss?.B?.n || 'The big one' : TURNED[q.turn]?.[0] || NAME[q.k] || 'They'}: you hit ${n(q.hit)}, ${him ? 'he' : 'they'} needed ${n(q.need)}`, tip || ''];
 };
 // Its shape in squares. One with an arrow shows its hole and its nose here too: that is where people meet them first.

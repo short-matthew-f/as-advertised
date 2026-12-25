@@ -20,7 +20,7 @@ const joined = (f, p, q) => ({ type: 'merge', into: q, moves: [], x: q.x, y: q.y
 // How the floor lies, for telling whether somebody is still on the way that was found.
 export const lies = f => f.p.filter(p => p.at === 'floor').map(p => [p.k, p.lv, p.x, p.y, p.r].join()).sort().join(' ');
 
-// o: a card. A generator, because it takes a few milliseconds and is done bit by bit: every yield says how many floors were looked at.
+// o: a card, or { do: { any: 1 } } for the best that can be done with what is there. A generator, because it takes a few milliseconds and is done bit by bit: every yield says how many floors were looked at.
 // Returns { was, v, sorts: [{ k, turn, from, to }], way: [{ k, lv, r, x, y, from, lies }], joins, dud }. sorts is empty where there are no lines.
 export function* reach(s, o) {
   if (o.do.power) { const n = s.need(s.next || [], []); return { was: n, v: n, need: [n, n / o.do.power], sorts: [], way: [], looks: 0, laid: s.laid }; } // the same hits are worth more: they need less
@@ -33,13 +33,13 @@ export function* reach(s, o) {
   if (d.crew && CREW[d.crew].wants) can[CREW[d.crew].wants] += 2 * TPS / CREW[d.crew].every * (d.n || 1); start.can = can;
   if (d.sharp) sharpen(start, d.sharp);
   const mine = new Set(); for (let i = 0; i < (d.machine ? d.n || 1 : 0); i++) { const p = s.probe(d.machine); p.id = -1 - i; start.p.push(p); mine.add(p.id); }
-  const most = MOVES + (d.n > 1 && d.machine ? 1 : 0); start.tray = Math.max(start.tray, start.inTray().length);
-  let best = { f: start, way: [], cost: 0, v: value(start), loose: mine }, beam = d.machine ? [best] : [], looks = 0, told = 0;
+  const most = o.moves || MOVES + (d.n > 1 && d.machine ? 1 : 0); start.tray = Math.max(start.tray, start.inTray().length);
+  let best = { f: start, way: [], cost: 0, v: value(start), loose: mine }, beam = d.machine || d.any ? [best] : [], looks = 0, told = 0;
   for (let depth = 0; beam.length && depth < most; depth++) {
     const next = [];
     for (const n of beam) {
       // first what lies about because of this card; when all of that has a place, one of the others may go somewhere better
-      const loose = n.f.p.filter(p => p.at === 'tray' && n.loose.has(p.id)), todo = loose.length ? loose : depth ? n.f.on() : [];
+      const loose = n.f.p.filter(p => p.at === 'tray' && n.loose.has(p.id)), todo = loose.length ? loose : d.any ? n.f.p : depth ? n.f.on() : [];
       for (const p of todo) {
         const T = ways(p), home = p.at === 'floor', from = { at: p.at, x: p.x, y: p.y, r: p.r };
         // one drop: on a floor of its own, so that the next one starts from this one again

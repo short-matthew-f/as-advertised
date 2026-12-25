@@ -79,7 +79,7 @@ export class Goods {
   }
   // What lies in the hole, what the crate has in it so far, and who makes whom wait.
   waiting() {
-    const v = this.v, s = v.s, f = s.floor, half = f.w / 2, slow = new Set(); this.idle = new Set();
+    const v = this.v, s = v.s, f = s.floor, half = f.w / 2, slow = new Set(), said = []; this.idle = new Set();
     for (const p of f.p) if (p.at === 'floor' && arrow(p.k)) {
       const q = s.st.per.get(p.id), [x, z] = this.hole(p), d = v.disp(p), y = .62; if (!q) continue;
       const late = halted(p) || (q.load > 0 && q.pass < .93); if (late) slow.add(p);
@@ -88,14 +88,18 @@ export class Goods {
       for (const k in p.part || {}) lay({ k, d: p.part[k].d / p.part[k].n, fire: p.part[k].fire }, p.part[k].n);
       if (late) for (const g of p.box || []) lay(g, g.n);
       if (!halted(p) && late && !v.hand.held) { // the slow one says so itself, and it shakes
-        d.wob = Math.max(d.wob, .35); const a = v.centre(p, 1.1 + .05 * Math.sin(v.time * 9)); v.labels.text('SLOW', a.x, a.y, a.z, .34, BAD); // beside the hole, so that the pile in it can be seen
+        d.wob = Math.max(d.wob, .35); const a = v.centre(p, 1.1 + .05 * Math.sin(v.time * 9)); v.labels.text('SLOW', a.x, a.y, a.z, .34, BAD); said.push(v.onScreen(p)); // beside the hole, so that the pile in it can be seen
       }
     }
     // whoever stands behind a slow one, or behind one that waits itself, waits
     const waits = p => (p.to || []).some(a => slow.has(a) || (arrow(a.k) && a !== p && !a.seen && (a.seen = 1, waits(a))));
     if (slow.size) for (const p of f.p) if (p.at === 'floor' && !slow.has(p) && !halted(p) && (makes(p.k) || arrow(p.k))) {
       const w = waits(p); for (const a of f.p) a.seen = 0; if (!w) continue;
-      this.idle.add(p); const a = v.centre(p, .95); v.labels.text('waits', a.x, a.y, a.z, .32, ME);
+      this.idle.add(p);
+      // over the one of its squares that is clear of what the others say; if there is none, the word is left out
+      const c = cellsOf(p), at = c.map(([a, b]) => [p.x + a + .5, p.y + b + .5]), clear = ([x, y]) => { const q = v.toPx(x, y, .9); return said.every(o => Math.abs(o.x - q.x) > v.px.cell * 1.25 || Math.abs(o.y - q.y) > v.px.cell * .5); };
+      const [x, y] = [[p.x + c.w / 2, p.y + c.h / 2], ...at].find(clear) || []; if (x == null) continue;
+      said.push(v.toPx(x, y, .9)); const a = v.world(x, .95, y); v.labels.text('waits', a.x, a.y, a.z, .32, ME);
     }
   }
   hearth(p, d) {

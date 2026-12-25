@@ -30,7 +30,7 @@ export function work(s, a, i) {
   a.did = Math.min((a.did || 0) + one, Math.max(1, a.box[0]?.n || 0) + one);
   while (a.box.length && a.did >= a.box[0].n && !a.outs.length) {
     const q = a.box.shift(); a.did -= q.n;
-    if (!M.pack) { a.outs.push(M.roll ? { ...q, crate: 2, from: a.id } : { ...q, fire: (q.fire || 0) + L.burn }); empty(s, a); continue; }
+    if (!M.pack) { a.outs.push(M.roll ? { ...q, d: q.d * L.k, fire: (q.fire || 0) * L.k, crate: 2, from: a.id } : { ...q, fire: (q.fire || 0) + L.burn }); empty(s, a); continue; }
     for (let j = 0; j < q.n; j++) {
       const c = a.part[q.k] ||= { n: 0, d: 0, fire: 0, w: 0, via: [] };
       c.n++; c.d += q.d; c.fire += q.fire || 0; c.w += q.w || 1; c.via = [...new Set([...c.via, ...q.via])];

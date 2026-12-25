@@ -5,7 +5,8 @@
 //   lines: machines with an arrow, armour, crowds, and a forecast that counts what is really done to who is coming. arrows: which of them
 //   night, gun, dusk: see mill_night.js · kind: after a loss everybody there takes so much less, and so does their armour, up to three times over
 //   soft: how hard they knock from wave four on, all but the boss. Where some get through in every other wave, it must not be the end
-//   stay: how many seconds of what the floor does the boss lasts at least
+//   expects: what a floor does to the boss each second, by the time the last cards are dealt. If yours does more he is bigger, but only by the
+//   square root of it (see girth() in mill.js): he does not melt, and whoever builds twice as well still beats him in two thirds of the time
 //   mop: the last few of a wave run, so that nobody has to wait for them
 //   gauge: how much of the horde's strength, and of the boss's, the guns themselves have to deal with (see need() in mill.js)
 // The first wave is a short one: there is little to decide yet, and something comes down the hook early in it.
@@ -43,7 +44,7 @@ export const LEVELS = {
   // A/B Test: two versions of the same horde. A wears armour, B is a crowd of paper. The Packer comes down the hook before the first A.
   ab: {
     w: 6, h: 4, merge: 1, lines: 1, start: ['press', 'press', 'bellows'], crew: { gunner: 4 },
-    makes: ['press', 'fletcher'], helps: ['bellows', 'stamp', 'grease'], arrows: ['packer'], team: ['archer'], finale: .45, stay: 22, keep: 80, soft: .4, gauge: [.9, 1.2], kind: .85,
+    makes: ['press', 'fletcher'], helps: ['bellows', 'stamp', 'grease'], arrows: ['packer'], team: ['archer'], finale: .45, expects: 20, keep: 80, soft: .4, gauge: [.9, 1.2], kind: .85,
     gifts: { 1: [5, 'bellows'], 2: [[4, 'press'], [17, 'packer']], 3: [[8, 'grease'], [20, 'press']], 4: [[8, 'bellows'], [20, 'grease']], 5: [[6, 'stamp'], [18, 'grease']] },
     waves: [
       { h: 2.6, L: [G(2.2, 16)] },
@@ -51,7 +52,7 @@ export const LEVELS = {
       { h: 5, a: .6, L: [T(1.2, 26)] },
       { h: 12.5, a: 4, L: [P(7, 19), T(1.1, 17, 21), Q(4, 34)] },
       { h: 13.4, a: 5, L: [T(1.2, 17), Q(5, 8), P(7, 18, 19), T(1.2, 9, 38), Q(5, 46)] },
-      { h: 12, a: 6, L: [BOSS(104, 3), T(1, 18, 2), P(6.5, 18, 22), T(1, 18, 42), P(6.5, 18, 62), Q(5, 14), Q(6, 40), Q(6, 60)] },
+      { h: 12, a: 6, L: [BOSS(77, 3), T(1, 18, 2), P(6.5, 18, 22), T(1, 18, 42), P(6.5, 18, 62), Q(5, 14), Q(6, 40), Q(6, 60)] },
     ],
   },
   // Infinite Scroll: now and then the whole floor slides down one row. What sticks out at the bottom lands in the tray, and one tap
@@ -59,7 +60,7 @@ export const LEVELS = {
   // ten seconds of the moment when armour comes: two things at once was one too many.
   scroll: {
     w: 5, h: 5, merge: 1, lines: 1, scroll: [[10], [40], [7, 32], [32], [7], [30, 76]], start: ['press', 'press', 'bellows'], crew: { gunner: 4 },
-    makes: ['press', 'fletcher'], helps: ['bellows', 'stamp', 'grease'], arrows: ['packer', 'kiln'], team: ['archer'], finale: .6, stay: 26, keep: 80, soft: .3, gauge: [.9, 1.2], kind: .85,
+    makes: ['press', 'fletcher'], helps: ['bellows', 'stamp', 'grease'], arrows: ['packer', 'kiln'], team: ['archer'], finale: .6, expects: 18, keep: 80, soft: .3, gauge: [.9, 1.2], kind: .85,
     gifts: { 1: [5, 'stamp'], 2: [[5, 'kiln'], [18, 'press']], 3: [[5, 'packer'], [20, 'grease']], 4: [[9, 'press'], [20, 'bellows']], 5: [[17, 'press'], [28, 'grease']] },
     waves: [
       { h: 2.6, L: [G(2.2, 17)] },
@@ -67,13 +68,13 @@ export const LEVELS = {
       { h: 5.5, a: .7, L: [P(6, 17), T(1, 16, 19)] },
       { h: 7.2, a: 4, L: [T(1.1, 17), Q(6, 12, 2.1), P(7, 17, 20)] },
       { h: 7.8, a: 5.5, L: [P(7, 16), T(1.2, 16, 18), Q(5, 20, 3), Q(5, 34, 3)] },
-      { h: 9, a: 5, L: [BOSS(142, 3), T(1, 20, 2), P(6, 20, 24), T(1, 20, 46), P(6, 20, 68), Q(6, 14, 3)] },
+      { h: 9, a: 5, L: [BOSS(108, 3), T(1, 20, 2), P(6, 20, 24), T(1, 20, 46), P(6, 20, 68), Q(6, 14, 3)] },
     ],
   },
   // Comments Section: they write, and what they write lands on your floor. Swipe it off and it goes back to them. Everything is on.
   junk: {
     w: 5, h: 4, merge: 1, lines: 1, start: ['press', 'press', 'bellows'], crew: { gunner: 4 }, junk: { every: [13, 11, 9, 8, 7, 9], most: 3 }, swell: [2, 4],
-    makes: ['press', 'fletcher', 'oven'], helps: ['bellows', 'stamp', 'grease'], arrows: ['packer', 'kiln', 'cooper'], team: ['archer', 'baker'], night: .6, gun: .4, dusk: 24, keep: 80, soft: .4, dark: [P(6, 30), T(1, 30, 3), B(4, 5, 7)], gauge: [.6, .9], kind: .85,
+    makes: ['press', 'fletcher', 'oven'], helps: ['bellows', 'stamp', 'grease'], arrows: ['packer', 'kiln', 'cooper'], team: ['archer', 'baker'], night: .6, gun: .4, dusk: 50, keep: 80, soft: .4, dark: [P(6, 30), T(1, 30, 3), B(4, 5, 7)], gauge: [.6, .9], kind: .85,
     gifts: { 1: [5, 'grease'], 2: [[5, 'packer'], [14, 'press']], 3: [[7, 'kiln'], [18, 'press']], 4: [[7, 'cooper'], [18, 'press']], 5: [[7, 'stamp'], [18, 'press']] },
     waves: [
       { h: 4.2, L: [G(2.2, 17)] },

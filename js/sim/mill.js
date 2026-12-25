@@ -12,7 +12,7 @@ import { send, work, spill, pour } from './mill_lines.js';
 import { TRICKS, creep, thaw } from './mill_boss.js';
 import { nightfall, nightStep } from './mill_night.js';
 import { lidStep, toss } from './mill_lids.js';
-import { useful, rise, scrap, unscrap, slideAt, cameIn } from './mill_yard.js';
+import { useful, rise, scrap, unscrap, picture, slideAt, cameIn } from './mill_yard.js';
 export { DT, TPS, FULL_TEMPO, MACHINES, CREW, FOES, BOSSES, FIELD } from './mill_data.js';
 export { millBot } from './mill_bot.js';
 
@@ -45,7 +45,7 @@ export class MillSim {
     this.endless = !!o.endless;
     this.first = d < 3 && !this.endless && !LEVELS[o.twist];
     const L = this.L = this.first ? LEVELS.first : LEVELS[o.twist] || OPEN;
-    Object.assign(this, { ev: [], t: 0, acc: 0, clock: 0, over: 0, ids: 1, wave: 0, wt: 0, phase: 'wait', rest: 0, wall: 100, low: 100, pops: 0, offer: null, hand: null, foes: [], shots: [], balls: [], crew: [], queue: [], parcels: [], known: new Set() });
+    Object.assign(this, { ev: [], t: 0, acc: 0, clock: 0, over: 0, ids: 1, wave: 0, wt: 0, phase: 'wait', rest: 0, wall: 100, low: 100, pops: 0, offer: null, hand: null, tale: [], harm: [], foes: [], shots: [], balls: [], crew: [], queue: [], parcels: [], known: new Set() });
     Object.assign(this, { rushing: false, heat: 0, cool: 0, surge: 0, surgeAt: 0, volley: 0, fury: 0, fulls: 0, shifts: 0, jams: 0, golds: 0, best: 0, boss: null });
     this.pace = 1; // how much faster the thumb's time runs than ours: the picture may be in slow motion, a held thumb is not
     this.seen = { idle: 0, packed: 0, fight: 0, loose: 0, alone: 0, ice: 0, lock: 0 }; // what really went wrong, second by second
@@ -167,11 +167,12 @@ export class MillSim {
     const p = this.hand; if (!p || !q) return this.back();
     const was = this.st.links.length, f = p.from, on = q.into?.at === 'floor'; this.hand = null;
     if (f.at === 'floor' && !q.into) this.keep(p, f, q.moves); else this.was = null;
+    const shot = q.into && this.phase === 'plan' ? picture(this, p) : null; // a join can be taken back until Go
     if (this.L.lines && q.into) { spill(this, q.into); pour(p, q.into); }
     const o = this.floor.put(p, q); if (o.at === 'tray') o.slot = -1;
     const same = q.type === 'free' && f.at === 'floor' && f.x === p.x && f.y === p.y && f.r === p.r;
     if (f.at === 'floor' && !same) this.shifts++; this.changed();
-    this.unpack();
+    this.unpack(); if (shot) this.binned = { p: o, join: shot };
     this.ev.push({ e: q.type === 'merge' ? 'merge' : 'place', p: o, same, out: on && o.at === 'tray', moves: q.moves, links: this.st.links.length - was, new: f.at === 'tray' });
     if (!this.began && this.first) this.start(); return o;
   }
@@ -360,28 +361,31 @@ export class MillSim {
     this.floor.ask = this.census(this.foes, on ? L.filter(g => g.at - this.wt < soon) : L); this.floor.can = this.cans();
     if (!this.st?.goods) return;
     this.left = this.census(this.foes, L); this.weigh();
-    this.st.total = this.does(this.floor.ask); if (on && this.foes.length) this.blame();
+    this.st.total = this.does(this.floor.ask); if (on && this.foes.length) this.note();
   }
-  // The sort that this floor finds hardest, out of all who are there or about to come: the number at the top. Who comes after them, and
-  // whether the floor is up to it, stands below it (see later()). Before a wave: out of the whole wave.
-  weigh() { const st = this.bare(); this.worst = this.floor.ask.map(t => ({ k: t.k, turn: turnOf(t), hit: this.does([t], st) })).sort((a, b) => a.hit - b.hit)[0] || null; }
+  // Whose number stands at the top. Before a wave the sort that this floor finds hardest, out of the whole wave: a floor is as good as that.
+  // In a wave the one that is most dangerous now, which is the one that takes this floor longest: not the last knight, but the forty behind him.
+  // It only changes places with one that is clearly worse. Who comes after them stands below it (see later()).
+  weigh() {
+    const st = this.bare(), on = this.phase === 'wave', L = this.floor.ask.map(t => ({ k: t.k, turn: turnOf(t), hit: this.does([t], st), all: t.all }));
+    for (const q of L) q.long = q.all / Math.max(.1, q.hit) * (on && q.k === this.worst?.k ? 1.25 : 1);
+    this.worst = L.sort((a, b) => (on ? b.long - a.long : a.hit - b.hit))[0] || null;
+  }
   // The groups of this wave that are still to come, in their order, and what the floor does to each of them.
   later() {
     const all = this.census([], this.queue), st = this.bare(); let was = null;
     return this.queue.filter(g => g.lead).map(g => g.k).filter(k => { const n = k !== was; was = k; return n; }).map(k => ({ k, t: all.find(t => t.k === k) })).map(({ k, t }) => ({ k, turn: turnOf(t), hit: this.does([t], st) }));
   }
-  // Half a second in which the floor was too weak: against whom, by how much, and what it would have done if nothing had stood still.
-  // The last twenty seconds of this are the reason for a loss, with the same numbers that stood at the top.
-  blame() {
-    const need = this.need(), gun = this.night?.rate || 0; if (this.st.total + gun >= need) return;
-    const [hit, k] = this.census(this.foes, []).map(t => [this.does([t]) + gun, t.k]).sort((a, b) => a[0] - b[0])[0] || []; if (!k) return;
-    const idle = this.floor.on().filter(halted), mine = this.boss?.mine; let free = hit;
-    if (idle.length) {
-      const g = this.floor.clone(); g.off = new Set(); for (const p of g.p) p.ice = p.jam = 0;
-      free = this.does([this.floor.ask.find(t => t.k === k)], g.stats()) + gun;
-    } else if (mine) free = Math.max(hit, this.boss.was || 0);
-    const slow = this.floor.on().find(p => arrow(p.k) && this.st.per.get(p.id)?.pass < .75), p = idle[0];
-    (this.tale ||= []).push({ t: this.t, k, hit, need, free, n: mine ? 1 : idle.length, stop: mine ? 'stolen' : !p ? '' : p.ice > 0 ? 'ice' : p.jam > 0 ? 'jam' : this.floor.off.size ? 'lock' : 'lid', slow: slow?.k });
+  // Every half second: what the floor does to each sort in sight, what it would do if nothing stood still, and how many gunners have nothing to
+  // shoot. The last twenty seconds of this are the reason for a loss, with the same numbers that stood at the top.
+  note() {
+    const gun = this.night?.rate || 0, need = this.need(), T = this.census(this.foes, []), mine = this.boss?.mine, idle = this.floor.on().filter(halted); let st = null;
+    if (idle.length) { const g = this.floor.clone(); g.off = new Set(); for (const p of g.p) p.ice = p.jam = 0; st = g.stats(); }
+    const hits = {}, free = {}; for (const t of T) { hits[t.k] = this.does([t]) + gun; free[t.k] = st ? this.does([t], st) + gun : mine ? Math.max(hits[t.k], this.boss.was || 0) : hits[t.k]; }
+    const slow = this.floor.on().find(p => arrow(p.k) && this.st.per.get(p.id)?.pass < .75), p = idle[0], C = this.crew.filter(c => CREW[c.k].wants);
+    const stop = mine ? 'stolen' : !p ? '' : p.ice > 0 ? 'ice' : p.jam > 0 ? 'jam' : this.floor.off.size ? 'lock' : 'lid';
+    this.tale.push({ t: this.t, need, hits, free, n: mine ? 1 : idle.length, stop, slow: slow?.k, empty: gun ? 0 : C.filter(c => !c.bag.length).length / Math.max(1, C.length) });
+    if (this.tale.length > 60) this.tale.shift();
   }
   // Those in sight and those still to come, sort by sort: how many, what one of them takes on average, and what they have together.
   // Counted in what our machines do without the island's help. The boss counts half: he walks behind the others.
@@ -391,7 +395,7 @@ export class MillSim {
       if (g.wet) t.wet = 1; if (g.pop) t.pop = g.pop / this.power; if (g.row) { t.row = 1; t.near = g.near; }
     };
     for (const f of foes) if (f.hp > 0) add(f, f.hp, f.max, f.a);
-    for (const g of queue) add(g, g.hp, g.hp, g.a);
+    for (const g of queue) { const hp = this.girth(g); add(g, hp, hp, g.a); }
     const L = Object.values(T); for (const t of L) { t.hp /= t.n * this.power; t.all /= this.power; t.a /= this.power; }
     return L;
   }
@@ -508,7 +512,7 @@ export class MillSim {
     A.sort((a, b) => a[0] - b[0]);
     const c = this.phase === 'wave' ? this.cool : 0, aid = this.L.lines ? t => (t < c ? 0 : 1 + Math.floor((t - c) / (RARE + 2))) * AID : () => 0;
     for (const [t, hp] of A) { sum += hp / this.power * few; n = Math.max(n, sum / (Math.max(5, t) + aid(t))); }
-    const coming = L.find(g => g.k === 'boss'), b = this.boss?.hp > 0 ? this.boss : coming && { hp: coming.hp, y: FIELD.len };
+    const coming = L.find(g => g.k === 'boss'), b = this.boss?.hp > 0 ? this.boss : coming && { hp: this.girth(coming), y: FIELD.len };
     return b ? Math.max(n, n / 2 + b.hp / this.power / this.leftFor(b.y) * him) : n;
   }
   hurt(f, d, o = {}) {
@@ -653,7 +657,6 @@ export class MillSim {
         f.back -= dt; f.y = Math.min(FIELD.len, f.y + dt * 3.2);
         continue;
       }
-      if (f.k === 'boss' && this.L.stay && !f.met) this.meet(f);
       if (f.k === 'boss' && this.bossStep(f, dt)) continue;
       const stop = FIELD.wall + (f.k === 'boss' ? .7 : f.k === 'brute' ? .3 : 0);
       let sp = f.sp;
@@ -692,7 +695,7 @@ export class MillSim {
   knock(f, d) {
     if (this.has('planks')) d *= .75;
     this.wall = Math.max(0, this.wall - d); this.low = Math.min(this.low, this.wall);
-    this.ev.push({ e: 'knock', f, d });
+    this.ev.push({ e: 'knock', f, d }); this.harm.push([this.t, f.k, d]); if (this.harm.length > 200) this.harm.shift();
     if (this.wall > 0 || this.god) return false;
     this.over = -1; this.ev.push({ e: 'breach' }); return true;
   }
@@ -730,12 +733,15 @@ export class MillSim {
   }
   // Who would fall next time.
   sliding() { return this.floor.on().filter(p => p.y + cellsOf(p).h >= this.floor.h); }
-  // Floors differ by far more than big ones do. A good floor meets one that lasts so many seconds of what it does, or he would be gone
-  // before he has done anything; for a modest floor he stays what the level says. There is time enough either way.
-  meet(f) {
-    f.met = 1; const hp = this.does([{ k: 'boss', hp: f.hp / this.power, a: f.a / this.power, all: 1, n: 1 }]) / this.beat() * this.power * this.L.stay; // a drummer is yours, and does not make him stronger
-    if (hp > f.hp) f.hp = f.max = hp;
+  // How much the big one takes. The level says it, and what a floor is expected to do to him by then. Floors differ by far more than that: for a
+  // better one he is bigger, but only by the square root, so that he does not melt and a better floor is still worth it.
+  girth(g) {
+    const E = this.L.expects; if (g.k !== 'boss' || !E || g.sure) return g.hp;
+    const now = this.does([{ k: 'boss', hp: g.hp / this.power, a: (g.a || 0) / this.power, all: 1, n: 1 }], this.bare()) / this.beat(); // a drummer is yours, and does not make him stronger
+    return g.hp * Math.max(1, Math.sqrt(now / E));
   }
+  // Settled when the wave before him is over: the number on the last cards is his real one, and all that is built from then on counts in full.
+  settle() { const g = Array.isArray(this.next) && this.next.find(g => g.k === 'boss'); if (g && !g.sure) { g.hp = this.girth(g); g.sure = 1; } }
   // Together they last about as long as they need to the wall, and never less than until they are close to it.
   dash(f) { f.hp = f.max = Math.max(f.hp, this.fired().total * this.power * (FIELD.range - FIELD.wall) / f.sp * .8 / f.dash); f.dash = -1; }
   bossStep(f, dt) {
@@ -846,7 +852,7 @@ export class MillSim {
         this.turning = turnAhead(this); this.deal = null; this.next = this.ahead();
         const grow = this.first ? this.wave === 2 : !!this.L.swell?.includes(this.wave); // the floor gets bigger, and there is room to breathe again
         this.ev.push({ e: 'clear', w: this.wave, grow });
-        if (grow) growFloor(this);
+        if (grow) growFloor(this); this.settle();
       }
     } else if (this.phase === 'rest' && (this.dealOn(), !this.hand) && (this.rest -= dt) <= 0) {
       if (this.wave >= this.waves.length) return this.won();
@@ -885,19 +891,24 @@ export class MillSim {
   // helped most. A machine in the tray is only a reason if it really had a place where it did something.
   // What it would have taken is what the card said before the wave: later the number at the top grows with everybody who is still there.
   reason() {
-    const L = (this.tale || []).filter(e => e.t > this.t - 20); if (!L.length) return null;
-    const n = {}; for (const e of L) n[e.k] = (n[e.k] || 0) + 1; const k = Object.keys(n).sort((a, b) => n[b] - n[a])[0], M = L.filter(e => e.k === k);
-    const avg = f => M.reduce((a, e) => a + f(e), 0) / M.length, r = { k, hit: avg(e => e.hit), need: Math.max(this.must || 0, 0), free: avg(e => e.free) }, top = a => a.sort((x, y) => M.filter(e => e.stop === y).length - M.filter(e => e.stop === x).length)[0];
+    const L = this.tale.filter(e => e.t > this.t - 20), D = {}; for (const [t, k, d] of this.harm) if (t > this.t - 20) D[k] = (D[k] || 0) + d;
+    const k = Object.keys(D).sort((x, y) => D[y] - D[x])[0], M = L.filter(e => k in e.hits); if (!M.length) return null; // whoever did the damage, and not whoever the floor was weakest against
+    const avg = (f, Q = M) => Q.reduce((a, e) => a + f(e), 0) / Q.length, r = { k, hit: avg(e => e.hits[k]), need: this.must || 0, free: avg(e => e.free[k]), empty: avg(e => e.empty) }, top = a => a.sort((x, y) => M.filter(e => e.stop === y).length - M.filter(e => e.stop === x).length)[0];
     if (r.free - r.hit > (r.need - r.hit) * .4 && r.free > r.hit * 1.3) return { ...r, why: top([...new Set(M.map(e => e.stop).filter(Boolean))]), n: Math.max(...M.map(e => e.n)) };
+    if (r.hit > r.need * .95) r.need = avg(e => e.need); // it had been enough, until too many got through
+    if (r.hit > r.need * .95) {
+      // by the numbers it was enough for them. Then others stood before them for too long, or nothing came out of the guns
+      const E = {}; for (const e of L) for (const j in e.hits) if (j !== k && e.hits[j] < e.need * .95) (E[j] ||= []).push(e); const j = Object.keys(E).sort((x, y) => E[y].length - E[x].length)[0];
+      return j ? { ...r, why: 'held', by: k, k: j, hit: avg(e => e.hits[j], E[j]), need: avg(e => e.need, E[j]) } : { ...r, why: 'empty' };
+    }
     const g = this.floor.clone(), ask = [{ k, hp: 1, a: 0, all: 1, n: 1, ...this.census(this.foes, []).find(t => t.k === k) }]; let best = r.hit * 1.25 + .5;
     for (const p of this.floor.inTray()) {
       const c = g.get(p.id); for (const q of places(g, c)) { Object.assign(c, { at: 'floor', ...q }); const v = this.does(ask, g.stats()); if (v > best) { best = v; r.with = v; r.p = p; } } c.at = 'tray';
     }
     const has = k => this.floor.on().some(p => p.k === k && this.st.per.get(p.id)?.by);
-    if (r.hit > r.need * .95) r.need = avg(e => e.need); // it had been enough, until too many got through
     // one of the waves that turn the floor round, and the floor was still laid for the others
     r.turn = turnOf(ask[0]); const off = r.turn === 'wet' ? has('kiln') : r.turn === 'pop' ? has('packer') || has('cooper') : r.turn === 'row' && !has('cooper');
-    r.why = r.p ? 'loose' : off ? 'turn' : k === 'tin' && !has('packer') && !has('kiln') ? 'armour' : k === 'paper' && has('packer') ? 'crowd' : M.filter(e => e.slow).length > M.length / 2 ? 'wait' : 'slow'; r.slow = M.find(e => e.slow)?.slow;
+    r.why = r.p ? 'loose' : off ? 'turn' : k === 'tin' && !has('packer') && !has('kiln') ? 'armour' : k === 'paper' && has('packer') ? 'crowd' : M.filter(e => e.slow).length > M.length / 2 ? 'wait' : r.empty > .6 ? 'bags' : 'slow'; r.slow = M.find(e => e.slow)?.slow;
     r.packed = this.seen.packed / Math.max(1, this.seen.fight) > .35; r.golds = this.golds;
     return r;
   }

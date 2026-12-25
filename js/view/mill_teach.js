@@ -5,7 +5,7 @@ import { MACHINES, helps, makes, arrow, called } from '../sim/mill_data.js';
 import { gainOf } from '../sim/mill_waves.js';
 import { RUSH } from '../sim/mill.js';
 import { alike, cellsOf, ways, halted, solve, places } from '../sim/mill_floor.js';
-import { lies } from '../sim/mill_reach.js';
+import { lies, reach } from '../sim/mill_reach.js';
 import { Rng } from '../core/rng.js';
 import { root, el } from '../ui/ui.js';
 
@@ -94,7 +94,7 @@ export class Teach {
     if (p && arrow(p.k) && H.held === p && H.plan && !this.v.forecast()?.per.get(p.id)?.by) return MACHINES[p.k].roll ? 'It takes only crates: put its hole at a <b>Packer’s nose</b>' : 'Nothing goes in: its <b>hole</b> wants a Press';
     if (p) { const M = MACHINES[p.k]; return `<b>${p.name || M.n}</b> ${M.t}.`; }
     if (s.rushing && !S.seen.mill_gold) return s.heat < RUSH.gold ? 'Keep holding: everything runs double' : '<b>Now let go</b>';
-    if (this.worse) return `<b>Too weak now:</b> hit ${this.worse[0]} became ${this.worse[1]}${s.home() ? '. Tap BACK' : ''}`;
+    if (this.worse) return `<b>Too weak now:</b> hit ${this.worse[0]} became ${this.worse[1]}${s.home() || s.binned?.join ? '. Tap BACK' : ''}`;
     if (this.line) return this.line.text;
     if (s.L.scroll && !s.slides && (s.phase === 'plan' ? !s.wave && this.t > 5 : s.slideT < 7)) return 'The floor will slide down. Start <b>at the top</b>';
     if (s.phase === 'wait') return this.t > 1.7 ? 'Drag the <b>Press</b> onto the floor' : '';
@@ -114,7 +114,7 @@ export class Teach {
     if (s.last && s.last.at === 'tray') return ways(s.last).length > 1 && f.fits(s.last.c) && !this.v.fitsNow(s.last) ? 'His last gift is in your tray: <b>tap it</b> to turn it' : (this.v.fitsNow(s.last) ? `Put <b>${called(s.last)}</b> on the floor` : `Make room for <b>${called(s.last)}</b>`);
     if (loose.length) {
       const q = loose[loose.length - 1], M = MACHINES[q.k], P = M.roll && f.on().filter(p => p.k === 'packer');
-      if (this.notYet === q.id) return `<b>${M.n}.</b> ${M.pack ? 'Nobody wears armour yet. <b>Keep it</b>' : 'It does more later. <b>Keep it</b>'}`;
+      if (this.notYet === q.id) return `<b>${M.n}.</b> ${M.pack && !this.tin() ? 'Nobody wears armour yet. <b>Keep it</b>' : 'No place where it helps yet. <b>Keep it</b>'}`;
       // it can only stand at the nose of a Packer that has something to pack: say what is missing
       if (P?.length && !P.some(p => s.st.per.get(p.id)?.by)) return `<b>${M.n}.</b> First feed the <b>Packer</b>`;
       if (P?.length && this.noSpot === q.id) return `<b>${M.n}.</b> Make room at the <b>Packer’s nose</b>`;
@@ -215,6 +215,23 @@ export class Teach {
     return b;
   }
   spot() { return this.goal; }
+  // Is anybody in armour here, on the way or in the next wave?
+  tin() { const s = this.s; return [...s.foes, ...(s.phase === 'wave' ? s.queue : []), ...(s.next || [])].some(q => q.k === 'tin'); }
+  // What the small button says: the number that the card promised, as long as the floor is on the way there, or that more can be done.
+  how() {
+    const s = this.s, n = v => (v < 9.95 ? Math.round(v * 10) / 10 : Math.round(v)); if (this.bot || this.first || s.phase !== 'plan' || s.over || s.offer || this.seek) return '';
+    if (this.next()) return !this.led && s.tops() < this.best * .97 ? 'How to hit ' + n(this.best) : '';
+    return s.L.lines && s.tops() < s.need() && this.none !== s.laid ? 'How to hit more' : '';
+  }
+  // A tap on it: the hand comes at once. Whoever has gone another way gets a new one from where the floor is now, found bit by bit.
+  call() { if (this.next()) this.v.after(0, () => this.lead()); else this.seek = reach(this.s, { do: { any: 1 } }); }
+  lead() { this.led = 1; this.idle = 9; this.ft = 0; }
+  look() {
+    const t = performance.now(), s = this.s; let q; if (s.phase !== 'plan') { this.seek = null; return; }
+    do q = this.seek.next(); while (!q.done && performance.now() - t < 4); if (!q.done) return;
+    const r = q.value; this.seek = null; if (r.laid !== s.laid) return; // the floor was changed in the meantime
+    if (r.way.length && Math.min(...r.sorts.map(t => t.to)) > s.tops() * 1.03) { this.follow(r); this.lead(); } else { this.none = s.laid; this.once('how', 'No better way in four moves', 4); }
+  }
   // The way that the number on the card came from (js/sim/mill_reach.js). Whoever knows better goes another way, and then it is forgotten.
   follow(r) {
     const falls = r?.sorts.length && Math.min(...r.sorts.map(t => t.to)) < .97 * Math.min(...r.sorts.map(t => t.from)); // better for the wave, but the number at the top would go down: nobody would follow a hand there
@@ -232,7 +249,7 @@ export class Teach {
     if (this.line && (this.line.t -= dt) <= 0) this.line = null;
     if (this.refill > 0) this.refill -= dt;
     if (this.fill > 0 && !this.line) this.fill -= dt;
-    this.weigh(); const text = this.now();
+    if (this.seek) this.look(); this.weigh(); const text = this.now();
     if (text !== this.text) {
       this.text = text; v.h.hint(text); const e = v.h.he;
       if (e) { // one line, whatever the width of the phone

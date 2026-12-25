@@ -77,7 +77,7 @@ export function flow(f, m, per) {
     const g = { p: s.p, k: s.k, d: s.d, n: through(s), fire: 0, crate: 0, last: s.way.at(-1).id };
     for (const a of s.way) {
       const M = MACHINES[a.k], L = level(a);
-      if (M.pack) { g.d *= M.pack * L.k; g.fire *= M.pack; g.crate = 1; } else if (M.roll) g.crate = 2; else g.fire += L.burn;
+      if (M.pack) { g.d *= M.pack * L.k; g.fire *= M.pack; g.crate = 1; } else if (M.roll) { g.d *= L.k; g.fire *= L.k; g.crate = 2; } else g.fire += L.burn;
     }
     if (g.n > 1e-6) goods.push(g);
     for (const a of s.way) per.get(a.id).out += g.n * (g.d + g.fire) * WORTH[g.k];
