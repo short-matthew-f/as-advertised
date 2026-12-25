@@ -16,12 +16,12 @@ import { view } from '../core/engine.js';
 import { root, el } from '../ui/ui.js';
 import { Band } from './mill_sound.js';
 import { Teach } from './mill_teach.js';
-import { lookOf } from './mill_looks.js';
+import { lookOf, GROUND } from './mill_looks.js';
 import { Night } from './mill_night.js';
 import { Lids } from './mill_lids.js';
 import { Goods } from './mill_goods.js';
 import { Hits } from './mill_hits.js';
-import { outlook, preview, effect } from '../sim/mill_waves.js';
+import { outlook, preview, effect, Deep } from '../sim/mill_waves.js';
 import { waves, columns, doing, who, Drop, Fold } from './mill_card.js';
 import { spare, canRise, canScrap } from '../sim/mill_yard.js';
 import { arrowGeo, crateGeo, barrelGeo, tinGeo, paperGeo, route } from './mill_arrow_models.js';
@@ -132,11 +132,12 @@ export class MillView extends View {
   }
   field() {
     const sc = this.scene, R = this.R, k = new Kit(), r = new Rng(hash(this.o.seed + 'm'));
-    k.box(40, .1, 60, R.land, { y: -.05, z: -29.4, flat: 1 });
-    k.box(6.3, .02, 60, R.landD, { y: .005, z: -29.6, flat: 1 });
+    const [land, road] = GROUND[this.o.region] || [R.land, R.landD];
+    k.box(40, .1, 60, land, { y: -.05, z: -29.4, flat: 1 });
+    k.box(6.3, .02, 60, road, { y: .005, z: -29.6, flat: 1 });
     for (let i = 0; i < 26; i++) {
       const x = r.r(-2.7, 2.7), z = -r.r(1, 17);
-      k.cyl(r.r(.2, .5), r.r(.2, .5), .02, r.n() < .5 ? R.land : R.landD, { x, z, y: .02, seg: 9 });
+      k.cyl(r.r(.2, .5), r.r(.2, .5), .02, r.n() < .5 ? land : road, { x, z, y: .02, seg: 9 });
     }
     k.box(9, .5, 1.15, C.woodD, { y: -.26, z: .12, r: .04 });
     for (let i = -9; i <= 9; i++) k.box(.44, .06, 1.08, i % 2 ? C.wood : 0xb98250, { x: i * .47, z: .12, flat: 1 });
@@ -212,10 +213,18 @@ export class MillView extends View {
     if (s.L.lines) { const t = s.worst?.k || 'grunt'; if (t !== this.sortT && this.shown.at === this.time) { this.sortT = t; this.duel.querySelector('svg:last-child').outerHTML = who(t, 22); this.bump(this.duel.querySelector('svg:last-child')); } }
     if (you !== this.youT) { this.youE.textContent = this.youT = you; this.bump(this.youE); }
     if (they !== this.theyT) this.theyE.textContent = this.theyT = they;
+    this.duel.classList.toggle('covered', s.L.lines && s.covered());
+    this.coming();
     if (sign !== this.signT) { // the sign between the two says it: too little, or enough
       this.isShort = short; this.signE.textContent = this.signT = sign;
       this.duel.classList.toggle('short', short);
     }
+  }
+  // In a wave: who comes after those on the street, in their order, and whether the floor is up to them as it lies.
+  coming() {
+    const s = this.s, L = s.L.lines && s.phase === 'wave' && !s.night && !s.over ? s.later().slice(0, 4) : [], need = +this.shown.they, key = L.map(q => q.k + (q.hit < need ? '-' : '+')).join(); if (key === this.comeKey) return;
+    this.comeKey = key; if (!L.length) { this.comeE?.remove(); this.comeE = null; return; } if (!this.comeE) { this.comeE = el('div', 'mcome live'); root.append(this.comeE); }
+    this.comeE.innerHTML = '<small>then</small>' + L.map(q => `<i class="${q.hit < need ? 'low' : 'ok'}">${who(q.k, 19)}<b>${q.hit < need ? 'weak' : '✓'}</b></i>`).join('');
   }
   bump(e) {
     e.classList.remove('hop'); void e.offsetWidth;
@@ -391,7 +400,9 @@ export class MillView extends View {
     this.hits ??= 0; if (Math.abs(hit - this.hits) > this.hits * .07 + .4 && this.time > (this.hitT || 0)) { this.hits = hit; this.hitT = this.time + .3; } // calm enough to read
     const at = this.hits, n = at < 20 ? Math.round(at) : Math.round(at / 5) * 5;
     b.style.setProperty('--b', full.toFixed(2)); b.classList.toggle('brim', !s.rushing && !s.cool && full > .8);
-    this.h.act(s.rushing ? (hot ? 'Let go!' : 'Hold') : s.cool > 3 ? `Rush<small>in ${Math.ceil(s.cool)}</small>` : `Rush<small>hits ${n}</small>`);
+    // a comment on a machine that matters: the Rush is worth little as long as it lies there, and the button is the place to say so
+    const poor = s.L.lines && !s.night && s.covered() && s.shot(1) < .6 * s.shot(1, s.bare().goods); b.classList.toggle('poor', !!poor && !s.rushing && !s.cool);
+    this.h.act(s.rushing ? (hot ? 'Let go!' : 'Hold') : s.cool > 3 ? `Rush<small>in ${Math.ceil(s.cool)}</small>` : `Rush<small>${poor ? 'only' : 'hits'} ${n}</small>`);
     if (s.rushing) this.band.hold(s.heat, RUSH); else if (this.band.bell || this.band.pot) this.band.letGo();
   }
   // The cards stand at the top, so that the floor they are meant for stays in sight. Each shows its shape in squares.
@@ -404,6 +415,7 @@ export class MillView extends View {
       this.looked = s.edits; const w = this.veil.querySelector(o.look ? '.mws' : '.psub'); if (w) w.innerHTML = o.look ? columns(outlook(s)) : preview(s);
       this.promise(o);
     }
+    else if (o && this.deep && this.veil?.isConnected && !this.hand.held && this.time > (this.deepT || 0) && this.deep.step()) { this.deepT = this.time + .05; this.tell(o); }
     const v = o && root.querySelector('.veil.pick:not(.ml)');
     if (!v) return;
     this.looked = s.edits; this.veil = v; if (!s.first) this.promise(o); v.classList.add('ml'); if (!s.first) this.peek(v); if (o.look) v.querySelector('h2').insertAdjacentHTML('afterend', waves(o.look));
@@ -421,10 +433,14 @@ export class MillView extends View {
 
   // What each card would do to the floor as it lies just now. The mark that it joins something stays only where that is the best use of it.
   promise(o) {
-    const s = this.s, need = s.need();
+    const s = this.s, E = o.options.map(q => effect(s, q)); this.effects = E;
+    this.deep = s.L.lines ? new Deep(s, o.options, i => E[i] && (!E[i].room || !E[i].sorts.some(t => t.to - t.from >= .1))) : null; this.tell(o);
+  }
+  tell(o) {
+    const need = this.s.need();
     this.veil.querySelectorAll('.pcard').forEach((b, i) => {
-      const e = effect(s, o.options[i]), t = doing(e, need); let q = b.querySelector('.does'); if (!q) b.append(q = el('div', 'does'));
-      q.innerHTML = t; b.classList.toggle('tagged', !!o.options[i].tag && (!e || e.joins || !o.options[i].do.machine));
+      const e = this.effects[i], t = doing(e, need, this.deep?.at(i)); let q = b.querySelector('.does'); if (!q) b.append(q = el('div', 'does'));
+      if (q.innerHTML !== t) q.innerHTML = t; b.classList.toggle('tagged', !!o.options[i].tag && (!e || e.joins || !o.options[i].do.machine));
     });
   }
   // The floor under the cards can be used. Where they lie over it, one tap folds them away, another one brings them back.
@@ -614,7 +630,7 @@ export class MillView extends View {
     this.shake.add(e.gold ? .5 : .25);
     this.punch(e.gold ? .5 : .2);
     this.bits.burst(0, .8, -1.1, e.gold ? C.gold : 0xd9cfc0, e.gold ? 26 : 12, { v: 3, up: 2, glow: e.gold ? 1 : 0, s: 1.1, vz: -4 });
-    this.byRush(e.gold ? 'Perfect! ' + Math.round(e.pow) : e.h < RUSH.gold * .6 ? 'Too early' : 'Almost', e.gold);
+    this.byRush(e.poor ? 'Covered: only ' + Math.round(e.pow) : e.gold ? 'Perfect! ' + Math.round(e.pow) : e.h < RUSH.gold * .6 ? 'Too early' : 'Almost', e.gold && !e.poor);
     this.size = e.load;
     this.teach.rushed(e);
   }

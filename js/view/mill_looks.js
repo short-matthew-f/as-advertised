@@ -13,4 +13,6 @@ export const LOOKS = {
   // Comments Section: a pin board of old news, pale, so that what they throw on it stands out
   junk: { hemi: 1.75, frame: 0xb9a58c, in: 0x6b6158, base: 0x565049, trim: 0xfff4dc, belt: 0x38332f, slat: 0x756b60, a: 0xe6dfd0, b: 0xd5ccb9, used: 0x9a8f7c, slot: 0x8d7c67, slotIn: 0x4a443d, wall: [0xf0e6cf, 0xd8cbb0] },
 };
+// Where the ground of a sea is as dark as those who walk on it: [beside the road, the road], so that they stand out.
+export const GROUND = { 4: [0x7a6468, 0xb09a92] };
 export const lookOf = t => LOOKS[t] || LOOKS.none;
