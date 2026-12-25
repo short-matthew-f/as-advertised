@@ -106,7 +106,7 @@ function board(v, f, dt, t) {
     const X = f.gx(q), lit = s.place?.spots.includes(q.i), here = lit && q.i === s.place.at; if (!q.id) B(v.rings2, X, q.y, -.4, lit ? 1.12 : 1, lit ? .06 + .06 * Math.sin(t * 5 + q.i) : 0);
     if (lit && !here) {
       const p = .5 + .5 * Math.sin(t * 5 + q.i); B(v.halos, X, q.y, .8, (q.id ? 1.25 : 1) + p * .16, 0, 0, 0xffd45a);
-      if (q.id) { const p = v.at(X, q.y + .86, .9); L.text('makes ×' + (q.n + PIECES[s.place.id].n), p[0], p[1], p[2], .5, 0xffe27a); }
+      if (q.id) { const p = v.at(X, q.y + .86, .9); const P = PIECES[s.place.id], n = q.n + P.n, f = Math.max(q.fresh, P.fresh || 0); L.text(f && n < MOST ? 'rested ×' + Math.min(MOST, n + f) : 'makes ×' + n, p[0], p[1], p[2], .5, 0xffe27a); } // (what opens at more when it has rested already shows that number now)
     } else if (s.place && !here && q.id && PIECES[q.id].kind === 'gate' && PIECES[s.place.id].kind === 'gate') { const p = v.at(X, q.y + .8, .9); L.text('Max', p[0], p[1], p[2], .46, 0xffd0de); }
   }
   // nine pins: brass while they sleep, gold when hit, and down in the board for a while after they have paid
@@ -184,12 +184,12 @@ function tray(v, dt, t) {
   // which half does what. Beside a booth, and once the fence is full, the other half is ammunition too, and it says so
   const toll = s.toll, half = s.board.halves, fullF = s.fence.hp >= s.fence.max * OVER - 2;
   if (half || toll) for (const x of [-1, 1]) { if (toll?.side === x || (toll && !half && !toll.on)) continue; const mend = half && x > 0 && !toll?.on && !fullF, e = v.at(x * 1.5, 1.5, .4), w = mend ? 'Fence' : half && x > 0 && !toll ? 'He shoots too' : 'He shoots'; L.text(w, e[0], e[1], e[2], (w.length > 10 ? .34 : .42) + (toll?.on ? .06 + .03 * Math.sin(t * 7) : 0), mend ? 0xa9dcff : 0xffe27a); }
-  // both ways to the third star, from the start; while the barrel runs only that one counts
-  const u2 = v.at(1.79, -.27, 1.15), d2 = v.at(1.79, -.74, 1.15), lit = s.starred ? 0xffe27a : 0xfff1d6; L.text(v.fl ? 'Barrel' : 'Cup ★' + num(s.goal), u2[0], u2[1], u2[2], v.fl ? .33 : .34 + v.starT * .2, v.fl ? 0xffffff : lit); L.text(v.fl ? '★' + s.keg / 1000 + 'K' : 'Barrel ★' + s.keg / 1000 + 'K', d2[0], d2[1], d2[2], v.fl ? .43 + v.starT * .3 : .31, lit);
+  // one star, two ways to it, from the start; while the barrel runs only that one counts, and once it is won neither
+  const u2 = v.at(1.79, -.27, 1.15), d2 = v.at(1.79, -.74, 1.15), m2 = v.at(1.9, -.5, 1.15), lit = 0xfff1d6; if (s.starred) L.text('★ Won', m2[0], m2[1], m2[2], .42 + v.starT * .12, 0xffe27a); else { L.text(v.fl ? 'Barrel' : '★ Cup ' + num(s.goal), u2[0], u2[1], u2[2], v.fl ? .33 : .34, v.fl ? 0xffffff : lit); L.text(v.fl ? '★ ' + s.keg / 1000 + 'K' : 'or barrel ' + s.keg / 1000 + 'K', d2[0], d2[1], d2[2], v.fl ? .43 : .31, lit); }
 }
 // ---------- the pipe: what he has left, topmost first ----------
 function pipe(v, dt) {
-  const s = v.s, P = v.path, full = clamp(1 - Math.exp(-s.stock / 130), 0, 1), rate = s.stock >= 1 && s.foes.length ? clamp((s.rate || 9) / 60, .25, 3) : .06; v.flowT = (v.flowT + dt * rate * 4) % 1;
+  const s = v.s, P = v.path, full = clamp(1 - Math.exp(-s.stock / 130), 0, 1), rate = s.jam ? 0 : s.stock >= 1 && (s.foes.length || s.sale) ? clamp((s.rate || 9) / 60, .25, 3) : .06; v.flowT = (v.flowT + dt * rate * 4) % 1;
   const n = Math.round(62 * full); let run = 0, left = s.queue[0]?.n || 0; const per = Math.max(1, s.stock / Math.max(1, n));
   for (let i = 0; i < n; i++) { // from his end downwards, in the order he will fire them
     while (left < i * per && run < s.queue.length - 1) left += s.queue[++run].n; const u = 1 - (i + 1 - v.flowT) / 63; if (u < 0) break; const q = P[Math.floor(u * 120)], r = P[Math.min(120, Math.floor(u * 120) + 1)], m = u * 120 % 1;
@@ -230,12 +230,14 @@ function upstairs(v, dt, k, t) {
   for (const q of v.fallen) { q.t += dt; const a = Math.min(1.5, q.t * 5); v.planks.put(FENCE - .12 + q.i * .1 - .2, .06, -.28 - q.i * DEEP / 6, 0, 1.05, 0xffffff, 0, 1, 0, a); }
   // Nobody, and the thing he fires
   v.recoil = Math.max(0, v.recoil - dt * 12); const hose = s.stock > 120, tgt = s.shots.at(-1)?.to, aim = tgt ? Math.atan2(-(tgt.z - GUN[2]), tgt.x - GUN[0]) : 0; v.aimA = damp(v.aimA || 0, clamp(aim, -.6, .6), 14, dt);
-  v.gun.rotation.set(0, v.aimA, .06 + v.recoil * .1); v.gun.position.set(GUN[0] - v.recoil * (hose ? .16 : .1), GUN[1], GUN[2]); v.gun.scale.setScalar(1.45 + (hose ? .12 * Math.abs(Math.sin(t * 30)) : 0));
+  v.gun.rotation.set(0, v.aimA, .06 + v.recoil * .1); v.gun.position.set(GUN[0] - v.recoil * (hose ? .16 : .1), GUN[1], GUN[2]); v.gun.scale.setScalar(1.45 + (s.jam ? .1 + .3 * clamp(s.jam.t / 5.6, 0, 1) + .05 * Math.sin(t * 34) : hose ? .12 * Math.abs(Math.sin(t * 30)) : 0));
   v.hatT = Math.max(0, (v.hatT || 0) - dt); const won = v.cheer && !v.gone2, dead = s.over < 0, jump = won ? Math.abs(Math.sin(t * 7)) * .7 : 0;
   v.hero.put(HERO[0] - v.recoil * .06, jump, HERO[1], won ? .15 : dead ? .2 : .85, 2.05, 0xffc23d, 0, hose && s.shots.length ? 1 + Math.sin(t * 38) * .03 : 1 + Math.sin(t * 2.4) * .015, dead ? -1.2 : v.hatT > .3 ? .35 : -.05 * v.recoil);
-  if (!v.panel && !dead) { const e = s.stock < 1, w = e ? 'Empty' : fmt(s.stock), X = Math.max(HERO[0] + .1, -5.1 + w.length * .19); L.text('Ammo', Math.max(X, -4.55), 3.5, HERO[1], .34, e ? COL.bad : 0xffe27a); L.text(w, X, 2.95, HERO[1], e ? .52 + .05 * Math.sin(t * 9) : .66, e ? COL.bad : COL.white); }
+  if (!v.panel && !dead) { const e = s.stock < 1, w = e ? 'Empty' : fmt(s.stock), X = Math.max(HERO[0] + .1, -5.1 + w.length * .19); L.text(s.jam ? 'Stuck!' : 'Ammo', Math.max(X, -4.55), 3.5, HERO[1], s.jam ? .42 + .05 * Math.sin(t * 12) : .34, e || s.jam ? COL.bad : 0xffe27a); L.text(w, X, 2.95, HERO[1], e ? .52 + .05 * Math.sin(t * 9) : .66, e ? COL.bad : COL.white); }
   // shots: the very balls you caught
   const mx = GUN[0] + 1.75 * Math.cos(v.aimA), mz = GUN[2] - 1.75 * Math.sin(v.aimA);
+  if (s.jam) F.runner.put(mx - .1 + Math.sin(t * 23) * .05, 1.02, mz, Math.sin(t * 17) * .25, 1.5, FC.runner, .06 + .06 * Math.sin(t * 12), 1, 0, -1.15 + Math.sin(t * 19) * .16); // he sticks out of it and struggles
+  if (s.sale && s.stock > 0) { v.recoil = 1; v.bits.burst(mx, 1.4, mz, 0xffc845, 3, { v: 3, up: 11, vx: 4, life: 1, s: 1.5, glow: .5 }); }
   for (const q of s.shots) { const u = clamp(q.t / q.T, 0, 1), to = q.to, h = to.boss ? 2.6 : .6 * (to.size || 1), x = mx + (to.x - mx) * u, z = mz + (to.z - mz) * u, y = 1.2 + (h - 1.2) * u + Math.sin(u * Math.PI) * (.3 + (q.j ??= Math.random()) * .5), zz = z + (q.j - .5) * 1.1 * Math.sin(u * Math.PI); if (q.hat) v.hats.put(x, y + .4, z, t * 16, 1.5, 0xffffff); else v.balls.put(x, y, zz, 0, q.v >= 10 ? 1.7 : 1.05, kindTint(q.k, q.v), .12); }
   if (v.recoil > .7) v.bits.burst(mx, 1.25, mz, 0xffe27a, 1, { v: 1.5, up: 1.5, vx: 3, life: .25, s: hose ? 1.3 : .7, glow: .8 });
   // the barrel that feeds the cup, until it does not

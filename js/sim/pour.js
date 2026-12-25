@@ -3,7 +3,7 @@
 import { Rng, clamp } from '../core/rng.js';
 import { Field, DT } from './pour_field.js';
 import { BOARDS, PIECES, FOES, ROOM, BOSSES, CUP, FLOW, SWAP, FLOOD, FLOODFLOW, REACH, FENCE, DOOR, SIGHT, DEEP, HOT, MOST, GROWN, SWING, SMASH, BACK, CRASH, OVER, MEND } from './pour_data.js';
-import { bossIn, bossStep, bossHurt } from './pour_boss.js';
+import { bossIn, bossStep, bossHurt, bossRoom } from './pour_boss.js';
 export { Field, DT } from './pour_field.js';
 export * from './pour_data.js';
 export { pourBot } from './pour_bot.js';
@@ -29,6 +29,8 @@ const PATCH = d => d <= 1 ? 35 : 0;               // what he hammers back on aft
 const REACHES = 6.2, BEHIND = 5;                  // seconds until runners bite, seconds of husks behind them
 const GULP = .1;                                  // a mouth takes this share of a really good cup, then it has to chew
 const LAST = 4;                                   // the last few leave by themselves: nobody should be stuck with one ball in a cup that is only filled when it is empty
+const STUCK = [5.6, 6.6];                         // on the first level a husk gets stuck in the gun once: so long, less if you pour well. The front of the runners is at the fence by then
+const SELL = 1000, SOLD = 15;                     // what is left when it is over: a coin for so many, and no more than this
 const LANES = 6, GAP = .56, BEAT = 4.4;
 
 export class PourSim {
@@ -41,7 +43,7 @@ export class PourSim {
     this.stock = 0; this.queue = []; this.gun = 0; this.shots = []; this.hatT = 0;
     this.foes = []; this.q = []; this.plan = null; this.wave = 0; this.waves = o.waves ?? 5; this.round = 0; this.state = 'rest'; this.rest = 1.1; this.ids = 0;
     const w = got('spare') && o.un ? 125 : 100; this.fence = { hp: w, max: w, hit: -9, low: 1 }; this.boss = null; this.toll = null; this.flood = 0; this.flooded = 0; this.floodFor = FLOOD; this.rich = got('barrel') && o.un ? 1 : 0;
-    this.offer = null; this.place = null; this.picks = 0;
+    this.offer = null; this.place = null; this.picks = 0; this.jam = null; this.spare = null;
     this.pops = 0; this.coins = 0; this.caught = 0; this.lost = 0; this.poured = 0; this.idle = 0; this.gears = 0;
     if (got('start') && o.un) this.set(this.f, 0, 'x2');
     this.value = this.f.worth(); this.makes = 0; this.ease = this.endless ? 1 : EASE ** Math.min(3, o.lost || 0); // makes: balls a second in the last wave
@@ -102,7 +104,7 @@ export class PourSim {
       catch: b => {
         const p = find(b), side = b.x > 0 ? 1 : -1;
         if (this.toll?.on && this.toll.side === side) { if (p) p.lost += b.v; this.lost += b.v; const B = this.boss; if (B && B.fed < B.max * .4) { const k = Math.min(b.v * .3 * this.power, B.max - B.hp); B.hp += k; B.fed += k; } return this.ev.push({ e: 'toll', x: b.x, v: b.v }); }
-        if (p) p.out += b.v; this.caught += b.v;
+        if (p) p.out += b.v; this.caught += b.v; if (this.jam) this.jam.p += b.v / (40 * this.pace);
         const w = this.fence, mend = this.board.halves && side > 0 && !this.toll?.on && w.hp < w.max * OVER; // beside a booth, and once the fence is as high as it goes, that half shoots too
         if (mend) w.hp = Math.min(w.max * OVER, w.hp + b.v * MEND / (this.cup.max * this.value * .6));
         else { this.stock += b.v; const q = this.queue.at(-1); if (q && q.k === b.k) q.n += b.v; else this.queue.push({ k: b.k, n: b.v }); }
@@ -133,6 +135,9 @@ export class PourSim {
   shoot(dt) {
     for (const s of this.shots) { s.t += dt; if (s.t >= s.T) this.land(s); }
     this.shots = this.shots.filter(s => s.t < s.T);
+    const j = this.jam; if (j) { // he pulls and pulls. Balls pile up behind the one who is stuck, until they shoot him out
+      j.t += dt; j.p += dt / STUCK[1]; if (j.t < STUCK[0] || j.p < 1) return; this.jam = null; this.ev.push({ e: 'unjam', stock: this.stock });
+    }
     if (this.stock < 1) { this.gun = 0; this.hat(dt); return; }
     // the fuller the pipe, the harder it comes out
     const rate = clamp(this.stock / 1.8, 9, 3e4); this.rate = rate; this.gun = Math.min(this.gun + rate * dt, rate * .1 + 1);
@@ -145,9 +150,9 @@ export class PourSim {
       this.shots.push({ to, v, k: q.k, t: 0, T: .05 + D / 30, dmg: v * hot * this.power }); this.ev.push({ e: 'fire', v, k: q.k });
     }
   }
-  // The nearest first, spread over the front rank, and never more on one than it takes. Him he always wants to hit.
+  // The nearest first, spread over the front rank, and never more on one than it takes.
   target() {
-    const can = f => f.boss ? f.st === 'fight' : f.x < SIGHT && f.due < f.hp, X = f => f.x - (f.boss ? .8 : 0);
+    const can = f => f.boss ? f.st === 'fight' && f.due < bossRoom(f) : f.x < SIGHT && f.due < f.hp, X = f => f.x - (f.boss ? .8 : 0);
     let front = 1e9; for (const f of this.foes) if (can(f)) front = Math.min(front, X(f));
     if (front > 1e8) return null; let n = 0, got = null; this.turn = (this.turn || 0) + 1;
     for (const f of this.foes) if (can(f) && X(f) < front + 1.3) { n++; if (n === 1 || this.turn % n === 0) got = f; }
@@ -200,9 +205,10 @@ export class PourSim {
     let left = 0; for (const f of this.foes) left += f.hp; const all = this.lost + this.caught, n = q => Math.max(1, Math.round(q)).toLocaleString('en-US');
     if (this.idle > this.t * .3) return [`The cup stood full for ${n(this.idle)} seconds`, 'Keep your thumb down, and slide while you pour.'];
     if (all > 60 && this.lost > all * .33) return [`${n(this.lost)} of ${n(all)} balls went into the mouths`, 'Where the dotted line turns pink, the mouths get most of it.'];
+    if (this.jam) return ['It fell while a husk was stuck in the gun', 'Pour on: the more lands, the sooner it shoots him out.'];
     const p = this.plan, need = (this.coming - p.stock) / (p.n * BEAT + (p.kind === 'wreck' ? 14 : 5)), made = (this.caught - p.had) / (this.t - p.t); // what the wave took on top of what was in the pipe, from its first to its last at the fence, and what came
     if (!this.boss && made < need * .8) return [`Wave ${this.wave} took ${n(need)} a second. You made ${n(made)}`, this.gears < 6 ? 'Stay on the slider: it climbs from ×3 to ×6.' : 'Ring 1 is where the slider goes next. Pour there as it leaves.'];
-    if (why === 'boss') return ['He reached it before you were done with him', 'Stay on the slider while the barrel pours. He walks until he falls.'];
+    if (why === 'boss') return ['He reached it before you were done with him', 'Pour through your fullest gates while the barrel runs.'];
     if (why === 'wreck') return [`The Wrecker needed ${n(this.foes.find(f => f.type === 'wreck')?.hp || 1)} more balls`, 'He always comes last. Leave one gate alone until you see him.'];
     return [left > this.stock + 1 ? `He was ${n(left - this.stock)} balls short` : 'He could not shoot them fast enough', p.kind === 'run' && p.i >= p.n ? 'Runners come last, and all at once. Have balls in the pipe by then.' : 'Your gates run dry while you pour on them. Move, and they fill up.'];
   }
@@ -219,7 +225,7 @@ export class PourSim {
     const n = easy ? Math.min(5, 3 + (w > 0) + (w > 2)) : [2, 3, 4, 4, 5][Math.min(w, 4)], lots = Array.from({ length: n - 1 }, (_, i) => pace * (i ? 4.8 : easy || w ? 4 : 3));
     const kind = this.kind(v);
     const rush = kind === 'wreck' ? { wreck: own * (easy ? 8 : WRECK), grunt: own * 2.5 } : kind && !easy ? { runner: own * DASH, grunt: own * 2, brute: v > 3 ? own * 2 : 0 } : kind ? { runner: own * REACHES * (v < 3 ? .9 : 1.12), grunt: own * BEHIND, brute: v > 3 ? own * 2 : 0 } : { grunt: own * (easy ? 7.5 : 3.8) };
-    this.coming = Math.round(lots.reduce((a, b) => a + b, 0) + Object.values(rush).reduce((a, b) => a + b, 0)); this.plan = { lots, rush, kind, n, i: 0, at: this.t, since: this.t - 3.5, crowd: 1, t: this.t, had: this.caught, stock: this.stock };
+    this.coming = Math.round(lots.reduce((a, b) => a + b, 0) + Object.values(rush).reduce((a, b) => a + b, 0)); this.plan = { lots, rush, kind, jam: easy && !this.endless && v === 4, n, i: 0, at: this.t, since: this.t - 3.5, crowd: 1, t: this.t, had: this.caught, stock: this.stock };
     this.f.gulp = Math.max(25, GULP * this.value * this.cup.max); this.ev.push({ e: 'wave', n: this.wave, size: this.coming, makes: this.makes, kind, last: !this.endless && this.wave === this.waves });
   }
   // How a wave ends: with runners, or with him who has the ram.
@@ -237,9 +243,9 @@ export class PourSim {
   }
   // The moment. The first wave only gets close; after that the front of it gets to the fence, unless you were ready.
   rush(w) {
-    const { rush: r, kind } = this.plan, t = this.t; this.ev.push({ e: 'rush', w, kind });
+    const { rush: r, kind, jam } = this.plan, t = this.t; if (jam) { this.jam = { t: 0, p: 0 }; this.ev.push({ e: 'jam' }); } else this.ev.push({ e: 'rush', w, kind });
     if (r.wreck) this.group('wreck', r.wreck, t, { most: 1 });
-    if (r.runner) this.group('runner', r.runner, t, { most: 24 }); this.group('grunt', r.grunt, t + (r.wreck ? 1.6 : w < 2 ? 0 : .5));
+    if (r.runner) this.group('runner', r.runner, t, jam ? { most: 10, pace: 1.35 } : { most: 24 }); // (these smell blood) this.group('grunt', r.grunt, t + (r.wreck ? 1.6 : w < 2 ? 0 : .5));
     if (r.brute) this.group('brute', r.brute, t + 1);
   }
   // A crowd worth hp balls, walking in as a block.
@@ -247,7 +253,7 @@ export class PourSim {
     const T = FOES[type], most = type === 'brute' ? 2 : type === 'runner' ? 18 : 60, n = clamp(Math.round(hp / T.hp), 1, o.most || most), each = Math.max(hp / n, T.hp * .6);
     for (let i = 0; i < n; i++) {
       const lane = type === 'wreck' ? 3 : type === 'brute' ? [2, 4][i % 2] : i % LANES, row = type === 'brute' ? i * 1.2 : Math.floor(i / LANES);
-      this.q.push({ at: at + (type === 'brute' ? i * .5 : 0), type, lane, back: row * GAP * 1.08 + this.rng.r(0, .16), z: -DEEP + .3 + (lane + .5) * DEEP / LANES + this.rng.r(-.07, .07), hp: each, pace: 1 });
+      this.q.push({ at: at + (type === 'brute' ? i * .5 : 0), type, lane, back: row * GAP * 1.08 + this.rng.r(0, .16), z: -DEEP + .3 + (lane + .5) * DEEP / LANES + this.rng.r(-.07, .07), hp: each, pace: o.pace || 1 });
     }
   }
 
@@ -261,7 +267,12 @@ export class PourSim {
       const w = this.fence, k = Math.min(PATCH(this.d), w.max - w.hp); if (k >= 1 && w.hp < w.max * .66) { w.hp += k; this.ev.push({ e: 'patch', k }); } return; }
     if (this.state === 'clear') { this.rest -= dt; if (this.rest <= 0) this.choose(); }
     if (this.state === 'won') {
-      this.rest -= dt; if (this.flood > 0 || this.rest > 0 || (this.rest > -9 && this.pours.length)) return; // what is still in the air is counted first
+      this.rest -= dt; if (this.sale) this.stock = Math.max(0, this.stock - this.sale * dt);
+      if (this.starred && !this.endless && this.stock >= SOLD * SELL) this.flood = Math.min(this.flood, .6); // nothing more to be had out of the barrel
+      if (this.flood > 0 || this.rest > 0 || (this.rest > -9 && this.pours.length)) return; // what is still in the air is counted first
+      if (!this.endless && !this.spare) { // and what he did not need is sold
+        const n = Math.floor(this.stock), coins = Math.min(SOLD, Math.floor(n / SELL)); this.spare = { n, coins }; if (coins) { this.rest = 1.5; this.sale = n / 1.2; this.ev.push({ e: 'sell', n, coins }); return; }
+      }
       if (this.endless) { this.round++; this.flood = 0; this.close(); this.cup.n = this.cup.max; this.cup.swap = 0; this.fence.hp = this.fence.max; this.choose(); } else { this.over = 1; this.ev.push({ e: 'end', win: true }); }
     }
   }
@@ -272,7 +283,7 @@ export class PourSim {
     const p = PIECES[id]; if (p.kind === 'cup' || p.kind === 'planks') return [];
     return this.f.sockets.filter(s => (!s.id && !(p.low && s.y > 6) && !(p.still && s.far) && !(p.alone && this.f.sockets.some(q => q.id === id && Math.abs(q.y - s.y) < 1))) || (s.id && p.kind === 'gate' && PIECES[s.id].kind === 'gate' && s.n + p.n <= MOST)).map(s => s.i);
   }
-  useful(id) { return this.has(id) && (id === 'cup' ? this.picks > 0 && this.cup.max < 100 : id === 'planks' ? this.picks > 0 && (this.fence.hp < this.fence.max * .75 || (this.endless && this.picks > 3)) : this.spots(id).length > 0); }
+  useful(id) { if (id === 'x2' && !this.endless && this.wave >= this.waves) return false; /* no wave left to grow in */ return this.has(id) && (id === 'cup' ? this.picks > 0 && this.cup.max < 100 : id === 'planks' ? this.picks > 0 && (this.fence.hp < this.fence.max * .75 || (this.endless && this.picks > 3)) : this.spots(id).length > 0); }
   choose() {
     const r = this.rng, pool = Object.keys(PIECES).filter(id => this.useful(id)), out = [];
     const add = id => { if (id && pool.includes(id) && !out.includes(id) && out.length < 3) out.push(id); };
@@ -319,8 +330,8 @@ export class PourSim {
     return {
       win, stars: win ? 1 + half + rich : 0, wave: this.wave, pops: this.pops, coins: this.coins, because: win ? '' : this.because, tip: win ? '' : this.advice,
       crit: [['Beat ' + b.name, win], ['Never lose half the fence', win && half], [`Make ${N(this.goal)} out of one cup, or ${N(this.keg)} out of the barrel`, win && rich]],
-      facts: [{ k: 'pour', t: 'Best cup', v: Math.round(this.best) }, { k: 'flood', t: 'The barrel', v: Math.round(Math.max(this.flooded, ...this.pours.filter(p => p.flood).map(p => p.out))) || null }],
-      bonus: Math.round((rich ? 8 : 0) + 8 * clamp(this.fence.hp / this.fence.max, 0, 1)),
+      facts: [{ k: 'pour', t: 'Best cup', v: Math.round(this.best) }, { k: 'flood', t: 'The barrel', v: Math.round(Math.max(this.flooded, ...this.pours.filter(p => p.flood).map(p => p.out))) || null }, ...(win && this.spare?.coins ? [{ k: 'spare', t: 'Left over', v: this.spare.n }] : [])],
+      bonus: Math.round((rich ? 8 : 0) + 8 * clamp(this.fence.hp / this.fence.max, 0, 1)) + (win && this.spare?.coins || 0),
     };
   }
 }

@@ -1,5 +1,6 @@
 // He comes last. Every boss reaches down into the field in his own way, and always shows it before he can be beaten.
 // Two halves: at half he is knocked into the barrel, and for ten seconds everything you built runs at once.
+// How much he takes is settled by the level alone (s.pace), the same at every try: whoever built better is rid of him sooner, and further from the fence.
 import { clamp } from '../core/rng.js';
 import { BOSSES, FLOODFLOW, FENCE, CUP, FLOW, SWAP } from './pour_data.js';
 
@@ -7,8 +8,8 @@ const FIRST = d => d <= 1 ? 13 : 16 + d * .3; // seconds of ordinary pouring tha
 const SECOND = d => d <= 1 ? 4.6 : 7; // and seconds of the barrel for his second: from the second level on it is a near thing
 const BARREL = FLOODFLOW / (CUP / (CUP / FLOW + SWAP)) * .8;
 const TIRED = 18;
-const STAG = 1.1, SHOW = 6; // how long he reels, and the least his second half lasts after that
-const WALK = 5.5, BLOW = 6; // seconds from his roar to the fence once the barrel runs: about as long as a decent player needs for him, so that he gets there half the time. And what each blow takes
+const STAG = 1.1, SHOW = 3; // how long he reels, and the least each half lasts after that: he has to be seen, no more. What he cannot feel in that time is not shot at him, but kept
+const WALK = 8, BLOW = 6; // seconds from his roar to the fence once the barrel runs, and what each blow takes
 const HOLD = 1.5;    // where he stops during the first half
 
 export function bossIn(s) {
@@ -19,13 +20,15 @@ export function bossIn(s) {
 // 0..1 for the bar: each half of it is one half of the fight, however long that half is.
 export const bossBar = b => b.stage === 1 ? .5 + .5 * b.hp / b.max : .5 * b.hp / b.max;
 
+// Nobody goes down before we have seen what he does.
+const least = b => b.max * (1 - (b.stage > 1 ? b.tm - STAG : b.seen) / SHOW);
+// What he can feel right now. More than that is not worth shooting at him.
+export const bossRoom = b => b.hp - Math.max(0, least(b) - b.max * .06);
 // Gives back what was more than he could feel; that goes on to whoever stands around him.
 export function bossHurt(s, b, d) {
   if (b.st !== 'fight' || b.hp <= 0) return d;
   if (b.stage === 1 && b.seen > TIRED) d *= 1 + (b.seen - TIRED) / TIRED; // the longer he has stood in it, the more it hurts: nobody wants to watch the same thing for a minute
-  // nobody goes down before we have seen what he does, and the barrel gets its moment however well you have built
-  const least = b.stage > 1 ? b.max * (1 - (b.tm - STAG) / SHOW) : b.max * (1 - b.seen / 7), was = b.hp;
-  b.hp = Math.max(Math.min(was, least), was - d); b.fl = 1; d -= was - b.hp;
+  const was = b.hp; b.hp = Math.max(Math.min(was, least(b)), was - d); b.fl = 1; d -= was - b.hp;
   if (b.hp > 0) return d;
   if (b.stage === 1) { crack(s, b); return 0; }
   b.hp = 0; b.dead = 1; s.boss = null; s.pops++; calm(s);
