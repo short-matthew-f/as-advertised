@@ -76,7 +76,7 @@ function board(v, f, dt, t) {
     if (g.kind === 'gate') {
       // a gate you built is a tank: the pane sinks and the number counts down while a stream runs through it, and both come back when you leave it alone
       const N = g.full || g.n, lv = g.full > 1 ? clamp(1 - g.wear * g.full / (g.full - 1), 0, 1) : 1, dry = g.full && g.n < 2, id = w + '_' + Math.min(N, 5) + (g.rail ? 'r' : ''); B(v.part('g' + id, () => M.gateGeo(w, N, g.rail)), x, y, 0, pop, glow);
-      if (lv > .03) B(v.part('p' + w, () => M.paneGeo(w), 6, { cast: false, mat: { alpha: .82, glow: 1.15 } }), x, y - .3 * (1 - lv), .02, pop, glow * 1.3, 0, M.tone(N), lv);
+      if (lv > .03) B(v.part('p' + w, () => M.paneGeo(w), 6, { cast: false, mat: { alpha: .82, glow: 1.15 } }), x, y - .3 * (1 - lv), .02, pop * lv ** (1 / 3), glow * 1.3, 0, M.tone(N), lv ** (2 / 3)); // (a crowd squashes: this keeps the width)
       tag(v, dry ? 'Dry' : '×' + g.n, x, y, dry ? .56 : .8 + g.hot * .14 + (aim ? .06 : 0) + (g.heats ? (g.n - g.base) * .08 : 0), dry ? 0xff9dbb : lv < .95 ? 0xffe27a : 0xfff8e6);
       if (g.heats) { // how warm it is, and where it goes next
         for (let i = 0; i < 9; i++) v.dots.put(...v.at(x + (i - 4) * .22, y - .4, .42), 0, i < g.heat * 3 ? 1.15 : .7, i < g.heat * 3 ? (g.n > 4 ? 0xffa23a : 0xffe27a) : 0x274a50);

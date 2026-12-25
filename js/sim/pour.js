@@ -16,7 +16,7 @@ const LOCKED = new Set(['funnel', 'hot', 'x5', 'pull']);
 // out of it. Your own output only counts as a floor, so that nobody strolls through. The last lot of every wave is a rush, and that one
 // is cut to your own output on purpose: it is meant to reach the fence.
 const OWN = .55;
-const REF = d => d <= 1 ? .25 : Math.min(1.45, .6 + d * .09);
+const REF = d => d <= 1 ? .25 : Math.min(1.45, .66 + d * .085);
 const RUSH = (d, q) => d <= 1 ? .6 + .56 * q : .87 + d * .027 + Math.max(0, d - 6) * .035; // how much of your own output the rush asks for. q: how good you are, 0 to 1
 const PATCH = d => d <= 1 ? 35 : 0;              // what he hammers back on after a wave, once it is down to two thirds: small bites stay to be seen
 const BEST = d => d <= 1 ? 1.2 : .9;                              // but never more than this share of the board: whoever is better than that is simply better
@@ -194,7 +194,7 @@ export class PourSim {
   get full() { const u = USUAL[Math.min(this.wave, 6)] * (this.wave > 6 ? 1.12 ** (this.wave - 6) : 1); return this.value ** BUILT * u ** (1 - BUILT) * this.supply * (this.board.part || 1); }
   get yard() { return REF(this.d) * this.full; }
   get pace() { return Math.max(this.yard, OWN * this.made); }
-  get climb() { const w = Math.max(0, this.wave - 3); return this.endless ? 1 + .04 * w + .008 * w * w : 1; } // endless has to end some time
+  get climb() { const w = Math.max(0, this.wave - 3); return this.endless ? Math.min(1, .45 + .19 * this.wave) + .04 * w + .008 * w * w : 1; } // endless begins gently, and has to end some time
   // How many are coming is settled before the first of them shows, and it is said out loud. It goes by the board you have built (and a little by what you
   // have been making of it); nothing you do during the wave changes it, so a full pipe is really yours.
   start() {
