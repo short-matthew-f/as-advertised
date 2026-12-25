@@ -94,7 +94,6 @@ export class Teach {
     if (p) { const M = MACHINES[p.k]; return `<b>${p.name || M.n}</b> ${M.t}.`; }
     if (s.rushing && !S.seen.mill_gold) return s.heat < RUSH.gold ? 'Keep holding: everything runs double' : '<b>Now let go</b>';
     if (this.line) return this.line.text;
-    if (s.phase === 'wait' && f.halves && this.t > 5) return 'Left half feeds <b>A</b>, right half feeds <b>B</b>';
     if (s.L.scroll && !s.slides && (s.phase === 'wait' ? this.t > 5 : s.slideT < 9)) return 'The floor will slide down. Start <b>at the top</b>';
     if (s.phase === 'wait') return this.t > 1.7 ? 'Drag the <b>Press</b> onto the floor' : '';
     if (f.p.some(q => q.ice > 0)) return '<b>Tap the ice.</b> A golden Rush melts all of it';
@@ -120,10 +119,6 @@ export class Teach {
     if (s.rushOn() && !s.cool && !s.rushing && s.st.total) {
       if (!S.seen.mill_rush && s.foes.some(q => q.y < 9)) return 'Hold <b>Rush</b>. When it turns gold, let go';
       if (this.refill > 0) return 'Hold <b>Rush</b> to fill the belt again';
-    }
-    if (f.halves && s.phase === 'wave') {
-      const N = s.needs(s.queue, s.foes, 9), i = [0, 1].find(i => s.st.side[i] < N[i] * .8 && s.st.side[1 - i] > N[1 - i] * 1.1);
-      if (i != null && this.t % 9 < 6) return `Side <b>${'AB'[i]}</b> runs short. Put more on the ${i ? 'right' : 'left'} half`;
     }
     if (s.fired().hands === 'shot' && s.phase === 'wave' && !s.night && !(this.few > 7)) { this.few = (this.few || 0) + this.dt; return 'Too few gunners: the rest waits <b>for the Rush</b>'; }
     if (this.fill > 0) return 'Fill <b>every square</b>: that is a star';

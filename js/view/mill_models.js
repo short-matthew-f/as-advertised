@@ -4,8 +4,8 @@ import { Kit, C } from '../core/kit.js';
 import { TOYS } from './models.js';
 import { MACHINES, SHAPE } from '../sim/mill_data.js';
 
-export const COLOUR = { press: 0xf6ab2e, fletcher: 0x7fae45, oven: 0xf0dcb4, bellows: 0x23a89f, stamp: 0x5c9c48, furnace: 0x5d5358, grease: 0xffe0a0, packer: 0x4b93d8, kiln: 0x75616a };
-export const DARK = { press: 0xb87415, fletcher: 0x4d7a2c, oven: 0xb08a58, bellows: 0x126a66, stamp: 0x35692b, furnace: 0x33292e, grease: 0xc99a3e, packer: 0x27578c, kiln: 0x3a2b31 };
+export const COLOUR = { press: 0xf6ab2e, fletcher: 0x7fae45, oven: 0xf0dcb4, bellows: 0x23a89f, stamp: 0x5c9c48, grease: 0xffe0a0, packer: 0x4b93d8, kiln: 0x75616a };
+export const DARK = { press: 0xb87415, fletcher: 0x4d7a2c, oven: 0xb08a58, bellows: 0x126a66, stamp: 0x35692b, grease: 0xc99a3e, packer: 0x27578c, kiln: 0x3a2b31 };
 const STEEL = 0xe9e4d6, BRASS = 0xe9b13c, COPPER = 0xd5703a;
 
 const has = (c, x, y) => c.some(p => p[0] === x && p[1] === y);
@@ -65,11 +65,6 @@ export function machineGeo(kind, c, lv = 1) {
         for (const i of [-1, 1]) bullet(k, x + i * .14, top + .08, z + .06, .95);
       }
     }
-    if (kind === 'furnace') {
-      k.box(.62, .06, .62, 0x241b20, { x, z, y: top + .01, r: .02 });
-      k.box(.46, .05, .46, 0xff8a2e, { x, z, y: top + .04, r: .02 });
-      for (const i of [-1, 0, 1]) k.box(.06, .06, .62, 0x241b20, { x: x + i * .17, z, y: top + .07, flat: 1 });
-    }
     if (kind === 'grease') { k.cyl(.22, .28, .16, DARK.grease, { x, z, y: top + .06, seg: 14 }); }
   }
   for (let i = 1; i < lv; i++) {
@@ -105,9 +100,6 @@ export function moverGeo(kind, c, lv = 1) {
   if (kind === 'stamp') {
     k.box(.56, .12, .56, 0x3a2b30, { x, z, y: .08, r: .03 });
     k.lathe([[.2, .14], [.1, .26], [.1, .4], [.21, .5], [.21, .6], [.1, .68], [0, .7]], 0xd2503f, { x, z, seg: 14 });
-  }
-  if (kind === 'furnace') {
-    for (const [a, b, s] of [[0, 0, 1], [.14, .1, .6], [-.13, -.08, .7]]) k.cone(.14 * s, .5 * s, s === 1 ? 0xffb347 : 0xff7a2e, { x: x + a, z: z + b, y: .25 * s, seg: 7 });
   }
   if (kind === 'grease') {
     k.cyl(.16, .2, .26, C.cream, { x, z, y: .18, seg: 14 });
@@ -196,7 +188,7 @@ export function cannonGeo() {
 }
 
 // ---------- pictures for the cards ----------
-const shape = { press: SHAPE.corner, fletcher: SHAPE.three, oven: SHAPE.box, bellows: SHAPE.two, stamp: SHAPE.tee, furnace: SHAPE.box, grease: SHAPE.one };
+const shape = { press: SHAPE.corner, fletcher: SHAPE.three, oven: SHAPE.box, bellows: SHAPE.two, stamp: SHAPE.tee, grease: SHAPE.one };
 export const join = (k, g) => {
   const p = g.attributes.position, n = g.attributes.normal, c = g.attributes.color, t = g.attributes.aTint, b = k.p.length / 3;
   k.p.push(...p.array); k.n.push(...n.array);

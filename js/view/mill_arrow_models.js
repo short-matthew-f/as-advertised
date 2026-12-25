@@ -80,9 +80,9 @@ export function flameGeo() {
 // A bucket over the head and a tray in front of the chest: grey and square where the others are soft.
 export function tinGeo() {
   const k = new Kit(), S = 0xd3dce2, D = 0x8996a0; join(k, husk('grunt'));
-  k.cyl(.27, .31, .36, S, { y: .87, seg: 10 }); k.cyl(.33, .33, .06, D, { y: .7, seg: 10 }); k.cyl(.2, .27, .05, D, { y: 1.07, seg: 10 });
+  k.cyl(.27, .31, .36, S, { y: .87, seg: 9 }); k.cyl(.33, .33, .06, D, { y: .7, seg: 9 });
   k.box(.36, .07, .06, INK, { y: .84, z: .27, flat: 1 });
-  k.box(.6, .42, .1, S, { y: .36, z: .3, r: .03 }); k.box(.44, .07, .12, D, { y: .36, z: .31, flat: 1 });
+  k.box(.6, .42, .1, S, { y: .36, z: .3, flat: 1 }); k.box(.44, .07, .12, D, { y: .36, z: .31, flat: 1 });
   return k.geo();
 }
 // Cut out of paper with one pair of scissors, dozens at a time.

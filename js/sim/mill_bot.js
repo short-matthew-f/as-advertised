@@ -8,7 +8,7 @@ import { sharpen } from './mill_waves.js';
 import { Rng } from '../core/rng.js';
 
 const HAND = [1.7, 1.05, .7]; // seconds for one drag
-// style, for the second edition: how somebody plays who never changes their mind (makers, helpers, packed, loose), or rebuild: looks at who
+// style, for levels with lines: how somebody plays who never changes their mind (makers, helpers, packed, loose), or rebuild: looks at who
 // is coming and changes the floor for them, also in the middle of a wave. between: the best floor for each whole wave, and no change inside it. Without one: a normal player of that skill.
 // cards: choose cards like somebody of that style, if it is to be another one than for the floor.
 export function millBot(s, skill = 1, dt = 1 / 60, style, cards = style) {
@@ -61,7 +61,7 @@ export function millBot(s, skill = 1, dt = 1 / 60, style, cards = style) {
     b.busy = HAND[lv] + (rr !== p.r ? .25 : 0);
   };
   const loose = s.floor.inTray();
-  // level two has taught joining, so in the second edition even a careless one sees it now and then
+  // level two has taught joining, so after that even a careless one sees it now and then
   const sawTwo = lv > 0 || (s.L.lines && skill >= 0 && (skill > .2 || (b.look = (b.look ?? 0) + 1) % 3 === 0));
   if (sawTwo && s.floor.merge) {
     // two alike belong together, wherever they are
@@ -121,8 +121,8 @@ export function millBot(s, skill = 1, dt = 1 / 60, style, cards = style) {
       b.turned = 0; return take(p, t.x, t.y, t.r);
     }
   }
-  // anything new: another machine, a lock, or the horde leaning the other way
-  const mood = s.L.lines ? feel(s, b, lv, style) : '', locked = s.floor.on().filter(p => p.lock), sig = mood + s.floor.p.map(p => p.id + p.at[0] + p.lv).join() + s.floor.w * s.floor.h + [...s.floor.off].join() + (s.floor.halves ? Math.round(s.floor.lean[0] * 4) : '');
+  // anything new: another machine, a lock, or somebody else coming
+  const mood = s.L.lines ? feel(s, b, lv, style) : '', locked = s.floor.on().filter(p => p.lock), sig = mood + s.floor.p.map(p => p.id + p.at[0] + p.lv).join() + s.floor.w * s.floor.h + [...s.floor.off].join();
   if (sig === b.sig) { b.busy = .25; return; }
   b.sig = sig; b.busy = lv > 1 ? .3 : .7;
   // anyone who has understood it wants that last gap closed
@@ -134,8 +134,7 @@ export function millBot(s, skill = 1, dt = 1 / 60, style, cards = style) {
     }
   }
   if (s.L.lines) return rethink(s, b, lv, style, r, loose, take);
-  const poor = s.floor.halves && s.st.total < s.st.base * .6;
-  if (lv > 1 || locked.length || poor || loose.some(p => !places(s.floor, p).length)) {
+  if (lv > 1 || locked.length || loose.some(p => !places(s.floor, p).length)) {
     // look for a better floor altogether
     const now = s.st.total, F = s.floor.clone(), hit = search(F, r, lv > 1 ? { runs: 6, steps: 350 } : { runs: 3, steps: 120 }), out = hit.at.filter(q => q.at !== 'floor').length;
     if (hit.rate > now * 1.08 + .2 || out < loose.length) {

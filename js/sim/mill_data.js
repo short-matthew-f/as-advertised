@@ -13,15 +13,14 @@ export const SHAPE = {
   box: s('XX/XX'), pee: s('XX/XX/X.'), you: s('X.X/XXX'), double: s('.X./XXX/.X.'), vee: s('X../X../XXX'), long: s('X.../XXXX'), slab: s('XXX/XXX'),
 };
 // make: what it turns out. base: ticks for one go. hit: what one of them does to a husk.
-// step: how much faster (in whole goes) everything touching it runs. twin: how many more it makes each go. fire: burns on.
+// step: how much faster (in whole goes) everything touching it runs. twin: how many more it makes each go.
 export const MACHINES = {
   press: { n: 'Press', t: 'Makes bullets', make: 'shot', base: 24, lv: [{ c: SHAPE.corner, hit: 1 }, { c: SHAPE.el, hit: 3 }, { c: SHAPE.pee, hit: 8 }] },
   fletcher: { n: 'Bolt cutter', t: 'Makes bolts. They go right through', make: 'bolt', base: 36, lv: [{ c: SHAPE.three, hit: 1.1 }, { c: SHAPE.ess, hit: 3.2 }, { c: SHAPE.you, hit: 8.5 }] },
   oven: { n: 'Pie oven', t: 'Makes pies. They hit a whole crowd', make: 'pie', base: 48, lv: [{ c: SHAPE.box, hit: 1.5 }, { c: SHAPE.pee, hit: 4 }, { c: SHAPE.slab, hit: 10 }] },
   bellows: { n: 'Bellows', t: 'What touches it runs twice as fast', step: 1, lv: [{ c: SHAPE.two, k: 1 }, { c: SHAPE.corner, k: 2 }, { c: SHAPE.tee, k: 3 }] },
   stamp: { n: 'Stamp', t: 'What touches it makes two at a time', twin: 1, lv: [{ c: SHAPE.tee, k: 1 }, { c: SHAPE.ess, k: 2 }, { c: SHAPE.double, k: 3 }] },
-  furnace: { n: 'Furnace', t: 'What touches it comes out burning', fire: 1, lv: [{ c: SHAPE.box, k: .5 }, { c: SHAPE.el, k: 1 }, { c: SHAPE.pee, k: 1.5 }] },
-  // Second edition: machines with an arrow. They take what the makers at their tail turn out and hand it on at the head. at: tail square,
+  // Machines with an arrow. They take what the makers at their tail turn out and hand it on at the head. at: tail square,
   // head square, which way it looks. cap: pieces a second. pack: so many go into one, k: what a crate hits more than its pieces would.
   // burn: what every piece that goes through does on top, and armour does not stop fire.
   packer: { n: 'Packer', t: 'Three go in, one crate comes out', arrow: 1, pack: 3, lv: [{ c: SHAPE.two, at: [[0, 0], [1, 0], [1, 0]], cap: 6, k: 1.25 }, { c: SHAPE.corner, at: [[0, 1], [1, 0], [1, 0]], cap: 14, k: 1.25 }, { c: SHAPE.ess, at: [[0, 1], [2, 0], [1, 0]], cap: 30, k: 1.25 }] },
@@ -31,7 +30,7 @@ export const MACHINES = {
 export const maxLv = k => MACHINES[k].lv.length;
 export const makes = k => !!MACHINES[k].make;
 export const arrow = k => !!MACHINES[k]?.arrow;
-export const helps = k => !!(MACHINES[k].step || MACHINES[k].twin || MACHINES[k].fire);
+export const helps = k => !!(MACHINES[k].step || MACHINES[k].twin);
 
 // Who picks up what. every: ticks between two shots. bag: how many one of them can hold. With a nearly full bag they fire twice as fast,
 // so more goods on the belt always means more in the air.
@@ -48,7 +47,7 @@ export const FOES = {
   shield: { hp: 5, sp: .7, hit: 2, r: .32, s: 1 },
   brute: { hp: 22, sp: .56, hit: 5, r: .5, s: 1.3, num: 1 },
   boss: { hp: 300, sp: .32, hit: 5, r: .85, s: 1.75, num: 1 },
-  // Second edition. a: wears armour (how much is up to the wave). Paper comes in crowds and is hardly worth a shot.
+  // a: wears armour (how much is up to the wave). Paper comes in crowds and is hardly worth a shot.
   tin: { hp: 6, sp: .7, hit: 2, r: .32, s: 1, a: 1 },
   paper: { hp: .7, sp: 1.05, hit: .8, r: .25, s: .74 },
 };

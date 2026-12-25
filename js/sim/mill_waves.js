@@ -1,14 +1,14 @@
 // The Mill: who comes, and what you may choose from in between.
 import { FIELD, MACHINES, CREW, FOES, BOSSES, makes, helps, arrow, TRAY } from './mill_data.js';
-import { drawn, drawn2 } from './mill_levels.js';
+import { drawn } from './mill_levels.js';
 import { base, pack, places, turns, joinAll } from './mill_floor.js';
 
 // A block of husks walking in rows: n of them, cols wide.
 function block(r, k, n, at, o = {}) {
-  const c = o.cols ?? 5, gap = o.gap ?? .78, L = [], one = o.side; // side: only the left (-1) or the right (1) half
+  const c = o.cols ?? 5, gap = o.gap ?? .78, L = [];
   for (let i = 0; i < n; i++) {
     const row = Math.floor(i / c), left = Math.min(c, n - row * c), x = ((i % c) - (left - 1) / 2) * (o.wide ?? .92) + r.r(-.16, .16) + (o.x || 0);
-    L.push({ k, x: one ? one * Math.max(.3, Math.min(2.7, 1.5 + x * .5)) : Math.max(-2.7, Math.min(2.7, x)), at: at + row * gap + r.r(0, .22), w: r.n(), sp: o.sp, hp: o.hp, a: o.a });
+    L.push({ k, x: Math.max(-2.7, Math.min(2.7, x)), at: at + row * gap + r.r(0, .22), w: r.n(), sp: o.sp, hp: o.hp, a: o.a });
   }
   return L;
 }
@@ -41,7 +41,7 @@ export function planWaves(s) {
   ];
   // endless and the daily one: made up as it goes, from the seed
   const n = s.endless ? 80 : 6, k = s.endless ? 1 : .85 + d * .04;
-  return Array.from({ length: n }, (_, i) => written(s, (s.L.lines ? drawn2 : drawn)(r, i, { n, k, endless: s.endless, boss: s.o.boss })));
+  return Array.from({ length: n }, (_, i) => written(s, drawn(r, i, { n, k, endless: s.endless, boss: s.o.boss })));
 }
 
 // ---------- one of three ----------
@@ -53,10 +53,6 @@ export function preview(s) {
   const who = boss ? BOSSES[L.find(g => g.k === 'boss').b ?? s.o.boss ?? s.o.region ?? 0].n : [few && few + ' of them', n.shield && n.shield + ' with shields', n.brute && n.brute + (n.brute > 1 ? ' big ones' : ' big one')].filter(Boolean).join(', ');
   const f = v => v < 9.95 ? Math.round(v * 10) / 10 : Math.round(v);
   const has = s.fired();
-  if (s.L.halves) {
-    const [a, b] = s.needs(L, []);
-    return `Next: ${who}<br>A: ${f(has.side[0])}, need ${f(a)} · B: ${f(has.side[1])}, need ${f(b)}`;
-  }
   return `Next: ${who}<br>You ${has.hands ? 'can fire' : 'make'} ${f(has.total)}. They need ${f(s.need(L, []))}`;
 }
 // The next two waves, sort by sort in the order in which they come: how many, and what this floor does to them every second.
@@ -68,15 +64,15 @@ export function outlook(s) {
     sorts: s.census([], w).map(t => ({ k: t.k, n: t.n, has: s.does([t]), name: t.k === 'boss' ? BOSSES[w.find(q => q.k === 'boss').b ?? s.o.boss ?? s.o.region ?? 0].n : '' })),
   }));
 }
-const MANY = { press: 'Presses', fletcher: 'Bolt cutters', oven: 'Pie ovens', bellows: 'Bellows', stamp: 'Stamps', furnace: 'Furnaces', kiln: 'Furnaces', packer: 'Packers', grease: 'cans of Grease' };
+const MANY = { press: 'Presses', fletcher: 'Bolt cutters', oven: 'Pie ovens', bellows: 'Bellows', stamp: 'Stamps', kiln: 'Furnaces', packer: 'Packers', grease: 'cans of Grease' };
 // A new sort of machine comes down the hook first. After that it may be on the cards.
 const met = s => (s.L.arrows || []).filter(k => !s.L.waves || s.known.has(k));
 const card = {
   machine: (s, k, tag, n = 1) => ({ id: k, name: n > 1 ? 'Two ' + MANY[k] : MACHINES[k].n, text: MACHINES[k].t, toy: 'mill_' + k, tag, do: { machine: k, n } }),
   hire: (k, n, tag) => ({ id: 'crew_' + k, name: n > 1 ? 'Two ' + CREW[k].n.toLowerCase() + 's' : CREW[k].n, text: k === 'drummer' ? 'Wants nothing. Everything runs faster to the beat' : 'Two more to shoot. Their bags are full', toy: 'mill_crew', tag, do: { crew: k, n } }),
-  team: (k, n) => {
+  team: k => {
     const m = { archer: 'fletcher', baker: 'oven' }[k];
-    return { id: 'team_' + k, name: n > 1 ? 'Two ' + CREW[k].n.toLowerCase() + 's' : CREW[k].n, text: `${n > 1 ? 'One for A, one for B, and' : 'Brings'} a ${MACHINES[m].n.toLowerCase()}. ${MACHINES[m].t.split('. ')[1]}`, toy: 'mill_' + m, do: { crew: k, hands: n, machine: m } };
+    return { id: 'team_' + k, name: CREW[k].n, text: `Brings a ${MACHINES[m].n.toLowerCase()}. ${MACHINES[m].t.split('. ')[1]}`, toy: 'mill_' + m, do: { crew: k, machine: m } };
   },
   polish: () => ({ id: 'polish', name: 'Polish', text: 'Everything you make hits a fifth harder', toy: 'mill_grease', do: { power: 1.2 } }),
   sharp: p => ({ id: 'sharp', name: 'Sharper ' + MACHINES[p.k].n, text: 'Your best one hits a quarter harder. Takes no room', toy: 'mill_' + p.k, do: { sharp: p.id } }),
@@ -130,7 +126,7 @@ export function makeOffer(s) {
     for (const k of L.makes) if ((!used[k] || kinds.has(used[k])) && ok(k)) want(3, card.machine(s, k, join(k), n));
     for (const k of L.helps) if (ok(k)) want(k === 'grease' ? 1 : 2, card.machine(s, k, join(k), n));
     for (const k of met(s)) if (ok(k)) want(f.p.some(p => p.k === k) ? 2.5 : 4, card.machine(s, k, join(k), n));
-    if (s.crew.length < 14) for (const k of L.team || []) if (!kinds.has(k) && canFit(s, { archer: 'fletcher', baker: 'oven' }[k])) want(2, card.team(k, L.halves ? 2 : 1));
+    if (s.crew.length < 14) for (const k of L.team || []) if (!kinds.has(k) && canFit(s, { archer: 'fletcher', baker: 'oven' }[k])) want(2, card.team(k));
   }
   if (L.grow && (f.w < 6 || f.h < 6)) want(s.st.left < 3 ? 4 : 1.5, card.grow());
   const tight = s.st.left < 3 && f.p.length > 2;
@@ -163,7 +159,7 @@ export function growFloor(s) {
   s.ev.push({ e: 'grow' });
 }
 export function applyOption(s, o) {
-  const d = o.do; if (d.crew) s.hire(d.crew, d.hands || d.n || 1, true);
+  const d = o.do; if (d.crew) s.hire(d.crew, d.n || 1, true);
   if (d.grow) growFloor(s); if (d.power) s.power *= d.power;
   if (d.sharp) { sharpen(s.floor, d.sharp); s.changed(); s.ev.push({ e: 'sharp', p: s.floor.get(d.sharp) }); }
   if (d.machine) for (let i = 0; i < (d.n || 1); i++) s.deliver(d.machine, 1, { r: untaught(s, d.machine) });

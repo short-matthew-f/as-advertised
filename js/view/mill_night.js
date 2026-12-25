@@ -99,7 +99,7 @@ export class Night {
     }
     if (!this.gun.visible) return;
     this.born = Math.min(1, this.born + dt * 2.6); this.kick = damp(this.kick, 0, 13, dt); this.heat = damp(this.heat, 0, 1.6, dt);
-    const f = v.s.aim({ x: 0, side: null }), turn = f ? clamp(Math.atan2(-f.x, f.y), -.45, .45) : 0;
+    const f = v.s.aim({ x: 0 }), turn = f ? clamp(Math.atan2(-f.x, f.y), -.45, .45) : 0;
     this.gun.rotation.y = damp(this.gun.rotation.y, turn, 9, dt);
     this.gun.position.set(0, .02, .1 + this.kick * .16);
     this.gun.scale.setScalar(1.75 * back(this.born) * (1 + this.kick * .05));
