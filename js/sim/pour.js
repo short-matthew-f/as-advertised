@@ -25,6 +25,7 @@ const RISE = (d, w) => d <= 1 ? [1, .85, .65, .6, .5, .5][Math.min(w, 6) - 1] : 
 const EASE = d => d <= 1 ? .7 : .85;              // lighter for every time you lost here, three times at most, and it says so. Nobody should lose the first level twice
 const PUNCH = d => d <= 1 ? 1.9 : 1.4;            // the moment asks for more than the rest of the wave does
 const DASH = 10, WRECK = 12;                      // seconds of that in the runners, and in him
+const WRECK1 = 18;                                // on the first level everybody has a big heap by now, so he is a big one, and he comes almost alone
 const PATCH = d => d <= 1 ? 35 : 0;               // what he hammers back on after a wave, once it is down to two thirds: small bites stay to be seen
 const REACHES = 6.2, BEHIND = 5;                  // seconds until runners bite, seconds of husks behind them
 const GULP = .1;                                  // a mouth takes this share of a really good cup, then it has to chew
@@ -222,9 +223,8 @@ export class PourSim {
   // How many are coming is settled before the first of them shows, and it is said out loud, next to what you make. Nothing you do during the wave changes it.
   start() {
     const w = this.wave++, v = w + 1, easy = this.d <= 1; this.state = 'wave'; const pace = this.pace, own = pace * PUNCH(this.d);
-    const n = easy ? Math.min(5, 3 + (w > 0) + (w > 2)) : [2, 3, 4, 4, 5][Math.min(w, 4)], lots = Array.from({ length: n - 1 }, (_, i) => pace * (i ? 4.8 : easy || w ? 4 : 3));
-    const kind = this.kind(v);
-    const rush = kind === 'wreck' ? { wreck: own * (easy ? 8 : WRECK), grunt: own * 2.5 } : kind && !easy ? { runner: own * DASH, grunt: own * 2, brute: v > 3 ? own * 2 : 0 } : kind ? { runner: own * REACHES * (v < 3 ? .9 : 1.12), grunt: own * BEHIND, brute: v > 3 ? own * 2 : 0 } : { grunt: own * (easy ? 7.5 : 3.8) };
+    const kind = this.kind(v), big = kind === 'wreck' && easy && !this.endless, n = big ? 3 : easy ? Math.min(5, 3 + (w > 0) + (w > 2)) : [2, 3, 4, 4, 5][Math.min(w, 4)], lots = Array.from({ length: n - 1 }, (_, i) => pace * (i ? 4.8 : easy || w ? 4 : 3));
+    const rush = kind === 'wreck' ? { wreck: own * (big ? WRECK1 : easy ? 8 : WRECK), grunt: own * (big ? 1 : 2.5) } : kind && !easy ? { runner: own * DASH, grunt: own * 2, brute: v > 3 ? own * 2 : 0 } : kind ? { runner: own * REACHES * (v < 3 ? .9 : 1.12), grunt: own * BEHIND, brute: v > 3 ? own * 2 : 0 } : { grunt: own * (easy ? 7.5 : 3.8) };
     this.coming = Math.round(lots.reduce((a, b) => a + b, 0) + Object.values(rush).reduce((a, b) => a + b, 0)); this.plan = { lots, rush, kind, jam: easy && !this.endless && v === 4, n, i: 0, at: this.t, since: this.t - 3.5, crowd: 1, t: this.t, had: this.caught, stock: this.stock };
     this.f.gulp = Math.max(25, GULP * this.value * this.cup.max); this.ev.push({ e: 'wave', n: this.wave, size: this.coming, makes: this.makes, kind, last: !this.endless && this.wave === this.waves });
   }

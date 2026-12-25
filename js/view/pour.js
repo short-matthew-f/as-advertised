@@ -36,6 +36,7 @@ const HINTS = [
   [s => s.flood > 0 && !s.starred && s.floodFor - s.flood > 1.5, (s, v) => `A barrel worth ${full(s.keg)} is a star too.`, 3],
   [s => s.boss?.stage === 2 && s.flood > 0, 'He walks to the fence now. Pour through your best gates!'],
   [s => s.flood > 0 && s.state !== 'won', 'Pour where the dotted line meets most gates.'],
+  [s => s.boss?.stage === 1 && s.boss.st === 'fight', 'The faster you get him to half, the further he flies.', 4],
   [s => s.boss?.stage === 1 && s.boss.st === 'fight', s => s.starred ? 'Get him down to half: the barrel breaks.' : `At half the barrel breaks. ${full(s.keg)} out of it is a star.`, 7],
   [(s, v) => s.state === 'won' && !s.starred && s.landing?.flood && s.landing.out > s.keg * .4, s => `Let them land. ${full(s.keg)} is a star.`, 9],
   [(s, v) => v.newRule === 'belt' && s.wave && !s.boss && s.f.sockets.some(q => q.far && q.id), 'Your lower pieces ride to and fro. Aim ahead.', 9],
@@ -99,7 +100,7 @@ export class PourView extends View {
     if (k > 0 && !s.over) s.update(k);
     for (const e of s.ev) ON[e.e]?.call(this, e, s); s.ev.length = 0; if (this.later > 0 && (this.later -= dt) <= 0) this.bursts(s);
     if (s.place && !this.panel) this.placing(); if (!s.place && this.panel) this.placed();
-    this.mover(s); this.lens(dt); D.draw(this, dt, this.choosing || this.paused ? 0 : k || (this.freeze > 0 ? 0 : dt * (s.place ? 1 : 0))); if (!this.o.demo) this.words(dt); this.place(); this.fx(dt);
+    this.mover(s); this.lens(dt); D.draw(this, dt, this.choosing || this.paused ? 0 : k || (this.freeze > 0 ? 0 : dt * (s.place ? 1 : 0))); if ((this.bye > 0) !== !!this.byeOn) { this.byeOn = this.bye > 0; if (this.byeOn && s.state === 'wave') small('peg', { vol: .14, rate: 1.6 }); } if (!this.o.demo) this.words(dt); this.place(); this.fx(dt);
   }
 
   // ---------- the thumb ----------
@@ -180,7 +181,7 @@ export class PourView extends View {
   // The barrel has creaked long enough.
   bursts(s) {
     if (this.o.demo) return; S.seen.pourflood = 1; theme('pour_flood', { cut: 1 }); this.punch(1.2); this.shake.add(.9); look.flash = .45; this.burst = 1;
-    this.shout('Half way!', s.starred ? 'The barrel breaks' : `${full(s.keg)} out of the barrel is a star`, 'huge', 5); this.bits.burst(-4.3, 1.6, -2.7, 0xe0b27a, 40, { v: 8, up: 9, s: 1.7 }); this.bits.burst(-4.3, 1.8, -2.7, 0xffffff, 40, { v: 7, up: 11, s: 1 }); this.rings.add(-4.3, -2.7, 5, C_GOLD, .6);
+    const q = s.boss?.quick; if (q > .15) this.shout('Fast work!', q > .8 ? 'He flies: twice as far to walk' : 'He flies: further to walk', 'huge', 5); else this.shout('Half way!', s.starred ? 'The barrel breaks' : `${full(s.keg)} out of the barrel is a star`, 'huge', 5); this.bits.burst(-4.3, 1.6, -2.7, 0xe0b27a, 40, { v: 8, up: 9, s: 1.7 }); this.bits.burst(-4.3, 1.8, -2.7, 0xffffff, 40, { v: 7, up: 11, s: 1 }); this.rings.add(-4.3, -2.7, 5, C_GOLD, .6);
     sayOnce('ann_06');
   }
   dispose() { hum('pour_hose', 0); super.dispose(); }
@@ -237,9 +238,9 @@ const ON = {
   },
   // a cup is down: this is what it came to
   poured(e, s) {
-    const p = e.p; if (p.flood || p.out < 1) return; const best = p.out >= (this.top || 1), q = this.at(-.9, s.toll ? 2.1 : 1.5, 1.6); this.top = Math.max(this.top || 1, p.out);
-    this.labels.pops = this.labels.pops.filter(q => !q.cup); this.labels.pop(fmt(p.out), q[0], q[1], q[2], best ? COL.coin : COL.white, best ? 1.1 : .8, { jit: 0, life: best ? 1.6 : .9, up: s.toll || best ? .25 : 1.1 }); this.labels.pops.at(-1).cup = 1; if (best && p.out > 60) sfx('coin', { vol: .5, rate: .8 });
-    const how = best && p.out >= 150 && s.recipe(p); if (how) { const L = this.labels, r = this.at(-.3, s.toll ? 3.05 : 2.5, 1.6); L.pops = L.pops.filter(q => !q.how); L.pop('Best cup: ' + how, r[0], r[1], r[2], COL.coin, .5, { jit: 0, life: 2.4, up: .2 }); L.pops.at(-1).how = 1; }
+    const p = e.p; if (p.flood || p.out < 1) return; const best = p.out >= (this.top || 1), hi = s.toll || s.board.halves, q = this.at(-.9, hi ? 2.5 : 1.5, 1.6); this.top = Math.max(this.top || 1, p.out);
+    this.labels.pops = this.labels.pops.filter(q => !q.cup); this.labels.pop(fmt(p.out), q[0], q[1], q[2], best ? COL.coin : COL.white, best ? 1.1 : .8, { jit: 0, life: best ? 1.6 : .9, up: hi || best ? .25 : 1.1 }); this.labels.pops.at(-1).cup = 1; if (best && p.out > 60) sfx('coin', { vol: .5, rate: .8 });
+    const how = best && p.out >= 150 && s.recipe(p); if (how) { const L = this.labels, r = this.at(-.3, hi ? 3.45 : 2.5, 1.6); L.pops = L.pops.filter(q => !q.how); L.pop('Best cup: ' + how, r[0], r[1], r[2], COL.coin, .5, { jit: 0, life: 2.4, up: .2 }); L.pops.at(-1).how = 1; }
   },
   // upstairs
   fire(e, s) {
@@ -308,8 +309,9 @@ const ON = {
   read(e) { small('card', { vol: .3, gap: .08, vary: .3 }); },
   torn(e, s) { const x = -3.6 + e.p.i * 1.8, y = s.f.sheet?.y ?? 7; sfx('close'); sfx('shield_break', { vol: .6 }); this.bits.burst(...this.at(x, y, .7), 0xfff1d6, 26, { v: 5, up: 5, floor: -99 }); this.toss.push({ x, y, d: .6, vx: (Math.random() - .5) * 3, vy: 3, r: 0, w: 6, paper: 1 }); this.labels.pop('Torn!', ...this.at(x, y + .6, 1), COL.good, .8, { jit: 0, life: .8, up: 1 }); },
   // half way: he falls into the barrel. It creaks first, then it goes
-  flood(e, s) { this.stop(.38); this.later = .36; sfx('pour_barrel'); this.creak = 1; },
-  dry(e, s) { if (s.boss) this.shout('Barrel empty', 'Finish him with the cup', 'bad', 3); },
+  flood(e, s) { this.stop(.38); this.later = .36; sfx('pour_barrel'); this.creak = 1; if (s.boss?.quick) sfx('rush', { vol: .7 }); },
+  thud(e) { const b = e.b; sfx('boss_step', { vol: 1, rate: .8 }); this.shake.add(.3 + .5 * b.quick); this.bits.burst(b.x, .5, b.z + .6, 0xe0c090, 30, { v: 6, up: 5, s: 1.7 }); this.rings.add(b.x, b.z, 2 + 2 * b.quick, 0xffffff, .4); },
+  dry(e, s) { const b = s.boss; if (!b) return; let on = s.stock; for (const q of s.f.balls) on += q.v; if (b.hp > b.max * .25 && b.hp > on) this.shout('Barrel empty', 'Finish him with the cup', 'bad', 3); }, // (not when what is on its way will do it)
   slam() { if (!this.toldSlam) { this.toldSlam = 1; this.shout('He is at the fence', 'Finish him!', 'bad', 5); } sfx('boss_step', { vol: 1 }); this.shake.add(.55); this.hurtFx = 1; this.bits.burst(FENCE, .6, -1.5, 0xe0b27a, 16, { v: 5, up: 6 }); },
   bossdead(e, s) {
     this.bits.burst(e.x, 2, e.z, 0x8a3463, 70, { v: 9, up: 9, s: 2.2 }); this.bits.burst(e.x, 2, e.z, C_GOLD, 60, { v: 8, up: 11, s: 1.4 }); this.rings.add(e.x, e.z, 7, C_GOLD, .8);
