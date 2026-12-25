@@ -3,6 +3,7 @@ import { root, el } from '../ui/ui.js';
 import { view } from '../core/engine.js';
 import { cellsOf } from '../sim/mill_floor.js';
 import { MACHINES, arrow } from '../sim/mill_data.js';
+import { outlook, preview } from '../sim/mill_waves.js';
 import { COLOUR } from './mill_models.js';
 
 const eyes = '<circle cx="9.200" cy="10.500" r="1.900" fill="#2b1626"/><circle cx="14.800" cy="10.500" r="1.900" fill="#2b1626"/>', cloth = c => `<path d="M4 23c0-7 3-20 8-20s8 13 8 20z" fill="${c}"/>`;
@@ -19,12 +20,26 @@ export const who = (k, size = 24) => `<svg viewBox="0 0 24 24" width="${size}" h
 const WORD = { grunt: 'plain', runner: 'quick', shield: 'shields', brute: 'big', tin: 'armour', paper: 'paper', boss: 'boss' };
 const num = v => v < 9.95 ? Math.round(v * 10) / 10 : Math.round(v);
 // One column for each wave. A row: who, how many, and what you hit of what they need, with a bar. It says ✓ or it does not: not by colour alone.
-export function waves(look) {
+export const waves = look => `<div class="mws">${columns(look)}</div>`;
+export function columns(look) {
   const col = (w, i) => `<div class="mw"><h4>${i ? 'After that' : 'Next'}</h4>${w.sorts.map(t => {
     const ok = num(t.has) >= num(w.need);
     return `<p class="${ok ? 'ok' : 'low'}">${who(t.k)}<span><b>${WORD[t.k] || ''}${t.n > 1 ? ' ×' + t.n : ''}</b><s><u style="width:${Math.min(100, Math.round(t.has / w.need * 100))}%"></u></s></span><em><i>hit</i> ${num(t.has)}<small>need ${num(w.need)}</small></em></p>`;
-  }).join('')}${w.gift ? `<p class="gift"><i style="background:#${COLOUR[w.gift].toString(16).padStart(6, '0')}">➜</i>${MACHINES[w.gift].n} arrives</p>` : ''}</div>`;
-  return `<div class="mws"><h5>Your floor against theirs, each second</h5>${look.map(col).join('')}</div>`;
+  }).join('')}${w.slides ? `<p class="gift"><i class="sl">↓</i>floor slides${w.slides > 1 ? ' twice' : ''}</p>` : ''}${w.gift ? `<p class="gift"><i style="background:#${COLOUR[w.gift].toString(16).padStart(6, '0')}">➜</i>${MACHINES[w.gift].n} arrives</p>` : ''}</div>`;
+  return `<h5>Your floor against theirs, each second</h5>${look.map(col).join('')}`;
+}
+
+// The same, folded small, for as long as time stands still: it counts along with everything that is moved, also with what is in the hand.
+export class Fold {
+  constructor(v) { this.v = v; }
+  show(fc) {
+    const s = this.v.s, on = s.phase === 'plan' && !s.over; if (!on) { this.e?.remove(); this.e = null; this.key = ''; return; }
+    const key = s.edits + '/' + (fc ? this.v.fcKey : ''); if (key === this.key) return; this.key = key;
+    if (!this.e) { this.e = el('div', 'mfold live'); root.append(this.e); }
+    this.e.innerHTML = s.L.lines ? outlook(s, fc).map((w, i) => `<div><h4>${i ? 'After that' : `Wave ${s.wave + 1}`}<i>hit / need</i></h4>${w.sorts.map(t => {
+      const ok = num(t.has) >= num(w.need); return `<p class="${ok ? 'ok' : 'low'}">${who(t.k, 20)}<span>${WORD[t.k]}</span><b>${ok ? '✓ ' : ''}${num(t.has)}</b><small>/ ${num(w.need)}</small></p>`;
+    }).join('')}${w.slides ? `<p class="sl"><i>↓</i><span>floor slides${w.slides > 1 ? ' twice' : ''}</span></p>` : ''}</div>`).join('') : `<div><h4>Wave ${s.wave + 1}</h4><p><span>${preview(s).split('<br>')[0].replace('Next: ', '')}</span></p></div>`;
+  }
 }
 
 // What a drop would change, one number for each sort that is still to come in this wave or in the next, with its picture. One number for

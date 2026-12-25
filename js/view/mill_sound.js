@@ -143,7 +143,7 @@ export class Band {
   // Called every frame: whatever belongs to the floor as a whole.
   update() {
     const s = this.s, b = Math.floor(s.clock / BEAT); if (b === this.beat) return;
-    this.beat = b; if (s.over || !s.foes.length || s.phase === 'wait') return;
+    this.beat = b; if (s.over || !s.foes.length || s.phase === 'wait' || s.phase === 'plan') return;
     const X = this.at(b * BEAT); if (!X) return;
     if (s.boss?.hp > 0) this.tone(X, b % 4 === 3 ? 98 : 73, .3, 'sine', .4, { to: 48 }); // his drum, in our time
     else if (X.song !== 'mill' && b % 2 === 0) this.tone(X, 62, .2, 'sine', .22, { to: 44 });

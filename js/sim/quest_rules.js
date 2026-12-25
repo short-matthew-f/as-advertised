@@ -260,6 +260,8 @@ function his(M, o, w, bitten) {
 }
 // Caught: a quarter lighter, back to the last camp, while he writes it all down for three steps.
 export const fall = (M, s, hold = CHEW) => ({ ...s, ...QUIET, n: Math.max(1, s.n - Math.ceil(s.n / 4)), at: s.camp, hold });
+// Can he still get you at all, now or later on? Only then is there anything to be had from a fall.
+export const chased = s => s.hs === 0 || s.hs === 1 || s.hs2 === 1 || s.hs2 === 3;
 
 // ---------- a tap ----------
 const where = s => { const k = s.at + 64 * (s.h + 1) + 4096 * s.hk + 16384 * s.hold + 65536 * s.c + 262144 * s.m; return s.hs2 ? k + '/' + s.h2 + ',' + s.hk2 + ',' + s.m2 : k; };

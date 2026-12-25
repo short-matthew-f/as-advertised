@@ -1,4 +1,4 @@
-// The night shift. When a boss of the last two seas is down to his last third, he breaks the wall. Everybody falls back to the factory
+// The night shift. When the boss of the last sea is down to his last third, he breaks the wall. Everybody falls back to the factory
 // door, the three best machines go up and become one big gun, and from then on the belt feeds that. The gun goes on making what the
 // three made where they stood, so nobody ends up with nothing; what comes on top is up to the floor that is left, and the spare parts.
 import { FIELD, makes } from './mill_data.js';
