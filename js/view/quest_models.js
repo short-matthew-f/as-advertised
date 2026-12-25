@@ -166,10 +166,9 @@ export const buoyGeo = () => build(k => k.cyl(.2, .26, .3, C.red, { y: .1, seg: 
 export const ringGeo = () => build(k => k.cyl(1.02, 1.1, .07, C.white, { y: .02, seg: 26, tint: 1 }));
 export const flagGeo = () => build(k => k.cyl(.025, .03, .8, C.woodD, { y: .4, seg: 5 }).box(.36, .22, .03, MINE, { x: .19, y: .67, r: .01 }));
 
-// What practice earns, as little pictures for the menus (data/mastery.js), about 1.2 across and centred on 0.
+// What practice earns, as little pictures for the menus (data/mastery.js), about 1.2 across and centred on 0. There is a shield in the common ones already.
 Object.assign(TOYS, {
   purse: k => { for (const [x, y, z] of [[-.2, -.12, 0], [.2, .14, .16]]) k.cyl(.36, .36, .1, C.gold, { x, y, z, rx: PI / 2 - .25, ry: .2, seg: 22 }).cyl(.24, .24, .13, C.goldD, { x, y, z, rx: PI / 2 - .25, ry: .2, seg: 18 }); },
-  shield: k => { k.cyl(.56, .54, .1, C.wood, { rx: PI / 2, seg: 22 }).tor(.56, .07, C.stone, { seg: 22, tseg: 6 }).ball(.19, C.brass, { z: .07, sz: .5, seg: 12, rows: 8 }); for (const s of [-1, 1]) k.box(.1, .96, .04, C.teal, { x: s * .24, z: .05, ...F }); },
   steady: k => { k.lathe([[0, .5], [.16, .48], [.25, .3], [.3, -.1], [.48, -.36], [.44, -.38], [0, -.3]], C.gold, { seg: 20 }).ball(.11, C.goldD, { y: -.42, seg: 9, rows: 7 }).tor(.1, .035, C.goldD, { y: .58, seg: 14, tseg: 6 }); },
   deep: k => { k.box(.8, .84, .46, 0xd9704a, { y: -.06, r: .16 }).box(.84, .34, .5, 0xb65334, { y: .26, r: .14 }).box(.46, .3, .14, 0xb65334, { y: -.2, z: .26, r: .06 }).box(.1, .16, .06, C.brass, { y: .1, z: .28, r: .02 }).cyl(.13, .13, .9, C.cream, { y: .55, rz: PI / 2, seg: 14 }); },
   slow: k => { k.box(.72, .92, .12, 0x7a4a2c, { rz: .12, r: .04 }).box(.62, .82, .14, C.white, { rz: .12, z: .02, r: .02 }); for (const y of [.2, .02, -.16]) k.box(.4, .045, .02, 0x9a84b0, { x: -.02, y, z: .1, rz: .12, ...F }); k.cyl(.05, .05, .8, C.gold, { x: .32, y: -.05, z: .2, rz: -.5, seg: 8 }); },

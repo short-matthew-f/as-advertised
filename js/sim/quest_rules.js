@@ -327,8 +327,6 @@ export function clock(M, s) {
   if (M.snow && shut(M, s) < M.snow.length && s.k + toShut(s) <= last) return true;
   return !!M.posters && M.posters.some((q, d) => d * WANT <= last && (d + 1) * WANT > s.k && !done(s, q));
 }
-// All that is left on the map, at its best, against what you are worth. No sword counts as small change.
-export const change = (M, s) => M.spots.some((q, i) => (q.prize || q).k === 'sword' && !done(s, i)) ? 1 : M.spots.reduce((a, q, i) => a + (done(s, i) || q.k !== 'foe' && (q.prize || q).k !== 'food' ? 0 : q.k === 'foe' ? value(M, s, i) * (M.posters?.includes(i) ? REWARD : 1) : (q.prize || q).n), 0) / s.n;
 // Can this still be of any use? Bait needs somebody who hunts, a big sword another sword, a spoon somebody to beat, a shield somebody too big.
 export function useful(M, s, g) {
   const rest = M.spots.filter((q, i) => q.k !== 'empty' && !done(s, i)), foes = rest.filter(q => q.k === 'foe');

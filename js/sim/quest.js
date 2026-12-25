@@ -1,6 +1,6 @@
 // The Quest: a hero worth 3, a road up the hill, and somebody enormous at the top of it. The game itself.
 // Rules are in quest_rules.js, exact answers in quest_solve.js, map making in quest_map.js, players in quest_bot.js.
-import { CHEW, fresh, peek, pick, fall, clear, open, near, hunting, him, bossNow, value, wanted, yields, clock, change, useful, cards, LUNCH, GEAR, HAVE } from './quest_rules.js';
+import { CHEW, fresh, peek, pick, fall, clear, open, near, hunting, him, bossNow, value, wanted, yields, clock, useful, cards, LUNCH, GEAR, HAVE } from './quest_rules.js';
 import { Search, Miss, solve, walk, PICK, CATCH } from './quest_solve.js';
 import { reason } from './quest_proof.js';
 import { mapOf, bankMap, LAYOUTS } from './quest_map.js';
@@ -106,9 +106,10 @@ export class QuestGame {
      While snow or posters are still to come the order is yours to choose, unless all that is left is small change. */
   rest() {
     const M = this.M, s = this.st;
-    if (this.over || this.offer || s.hs !== 2 || s.hs2 === 1 || clock(M, s) && change(M, s) > SMALL) return;
+    if (this.over || this.offer || s.hs !== 2 || s.hs2 === 1) return;
     const most = x => { const q = solve(M, x, { limit: 4000 }); return q.full ? q.n : -1; };
     let top;
+    if (clock(M, s) && (top = most(s)) > s.n * (1 + SMALL)) return;
     for (const kinds of [['foe', 'key', 'chest', 'food'], ['foe', 'key', 'chest'], ['key', 'chest', 'food'], ['key']]) {
       const g = yields(M, s, kinds);
       if (!g) return;
@@ -193,12 +194,14 @@ export class QuestGame {
     walk(M, old.route, (p, s) => { if (p.after.nab || !clear(M, s, p.after.at)) line.push(thing(s, p.after.at, p.after.nab)); }, was);
     const at = line.findIndex(q => tapped.nab ? q.nab === tapped.nab : !q.nab && q.i === tapped.i), card = old.route.find(r => r <= PICK(0) && r > CATCH(0));
     if (at === 0 && tapped.card !== undefined && PICK(0) - card !== tapped.card) return { d, card: M.spots[tapped.i].gear[PICK(0) - card] };
-    // Of all that came before it, the one that most likely mattered: a poster, then a sword, then a house or him, or else the last.
+    /* Of all that came before it, the one that mattered most: a poster, then a sword, then a house or him. Otherwise the next thing on
+       the better way. Either is only named if going there at once would really have left more than there is now. */
     const weight = q => q.wanted ? 3 : (M.spots[q.i].prize || q).k === 'sword' && !q.nab ? 2 : q.nab || q.k === 'door' || q.k === 'camp' ? 1 : 0;
-    const main = list => list.reduce((a, q) => a && weight(a) > weight(q) ? a : q, null);
-    if (at > 0) return { d, first: main(line.slice(0, at)), then: line[at] };
-    if (at === 0 || !line.length) return { d };
-    return clear(M, was, tapped.i) && !tapped.nab ? { d, go: main(line.slice(0, 3)) } : { d, skip: thing(was, tapped.i, tapped.nab) };
+    const holds = q => { const p = peek(M, was, q.nab ? him(was, q.nab - 1).h : q.i); return !!p?.after && !p.caught && solve(M, p.after, { enough: now.n + 1, limit: 1500 }).n > now.n; };
+    const main = list => list.length && [...list.filter(weight).sort((a, b) => weight(b) - weight(a)).slice(0, 2), list[0]].find(holds);
+    if (at < 0 && line.length && !(clear(M, was, tapped.i) && !tapped.nab)) return { d, skip: thing(was, tapped.i, tapped.nab) };
+    const name = main(line.slice(0, at < 0 ? 3 : at));
+    return !name ? { d } : at > 0 ? { d, first: name, then: line[at] } : { d, go: name };
   }
   why(s = this.st) { return reason(this.M, s); }
   // The nearest miss from here, a few milliseconds at a time. Null until it is worked out; full: false when there was too much to look at.
