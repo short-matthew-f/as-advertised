@@ -235,7 +235,7 @@ export class MillView extends View {
     // where a machine belongs right now, in floor coordinates
     const c = cellsOf(p), H = this.hand;
     if (H?.held === p) {
-      const g = this.toGrid(H.cx, H.cy, .95); return { x: g[0], z: g[1], y: .95, s: .93 };
+      const g = this.toGrid(H.cx, H.cy - H.high, .95); return { x: g[0], z: g[1], y: .95, s: .93 };
     }
     const out = H?.held && H.plan?.moves.find(v => v.p === p); // it is about to make room: it lifts and leans that way before you let go
     if (out) {
@@ -293,7 +293,7 @@ export class MillView extends View {
     }
     return b;
   }
-  pressed(p) {
+  pressed(p) { this.topAt = this.s.tops();
     const d = this.disp(p); this.beforeLift = this.s.st.total; this.wasThen = this.s.st;
     this.teach.touched(p); d.sq = .6;
     d.hit = .5; sfx('tap', { vol: .25, rate: 1.2 });
@@ -488,9 +488,16 @@ export class MillView extends View {
   on_scrap(e) { sfx('mill_burst', { vol: .4, rate: 1.3 }); this.teach.once('scrap', 'Its scrap lies <b>on the belt</b>: a bigger Rush', 4); }
   on_rise() { sfx('flip', { vol: .5, rate: 1.2 }); }
   // One tap, and everything goes up a row: before a floor that slides.
+  // The same place offers to get back what was scrapped, for as long as time stands still.
   risers() {
-    const s = this.s, on = !!s.L.scroll && !this.ended && !this.veil && (s.phase === 'plan' ? s.L.scroll[s.wave] : s.slideT < 12) && !this.hand.held && canRise(s); if (!on) { this.upB?.remove(); this.upB = null; return; }
-    if (this.upB) return; const b = this.upB = el('button', 'mup on live', '▲ all up'); root.append(b); b.style.top = this.px.tray - 44 + 'px'; if (S.set.left) b.classList.add('left'); b.onclick = () => { if (s.rise()) this.teach.touched(null); };
+    const s = this.s, bin = s.phase === 'plan' && s.binned && !this.hand.held; if (!bin) { this.binB?.remove(); this.binB = null; }
+    else if (!this.binB) { const b = this.binB = this.small('get it back', () => s.unscrap()); b.classList.add('back'); }
+    const on = !bin && !!s.L.scroll && !this.ended && !this.veil && (s.phase === 'plan' ? s.L.scroll[s.wave] : s.slideT < 12) && !this.hand.held && canRise(s); if (!on) { this.upB?.remove(); this.upB = null; return; }
+    this.upB ||= this.small('▲ all up', () => s.rise());
+  }
+  small(text, f) {
+    const b = el('button', 'mup on live', text); root.append(b); b.style.top = this.px.tray - 44 + 'px'; if (S.set.left) b.classList.add('left');
+    b.onclick = () => { f(); this.teach.touched(null); }; return b;
   }
   // Why not? There are four answers, and each has words of its own: beside the floor, two that do not join, the bigger one has no room,
   // or simply no room.
@@ -694,8 +701,9 @@ export class MillView extends View {
   on_volunteers(e) {
     sfx('gate_good', { vol: .4 });
     root.querySelectorAll('.callout').forEach(q => q.remove());
-    callout(e.n + ' volunteers!', 'with empty hands', 'prize');
-    if (this.s.last) this.band.say('ann_44');
+    const big = this.s.L.lines && this.s.last; // where there is more than one thing in the tray, it says what has to fit
+    callout(e.n + ' volunteers!', big ? `put ${big.name} on the floor` : 'with empty hands', 'prize');
+    if (this.s.last && !this.s.over) this.band.say('ann_44');
   }
   // What the big shot swallows flies to it off the belt.
   on_load(e) {

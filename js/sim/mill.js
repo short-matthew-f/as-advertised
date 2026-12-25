@@ -11,7 +11,7 @@ import { send, work, spill, pour } from './mill_lines.js';
 import { TRICKS, creep, thaw } from './mill_boss.js';
 import { nightfall, nightStep } from './mill_night.js';
 import { lidStep, toss } from './mill_lids.js';
-import { useful, rise, scrap, slideAt, cameIn } from './mill_yard.js';
+import { useful, rise, scrap, unscrap, slideAt, cameIn } from './mill_yard.js';
 export { DT, TPS, FULL_TEMPO, MACHINES, CREW, FOES, BOSSES, FIELD } from './mill_data.js';
 export { millBot } from './mill_bot.js';
 
@@ -212,6 +212,7 @@ export class MillSim {
     this.changed(); this.unpack(); this.ev.push({ e: 'undo', p: this.floor.get(w.id) }); return true;
   }
   rise() { return rise(this); }
+  unscrap() { return unscrap(this); }
   scrap(id) { return scrap(this, this.floor.get(id) || this.hand); }
   toss(id) { return this.over ? null : toss(this, id); }
   turn(id) {
@@ -420,7 +421,7 @@ export class MillSim {
   }
   spawn(g, idle) {
     const F = FOES[g.k], hp = g.hp ?? F.hp * this.hard();
-    const f = { id: this.ids++, k: g.k, x: g.x, y: idle ? 6.7 + (g.at || 0) * .5 : FIELD.len + (g.y || 0), hp, max: hp, inc: 0, sp: F.sp * (g.sp || 1), hit: F.hit * (g.k === 'boss' ? 1 : this.L.soft || 1), r: F.r, s: F.s, w: g.w ?? this.rng.n(), idle: !!idle, at: .6, fl: 0, burn: 0, back: 0, a: g.a || 0 };
+    const f = { id: this.ids++, k: g.k, x: g.x, y: idle ? 6.7 + (g.at || 0) * .5 : FIELD.len + (g.y || 0), hp, max: hp, inc: 0, sp: F.sp * (g.sp || 1), hit: F.hit * (g.k === 'boss' || this.wave < 4 ? 1 : this.L.soft || 1), r: F.r, s: F.s, w: g.w ?? this.rng.n(), idle: !!idle, at: .6, fl: 0, burn: 0, back: 0, a: g.a || 0 };
     this.foes.push(f); if (g.k === 'tin') cameIn(this);
     if (g.k === 'boss') {
       f.b = g.b ?? this.o.boss ?? this.o.region ?? 0;
@@ -448,7 +449,7 @@ export class MillSim {
     for (const f of this.foes) f.idle = false;
   }
   beginWave() {
-    this.wave++; this.wt = this.slid = 0; this.slideT = 99; if (this.L.lines) this.cool = 0; this.fullAt = this.st?.full ? 0 : null; this.tinAt = this.tinWas = null;
+    this.wave++; this.binned = null; this.wt = this.slid = 0; this.slideT = 99; if (this.L.lines) this.cool = 0; this.fullAt = this.st?.full ? 0 : null; this.tinAt = this.tinWas = null;
     this.phase = 'wave'; const L = this.next; this.askT = 0; if (this.L.lines) this.must = this.need(L, []);
     this.queue = L.slice(this.shown || 0).map(g => ({ ...g })).sort((a, b) => a.at - b.at);
     this.shown = 0; this.next = this.ahead();

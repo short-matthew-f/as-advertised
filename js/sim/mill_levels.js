@@ -4,7 +4,7 @@
 //   makes, helps, team: what may be on the cards · finale: how much health he has left when the last machine comes
 //   lines: machines with an arrow, armour, crowds, and a forecast that counts what is really done to who is coming. arrows: which of them
 //   night, gun, dusk: see mill_night.js · kind: after a loss everybody there takes so much less, and so does their armour, up to three times over
-//   soft: how hard they knock, all but the boss. Where some get through in every other wave, it must not be the end
+//   soft: how hard they knock from wave four on, all but the boss. Where some get through in every other wave, it must not be the end
 //   stay: how many seconds of what the floor does the boss lasts at least
 //   gauge: how much of the horde's strength, and of the boss's, the guns themselves have to deal with (see need() in mill.js)
 // The first wave is a short one: there is little to decide yet, and something comes down the hook early in it.
@@ -47,7 +47,7 @@ export const LEVELS = {
       { h: 3.2, a: .5, until: 'packer', L: [P(6, 20), T(.6, 6, 21)] },
       { h: 5, a: .6, L: [T(1.2, 26)] },
       { h: 12.5, a: 4, L: [P(7, 19), T(1.1, 17, 21), Q(4, 34)] },
-      { h: 15.5, a: 5, L: [T(1.2, 17), Q(6, 8), P(7, 18, 19), T(1.2, 9, 38), Q(6, 46)] },
+      { h: 16, a: 5, L: [T(1.2, 17), Q(6, 8), P(7, 18, 19), T(1.2, 9, 38), Q(6, 46)] },
       { h: 13, a: 6, L: [BOSS(68, 3), T(1, 18, 2), P(6.5, 18, 22), T(1, 18, 42), P(6.5, 18, 62), Q(6, 40), Q(6, 60)] },
     ],
   },

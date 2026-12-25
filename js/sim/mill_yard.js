@@ -1,6 +1,6 @@
 // What can be done with the floor as a whole, and with what there is no place for: everything up one row, a machine for scrap,
 // a hook that brings nothing useless, and a floor that waits a moment before it slides.
-import { places, alike } from './mill_floor.js';
+import { places, alike, cellsOf } from './mill_floor.js';
 import { MACHINES, makes, arrow } from './mill_data.js';
 
 const QUIET = 10, PAUSE = 6; // seconds that a slide keeps away from a full floor, and from the moment when armour comes; seconds without any that make the next ones a new group
@@ -34,13 +34,20 @@ export function canScrap(s, p) {
   if (!p || p === s.last) return false; const like = arrow(p.k) ? q => arrow(q.k) && !MACHINES[q.k].roll : makes(p.k) ? q => makes(q.k) : null;
   return !like || (arrow(p.k) && MACHINES[p.k].roll) || s.floor.p.some(q => q !== p && like(q));
 }
-// It is gone, and what it was made of lies on the belt: a bigger Rush.
+// It is gone, and what it was made of lies on the belt: a bigger Rush. Until Go it can be had back, just as it was.
 export function scrap(s, p) {
   if (s.phase !== 'plan' || !canScrap(s, p)) return false;
-  if (s.hand === p) s.hand = null; s.floor.p = s.floor.p.filter(q => q !== p); s.was = s.offs = null;
+  const from = s.hand === p ? s.hand.from : null; if (s.hand === p) s.hand = null; s.floor.p = s.floor.p.filter(q => q !== p); s.was = s.offs = null;
+  s.binned = { p, from, belt: [...s.belt.slots] };
   const best = Math.max(1, ...s.floor.on().filter(q => q.k === 'press').map(q => s.floor.hit(q))); let n = 3 * p.c.length * p.lv;
   s.belt.slots.forEach((q, i) => { if (!q && n > 0) { n--; s.belt.slots[i] = { k: 'shot', d: best, n: 1, from: 0, fire: 0, air: 0 }; } });
   s.changed(); s.ev.push({ e: 'scrap', p }); s.unpack(); return true;
+}
+
+export function unscrap(s) {
+  const b = s.binned; if (!b || s.phase !== 'plan' || s.hand) return false; const f = s.floor, p = b.p, o = b.from; s.binned = null;
+  const back = o?.at === 'floor' && f.clear(f.map(), cellsOf({ ...p, r: o.r }), o.x, o.y); Object.assign(p, back ? { at: 'floor', x: o.x, y: o.y, r: o.r } : { at: 'tray', slot: -1 });
+  f.p.push(p); s.belt.slots = b.belt; s.changed(); s.ev.push({ e: 'undo', p }); return true;
 }
 
 // At which second of the wave it slides next. Never within ten seconds of "Full floor!": it waits. Never within ten seconds of the moment

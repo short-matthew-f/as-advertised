@@ -15,7 +15,7 @@ export class Hand {
   constructor(v) {
     this.v = v; this.id = null;
     this.p = this.lid = null; this.up = false;
-    this.x = this.y = 0; this.cv = document.getElementById('gl');
+    this.x = this.y = this.high = 0; this.cv = document.getElementById('gl');
     this.off = [];
     const on = (t, k, f) => { t.addEventListener(k, f); this.off.push(() => t.removeEventListener(k, f)); };
     on(this.cv, 'pointerdown', e => this.down(e));
@@ -123,6 +123,8 @@ export class Hand {
     const at = v.toGrid(this.x, this.y), X = Math.max(c.w / 2, Math.min(f.w - c.w / 2, q[0])), Y = Math.max(c.h / 2, Math.min(f.h - c.h / 2, q[1])), on = at[0] > -.4 && at[0] < f.w + .4 && at[1] > -.3 && at[1] < f.h + .6;
     if (on) { q[0] = X; q[1] = Math.max(q[1], c.h / 2); }
     this.gridX = q[0]; this.gridY = q[1];
+    // drawn a little higher than where it would land, so that the thumb does not cover it: a single square more than the big ones
+    this.high = this.own ? (c.h > 1 ? 20 : 36) * e : 0;
     if (v.overBin(this.x, this.y)) { this.bin += dt; this.plan = this.over = null; return; } this.bin = 0;
     // staying in one place means it: only then does what lies there move over
     if (!this.spot || Math.hypot(q[0] - this.spot[0], q[1] - this.spot[1]) > .55) { this.spot = q; this.stay = 0; }

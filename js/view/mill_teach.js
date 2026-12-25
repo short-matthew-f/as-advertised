@@ -35,7 +35,7 @@ export class Teach {
     const p = e.p, v = this.v, M = MACHINES[p.k]; this.goal = null;
     if (this.new === p) this.new = null;
     // it has something to do: say what comes of it, once for each sort
-    for (const a of this.s.floor.on()) if (arrow(a.k) && !S.seen['mill_' + a.k] && this.s.st.per.get(a.id)?.by) { S.seen['mill_' + a.k] = 1; callout(...LINE[a.k], 'prize'); }
+    for (const a of this.s.floor.on()) if (arrow(a.k) && !S.seen['mill_' + a.k] && this.s.st.per.get(a.id)?.by && !this.worsened()) { S.seen['mill_' + a.k] = 1; callout(...LINE[a.k], 'prize'); }
     if (e.links > 0) {
       const a = v.centre(p, 1.2);
       if (!S.seen.mill_touch || this.first) {
@@ -138,6 +138,8 @@ export class Teach {
     if (this.ed != null && low && !this.lowWas) this.worse = [n(this.topWas), n(t)]; else if (this.worse) this.worse = low ? [this.worse[0], n(t)] : null;
     if (!low) this.topWas = t; this.lowWas = low; this.ed = s.edits;
   }
+  // Did this move make the floor too weak for those who are coming? Then there is nothing to cheer about.
+  worsened() { const s = this.s; return s.L.lines && s.tops() < s.need() && s.tops() < (this.v.topAt ?? 0) - .05; }
   isShort() { const s = this.s; return s.tops() < s.need(); }
   // Where the drawn hand points: the first machine, the first neighbour, and the last piece if it takes long.
   find() {
@@ -186,9 +188,10 @@ export class Teach {
       this.asig = sig; this.aspot = null; const g = f.clone(), c = g.get(p.id); let some = 0;
       // those of this wave, or, when nobody is here who makes it worth while, those of the next
       const asks = [f.ask, s.phase === 'wave' && s.next && s.census([], s.next)].filter(Boolean), at = c.at; c.at = 'tray'; const bare = g.stats(), base = asks.map(a => s.does(a, bare)), least = Math.min(base[0], s.need() * 1.15); c.at = at;
+      const top = st => Math.min(...(s.left || []).map(t => s.does([t], st))), was = Math.min(top(bare), s.need()); // the number at the top may not fall below what is needed
       for (const q of places(g, c)) {
         Object.assign(c, { at: 'floor', ...q }); const st = g.stats(); if (!st.per.get(c.id).by) continue; some = 1;
-        const does = asks.map(a => s.does(a, st)), up = Math.max(...does.map((v, i) => v - base[i])); if (up < .1 || does[0] < least - .05) continue; // nor may it leave too little for those who are here now
+        const does = asks.map(a => s.does(a, st)), up = Math.max(...does.map((v, i) => v - base[i])); if (up < .1 || does[0] < least - .05 || top(st) < was - .05) continue; // nor may it leave too little for those who are here now
         const v = up - (q.r === p.r ? 0 : .3) - Math.hypot(q.x - f.w / 2, q.y - f.h / 2) * .02;
         if (!this.aspot || v > this.aspot.v) this.aspot = { v, ...q };
       }
