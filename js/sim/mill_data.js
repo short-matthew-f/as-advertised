@@ -22,14 +22,17 @@ export const MACHINES = {
   bellows: { n: 'Bellows', t: 'What touches it runs twice as fast', step: 1, lv: [{ c: SHAPE.two, k: 1 }, { c: SHAPE.corner, k: 2 }, { c: SHAPE.tee, k: 3 }] },
   stamp: { n: 'Stamp', t: 'What touches it makes two at a time', twin: 1, lv: [{ c: SHAPE.tee, k: 1 }, { c: SHAPE.ess, k: 2 }, { c: SHAPE.double, k: 3 }] },
   // Machines with an arrow. They take what the makers at their tail turn out and hand it on at the head. at: tail square,
-  // head square, which way it looks. cap: pieces a second. pack: so many go into one, k: what a crate hits more than its pieces would.
+  // head square, which way it looks. cap: pieces a second. pack: so many go into one. A bigger Packer does not make more of the same bullets, it makes
+  // fewer and heavier crates: better against thick armour, worse against a crowd, or everybody would pack everything in the long run. k: what a crate hits more than its pieces would, or a barrel more
+  // than its crate. A bigger one has to beat the two that it is made of on many a floor, though never on all (devtools/mill/joinpays.mjs).
   // burn: what every piece that goes through does on top, and armour does not stop fire.
-  // roll: turns out barrels, and takes nothing but crates. A barrel hits as hard as its crate and rolls on over everybody who falls.
-  packer: { n: 'Packer', t: 'Three go in, one crate comes out', arrow: 1, pack: 3, lv: [{ c: SHAPE.two, at: [[0, 0], [1, 0], [1, 0]], cap: 6, k: 1.25 }, { c: SHAPE.corner, at: [[0, 1], [1, 0], [1, 0]], cap: 14, k: 1.25 }, { c: SHAPE.ess, at: [[0, 1], [2, 0], [1, 0]], cap: 30, k: 1.25 }] },
+  // roll: turns out barrels, and takes nothing but crates. A barrel rolls on over everybody who falls.
+  packer: { n: 'Packer', t: 'Three go in, one crate comes out', arrow: 1, pack: 3, lv: [{ c: SHAPE.two, at: [[0, 0], [1, 0], [1, 0]], cap: 6, pack: 3, k: 1.25 }, { c: SHAPE.corner, at: [[0, 1], [1, 0], [1, 0]], cap: 14, pack: 4, k: 1.25, t: 'Four go in, a heavier crate comes out' }, { c: SHAPE.ess, at: [[0, 1], [2, 0], [1, 0]], cap: 30, pack: 5, k: 1.25, t: 'Five go in, the heaviest crate comes out' }] },
   kiln: { n: 'Furnace', t: 'What goes in comes out burning', arrow: 1, lv: [{ c: SHAPE.three, at: [[0, 0], [2, 0], [1, 0]], cap: 3, burn: 2 }, { c: SHAPE.el, at: [[0, 0], [1, 2], [1, 0]], cap: 7, burn: 6 }, { c: SHAPE.pee, at: [[0, 2], [1, 0], [1, 0]], cap: 16, burn: 16 }] },
-  cooper: { n: 'Barrel maker', t: 'Crates go in, barrels roll out', arrow: 1, roll: 1, lv: [{ c: SHAPE.corner, at: [[0, 1], [1, 0], [1, 0]], cap: 3 }, { c: SHAPE.box, at: [[0, 1], [1, 0], [1, 0]], cap: 7 }, { c: SHAPE.pee, at: [[0, 2], [1, 0], [1, 0]], cap: 15 }] },
+  cooper: { n: 'Barrel maker', t: 'Crates go in, barrels roll out', arrow: 1, roll: 1, lv: [{ c: SHAPE.corner, at: [[0, 1], [1, 0], [1, 0]], cap: 3, k: 1 }, { c: SHAPE.three, at: [[0, 0], [2, 0], [1, 0]], cap: 7, k: 1.25 }, { c: SHAPE.pee, at: [[0, 2], [1, 0], [1, 0]], cap: 15, k: 1.5 }] },
   grease: { n: 'Grease', t: 'Speeds up what touches it a little', step: 1, lv: [{ c: SHAPE.one, k: .5 }] },
 };
+export const tells = p => MACHINES[p.k].lv[p.lv - 1]?.t || MACHINES[p.k].t; // what it does, in one line
 export const maxLv = k => MACHINES[k].lv.length;
 // How a machine is called in the middle of a sentence. Every one has a name, also one that was cut to a gap.
 export const called = p => (p.name ? p.name.replace(/^The /, 'the ') : 'the ' + (MACHINES[p.k]?.n || 'machine'));

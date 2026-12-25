@@ -313,7 +313,7 @@ export function pack(f, list, budget = 4000) {
         const t = T[r], ax = x - t[0][0], ay = y;
         if (ax < 0 || ax + t.w > W || ay + t.h > f.h || t.some(([a, b]) => g[(ay + b) * W + ax + a])) continue;
         for (const [a, b] of t) g[(ay + b) * W + ax + a] = 1;
-        out.set(p, { x: ax, y: ay, r }); if (go(i + 1)) return true;
+        out.set(p, { x: ax, y: ay, r }); if (go(i + 1)) return true; if (left < 0) return false; // looked long enough
         out.delete(p); for (const [a, b] of t) g[(ay + b) * W + ax + a] = 0;
       }
     }
@@ -339,7 +339,9 @@ export function joinAll(f) {
   }
 }
 // The best floor a search can find with these machines (they may all move). Same rng, same answer.
-export function search(f, rng, o = {}) {
+export function search(f, rng, o) { const g = searching(f, rng, o); let q; do q = g.next(); while (!q.done); return q.value; }
+// The same a little at a time: it says how many floors it has looked at since the last time.
+export function* searching(f, rng, o = {}) {
   const work = f.clone(), mine = work.p.filter(p => p.at === 'floor' || p.at === 'tray');
   let best = null; const worth = o.worth || (f => f.rate()), score = () => worth(work) + work.on().length * .02;
   for (let run = 0; run < (o.runs ?? 6); run++) {
@@ -350,6 +352,7 @@ export function search(f, rng, o = {}) {
     }
     let cur = score(), T = o.hot ?? 1.2; const N = o.steps ?? 500;
     for (let i = 0; i < N; i++) {
+      if (i % 8 === 0) yield 8;
       T *= .992; const p = rng.pick(mine), was = mine.map(q => [q, q.at, q.x, q.y, q.r]);
       p.at = 'tray'; const t = ways(p), r = Math.floor(rng.n() * t.length), c = t[r];
       if (c.w > work.w || c.h > work.h) { undo(was); continue; }

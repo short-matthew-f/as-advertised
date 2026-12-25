@@ -44,8 +44,20 @@ export function scrap(s, p) {
   s.changed(); s.ev.push({ e: 'scrap', p }); s.unpack(); return true;
 }
 
+// How everything lies before p, still in the hand, is joined to another one: two that work well apart can be worse as one, and nobody may lose
+// a good floor to that. All of it comes back, also what was moved afterwards to make room.
+const PARTS = ['at', 'x', 'y', 'r', 'slot', 'lv', 'c', 'hit', 'sharp', 'jam', 'held', 'pin'], HOLDS = ['box', 'outs', 'part'];
+export function picture(s, p) {
+  const copy = v => (Array.isArray(v) ? [...v] : v && { ...v }), of = q => { const o = {}; for (const k of PARTS) o[k] = q[k]; for (const k of HOLDS) o[k] = copy(q[k]); return o; };
+  return { L: s.floor.p.map(q => [q, q === p ? { ...of(q), ...p.from } : of(q)]), parcels: s.parcels.map(q => [q, of(q)]), belt: [...s.belt.slots] };
+}
 export function unscrap(s) {
-  const b = s.binned; if (!b || s.phase !== 'plan' || s.hand) return false; const f = s.floor, p = b.p, o = b.from; s.binned = null;
+  const b = s.binned; if (!b || s.phase !== 'plan' || s.hand) return false;
+  if (b.join) {
+    s.binned = s.was = s.offs = null; s.floor.p = b.join.L.map(([q, o]) => Object.assign(q, o)); s.parcels = b.join.parcels.map(([q, o]) => Object.assign(q, o));
+    s.belt.slots = b.join.belt; s.changed(); s.ev.push({ e: 'undo', p: b.p }); return true;
+  }
+  const f = s.floor, p = b.p, o = b.from; s.binned = null;
   const back = o?.at === 'floor' && f.clear(f.map(), cellsOf({ ...p, r: o.r }), o.x, o.y); Object.assign(p, back ? { at: 'floor', x: o.x, y: o.y, r: o.r } : { at: 'tray', slot: -1 });
   f.p.push(p); s.belt.slots = b.belt; s.changed(); s.ev.push({ e: 'undo', p }); return true;
 }

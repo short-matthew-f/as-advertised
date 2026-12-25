@@ -3,7 +3,8 @@ import { FIELD, MACHINES, CREW, FOES, BOSSES, FULL_TEMPO, TPS, makes, helps, arr
 import { drawn } from './mill_levels.js';
 import { base, pack, places, turns, joinAll } from './mill_floor.js';
 import { turnOf } from './mill_flow.js';
-import { reached } from './mill_reach.js';
+import { reach } from './mill_reach.js';
+import { Rng } from '../core/rng.js';
 import { roomFor } from './mill_yard.js';
 
 // A block of husks walking in rows: n of them, cols wide.
@@ -90,6 +91,7 @@ const card = {
   grow: () => ({ id: 'grow', name: 'A bigger floor', text: 'One more row of squares', toy: 'mill_grow', do: { grow: 1 } }),
 };
 // Would it fit if you were willing to move things? The offer never holds only things that cannot.
+const FIT = 12; // so much work it is to find out, as a rule
 export function canFit(s, k, lv = 1) {
   const f = s.floor, mine = f.p;
   return !!pack(f, [...mine, { c: base(k, lv), k, lv }], 6000);
@@ -112,8 +114,15 @@ export function anyGift(s) {
 const cells = s => s.floor.p.reduce((a, p) => a + p.c.length, 0);
 // Is somebody in armour among the next two waves?
 const armoured = s => [s.next, s.waves[s.wave + 1]].some(w => Array.isArray(w) && w.some(g => g.a > 0));
-export function makeOffer(s) {
-  const r = s.rng, f = s.floor, crowded = s.st.made > s.hands() * .8, title = 'One of these is yours', out = [];
+// All of it at once: for the rules when there is no time left, and for the benches. quick: whether a card does nothing is only guessed.
+export function makeOffer(s, quick) { const g = dealing(s, quick); let q; do q = g.next(); while (!q.done); s.rng.s = q.value.dice; return q.value.offer; }
+// The three cards. What they are worth takes a while to find out, so it is done bit by bit while everybody catches his breath (see deal() in
+// mill.js): every yield says how much was done, in floors looked at. The dice are a copy, because it may have to begin again.
+export function* dealing(s, quick) {
+  const r = new Rng(); r.s = s.rng.s; const offer = yield* cards(s, r, quick); return { offer, dice: r.s };
+}
+function* cards(s, r, quick) {
+  const f = s.floor, st = s.bare(), crowded = st.made > s.hands() * .8, title = 'One of these is yours', out = [];
   const add = o => { if (o && !out.some(q => q.id === o.id)) out.push(o); };
   if (s.first) {
     // lone: one Press with two helpers already; a third helper would be a trap, so it is not offered
@@ -121,7 +130,7 @@ export function makeOffer(s) {
     const room = s.floor.w * s.floor.h - cells(s) - [0, 3, 5, 3][s.wave], has = k => f.p.some(p => p.k === k), lone = f.p.filter(p => makes(p.k)).length < 2 && f.p.filter(p => helps(p.k)).length > 1;
     const pool = (s.wave === 1 ? ['press', 'stamp'] : has('stamp') ? ['press', 'bellows'] : ['stamp', 'press', 'bellows']).filter(k => base(k).length <= room && canFit(s, k) && !(lone && helps(k)));
     for (const k of pool) add(card.machine(s, k));
-    const busy = s.st.total > s.hands() * .75; // more hands are only a fair offer when there is something for them to take
+    const busy = st.total > s.hands() * .75; // more hands are only a fair offer when there is something for them to take
     if (busy) add(card.hire('gunner', 2, crowded ? 'your belt is full' : ''));
     if (out.length < 3 && room > 1 && !lone && canFit(s, 'bellows')) add(card.machine(s, 'bellows'));
     if (out.length < 3 && canFit(s, 'grease')) add(card.machine(s, 'grease'));
@@ -133,17 +142,17 @@ export function makeOffer(s) {
   const want = (w, o) => { if (o) pool.push([w, o]); };
   // it fits as it is, or once it has joined what it can join. The two of a pair may join each other first, and then your bigger one
   // On a floor that is nearly full nobody takes it all apart for one more: there it has to fit as it lies, or join what is there
-  const free = s.sends?.[s.wave + 1], ok = k => k !== free && (L.lines && s.st.left < 4 ? roomFor(f, s.probe(k)) : canFit(s, k) || (L.merge && k !== 'grease' && fitsJoined(s, k, n)));
+  const free = s.sends?.[s.wave + 1], ok = k => k !== free && (L.lines && st.left < 4 ? roomFor(f, s.probe(k)) : canFit(s, k) || (L.merge && k !== 'grease' && fitsJoined(s, k, n)));
   const join = k => { const p = L.merge && k !== 'grease' && mate(k); return p ? 'joins ' + MACHINES[k].n + ' ' + p.lv : ''; };
   if (tray) {
-    for (const k of L.makes) if ((!used[k] || kinds.has(used[k])) && ok(k)) want(3, card.machine(s, k, join(k), n));
-    for (const k of L.helps) if (ok(k)) want(k === 'grease' ? 1 : 2, card.machine(s, k, join(k), n));
-    for (const k of met(s)) if (ok(k)) want(MACHINES[k].roll ? 2.5 : f.p.some(p => p.k === k) ? 2.5 : 4, card.machine(s, k, join(k), n));
+    for (const k of L.makes) { if ((!used[k] || kinds.has(used[k])) && ok(k)) want(3, card.machine(s, k, join(k), n)); yield FIT; }
+    for (const k of L.helps) { if (ok(k)) want(k === 'grease' ? 1 : 2, card.machine(s, k, join(k), n)); yield FIT; }
+    for (const k of met(s)) { if (ok(k)) want(MACHINES[k].roll ? 2.5 : f.p.some(p => p.k === k) ? 2.5 : 4, card.machine(s, k, join(k), n)); yield FIT; }
     if (s.crew.length < 14) for (const k of L.team || []) if (!kinds.has(k) && canFit(s, { archer: 'fletcher', baker: 'oven' }[k])) want(2, card.team(k));
   }
-  if (L.grow && (f.w < 6 || f.h < 6)) want(s.st.left < 3 ? 4 : 1.5, card.grow());
-  const tight = s.st.left < 3 && f.p.length > 2;
-  if (s.crew.length < 14 && (!tight || s.fired().hands === 'shot')) want(crowded ? 4 : 1, card.hire('gunner', 2, tight ? 'your belt is full' : ''));
+  if (L.grow && (f.w < 6 || f.h < 6)) want(st.left < 3 ? 4 : 1.5, card.grow());
+  const tight = st.left < 3 && f.p.length > 2;
+  if (s.crew.length < 14 && (!tight || s.fires(f, st, s.cans()).hands === 'shot')) want(crowded ? 4 : 1, card.hire('gunner', 2, tight ? 'your belt is full' : ''));
   if (!kinds.has('drummer') && (L.drum || s.has('drummer'))) want(1, card.hire('drummer', 1));
   if (s.endless && s.wave > 4) want(1.5, card.polish()); // a full floor still has something to win
   // nobody may meet armour with nothing that gets through it: if there is no such machine yet, one is on offer
@@ -161,14 +170,19 @@ export function makeOffer(s) {
   };
   while (out.length < 3 && pool.length) add(draw());
   // a floor with no room left still has something to choose between: one machine that hits harder, or everything a little faster
-  const best = f.on().filter(p => makes(p.k)).sort((a, b) => (s.st.per.get(b.id)?.rate || 0) - (s.st.per.get(a.id)?.rate || 0)), last = [best[0] && card.sharp(best[0]), !kinds.has('drummer') && card.hire('drummer', 1), s.crew.length < 14 && card.hire('gunner', 2)].filter(Boolean);
+  const best = f.on().filter(p => makes(p.k)).sort((a, b) => (st.per.get(b.id)?.rate || 0) - (st.per.get(a.id)?.rate || 0)), last = [best[0] && card.sharp(best[0]), !kinds.has('drummer') && card.hire('drummer', 1), s.crew.length < 14 && card.hire('gunner', 2)].filter(Boolean);
   for (const o of last) if (out.length < 3) add(o);
   // One of three may do nothing just now (it may be meant for the wave after the next), never two; and never a Barrel maker, because without
   // crates to roll it is only in the way. What comes instead does something, and if nothing is left, everything a little harder always does.
-  const nothing = o => (o.reach ||= reached(s, o)).dud, spare = [...pool.map(() => draw), ...last.slice(0, 2).map(o => () => o), ...best.slice(1, 3).map(p => () => card.sharp(p)), () => card.polish()];
+  const known = s.duds ||= {}; // what was found out last time, for a guess
+  function* weigh(o) { if (quick || o.reach) return; o.reach = yield* reach(s, o); known[o.id] = o.reach.dud; }
+  const nothing = o => (o.reach ? o.reach.dud : known[o.id] ?? (o.do.crew === 'gunner' && !o.do.machine && !crowded));
+  const spare = [...pool.map(() => draw), ...last.slice(0, 2).map(o => () => o), ...best.slice(1, 3).map(p => () => card.sharp(p)), () => card.polish()];
+  for (const o of out) yield* weigh(o);
   for (let n = 0; n < spare.length; n++) {
     const D = out.filter(nothing), bad = D.find(o => MACHINES[o.do.machine]?.roll) || (D.length > 1 && (D.find(o => o.do.crew && !o.do.machine) || D.at(-1))); if (!bad) break;
-    const o = spare[n](); if (o && !out.some(q => q.id === o.id) && !nothing(o)) out[out.indexOf(bad)] = o;
+    const o = spare[n](); if (!o || out.some(q => q.id === o.id)) continue;
+    yield* weigh(o); if (!nothing(o)) out[out.indexOf(bad)] = o;
   }
   return { title, sub: preview(s), look: L.lines ? outlook(s) : null, options: r.shuffle(out) };
 }

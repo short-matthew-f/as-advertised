@@ -20,9 +20,9 @@ export function nightfall(s, f) {
   s.queue.sort((a, b) => a.at - b.at);
   s.shots.length = 0; for (const g of s.foes) g.inc = 0;
   s.changed(); s.ev.push({ e: 'night', f, parts: best, rate });
-  // floors differ by far more than bosses do. So what he has left for the night goes by what is left of yours: there is always time to
-  // lay the spare parts, and never a night without end
-  f.hp = Math.min(f.max, Math.max(f.max * .3, s.L.dusk * (rate + s.st.total) * s.power));
+  // What he has left for the night: a third or so of what he came with. If what is left of your floor does more than the level expects of it,
+  // it is more, but only by the square root: a better floor is through sooner.
+  f.hp = f.from = Math.min(f.max, f.max * .3 * Math.max(1, Math.sqrt((rate + s.st.total) / s.L.dusk))); // from: what one ball may take is counted from here on
   // spare parts, cut to what is open now: together they close the floor again. One more board to fill, against the clock.
   const kinds = ['press', 'bellows', 'press', 'stamp', 'press', 'bellows', 'press'], hit = Math.max(1, ...best.map(p => s.floor.hit(p))) * .7;
   cut(s).forEach((c, i) => {

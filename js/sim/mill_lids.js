@@ -27,7 +27,7 @@ export const cellsAt = (F, q) => cellsOf(q).map(([a, b]) => (q.y + b) * F.w + q.
 export function lidStep(s, dt) {
   const F = s.floor, J = s.L.junk;
   for (const q of F.lids) if (!q.on && (q.t -= dt) <= 0) {
-    q.on = true; F.cover(); s.changed();
+    q.on = true; F.cover(); s.changed(1);
     s.ev.push({ e: 'landed', q });
   }
   if (!J || s.phase !== 'wave' || s.night) return;
@@ -42,7 +42,7 @@ export function lidStep(s, dt) {
 // Off it goes, back where it came from. Comments knock down the thickest bunch, pages hit the one who wrote them.
 export function toss(s, id) {
   const F = s.floor, i = F.lids.findIndex(q => q.id === id && q.on); if (i < 0) return null;
-  const q = F.lids.splice(i, 1)[0]; F.cover(); s.changed(); s.tossed = (s.tossed || 0) + 1;
+  const q = F.lids.splice(i, 1)[0]; F.cover(); s.changed(1); s.tossed = (s.tossed || 0) + 1;
   const page = q.kind === 'page' && s.boss, h = s.L.waves?.[Math.max(0, s.wave - 1)]?.h || 2; // about two small ones' worth
   s.balls.push({ junk: 1, kind: q.kind, say: q.say, x: page ? s.boss.x : s.thick(), y: .2, r: .95, pow: page ? s.boss.max * .012 : h * 2.2 * s.power, hit: new Set() });
   s.ev.push({ e: 'tossed', q }); return q;

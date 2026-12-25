@@ -166,12 +166,12 @@ export function lidGeo(kind, c) {
 // Your people: a marigold body, a teal scarf, and a face. Seen from behind when they fire, from the front when they have nothing to fire.
 export function gunnerGeo() {
   const k = new Kit();
-  k.lathe([[0, 0], [.27, .01], [.3, .06], [.285, .2], [.2, .5], [.13, .6], [0, .62]], 0xd9d9d9, { seg: 11, tint: 1 });
-  k.ball(.25, 0xf6d3a4, { y: .8, seg: 11, rows: 7 });
-  for (const s of [-1, 1]) k.ball(.036, C.ink, { x: s * .09, y: .81, z: .228, seg: 6, rows: 4, sy: 1.25 });
-  k.tor(.17, .05, C.teal, { y: .585, rx: Math.PI / 2, seg: 11, tseg: 4 });
-  k.lathe([[.255, 0], [.262, .05], [.2, .16], [.08, .21], [0, .215]], C.tealD, { y: .87, seg: 11 });
-  k.box(.24, .035, .16, C.tealD, { y: .9, z: .27, r: .012 });
+  k.lathe([[0, 0], [.27, .01], [.3, .06], [.285, .2], [.2, .5], [.13, .6]], 0xd9d9d9, { seg: 10, tint: 1 }); // the head sits on it
+  k.ball(.25, 0xf6d3a4, { y: .8, seg: 10, rows: 6 });
+  for (const s of [-1, 1]) k.ball(.036, C.ink, { x: s * .09, y: .81, z: .228, seg: 6, rows: 3, sy: 1.25 });
+  k.tor(.17, .05, C.teal, { y: .585, rx: Math.PI / 2, seg: 10, tseg: 4 });
+  k.lathe([[.255, 0], [.262, .05], [.2, .16], [0, .215]], C.tealD, { y: .87, seg: 10 });
+  k.box(.24, .035, .16, C.tealD, { y: .9, z: .27, flat: 1 });
   k.box(.3, .3, .14, C.woodD, { y: .36, z: -.27, r: .05 }); return k.geo();
 }
 export function gunGeo() {

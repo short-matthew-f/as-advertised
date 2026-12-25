@@ -79,11 +79,17 @@ export class Fold {
 export class Drop {
   constructor(v) { this.v = v; }
   show(fc) {
-    const H = this.v.hand, L = fc ? this.sorts(fc) : []; if (!L.length) { this.e?.remove(); this.e = null; this.text = ''; return; }
-    const text = L.map(q => `<span class="${q.d > 0 ? 'up' : q.short ? 'low' : 'less'}">${who(q.k, 22, q.turn)}${q.d > 0 ? '+' : '−'}${num(Math.abs(q.d))}</span>`).join('');
+    const H = this.v.hand, join = fc && H.plan?.type === 'merge', L = fc ? (join ? this.joined(fc) : this.sorts(fc)) : []; if (!L.length) { this.e?.remove(); this.e = null; this.text = ''; return; }
+    const text = L.map(q => `<span class="${q.d > 0 ? 'up' : q.short ? 'low' : 'less'}">${who(q.k, 22, q.turn)}${join ? `${num(q.from)} ➜ ${num(q.to)}` : (q.d > 0 ? '+' : '−') + num(Math.abs(q.d))}</span>`).join('');
     if (!this.e) { this.e = el('div', 'dropn live'); root.append(this.e); }
     if (text !== this.text) { this.e.innerHTML = this.text = text; this.w = this.e.offsetWidth; }
     const [x, y] = this.place(fc.floor, H.plan.type === 'merge' ? H.plan.into.id : H.p.id); this.e.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`;
+  }
+  // Two that become one: what the number at the top was and what it would be, because a bigger machine is not always more.
+  joined(fc) {
+    const s = this.v.s, was = this.v.wasThen, ask = s.phase === 'wave' ? s.left || [] : s.census([], s.next || []); if (!was?.goods || !ask.length) return [];
+    const t = ask.map(t => ({ t, to: s.does([t], fc) })).sort((a, b) => a.to - b.to)[0], from = Math.min(...ask.map(t => s.does([t], was))), d = num(t.to) - num(from);
+    return [{ k: t.t.k, turn: turnOf(t.t), from, to: t.to, d, short: d < 0 }];
   }
   sorts(fc) {
     const { v } = this, s = v.s, was = v.liftWas ? v.wasThen : null, on = s.phase === 'wave', now = s.census(s.foes, on ? s.queue : []), then = s.census([], s.next || []), N = s.need(), M = s.next ? s.need(s.next, []) : 0;
