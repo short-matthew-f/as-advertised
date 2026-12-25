@@ -100,7 +100,7 @@ export class Search {
       else if (q.k === 'food') food += q.n;
       else if (q.k === 'sword') by *= q.n;
       else if (q.k === 'key') keys++;
-      else if (q.k === 'camp') { two ||= q.gear.includes('two'); spoon ||= q.gear.includes('spoon'); }
+      else if (q.k === 'camp') { food += q.gear.includes('bait') ? q.lunch : 0; two ||= q.gear.includes('two'); spoon ||= q.gear.includes('spoon'); }
       else if (q.k === 'door') { if (q.prize.k === 'food') doors.push(q.prize.n); else if (q.prize.k === 'sword') swords.push(q.prize.n); else baker ||= q.prize.who === 'baker'; }
     }
     if (M.posters) for (let d = 0, i; d < M.posters.length; d++) if ((i = wanted(M, s, d)) >= 0) name += S[i].n * (REWARD - 1);

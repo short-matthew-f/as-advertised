@@ -22,6 +22,11 @@ import { Lids } from './mill_lids.js';
 const FOV = 34, PITCH = 36 * Math.PI / 180, TILT = 36 * Math.PI / 180, TAN = Math.tan(FOV * Math.PI / 360);
 const HUSK = { grunt: 0x8a3463, runner: 0xb0486f, shield: 0x5b3f7a, brute: 0x6b2447 }, RED = 0xff7a9c, GOLD = 0xffcf4d;
 const BUL = '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M7 11c0-5 3-8 5-9 2 1 5 4 5 9z" fill="#e07a3e"/><path d="M7 11h10v9H7z" fill="#ffc23d"/><path d="M6 19h12v3H6z" fill="#c98413"/></svg>', HSK = '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 22c0-7 3-20 8-20s8 13 8 20z" fill="#a8477a"/><circle cx="9.200" cy="10" r="2" fill="#2b1626"/><circle cx="14.800" cy="10" r="2" fill="#2b1626"/></svg>';
+// What is special about a level, said once at its start.
+const RULE = {
+  pairs: ['Two of everything!', 'Drop one on the other: they join'], ab: ['Two halves!', 'Left feeds A, right feeds B'],
+  scroll: ['It scrolls!', 'Every so often the floor slides down'], junk: ['They comment!', 'Swipe what they write off your floor'],
+};
 const ONE = [[0, 0]], HOT = new T.Color(), HOT2 = new T.Color(0xff8a5c);
 const V3 = new T.Vector3(), V4 = new T.Vector3(), RAY = new T.Ray(), INV = new T.Matrix4();
 
@@ -171,11 +176,13 @@ export class MillView extends View {
     h.box.append(d);
     this.youE = d.querySelector('.you');
     this.theyE = d.querySelector('.they');
+    this.ofE = d.querySelector('small');
     this.signE = d.querySelector('i');
     h.gap();
     this.pauseBtn();
     const goals = s.result().crit.slice(1).map(c => '★ ' + c[0]).join('<br>');
     this.brief(this.o.name || 'The Mill', s.endless ? 'It ends when the wall does' : goals);
+    const R = RULE[this.o.twist]; if (R) this.after(2.5, () => !this.ended && callout(...R, 'prize rule')); // what is special here, once the name is gone
   }
   hudNow() {
     const s = this.s, n = v => v < 9.95 ? v.toFixed(1).replace('.0', '') : Math.round(v) + '';
@@ -184,8 +191,9 @@ export class MillView extends View {
     this.wallWas = s.wall;
     this.h.p.s.e.classList.toggle('lost', s.low < (s.L.keep || 50));
     if (s.L.halves) return this.hudHalves(n);
-    const must = s.need(), make = s.made(), short = make < must * .98;
-    const you = n(make), they = n(must);
+    // what is really fired, not what the floor could make: if the gunners are too few, it says so under the number
+    const must = s.need(), has = s.fired(), you = n(has.total), they = n(must), short = +you < +they, of = has.hands ? 'of ' + n(s.made()) : 'make';
+    if (of !== this.ofT) { this.ofE.textContent = this.ofT = of; this.duel.classList.toggle('hands', !!has.hands); }
     if (you !== this.youT) { this.youE.textContent = this.youT = you; this.bump(this.youE); }
     if (they !== this.theyT) this.theyE.textContent = this.theyT = they;
     if (short !== this.isShort) { // the sign between the two says it: too little, or enough
@@ -195,11 +203,11 @@ export class MillView extends View {
   }
   // A and B on two lines, each with what it makes and what it needs just now.
   hudHalves(n) {
-    const s = this.s, N = s.needs(s.phase === 'wave' ? s.queue : s.next || [], s.foes, 9), k = s.st.full ? FULL_TEMPO : 1;
+    const s = this.s, N = s.needs(s.phase === 'wave' ? s.queue : s.next || [], s.foes), has = s.fired();
     this.duel.querySelectorAll('span').forEach((e, i) => {
-      const [, you, sign, they] = e.children, a = s.st.side[i] * k, short = a < N[i] * .98;
+      const [, you, sign, they] = e.children, a = n(has.side[i]), b = n(N[i]), short = +a < +b;
       const put = (q, v) => { if (q.textContent !== v) q.textContent = v; };
-      put(you, n(a)); put(they, n(N[i])); put(sign, short ? '<' : '>');
+      put(you, a); put(they, b); put(sign, short ? '<' : '>');
       e.classList.toggle('short', short);
     });
   }
@@ -352,7 +360,12 @@ export class MillView extends View {
     b.classList.toggle('going', s.rushing);
     b.classList.toggle('hot', s.rushing && hot);
     b.classList.toggle('rest', !s.rushing && s.cool > 0);
-    this.h.act(s.rushing ? (hot ? 'Let go!' : 'Hold') : 'Rush');
+    // it fills up like the belt does, and says how hard it would hit now: a full belt is worth waiting for
+    const full = s.belt.count() / s.belt.n, hit = s.promise();
+    this.hits ??= 0; if (Math.abs(hit - this.hits) > this.hits * .07 + .4 && this.time > (this.hitT || 0)) { this.hits = hit; this.hitT = this.time + .3; } // calm enough to read
+    const at = this.hits, n = at < 20 ? Math.round(at) : Math.round(at / 5) * 5;
+    b.style.setProperty('--b', full.toFixed(2)); b.classList.toggle('brim', !s.rushing && !s.cool && full > .8);
+    this.h.act(s.rushing ? (hot ? 'Let go!' : 'Hold') : `Rush<small>hits ${n}</small>`);
     if (s.rushing) this.band.hold(s.heat, RUSH); else if (this.band.bell || this.band.pot) this.band.letGo();
   }
   // The cards stand at the top, so that the floor they are meant for stays in sight. Each shows its shape in squares.
@@ -363,6 +376,12 @@ export class MillView extends View {
     if (!v) return;
     v.classList.add('ml');
     v.querySelectorAll('.pcard').forEach((b, i) => {
+      // The choice counts at once, while the cards are still closing: whoever reaches for the new machine straight away gets it.
+      b.addEventListener('click', () => {
+        if (!b.classList.contains('taken') || s.offer !== o) return;
+        v.style.pointerEvents = 'none'; v.querySelectorAll('*').forEach(q => q.style.pointerEvents = 'none');
+        this.choosing = false; s.take(i);
+      });
       const k = o.options[i].do?.machine, n = o.options[i].do?.n || 1;
       if (k) b.querySelector('span').insertAdjacentHTML('beforebegin', '<div class="shps">' + shapePic(MACHINES[k].lv[0].c, COLOUR[k], n > 1 ? .7 : 1).repeat(n) + '</div>');
     });
@@ -371,8 +390,27 @@ export class MillView extends View {
   // ---------- what just happened ----------
   event(e) { const f = this['on_' + e.e]; if (f) f.call(this, e); }
   on_deliver(e) {
-    this.disp(e.p); this.teach.arrived(e.p);
+    const d = this.disp(e.p), a = this.lone; this.teach.arrived(e.p);
     sfx('door_shut', { vol: .5, rate: 1.4 });
+    if (!this.s.L.pairs) return;
+    // two of everything: the second one of a pair comes down a moment after the first, and the two greet each other
+    this.lone = a && a.k === e.p.k && this.s.t - a.born < .1 ? null : e.p;
+    if (!this.lone) { d.y = 9; this.twins = { a, b: e.p, t: 1.6 }; }
+  }
+  // Both hop, and a word over them. The first time it is a real announcement.
+  greet(dt) {
+    const w = this.twins, f = this.s.floor; if (!w) return;
+    if (!f.p.includes(w.a) || !f.p.includes(w.b)) return this.twins = null;
+    const both = w.a.at === 'tray' && w.b.at === 'tray';
+    if (w.t === 1.6) {
+      if (both && this.disp(w.b).y > .1) return; // still falling
+      this.disp(w.a).sq = this.disp(w.b).sq = 1.3; sfx('merge', { vol: .35, rate: 1.4 });
+      if (alike(w.a, w.b) && !S.seen.mill_twins && this.s.phase !== 'wait') { S.seen.mill_twins = 1; callout('And its twin!', 'Join them, or keep them apart', 'prize'); }
+    }
+    if ((w.t -= dt) <= 0) return this.twins = null;
+    if (!both) return;
+    const a = this.onScreen(w.a), b = this.onScreen(w.b), g = this.toGrid((a.x + b.x) / 2, this.px.tray + 84, .3), at = this.world(g[0], .3, g[1]);
+    this.labels.text('a pair', at.x, at.y, at.z, .4, GOLD, Math.min(1, w.t * 3));
   }
   on_place(e) {
     const p = e.p, d = this.disp(p), at = this.centre(p, .3);
@@ -389,10 +427,20 @@ export class MillView extends View {
     this.punch(.3);
     this.bits.burst(at.x, at.y, at.z, C.gold, 26, { glow: .8, floor: -99 });
     const name = MACHINES[e.p.k].n + ' ' + e.p.lv;
-    if (this.teach.joined) this.labels.pop(name, at.x, at.y + .5, at.z, GOLD, .5, { life: 1, up: .5 }); else callout(name + '!', 'two became one, and stronger', 'prize');
+    const busy = !!root.querySelector('.bossin'); // the boss is being announced: then a line at the foot has to do
+    if (e.out && busy) this.teach.once('miss', `<b>${name}</b> is another shape. Make room for it`, 3); else if (e.out) callout(name + '!', 'Another shape. Make room for it', 'bad'); else if (this.teach.joined || busy) this.labels.pop(name, at.x, at.y + .5, at.z, GOLD, .5, { life: 1, up: .5 }); else callout(name + '!', 'two became one, and stronger', 'prize');
     this.teach.merged(e);
   }
   on_back() { sfx('back', { vol: .5 }); }
+  // It was let go where it cannot lie: it shakes its head where it belongs, and one line says why.
+  missed(p, why) {
+    this.disp(p).wob = 1.4; sfx('snap', { vol: .5, rate: .6 });
+    this.teach.once('miss', why, 2.6);
+  }
+  on_sharp(e) {
+    if (!e.p) return; const a = this.centre(e.p, .7); this.disp(e.p).sq = 1.2; sfx('merge', { rate: 1.2 });
+    this.bits.burst(a.x, a.y, a.z, C.gold, 22, { glow: .8, floor: -99 }); this.labels.pop('Sharper', a.x, a.y + .4, a.z, GOLD, .5, { life: 1.1, up: .5 });
+  }
   on_stow() { sfx('snap', { vol: .5, rate: .8 }); }
   on_turn(e) {
     this.teach.turned(e.p); this.disp(e.p).sq = .5; sfx('flip', { vol: .5 }); }
@@ -460,14 +508,14 @@ export class MillView extends View {
     this.shake.add(e.gold ? .5 : .25);
     this.punch(e.gold ? .5 : .2);
     this.bits.burst(0, .8, -1.1, e.gold ? C.gold : 0xd9cfc0, e.gold ? 26 : 12, { v: 3, up: 2, glow: e.gold ? 1 : 0, s: 1.1, vz: -4 });
-    this.byRush(e.gold ? 'Perfect!' : e.h < RUSH.gold * .6 ? 'Too early' : 'Almost', e.gold);
+    this.byRush(e.gold ? 'Perfect! ' + Math.round(e.pow) : e.h < RUSH.gold * .6 ? 'Too early' : 'Almost', e.gold);
     this.size = e.load;
     this.teach.rushed(e);
   }
   // A word right by the button, where the eye is, so that the ball stays in sight.
   byRush(text, good = true) {
-    const g = this.toGrid(S.set.left ? 92 : view.w - 92, this.px.tray - 14, .4), a = this.world(g[0], .4, g[1]);
-    this.labels.pop(text, a.x, a.y, a.z, good ? GOLD : COL.me, good ? .42 : .34, { life: .9, up: .4 });
+    const g = this.toGrid(S.set.left ? 108 : view.w - 108, this.px.tray - 14, .4), a = this.world(g[0], .4, g[1]);
+    this.labels.pop(text, a.x, a.y, a.z, good ? GOLD : COL.me, .34, { life: .9, up: .4 });
   }
   on_burst(e) {
     this.band.burst(); this.shake.add(.5);
@@ -641,7 +689,7 @@ export class MillView extends View {
     this.labels.begin();
     this.lamps(dt); this.beltNow();
     this.machines(dt); this.outlines();
-    this.helpers(); this.people(dt);
+    this.helpers(); this.greet(dt); this.people(dt);
     this.trouble(dt); this.wallNow(dt);
   }
   // One lamp on the frame for every square in use. All of them lit is the thing to aim for.
@@ -728,7 +776,7 @@ export class MillView extends View {
       d.wob = Math.max(0, d.wob - dt * 3); d.hit = Math.max(0, d.hit - dt * 4);
       const jam = halted(p), sq = 1 - .22 * d.sq * Math.cos(d.sq * 5) - (on ? .07 * d.kick : 0), shiver = d.wob * .06 + (rush > .5 && on && !jam ? (rush - .5) * .05 : 0);
       // red-hot, not pale
-      const x = d.x - half + Math.sin(t * 50 + p.id) * shiver, tint = jam ? 0x8a7a80 : on && rush > .3 ? HOT.setHex(0xffffff).lerp(HOT2, Math.min(1, (rush - .3) * 1.3)).getHex() : 0xffffff, hot = 0;
+      const x = d.x - half + Math.sin(t * 50 + p.id) * shiver, plain = p.sharp ? 0xffe27a : 0xffffff, tint = jam ? 0x8a7a80 : on && rush > .3 ? HOT.setHex(plain).lerp(HOT2, Math.min(1, (rush - .3) * 1.3)).getHex() : plain, hot = 0;
       q.body.put(x, d.y, d.z, d.r, d.s, tint, d.hit * .04 + hot + (held ? .012 : 0) + (on && s.st.full ? d.kick * .02 : 0), sq);
       const B = boxOf(p.c), cr = Math.cos(d.r) * d.s, sr = Math.sin(d.r) * d.s;
       for (const [a, b] of p.c) {
@@ -795,12 +843,18 @@ export class MillView extends View {
     }
     if (this.aim?.t > 0) for (const p of this.s.floor.on()) if (this.aim.ids.includes(p.id)) this.outline(cellsOf(p), p.x, p.y, RED, this.time % .3 < .15);
     if (H.held && plan?.type === 'merge') {
-      const l = plan.lay; if (l.at === 'floor') this.outline(turns(l.c)[l.r], l.x, l.y, 0x7df3e6, 1);
+      // the next size is another shape: this is how it will lie, or how it would, if there were room
+      const l = plan.lay, into = plan.into, name = MACHINES[into.k].n + ' ' + (into.lv + 1), g = this.toGrid(H.cx, H.cy + cellsOf(H.p).h / 2 * this.px.cellY + 12, 1), a = this.world(g[0], 1, g[1]);
+      if (l.at === 'floor') this.outline(turns(l.c)[l.r], l.x, l.y, 0x7df3e6, 1);
+      else if (into.at === 'floor') { const q = this.s.floor.nearly(H.p, into); this.outline(turns(q.c)[q.r], q.x, q.y, RED, 1, .62); }
+      this.labels.text(l.at === 'floor' || into.at !== 'floor' ? name : 'no room for ' + name, l.at === 'floor' ? a.x : clamp(a.x, -1.1, 1.1), a.y, a.z, l.at === 'floor' || into.at !== 'floor' ? .4 : .34, l.at === 'floor' || into.at !== 'floor' ? 0x7df3e6 : RED);
     } else if (H.held && plan) {
       this.outline(turns(H.p.c)[plan.r % turns(H.p.c).length], plan.x, plan.y, 0xfff2b0, 1);
       for (const v of plan.moves) if (v.at === 'floor') {
         const T1 = turns(v.p.c); this.outline(T1[v.r % T1.length], v.x, v.y, 0x5fe0c8, 0);
       }
+    } else if (H.held && H.over) {
+      this.outline(cellsOf(H.p), H.over[0], H.over[1], RED, 1, .62); // over the floor, but not like this
     } else if (H.held && H.p.from.at === 'floor') {
       const T1 = turns(H.p.c);
       this.outline(T1[H.p.from.r % T1.length], H.p.from.x, H.p.from.y, 0xa88a70, 0);
@@ -809,11 +863,11 @@ export class MillView extends View {
     this.lids?.draw(this.paused || this.choosing ? 0 : this.dt);
     E.end(); F.end();
   }
-  outline(c, x, y, color, fill) {
-    const f = this.s.floor, E = this.edge, F = this.fillC, on = (a, b) => c.some(q => q[0] === a && q[1] === b), up = .08 + .015 * Math.sin(this.time * 9);
+  outline(c, x, y, color, fill, high = 0) { // high: above the machines, for what would lie on top of them
+    const f = this.s.floor, E = this.edge, F = this.fillC, on = (a, b) => c.some(q => q[0] === a && q[1] === b), up = high + .08 + .015 * Math.sin(this.time * 9);
     for (const [a, b] of c) {
       const X = x + a + .5 - f.w / 2, Z = y + b + .5;
-      if (fill) F.put(X, .03, Z, 0, 1, color);
+      if (fill) F.put(X, high + .03, Z, 0, 1, color);
       if (!on(a, b - 1)) E.put(X, up, Z - .5, 0, 1, color);
       if (!on(a, b + 1)) E.put(X, up, Z + .5, 0, 1, color);
       if (!on(a - 1, b)) E.put(X - .5, up, Z, Math.PI / 2, 1, color);
@@ -840,9 +894,10 @@ export class MillView extends View {
     }
     for (const p of f.p) if (p.at === 'floor' && MACHINES[p.k].make && !halted(p) && s.boss?.line?.id !== p.id) {
       const q = st.per.get(p.id); if (!q) continue;
-      const k = q.speed * q.n * (1 + q.fire);
+      const k = q.speed * q.n * (1 + q.fire) * (p.sharp || 1);
       if (k > 1.01) {
-        const a = this.centre(p, .8);
+        const a = this.centre(p, .8), g = this.gained;
+        if (g && this.time - g.t < .95 && Math.abs(a.x - g.x) < 1.2 && Math.abs(a.y - g.y) + Math.abs(a.z - g.z) < 1) continue; // "+4" is being said right here
         this.labels.text('×' + fmt1(k), a.x, a.y, a.z, .4, k > 3.9 ? GOLD : COL.me);
       }
     }
@@ -925,7 +980,8 @@ export class MillView extends View {
       if (f.k === 'boss') {
         const jump = f.B.does === 'stomp', w = f.act > 0 ? 1.5 - f.act : 0, up = jump && w > 0 && w < .95 ? Math.sin(w / .95 * Math.PI) * 1.5 : 0, sq = !jump && f.act > 0 ? 1 + .16 * Math.sin(Math.min(1, w) * Math.PI / 2) * (w < 1 ? 1 : 2 - w * 1.2) : f.act > 0 && w > .95 ? 1 - .35 * Math.max(0, 1 - (w - .95) * 4) : 1;
         q.put(f.x, up + Math.abs(Math.sin(f.walk * 1.2)) * .12, -f.y, 0, f.s, 0xffffff, f.fl * .3, sq, 0, Math.sin(f.walk * 1.2) * .06);
-        this.number(f, f.s * .5 + up, .8); if (f.tier) this.labels.text('tier ' + f.tier, f.x, f.s * .5 + up + .62, -f.y, .42, COL.me);
+        this.number(f, f.s * .5 + up + Math.max(0, 1 - f.y / 3.4) * f.s * .95, .8); // at the wall it moves up to his forehead, so that it never hides the gunners
+        if (f.tier) this.labels.text('tier ' + f.tier, f.x, f.s * .5 + up + .62, -f.y, .42, COL.me);
         continue;
       }
       if (f.k !== 'brute') this.discs.put(f.x + .07, .04, -f.y + bang - .05, 0, f.s * .78, 0x101a10);

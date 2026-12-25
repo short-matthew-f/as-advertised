@@ -310,7 +310,7 @@ input[type=range]{width:46%;accent-color:var(--teal);height:28px;touch-action:pa
 .rvbar.jolt{animation:rvjolt .5s}@keyframes rvjolt{20%{transform:translateX(-50%) rotate(-2deg) scale(1.08)}50%{transform:translateX(-50%) rotate(1.5deg)}}
 /*@quest*/
 /* who is off the edge: a face, a number, an arrow */
-.qmark{position:absolute;left:-46px;top:-18px;width:92px;height:36px;border-radius:18px;background:#a32c5cf0;box-shadow:inset 0 0 0 2.5px #ffc4d8,0 3px 7px #0007;display:flex;align-items:center;justify-content:center;gap:4px;pointer-events:none;will-change:transform}
+.qmark{position:absolute;left:-46px;top:-18px;width:92px;height:36px;border-radius:18px;background:#a32c5cf0;box-shadow:inset 0 0 0 2.5px #ffc4d8,0 3px 7px #0007;display:flex;align-items:center;justify-content:center;gap:4px;pointer-events:auto;cursor:pointer;will-change:transform}.qmark:before{content:"";position:absolute;inset:-7px}
 .qmark svg{width:23px;height:23px;flex:none}.qmark b{font-size:17px;line-height:1;font-weight:900;color:#fff}
 .qmark i{position:absolute;left:50%;top:50%;width:0;height:0}.qmark i:after{content:"";position:absolute;left:20px;top:-9px;border:9px solid transparent;border-left:12px solid #ffc4d8;border-right:0}
 .qmark.good{background:#4d8a2ff0;box-shadow:inset 0 0 0 2.5px #e2ffc4,0 3px 7px #0007}.qmark.good i:after{border-left-color:#e2ffc4}
@@ -319,9 +319,8 @@ input[type=range]{width:46%;accent-color:var(--teal);height:28px;touch-action:pa
 .qrule{margin:6px auto 0;width:max-content;max-width:calc(100vw - 28px);padding:5px 13px;border-radius:13px;background:#1a2f38e0;color:#ffe9c4;font-size:13.5px;line-height:1.2;font-weight:700}.qrule b{color:#ffd86b}
 /* words go under the road, beside the button; shouts go above it, under the counters */
 #ui:has(.hud.qs) .goal{width:calc(100vw - 16px);max-width:none}
-#ui:has(.hud.qs) .toast,#ui:has(.hud.qs) .hint.lesson{top:auto;left:14px;right:124px;bottom:calc(var(--sb) + 26px);transform:none;width:auto;max-width:none;padding:10px 14px;border-radius:17px;background:#1a2f38f0;font-size:15px;line-height:1.28;text-align:left;text-shadow:none;text-wrap:pretty}
-#ui:has(.hud.qs) .hint.lesson b{color:#ffd86b}#ui:has(.hud.qs) .hint.lesson b.bad{color:#ff9cc4}
-#ui:has(.hud.qs):has(.act.left) .toast,#ui:has(.hud.qs):has(.act.left) .hint.lesson{left:124px;right:14px}
+#ui:has(.hud.qs) .toast,#ui:has(.hud.qs) .hint.lesson{top:auto;left:14px;right:14px;bottom:calc(var(--sb) + 18px);transform:none;width:auto;max-width:none;padding:10px 14px;border-radius:17px;background:#1a2f38f0;font-size:15px;line-height:1.28;text-align:left;text-shadow:none;text-wrap:pretty}
+#ui:has(.hud.qs) .hint.lesson b{color:#ffd86b}#ui:has(.hud.qs) .hint.lesson b.bad{color:#ff9cc4}#ui:has(.hud.qs) .hint.lesson b.dim{color:#cfc3d8}
 #ui:has(.hud.qs):has(.toast) .hint.lesson{visibility:hidden}
 #ui:has(.hud.qs):has(.lesson) .say,#ui:has(.hud.qs):has(.toast) .say,#ui:has(.hud.qs):has(.bossin) .say{display:none}
 #ui:has(.hud.qs) .callout{top:calc(var(--st) + 128px)}
@@ -331,6 +330,13 @@ input[type=range]{width:46%;accent-color:var(--teal);height:28px;touch-action:pa
 #ui:has(.hud.qend) .big{top:calc(var(--st) + 128px);bottom:auto}#ui:has(.hud.qend) .qrule{display:none!important}
 #ui:has(.hud.qs) .hint.strike{bottom:calc(var(--sb) + 34px);left:20px;right:128px;width:auto;transform:none;padding:8px 14px;border-radius:18px;background:#2b1626e6;color:#ffd86b;font-size:17px;line-height:1.2}
 #ui:has(.hud.qmap) .hint.lesson,#ui:has(.hud.qmap) .toast{opacity:0}
+/* five things in the header, on narrow screens too */
+.hud.qs{gap:6px}.hud.qs .pill{padding:0 10px 0 7px;gap:4px}.hud.qs .rbtn{width:41px}.hud.qs .rbtn.lit{background:#ffe9c4}.hud.qs .rbtn.lit svg path{stroke:#2b1626}
+.hud.qs.qend .rbtn[aria-label=Undo],.hud.qs.qend .rbtn[aria-label=Hint],.hud.qs.qend .rbtn[aria-label=Map]{visibility:hidden}
+.tgoals .stargoal.won{background:#ffc23d;color:#2b1626}.tgoals .stargoal.won b{color:#2b1626}.tgoals .stargoal.won svg path{fill:#2b1626}
+.pcard.nowhere{box-shadow:0 6px 0 #8f8399,0 14px 24px #0006;background:linear-gradient(#e9e2ea,#cfc3d8)}.pcard.nowhere em{background:#5d5166}.pcard.nowhere img{opacity:.6}
+@media(max-width:380px){.hud.qs{gap:3px}}
+#ui:has(.hud.qs):has(.act.left) .hint.strike{left:128px;right:20px}#ui:has(.hud.qs):has(.strike) .say{display:none}
 /* the way back, when there is no way on */
 .hud.qs .now{background:var(--gold);animation:qglow .5s infinite alternate}@keyframes qglow{to{box-shadow:0 0 0 6px #ffc23d70}}.hud.qs .now path{stroke:#2b1626}
 /*@pour*/
@@ -357,9 +363,9 @@ input[type=range]{width:46%;accent-color:var(--teal);height:28px;touch-action:pa
 .hud.ml .pill.s{position:relative}
 .hud.ml em{font-style:normal;color:#ffc23d;font-size:14px;margin-left:1px}.hud.ml em::before{content:"★"}.hud.ml .lost em{opacity:.35;text-decoration:line-through}
 .duel.ab{flex-direction:column;align-items:stretch;gap:0!important;padding:2px 9px 2px 5px!important}.duel.ab span{display:grid;grid-template-columns:16px 30px 14px 30px;min-width:0;align-items:center;justify-items:center;line-height:17px}.duel.ab b{font-size:14.500px}.duel.ab u{text-decoration:none;font-weight:900;font-size:12px;line-height:14px;width:15px;border-radius:4px;color:#2b1626;text-align:center}.duel.ab i{font-size:14px;margin:0}.duel.ab .short i{color:#ff7a9c}
-.duel.short i{animation:ache .5s infinite alternate}@keyframes ache{to{transform:scale(1.3)}}.duel .hop{animation:bump .25s;display:inline-block}
+.duel.hands small:first-of-type{opacity:1}.duel.hands .you+small{color:#ffb59a}.duel.short i{animation:ache .5s infinite alternate}@keyframes ache{to{transform:scale(1.3)}}.duel .hop{animation:bump .25s;display:inline-block}
 /* one place for each kind of message: shouts over the field, help at the foot */
-#ui:has(.hud.ml) .big{top:calc(var(--st) + 74px);font-size:38px}#ui:has(.hud.ml) .callout{top:calc(var(--st) + 82px)}#ui:has(.hud.ml) .big small{font-size:16px;line-height:1.35}
+#ui:has(.hud.ml) .big{top:calc(var(--st) + 74px);font-size:38px}#ui:has(.hud.ml) .callout{top:calc(var(--st) + 82px)}#ui:has(.hud.ml) .big small{font-size:16px;line-height:1.35}#ui:has(.hud.ml) .callout small{text-shadow:0 1px 0 #2b1626,0 0 4px #2b1626,0 0 4px #2b1626,0 0 7px #2b1626}
 #ui:has(.hud.ml):has(.callout) .say,#ui:has(.hud.ml):has(.bossin) .say{visibility:hidden} /* the announcer has no caption while something is being shouted */
 #ui:has(.hud.ml) .say,#ui:has(.hud.ml) .say.huge{left:50%;transform:translateX(-50%);bottom:auto;top:calc(var(--st) + 58px);max-width:92vw}#ui:has(.hud.ml) .aid{bottom:auto;top:calc(var(--st) + 58px);max-width:90vw}
 .hint.ml{bottom:calc(var(--foot,28px) - 23px);width:calc(100vw - 20px);font-size:14px;line-height:20px;white-space:nowrap;font-weight:700}.hint.ml b{color:#ffd257}
@@ -370,9 +376,9 @@ input[type=range]{width:46%;accent-color:var(--teal);height:28px;touch-action:pa
 .veil.pick.ml .picks{width:100%;max-width:400px;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.veil.pick.ml h2,.veil.pick.ml .psub{grid-column:1/-1}.veil.pick.ml h2{font-size:23px}.veil.pick.ml .psub{font-size:14px;line-height:1.35;margin:-8px 0 2px}
 .veil.pick.ml .pcard{position:relative;flex-direction:column;align-items:center;text-align:center;gap:2px;padding:8px 6px 10px;min-height:196px;border-radius:18px}.veil.pick.ml .pcard img{width:76px;height:76px;margin:-2px 0 -4px}.veil.pick.ml .pcard b{font-size:17px}.veil.pick.ml .pcard small{font-size:13px;line-height:1.18}.veil.pick.ml .pcard .shp{height:32px;width:auto;margin:2px 0}.veil.pick.ml .pcard em{top:-10px;right:auto;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:11.5px}
 /* Rush: the ring is the heat. Gold at the end of it means let go */
-.act.mrush{width:88px;height:88px;bottom:calc(var(--foot,28px) + 8px);right:14px;overflow:visible;font-size:20px;color:#2b1626;background:radial-gradient(circle at 50% 30%,#fffaf0,#e9d6b8 75%);box-shadow:0 5px 0 #a58c66}
+.act.mrush{width:88px;height:88px;bottom:calc(var(--foot,28px) + 8px);right:14px;overflow:visible;font-size:20px;color:#2b1626;background:linear-gradient(0deg,#ffc845 calc(var(--b,0)*100%),#fff4df 0);box-shadow:0 5px 0 #a58c66}.act.mrush small{display:block;font-size:12.5px;line-height:1.1;font-weight:800;opacity:.85}.act.mrush.brim{box-shadow:0 5px 0 #a8720f,0 0 26px #ffd257}
 .act.mrush.left{right:auto;left:14px}
 .act.mrush .cd{display:none}.act.mrush::before{content:"";position:absolute;inset:-9px;border-radius:50%;background:conic-gradient(var(--c,#ff8a3c) calc(var(--m,0)*360deg),#0000 0),conic-gradient(#2b1626b0 0 53%,#ffd257 53% 100%);-webkit-mask:radial-gradient(closest-side,#0000 calc(100% - 9px),#000 calc(100% - 8px));mask:radial-gradient(closest-side,#0000 calc(100% - 9px),#000 calc(100% - 8px))}
 .act.mrush.going{background:#ff7a2e;color:#fff;box-shadow:0 5px 0 #a8420f,0 0 30px #ff9a4a}.act.mrush.hot{--c:#ffc23d;background:radial-gradient(circle at 50% 30%,#fff0a8,#ffb92e 75%);box-shadow:0 5px 0 #a8720f,0 0 34px #ffd257;color:#5a2408;font-size:18px;animation:rushready .14s infinite alternate}
-.act.mrush.rest::before{background:conic-gradient(#8fd8cf calc(var(--m,0)*360deg),#2b1626b0 0)}.act.mrush.rest{background:#4a3a42;color:#fff1d680;box-shadow:0 5px 0 #1c1019}
+.act.mrush.rest::before{background:conic-gradient(#8fd8cf calc(var(--m,0)*360deg),#2b1626b0 0)}.act.mrush.rest{background:linear-gradient(0deg,#7a5b35 calc(var(--b,0)*100%),#4a3a42 0);color:#fff1d680;box-shadow:0 5px 0 #1c1019}
 .act.mrush.arrive{animation:rusharrive .55s cubic-bezier(.2,1.5,.4,1)}.act.mrush.hot.arrive{animation:rushready .14s infinite alternate}

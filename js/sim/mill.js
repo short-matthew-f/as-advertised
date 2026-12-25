@@ -135,12 +135,12 @@ export class MillSim {
   }
   put(q) {
     const p = this.hand; if (!p || !q) return this.back();
-    const was = this.st.links.length, f = p.from; this.hand = null;
+    const was = this.st.links.length, f = p.from, on = q.into?.at === 'floor'; this.hand = null;
     const o = this.floor.put(p, q); if (o.at === 'tray') o.slot = -1;
     const same = q.type === 'free' && f.at === 'floor' && f.x === p.x && f.y === p.y && f.r === p.r;
     if (f.at === 'floor' && !same) this.shifts++; this.changed();
     this.unpack();
-    this.ev.push({ e: q.type === 'merge' ? 'merge' : 'place', p: o, same, moves: q.moves, links: this.st.links.length - was, new: f.at === 'tray' });
+    this.ev.push({ e: q.type === 'merge' ? 'merge' : 'place', p: o, same, out: on && o.at === 'tray', moves: q.moves, links: this.st.links.length - was, new: f.at === 'tray' });
     if (!this.began) this.start(); return o;
   }
   back() {
@@ -192,10 +192,15 @@ export class MillSim {
     this.heat = 0; if (h < .2) return this.ev.push({ e: 'puff' });
     const gold = h >= RUSH.gold; this.cool = (gold ? RUSH.quick * (this.has('wind') ? .6 : 1) : RUSH.cool) * (this.night ? .4 : 1);
     if (gold) { this.golds++; this.boss && thaw(this); }
-    const load = this.volley > 0 ? 0 : this.swallow(gold ? 1 : .4);
-    const pow = Math.max(3, this.st.base) * (gold ? 1 : .55) * h + load * .35;
+    const load = this.volley > 0 ? 0 : this.swallow(gold ? 1 : .4), pow = this.blow(h, gold, load);
     this.balls.push({ x: this.thick(), y: .3, r: .7 + .4 * h + Math.min(gold ? .9 : .4, load * .022), gold, load, pow: pow * this.power * (gold && this.has('plate') ? 1.4 : 1), hit: new Set() });
-    this.ev.push({ e: 'big', gold, h, load });
+    this.ev.push({ e: 'big', gold, h, load, pow: this.balls.at(-1).pow });
+  }
+  blow(h, gold, load) { return Math.max(3, this.st.base) * (gold ? 1 : .55) * h + load * .35; }
+  // How hard it would hit if it were held into the gold now: that is the reason to wait for a full belt.
+  promise() {
+    const load = this.volley > 0 ? 0 : this.belt.slots.reduce((a, q) => a + (q ? q.d * q.n : 0), 0);
+    return this.blow(1, true, load) * this.power * (this.has('plate') ? 1.4 : 1);
   }
   // The big shot is made of what lies on the belt just then, so nothing that was made too much is made for nothing.
   swallow(share) {
@@ -246,6 +251,27 @@ export class MillSim {
       q.u = u; q.x = (u - .5) * 2 * 2.75;
       q.row = m > 6 ? i % 2 : 0; q.off = (i * 5) % 16;
     });
+  }
+  // What really leaves the wall each second. A floor can make more than its gunners can fire; the rest rides round on the belt.
+  // side: the two ends of the wall, each for itself. hands: what they are too few for, if they are.
+  fired() {
+    const st = this.st, two = this.L.halves ? 2 : 1, side = [0, 0]; let hands = '', worst = 1.05;
+    if (this.night) return { total: st.total + this.night.rate, side: st.side, hands }; // the big gun takes everything
+    for (let i = 0; i < two; i++) {
+      const kinds = {};
+      for (const p of this.floor.p) {
+        const q = st.per.get(p.id); if (!q?.rate) continue;
+        const share = two < 2 ? 1 : q.side === 2 ? .5 : +(q.side === i), k = kinds[MACHINES[p.k].make] ||= { n: 0, d: 0 };
+        k.n += q.goes * q.n * share; k.d += q.rate * share;
+      }
+      for (const m in kinds) {
+        const can = this.crew.reduce((a, c) => a + (CREW[c.k].wants === m && (two < 2 || c.side === i) ? 2 * TPS / CREW[c.k].every : 0), 0), { n, d } = kinds[m];
+        if (n > can * worst) { hands = m; worst = n / Math.max(.1, can); }
+        side[i] += n ? d * Math.min(1, can / n) : 0;
+      }
+    }
+    const k = st.full ? FULL_TEMPO : 1, [a, b] = side.map(v => v * k), [u, v] = this.floor.lean;
+    return { total: two < 2 ? a : Math.min(a / u, b / v, a + b), side: [a, b], hands };
   }
   // The most that these people could fire in a second, bags full.
   hands(k = 'shot') { return this.crew.reduce((a, c) => a + (CREW[c.k].wants === k ? 2 * TPS / CREW[c.k].every : 0), 0); }
@@ -313,12 +339,9 @@ export class MillSim {
     this.ev.push({ e: 'wave', w: this.wave, of: this.waves.length, last: this.wave === this.waves.length, boss: L.some(g => g.k === 'boss') }); // a boss brings his own card
   }
   ahead() { const w = this.waves[this.wave]; return typeof w === 'function' ? w() : w || null; } // some waves are only decided when it is their turn
-  // What has to come off the belt every second so that nobody in this wave touches the wall.
-need(L = this.phase === 'wave' ? this.queue : this.next || [], foes = this.foes) {
-    const N = this.needs(L, foes); let n = this.L.halves ? N[0] + N[1] : N[2];
-    const b = this.boss;
-    if (b?.hp > 0 && this.wave) n = Math.max(n, b.hp / this.power / this.leftFor(b.y));
-    return n;
+  // What has to leave the wall every second so that nobody in this wave gets to it. The cards and the bar both show exactly this.
+  need(L = this.phase === 'wave' ? this.queue : this.next || [], foes = this.foes) {
+    const N = this.needs(L, foes); return this.L.halves ? N[0] + N[1] : N[2];
   }
   // Seconds in which he has to fall, from this far away: he comes in fast, then walks slowly, and half the wall may go. The night shift
   // sends him back once, which is worth another half minute.
@@ -330,16 +353,21 @@ need(L = this.phase === 'wave' ? this.queue : this.next || [], foes = this.foes)
   // What goes out every second: the floor, and at night the big gun as well.
   made() { return this.st.total + (this.night?.rate || 0); }
   // The same for the left, for the right, and for everybody together. soon: only look that many seconds ahead.
+  // First everything they have, divided by the time there is; then L.gauge brings that down to what it really takes, because the Rush
+  // and the thrown comments do a part of it: [of the horde, of the boss], measured with devtools/mill/fit.mjs.
   needs(L, foes, soon = 1e9) {
-    const wt = this.phase === 'wave' ? this.wt : 0, A = [];
+    const wt = this.phase === 'wave' ? this.wt : 0, A = [], [few, him] = this.L.gauge;
     for (const f of foes) if (f.k !== 'boss') A.push([far(f.y, f.sp), f.hp, f.side]);
     for (const g of L) if (g.k !== 'boss' && g.at - wt < soon) A.push([g.at - wt + far(FIELD.len, FOES[g.k].sp * (g.sp || 1)), g.hp ?? FOES[g.k].hp * this.hard(), +(g.x > 0)]);
     A.sort((a, b) => a[0] - b[0]);
     const s = [0, 0, 0], n = [0, 0, 0];
     for (const [t, hp, side] of A) for (const i of [side, 2]) {
-      s[i] += hp / this.power; n[i] = Math.max(n[i], s[i] / Math.max(5, t));
+      s[i] += hp / this.power * few; n[i] = Math.max(n[i], s[i] / Math.max(5, t));
     }
-    return n;
+    const coming = L.find(g => g.k === 'boss'), b = this.boss?.hp > 0 ? this.boss : coming && { hp: coming.hp, y: FIELD.len };
+    if (!b) return n;
+    const all = b.hp / this.power / this.leftFor(b.y) * him;
+    return n.map((v, i) => Math.max(v, v / 2 + (i < 2 ? all / 2 : all)));
   }
   // Which way does the horde lean, as far as one can see? The floor is measured against that.
   leaning() {
@@ -574,18 +602,19 @@ need(L = this.phase === 'wave' ? this.queue : this.next || [], foes = this.foes)
     if (this.hand) Object.assign(f.get(this.hand.id), this.hand.from);
     const q = lastPiece(f, this.rng);
     if (q && q.moves < 4) return this.bigPress(q.c, q.moves);
-    const g = f.clone(), loose = g.inTray();
+    const g = f.clone(), loose = g.inTray(); let stay = 0;
     if (loose.length) {
       const way = solve(g, this.rng);
-      if (!way) { this.last = this.floor.get(loose[0].id); return this.last; } // no room even for what there is: then that is the last one
-      for (const w of way) Object.assign(g.get(w.id), { at: 'floor', x: w.x, y: w.y, r: w.r });
+      if (!way && loose.length >= TRAY) { this.last = this.floor.get(loose[0].id); return this.last; } // nowhere to put another one
+      // If there is no room for what lies in the tray, it may stay there: the gaps are closed without it, so the star is never out of reach.
+      if (way) for (const w of way) Object.assign(g.get(w.id), { at: 'floor', x: w.x, y: w.y, r: w.r }); else stay = 1;
     }
     const gaps = g.gaps().sort((a, b) => a.length - b.length);
     if (!gaps.length) { this.last = this.floor.get(loose[0]?.id); return this.last; }
     gaps.forEach((c, i) => {
       const end = i === gaps.length - 1;
       if (c.length < 3) this.last = this.deliver(c.length > 1 ? 'bellows' : 'grease');
-      else if (end) this.bigPress(c, loose.length);
+      else if (end) this.bigPress(c, stay ? 0 : loose.length);
       else this.last = this.deliver('press', 1, { c });
     });
   }
