@@ -370,7 +370,7 @@ export class QuestView extends View {
       this.dare1 = { i, s, t: asked };
       this.words.pop('Sure?', p.x, p.y + 1.7, p.z, CYAN, .8, { life: 1, up: .8 });
       sfx('knock');
-      this.lesson(`That is ${w.steps} steps, and he takes as many: he eats <b>${eaten.join('</b> and <b>')}</b> and has <b>${num(he(w.after))}</b>. Tap again to go anyway.`);
+      this.lesson(`That is ${w.steps} steps, and he takes as many: he eats <b>${eaten.join('</b>, <b>').replace(/, (?=[^,]*$)/, ' and ')}</b> and has <b>${num(he(w.after))}</b>. Tap again to go anyway.`);
       return { r: 'ask' };
     }
     const knew = this.dare1?.warned, res = G.tap(i, sure);
