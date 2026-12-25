@@ -698,7 +698,8 @@ export class MillView extends View {
     this.hurtFx = 1; this.wallGone = 1;
     this.h.hint('');
     for (let i = -4; i <= 4; i++) this.bits.burst(i * .7, .5, -.8, C.wood, 7, { v: 4, up: 6, s: 1.3, vz: 3 });
-    big('They are in', WHY[r.why] || '');
+    const [what, then] = r.how ? told(r.how, this.s) : [WHY[r.why] || '', ''];
+    big('They are in', what + (then ? '<br>' + then : '')); if (r.how) r.crit[0] = [`${r.crit[0][0]}<br><small>${what}${then ? '. ' + then : ''}</small>`, false]; // it stays to be read on the sheet
     this.finish(r, 3);
   }
 
@@ -1024,7 +1025,15 @@ const fresh = c => { c.begin(); return c; };
 const fmt1 = v => (Math.round(v * 10) / 10).toString();
 // Why it went wrong, in words, from what the rules counted. Never a guess.
 export const WHY = { jam: 'A machine stood still. Tap it to start it again', loose: 'A machine was left off the floor', alone: 'A helper was touching nothing', packed: 'The belt was packed. You needed more people', rush: 'You never let the Rush go in the gold', slow: 'The floor did not make enough',
-  ice: 'The ice was left on. Three taps break it', lock: 'A machine stood on a padlock. Move it off', armour: 'Small shots bounce off armour. Pack them or burn them', crowd: 'Crates were wasted on a paper crowd', wait: 'A slow machine made all the others wait', lid: 'You left their comments lying on the floor. Swipe them off', stolen: 'He had your best machine. Hold on to it next time' };
+  ice: 'The ice was left on. Three taps break it', lock: 'A machine stood on a padlock. Move it off', lid: 'You left their comments lying on the floor. Swipe them off', stolen: 'He had your best machine. Hold on to it next time' };
+// Where there are lines the reason has numbers, the ones that stood at the top, and one thing to do about it.
+const NAME = { grunt: 'The crowd', runner: 'The quick ones', shield: 'The shields', brute: 'The big ones', tin: 'Armour', paper: 'Paper' }, STOP = { ice: 'under ice', lock: 'locked', lid: 'under their comments', jam: 'at a standstill', stolen: 'on his line' };
+const told = (q, s) => {
+  const n = v => v < 9.95 ? Math.round(v * 10) / 10 : Math.round(v), many = ['', 'One machine was ', 'Two machines were ', 'Three machines were '], him = q.k === 'boss';
+  if (STOP[q.why]) return [`${many[Math.min(3, q.n)] || many[1]}${STOP[q.why]}`, `You hit ${n(q.hit)}, not ${n(q.free)}`];
+  const M = k => MACHINES[k].n, tip = { loose: q.p && `The ${M(q.p.k)} in your tray would have made it ${n(q.with)}`, armour: 'Pack the bullets, or burn them', crowd: 'Small shots do more here than crates', wait: q.slow && `The ${M(q.slow)} was too slow. Bellows beside it`, slow: q.packed ? 'The belt was full: too few gunners' : !q.golds ? 'Hold Rush into the gold, then let go' : '' }[q.why];
+  return [`${him ? s.boss?.B?.n || 'The big one' : NAME[q.k] || 'They'}: you hit ${n(q.hit)}, ${him ? 'he' : 'they'} needed ${n(q.need)}`, tip || ''];
+};
 // Its shape in squares. One with an arrow shows its hole and its nose here too: that is where people meet them first.
 const shapePic = (kind, s = 1) => {
   const c = ways({ k: kind, lv: 1, c: MACHINES[kind].lv[0].c })[0], { w, h } = boxOf(c), n = Math.max(w, h, 2), k = 60 / Math.max(3, n) * s, at = ([x, y]) => [(x + .5) * k + 1, (y + .5) * k + 1];

@@ -238,7 +238,7 @@ function rethink(s, b, lv, style, r, loose, take) {
     }
     next.sort((a, b) => b.v - a.v); front = next.slice(0, lv > 1 ? 5 : 2).map(({ v, L, k }) => { const f = k.clone(); for (const q of L.slice(-1)) Object.assign(f.get(q.id), q); return { f, v, L }; });
   }
-  if (one) { if (best.L) b.todo = best.L; return; }
+  if (one && (best.L || s.st.goods?.length)) { if (best.L) b.todo = best.L; return; } // with nothing at all being made anybody starts moving everything about
   const hit = search(F, r, { worth, ...(lv > 1 ? { runs: 4, steps: 240 } : { runs: 2, steps: 110 }) }), L = hit.at.filter(q => { const p = s.floor.get(q.id); return q.at === 'floor' && (p.at !== 'floor' || p.x !== q.x || p.y !== q.y || p.r !== q.r); });
   const g = gain(hit.rate, L.length) + (loose.length - hit.at.filter(q => q.at !== 'floor').length) * .5; if (g > best.g) best = { g, n: L.length, L };
   if (best.L) b.todo = best.L;
