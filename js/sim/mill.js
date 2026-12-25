@@ -825,7 +825,7 @@ export class MillSim {
       if (this.last && !this.flooded && this.t - this.last.born > 17) this.sendFlood(22); // he does not wait for ever
       if (!this.queue.length && !this.foes.length) {
         this.phase = 'rest'; this.rest = 1.1;
-        this.next = this.ahead(); turnAhead(this);
+        turnAhead(this); this.next = this.ahead();
         const grow = this.first ? this.wave === 2 : !!this.L.swell?.includes(this.wave); // the floor gets bigger, and there is room to breathe again
         this.ev.push({ e: 'clear', w: this.wave, grow });
         if (grow) growFloor(this);

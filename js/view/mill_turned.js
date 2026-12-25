@@ -11,7 +11,7 @@ function cloudGeo() {
 }
 function balloonGeo() {
   const k = new Kit(), t = { tint: 1, flat: 1 };
-  k.ball(.2, C.white, { y: .72, seg: 9, rows: 7, ...t }); k.box(.05, .05, .05, C.white, { y: .5, ...t }); k.box(.022, .48, .022, 0xfff4e0, { y: .25, flat: 1 });
+  k.ball(.2, C.white, { y: .72, seg: 7, rows: 5, ...t }); k.box(.05, .05, .05, C.white, { y: .5, ...t }); k.box(.022, .48, .022, 0xfff4e0, { y: .25, flat: 1 });
   return k.geo();
 }
 function ribbonGeo() { const k = new Kit(), t = { tint: 1, flat: 1 }; k.box(.74, .1, .05, C.white, t); k.box(.13, .2, .08, C.white, { x: .37, ...t }); return k.geo(); }
