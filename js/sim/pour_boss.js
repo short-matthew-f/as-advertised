@@ -1,17 +1,18 @@
 // He comes last. Every boss reaches down into the field in his own way, and always shows it before he can be beaten.
 // Two halves: at half he is knocked into the barrel, and for ten seconds everything you built runs at once.
 import { clamp } from '../core/rng.js';
-import { BOSSES, FLOODFLOW, FENCE } from './pour_data.js';
+import { BOSSES, FLOODFLOW, FENCE, CUP, FLOW, SWAP } from './pour_data.js';
 
-const FIRST = d => d <= 1 ? 9 : 11 + d * .3;  // seconds of ordinary pouring that his first half takes
+const FIRST = d => d <= 1 ? 13 : 16 + d * .3; // seconds of ordinary pouring that his first half takes
 const SECOND = d => 4.6 + Math.max(0, d - 6) * .4; // and seconds of the barrel for his second: on the last levels it is a near thing
+const BARREL = FLOODFLOW / (CUP / (CUP / FLOW + SWAP)) * .8;
 const TIRED = 18;
 const STAG = 1.1, SHOW = 6; // how long he reels, and the least his second half lasts after that
 const HOLD = 1.5;    // where he stops during the first half
 
 export function bossIn(s) {
   const id = ((s.o.boss ?? s.o.region ?? 0) + s.round) % 5, B = BOSSES[id];
-  const hp = (s.stock + s.pace * FIRST(s.d)) * s.climb, b = { ...B, boss: 1, n: id, type: 'boss', x: 7.4, z: -1.5, hp, max: hp, due: 0, fl: 0, r: 1.1, size: 3, stage: 1, st: 'in', atk: 1, adds: 3, slam: 0, fed: 0, seen: 0, ph: 0, i: 0 };
+  const hp = s.pace * FIRST(s.d) * (B.less || 1), b = { ...B, boss: 1, n: id, type: 'boss', x: 7.4, z: -1.5, hp, max: hp, due: 0, fl: 0, r: 1.1, size: 3, stage: 1, st: 'in', atk: 1, adds: 3, slam: 0, fed: 0, seen: 0, ph: 0, i: 0 };
   s.boss = b; s.foes.push(b); s.ev.push({ e: 'boss', b });
 }
 // 0..1 for the bar: each half of it is one half of the fight, however long that half is.
@@ -36,8 +37,8 @@ function calm(s) { for (const q of [...s.f.signs]) s.unsign(q); if (s.toll) { s.
 
 // Halfway. He is knocked back into the barrel.
 function crack(s, b) {
-  calm(s); b.stage = 2; b.st = 'stagger'; b.tm = 0; b.due = 0; const gold = s.d <= 1 ? 2.2 : 1, make = s.pace / s.supply * FLOODFLOW * .8 * gold; // what the barrel should bring in each second, going by how well you have done
-  b.max = b.hp = (s.stock * .8 + make * SECOND(s.d)) * s.climb;
+  calm(s); b.stage = 2; b.st = 'stagger'; b.tm = 0; b.due = 0; const gold = s.d <= 1 ? 2.2 : 1, make = s.pace * BARREL * gold; // what the barrel should bring in each second
+  b.max = b.hp = make * SECOND(s.d) * (b.less || 1); // (less: he helps himself to half of what you make, so he needs fewer of his own)
   s.flood = s.floodFor; s.close(); s.cup.swap = 0; s.ev.push({ e: 'flood' });
   for (let i = 0; i < 4; i++) s.group('grunt', make * .8, s.t + .6 + i * 2, { most: 34 }); // and everybody he knows comes with him
   s.q.sort((a, c) => a.at - c.at);
@@ -54,8 +55,8 @@ export function bossStep(s, b, dt) {
   if (b.st === 'in') { if (b.x < 5) { b.st = 'fight'; s.ev.push({ e: 'roar' }); } return; }
   if (b.x <= FENCE + 1.4 && (b.slam += dt) > 1.3) { b.slam = 0; s.ev.push({ e: 'slam' }); b.slams = (b.slams || 0) + 1; s.gnaw(11 * 1.15 ** Math.max(0, b.slams - 6), 'boss'); if (s.over) return; }
   if (b.stage > 1) return;
-  if ((b.adds -= dt) <= 0) { b.adds = 5; const now = Math.min(s.pace, s.made * .8 + s.yard * .2); // his tricks cost you balls; those who come with him know that
-    s.group(b.i % 2 ? 'runner' : 'grunt', now * 1.6 * s.climb, s.t, { most: 24 }); s.q.sort((a, c) => a.at - c.at); }
+  if ((b.adds -= dt) <= 0) { b.adds = 5; // his tricks cost you balls; those who come with him know that
+    s.group(b.i % 2 ? 'runner' : 'grunt', s.pace * 1.3, s.t, { most: 24 }); s.q.sort((a, c) => a.at - c.at); }
   STEPS[b.id]?.(s, b, dt); if ((b.atk -= dt) <= 0) { b.atk = TRICKS[b.id](s, b); b.i++; }
 }
 

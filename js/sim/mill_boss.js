@@ -94,7 +94,7 @@ export const TRICKS = {
         f.line = null; f.wait = 8;
         s.hurt(f, f.max * .035); s.ev.push({ e: 'snap', f, p });
       } else if (l.t > REEL) {
-        f.line = null; s.lose(p); f.mine = p;
+        f.line = null; f.was = s.st.total; s.lose(p); f.mine = p;
         f.owed = f.hp - f.max * .1; f.shot = 1.2; s.ev.push({ e: 'stolen', f, p });
       }
       return false;

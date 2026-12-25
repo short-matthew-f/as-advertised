@@ -81,8 +81,8 @@ function board(v, f, dt, t) {
       if (g.heats) { // how warm it is, and where it goes next
         for (let i = 0; i < 9; i++) v.dots.put(...v.at(x + (i - 4) * .22, y - .4, .42), 0, i < g.heat * 3 ? 1.15 : .7, i < g.heat * 3 ? (g.n > 4 ? 0xffa23a : 0xffe27a) : 0x274a50);
         const q = f.next(g), P = (n, X, up, size, col) => { const p = v.at(X, y + up, .5); L.text(n, p[0], p[1], p[2], size, col); }; // its next two stops, always
-        if (!s.place) { const u = q.in > 0 ? clamp(1 - q.in / 1.1, 0, 1) : 1, turn = Math.abs(q.then - x) < 1; B(v.halos, q.x, y, .1, .66 + u * .5 + (u ? Math.sin(t * 14) * .06 : 0), 0, 0, 0xffd45a); if (Math.abs(q.x - x) > 1) P('1', q.x, 0, .5 + u * .14, 0xffe27a); if (!turn && q.in > 0) B(v.halos, q.then, y, .05, .5, 0, 0, 0x7d7352); if (q.in > 0) P('2', q.then, turn ? .74 : 0, .38, 0xc9bd92); }
-        if (q.in > 0 && q.in < 1.1 && !s.place) { const e = Math.sign(q.x - x); for (let i = 1; i < 6; i++) v.dots.put(...v.at(x + e * (w / 2 + .1) + (q.x - x - e * (w / 2 + .1)) * ((i / 6 + t * .9) % 1), y, .3), 0, 1.1, 0xffd45a); }
+        if (!s.place) { const u = q.go ? 1 : 0, turn = Math.abs(q.then - x) < 1; B(v.halos, q.x, y, .1, .66 + u * .5 + (u ? Math.sin(t * 14) * .06 : 0), 0, 0, 0xffd45a); if (Math.abs(q.x - x) > 1) P('1', q.x, 0, .5 + u * .14, 0xffe27a); if (!turn && q.in > 0) B(v.halos, q.then, y, .05, .5, 0, 0, 0x7d7352); if (q.in > 0) P('2', q.then, turn ? .74 : 0, .38, 0xc9bd92); }
+        if (q.go && !s.place && Math.abs(q.x - x) > w / 2 + .5) { const e = Math.sign(q.x - x); for (let i = 1; i < 6; i++) v.dots.put(...v.at(x + e * (w / 2 + .1) + (q.x - x - e * (w / 2 + .1)) * ((i / 6 + t * .9) % 1), y, .3), 0, 1.1, 0xffd45a); }
       }
     }
     if (g.kind === 'split') { B(v.part('split', () => M.splitGeo(w)), x, y, .1, pop, glow); tag(v, '×' + g.n * 2, x, y + .62, .62 + g.hot * .1); } // (every ball goes through them twice)

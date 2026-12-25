@@ -2,20 +2,21 @@
 //   node game/tools/sim_pour.mjs [runs] [skills] [part of]     TIER=1  only that level    UN=all : everything unlocked too    UN=steps : every rung of the ladder
 //   MODE=picks : win rate for always taking one piece when it is offered (none may be a trap)
 //   hit / below half: in how many wins the fence was bitten at all, and in how many it was ever down to less than half
-//   MODE=run   : one run, line by line       EFF=1 : wave by wave
+//   MODE=run   : one run, line by line       EFF=1 : wave by wave    LOST=1 : for somebody who has lost here once
+//   MODE=sizes : how many come in each wave, over all bots and seeds. The same level must never differ by more than from three quarters to five quarters
 import { PourSim, pourBot, PIECES, FENCE } from '../js/sim/pour.js';
 const [N = 40, skills = '0,1,2', part = 0, of = 1] = process.argv.slice(2), E = process.env;
 const ALL = ['hot', 'spare', 'funnel', 'quick', 'pull', 'start', 'x5', 'barrel']; // a full mastery ladder
 export const places = [['plain', 1], ['pins', 3], ['halves', 6], ['belt', 9], ['divide', 12]].map(([twist, tier], region) => ({ twist, tier, region, seed: 1000 + region * 100 }));
 export function run(o, skill, max = 420) {
-  const s = new PourSim({ un: [], ...o }), log = { live: 0, first: null, waves: [], hurt: 0, gate: 0, dry: 0, fight: 0 }; let f = 0, front = 9, w0 = s.fence.hp, at = 0; log.low = 1;
+  const s = new PourSim({ un: [], lost: +E.LOST || 0, ...o }), log = { live: 0, first: null, waves: [], hurt: 0, gate: 0, dry: 0, fight: 0 }; let f = 0, front = 9, w0 = s.fence.hp, at = 0; log.low = 1;
   while (!s.over && f++ < max * 60) {
     pourBot(s, skill); s.update(1 / 60); log.low = Math.min(log.low, s.fence.hp / s.fence.max); log.live = Math.max(log.live, s.f.live);
     if (!s.busy && s.foes.length) { log.fight++; if (s.stock < 1) log.dry++; if (s.state === 'wave' && s.foes.some(q => q.at)) { log.gate++; if (s.pouring) log.both = 1; } for (const q of s.foes) if (!q.boss) front = Math.min(front, q.x); }
     for (const e of s.ev) {
       if (e.e === 'gnaw') log.hurt += e.k;
       if (e.e === 'star') log.star = s.t; if (e.e === 'offer') log.offer ??= s.t; if (e.e === 'catch' && e.n >= 1000 && log.first == null) log.first = s.t;
-      if (e.e === 'wave') { log.waves.push({ t: s.t, sup: s.supply, value: s.value, made: s.made }); front = 9; w0 = s.fence.hp; at = s.t; }
+      if (e.e === 'wave') { log.waves.push({ t: s.t, sup: s.supply, value: s.value, made: s.makes }); front = 9; w0 = s.fence.hp; at = s.t; }
       if (e.e === 'drop' && e.refused) log.refused = (log.refused || 0) + 1;
       if (e.e === 'catch') { const w = log.waves.at(-1); if (w && s.state === 'wave') w.got = (w.got || 0) + e.v; if (s.flood > 0) log.fl = (log.fl || 0) + e.v; }
       if (e.e === 'clear') Object.assign(log.waves.at(-1), { sec: s.t - at, front, hurt: w0 - s.fence.hp, left: s.stock });
@@ -36,6 +37,8 @@ export function table(label, opts, skill) {
 if (process.argv[1].endsWith('sim_pour.mjs')) {
   const list = E.TIER ? places.filter(p => p.tier == E.TIER) : places, seeds = p => Array.from({ length: +N }, (_, k) => ({ ...p, seed: p.seed + k * 31 }));
   if (E.MODE === 'run') { const { s, r, t, log } = run({ ...list[0], seed: +(E.SEED || 1000) }, +skills); console.log(r, t.toFixed(1), log, s.f.sockets.map(q => q.id && q.id + q.n), 'caught', s.caught, 'lost', s.lost, 'poured', s.poured); }
+  else if (E.MODE === 'sizes') { let bad = 0; for (const p of list) { const L = []; for (const sk of [0, 1, 2, 3]) for (const o of seeds(p)) { const s = new PourSim({ un: [], ...o }); let f = 0; while (!s.over && !s.boss && f++ < 9e4) { pourBot(s, sk); s.fence.hp = s.fence.max; s.update(1 / 60); for (const e of s.ev) if (e.e === 'wave') (L[e.n - 1] ||= []).push(e.size); s.ev.length = 0; } }
+    console.log(`t${p.tier}`.padEnd(5) + L.map((a, i) => { const lo = Math.min(...a), hi = Math.max(...a); if (hi / lo > 5 / 3 + .01) bad++; return `w${i + 1} ${lo} to ${hi}`; }).join(' | ')); } console.log(bad ? 'BAD ' + bad : 'SIZES OK'); process.exitCode = bad ? 1 : 0; }
   else if (E.MODE === 'picks') { let i = 0; for (const p of list) for (const id of Object.keys(PIECES)) if (i++ % of == part) for (const sk of skills.split(',')) table(`t${p.tier} likes ${id}`, seeds(p).map(o => ({ ...o, like: id, ...(E.UN === 'all' ? { un: ALL } : {}) })), +sk); }
   else { let i = 0; for (const p of list) for (const [as, un] of E.UN === 'steps' ? [1, 2, 3, 4, 5, 6, 7, 8].map(k => [' rung ' + k, ALL.slice(0, k)]) : E.UN === 'all' ? [['', []], [' +pieces', undefined], [' +all', ALL]] : [['', []]]) for (const sk of skills.split(',')) if (i++ % of == part) table(`t${p.tier} ${p.twist}${as}`, seeds(p).map(o => ({ ...o, un })), +sk); }
 }

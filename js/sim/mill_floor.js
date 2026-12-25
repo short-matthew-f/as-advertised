@@ -189,8 +189,10 @@ export class Floor {
         continue;
       }
       if (hit.some(q => q.ice > 0)) continue; // ice holds
-      if (this.merge && hit.length === 1 && alike(p, hit[0]) && d < 1.1 && (!pair || d < pair.cost)) {
-        pair = { type: 'merge', into: hit[0], moves: [], lay: this.grown(p, hit[0], x, y), ...at };
+      // Two alike join only when one is let go right on top of the other. In a wave (o.fight) not if the bigger one, which has another
+      // shape, has no room there: it would leave the floor in the middle of the fight.
+      if (this.merge && hit.length === 1 && alike(p, hit[0]) && d < .6 && Math.hypot(x - hit[0].x, y - hit[0].y) < 1.2 && (!pair || d < pair.cost)) {
+        const lay = this.grown(p, hit[0], x, y); if (lay.at === 'floor' || !o.fight) pair = { type: 'merge', into: hit[0], moves: [], lay, ...at };
       }
       if (!o.deep || d > .85) continue;
       const cost = d + .15 * hit.length; if (swap && cost >= swap.cost) continue;
@@ -198,7 +200,7 @@ export class Floor {
       const mv = this.aside(p, c, x, y, hit, m, room);
       if (mv && !this.stops(p, mv)) swap = { type: 'swap', moves: mv, ...at, cost };
     }
-    if (pair && (!free || pair.cost < free.cost + .5)) return pair;
+    if (pair && (!free || pair.cost < free.cost)) return pair;
     if (swap && (!free || free.cost > .5)) return swap;
     return free;
   }

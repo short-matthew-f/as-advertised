@@ -45,7 +45,7 @@ export const ROOM = { grunt: 110, runner: 40, brute: 6, wreck: 1 }; // alive at 
 export const BOSSES = [
   { id: 'install', name: 'Mister Install', line: 'He would like to put a sign on that.' },
   { id: 'cooldown', name: 'The Cooldown', line: 'Your balls are ready in 4 hours.' },
-  { id: 'pass', name: 'The Battle Pass', line: 'A share of everything. Forever.' },
+  { id: 'pass', less: .75, name: 'The Battle Pass', line: 'A share of everything. Forever.' },
   { id: 'algorithm', name: 'The Algorithm', line: 'It leans towards what you like.' },
   { id: 'terms', name: 'Terms & Conditions', line: 'Pouring constitutes agreement.' },
 ];
@@ -57,11 +57,11 @@ const ROWS = [[-2.3, 8.8], [2.3, 8.8], [-2.55, 3.75], [0, 3.75], [2.55, 3.75]];
 export const BOARDS = {
   plain: { goal: 9000, keg: 45000, rails: [SLIDER], sockets: ROWS },
   // a pin lights when it is hit; when all are lit, everything in the air doubles
-  pins: { goal: 10000, keg: 60000, rails: [{ ...SLIDER, stay: 2.1 }], sockets: ROWS, pins: [[-2.75, 7.5], [-.95, 7.5], [.95, 7.5], [2.75, 7.5], [-3.55, 5.1], [-1.75, 5.1], [0, 5.1], [1.75, 5.1], [3.55, 5.1]], part: 1.1 },
-  // (part: how much of what lands feeds the gun) the right half of the tray builds the fence, and feeds the gun only once the fence is full
-  halves: { goal: 9000, keg: 60000, rails: [{ ...SLIDER, stay: 2 }], sockets: ROWS, halves: 1, part: 1.3 },
-  // the lower row rides to and fro (part above one: a gate that keeps leaving the stream fills up in between, so this board makes more than it looks)
-  belt: { goal: 10000, keg: 60000, rails: [{ ...SLIDER, stay: 2 }], sockets: ROWS.map((s, i) => i > 1 ? [s[0] * .9, s[1], { far: .95, beat: 7 }] : s), part: 1.4 },
+  pins: { goal: 7000, keg: 45000, par: .92, rails: [{ ...SLIDER, stay: 2.1 }], sockets: ROWS, pins: [[-2.75, 7.5], [-.95, 7.5], [.95, 7.5], [2.75, 7.5], [-3.55, 5.1], [-1.75, 5.1], [0, 5.1], [1.75, 5.1], [3.55, 5.1]] },
+  // (par: what a decent player makes on this board, next to the plain one) the right half of the tray builds the fence, and feeds the gun only once the fence is full
+  halves: { goal: 7000, keg: 40000, rails: [{ ...SLIDER, stay: 2 }], sockets: ROWS, halves: 1 },
+  // the lower row rides to and fro
+  belt: { goal: 10000, keg: 60000, rails: [{ ...SLIDER, stay: 2 }], sockets: ROWS.map((s, i) => i > 1 ? [s[0] * .9, s[1], { far: .95, beat: 7 }] : s) },
   // somebody else's gate, between the cup and yours
-  divide: { goal: 7000, keg: 40000, rails: [{ ...SLIDER, stay: 2 }, { n: .5, w: 2.5, x: 0, y: 7.55, far: 2.9, beat: 8.2, bad: 1 }], sockets: ROWS, part: 1.22 },
+  divide: { goal: 7000, keg: 40000, par: .85, rails: [{ ...SLIDER, stay: 2 }, { n: .5, w: 2.5, x: 0, y: 7.55, far: 2.9, beat: 8.2, bad: 1 }], sockets: ROWS },
 };
