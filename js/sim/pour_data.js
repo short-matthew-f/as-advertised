@@ -45,7 +45,7 @@ export const ROOM = { grunt: 110, runner: 40, brute: 6, wreck: 1 }; // alive at 
 export const BOSSES = [
   { id: 'install', name: 'Mister Install', line: 'He would like to put a sign on that.' },
   { id: 'cooldown', name: 'The Cooldown', line: 'Your balls are ready in 4 hours.' },
-  { id: 'pass', name: 'The Battle Pass', line: 'A share of everything. Forever.' },
+  { id: 'pass', less: .75, name: 'The Battle Pass', line: 'A share of everything. Forever.' },
   { id: 'algorithm', name: 'The Algorithm', line: 'It leans towards what you like.' },
   { id: 'terms', name: 'Terms & Conditions', line: 'Pouring constitutes agreement.' },
 ];

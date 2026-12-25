@@ -12,7 +12,7 @@ const HOLD = 1.5;    // where he stops during the first half
 
 export function bossIn(s) {
   const id = ((s.o.boss ?? s.o.region ?? 0) + s.round) % 5, B = BOSSES[id];
-  const hp = s.pace * FIRST(s.d), b = { ...B, boss: 1, n: id, type: 'boss', x: 7.4, z: -1.5, hp, max: hp, due: 0, fl: 0, r: 1.1, size: 3, stage: 1, st: 'in', atk: 1, adds: 3, slam: 0, fed: 0, seen: 0, ph: 0, i: 0 };
+  const hp = s.pace * FIRST(s.d) * (B.less || 1), b = { ...B, boss: 1, n: id, type: 'boss', x: 7.4, z: -1.5, hp, max: hp, due: 0, fl: 0, r: 1.1, size: 3, stage: 1, st: 'in', atk: 1, adds: 3, slam: 0, fed: 0, seen: 0, ph: 0, i: 0 };
   s.boss = b; s.foes.push(b); s.ev.push({ e: 'boss', b });
 }
 // 0..1 for the bar: each half of it is one half of the fight, however long that half is.
@@ -38,7 +38,7 @@ function calm(s) { for (const q of [...s.f.signs]) s.unsign(q); if (s.toll) { s.
 // Halfway. He is knocked back into the barrel.
 function crack(s, b) {
   calm(s); b.stage = 2; b.st = 'stagger'; b.tm = 0; b.due = 0; const gold = s.d <= 1 ? 2.2 : 1, make = s.pace * BARREL * gold; // what the barrel should bring in each second
-  b.max = b.hp = make * SECOND(s.d);
+  b.max = b.hp = make * SECOND(s.d) * (b.less || 1); // (less: he helps himself to half of what you make, so he needs fewer of his own)
   s.flood = s.floodFor; s.close(); s.cup.swap = 0; s.ev.push({ e: 'flood' });
   for (let i = 0; i < 4; i++) s.group('grunt', make * .8, s.t + .6 + i * 2, { most: 34 }); // and everybody he knows comes with him
   s.q.sort((a, c) => a.at - c.at);
