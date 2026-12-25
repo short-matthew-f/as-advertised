@@ -15,7 +15,7 @@ import { Words } from './quest_words.js';
 import { FILM } from './quest_film.js';
 import { BELL } from './quest_bell.js';
 import { DRAW } from './quest_draw.js';
-import { OK, PINK, GREY, TILT, FOV, NEAR, num, say } from './quest_base.js';
+import { OK, PINK, GREY, TILT, FOV, NEAR, HIM, num, say } from './quest_base.js';
 
 const PI = Math.PI, FOOD = Object.keys(PRIZE), LOOKS = ['grunt', 'runner'];
 const v3 = new T.Vector3();
@@ -24,7 +24,7 @@ export class QuestView extends View {
   constructor(o) {
     super(o, { fov: FOV, near: 62, far: 130, bits: 360, labels: 460 });
     this.g = new QuestGame(o);
-    this.help = 'Tap somebody smaller than you and take their number. Every step you take, he takes one. Drag to look around, or press the map button for all of it. Undo is free.';
+    this.help = 'Tap somebody smaller than you and take their number. Every step you take, he takes one. Drag to look around, or press the map button for all of it. Three undos a map are free.';
     this.light({ size: 15 });
     this.addSea({ y: -1.28, far: 125, size: 300 });
     this.look = { focus: .5, band: .4, soft: .3, blur: .75 };
@@ -60,6 +60,7 @@ export class QuestView extends View {
     this.dares = this.taps = 0;
     this.cleanWas = undefined;
     this.planFor = { st: this.g.st }; // so that the most there is to get is known from the start
+    this.showing = false;
     this.wantHint = this.gone2 = this.come = this.undoAt = null;
     this.todo = [];
     this.again = new Set();
@@ -135,7 +136,10 @@ export class QuestView extends View {
     h.pill('n', 'number', full(this.now.n));
     h.pill('l', 'heart', String(this.g.lives));
     h.gap();
-    h.btn('undo', 'Undo', () => this.undo());
+    this.ub = h.btn('undo', 'Undo', () => this.undo());
+    this.ub.append(this.un = document.createElement('em'));
+    this.undoLeft = null;
+    this.undoCount();
     h.btn('hint', 'Hint', () => this.hint());
     this.mb = h.btn('map', 'Map', () => this.showMap(!this.mapOn));
     this.pauseBtn();
@@ -145,8 +149,28 @@ export class QuestView extends View {
     this.sg.innerHTML = end ? `${g('map', 18)}<span>Map <b>${this.g.wave + 1}</b></span>` : `${g('star', 18)}<span>Get to <b>${full(this.M.goal)}</b></span>`;
     this.cl.innerHTML = end ? `${g('heart', 18)}<span>Three falls and out</span>` : `${g('star', 18)}<span>No falls, no hints</span>`;
     this.sg.onclick = () => { sfx('tap'); this.tell(end ? 'Beat him, take one thing along, and on to the next map.' : `A star for ${full(this.M.goal)} or more before you ring his bell.${this.g.most ? ` ${full(this.g.most)} is the most there is to get here without a fall.` : ''}`, 4600); };
-    this.cl.onclick = () => { sfx('tap'); this.tell(end ? 'He may catch you three times on the whole road. Undo is free.' : 'A star for no falls and no hints. Undo is free and costs nothing.', 4600); };
+    this.cl.onclick = () => { sfx('tap'); this.tell(end ? 'He may catch you three times on the whole road. Three undos a map are free, after that each one counts as a fall.' : 'A star for no falls, no hints and no more than three undos.', 4600); };
     this.measure();
+  }
+  // How many undos are still free, on the button itself. After that: what one costs, as long as it costs anything.
+  undoCount() {
+    const G = this.g, t = G.free ? String(G.free) : this.o.endless ? g('heart', 14) : G.clean ? g('star', 14) : '';
+    if (t === this.undoLeft) return;
+    this.undoLeft = t;
+    this.un.innerHTML = t;
+    this.un.style.display = t ? '' : 'none';
+  }
+  // The second tap of two, if it comes soon enough to belong to the first, and not so soon that it is a slip.
+  twice(k) {
+    const t = this.time - (this[k] ?? -99);
+    if (t > .4 && t < 8) { this[k] = undefined; return true; }
+    if (t >= 8) this[k] = this.time;
+    return false;
+  }
+  undoWord() {
+    const G = this.g;
+    if (G.free) return `Undo is free, ${G.free === 1 ? 'one last time' : G.free === 3 ? 'three times' : 'twice more'}.`;
+    return this.o.endless ? 'An undo costs one of your falls now.' : G.clean ? 'An undo costs the no-falls star now.' : 'Undo still works.';
   }
   // The whole map, until you tap it (then you look at that part) or press again.
   showMap(on) {
@@ -253,7 +277,8 @@ export class QuestView extends View {
       if (p.caught) return { kind: 'risk', p, quiet: p.path.length > 3 };
       return { kind: p.ask ? 'ask' : 'go', p, tag: this.tagOf(s, p) };
     });
-    this.todo = this.see.filter(q => q.p?.after && !q.p.caught && !q.p.after.won).sort((a, b) => a.p.steps - b.p.steps);
+    if (!G.told) { for (const q of this.see) q.known = true; } // nothing is marked, so nothing waits
+    this.todo = !G.told ? [] : this.see.filter(q => q.p?.after && !q.p.caught && !q.p.after.won).sort((a, b) => a.p.steps - b.p.steps);
     if (this.todo.length) this.todo.unshift({});
     // Where they step next, if that is the same whatever you do.
     const ways = this.see.filter(q => q.p?.path).map(q => q.p.path[1]);
@@ -346,7 +371,15 @@ export class QuestView extends View {
   undo() {
     if (this.ended || this.ending || this.won || this.choosing || this.g.offer || this.script && !this.walking) return;
     if (this.script) this.halt();
-    if (!this.g.undo()) { this.tell('Nothing to undo.', 2000); return; }
+    const G = this.g;
+    if (!G.hist.length) { this.tell('Nothing to undo.', 2000); return; }
+    // What costs something is said before it is paid.
+    if (!G.free && (this.o.endless || G.clean) && !this.twice('undoAt')) {
+      this.tell(this.o.endless ? (G.lives === 1 ? 'The three free ones are used. This one would be your last fall, and the end of the road. Tap again to undo.' : 'The three free ones are used. This one counts as a fall. Tap again to undo.') : 'The three free ones are used. One more costs the no-falls star. Tap again to undo.', 6000);
+      sfx('knock');
+      return;
+    }
+    G.undo();
     sfx('rewind', { vol: .6 });
     this.hush();
     this.lesson('');
@@ -354,6 +387,9 @@ export class QuestView extends View {
     this.stuckShown = false;
     this.settle();
     this.planFor = { st: this.g.st };
+    this.clean();
+    this.undoCount();
+    if (G.over) this.finish(G.result(), 1.2);
   }
   halt() {
     this.script = this.beat = this.shotAt = this.sum = this.come = this.want = null;
@@ -386,12 +422,17 @@ export class QuestView extends View {
   }
   poleState() { const s = this.g.st; for (const o of this.poles) o.open = done(s, o.i) || paid(this.M, s, o.i); }
   hint() {
-    if (this.script || this.ended || this.g.offer) return;
+    if (this.script || this.ended || this.g.offer || this.g.shown === this.g.st) return;
     const G = this.g, end = this.o.endless;
     if (!G.think(8)) { this.wantHint = G.st; return; } // the answer comes a few frames later
-    if (G.stuck()) { this.tell('No way through from here. Undo a step or two: it is free.'); return; }
-    if (!end && G.clean && !(G.un.includes('tip') && !G.hints) && !(this.time - this.warned > .6)) { this.warned ??= this.time; this.tell('A hint costs the star for no hints. Tap again if you want it.'); return; }
-    this.tip = { i: G.hint(), t: 4 };
+    if (G.stuck()) { this.tell('No way through from here. ' + this.undoWord()); return; }
+    if (!end && G.clean && !(G.un.includes('tip') && !G.hints) && !this.twice('warned')) { this.tell(G.tells ? 'A hint costs the star for no hints. Tap again if you want it.' : 'The bulb marks the dead ends for this one step, and costs the star for no hints. Tap again if you want it.', 5200); return; }
+    if (G.tells) this.tip = { i: G.hint(), t: 4 };
+    else {
+      G.show();
+      this.ready();
+      this.showing = true;
+    }
     this.pan.go = true;
     this.clean();
     sfx('gate_good');
@@ -423,8 +464,8 @@ export class QuestView extends View {
   cards() {
     const G = this.g, o = G.offer;
     if (!o || this.asked === o || this.script || window.__bot || this.ended) return;
-    // A card can be a dead end like any ring, and says so before it is taken. A few milliseconds at a time: the cards wait until it is known.
-    const end = o.next ? o.options.map((q, i) => G.fate(o.next(i), 6)) : [];
+    // A card can be a dead end like any ring, and where those are marked it says so too. A few milliseconds at a time: the cards wait until it is known.
+    const end = o.next && G.told ? o.options.map((q, i) => G.fate(o.next(i), 6)) : [];
     if (end.includes(undefined)) return;
     this.asked = o;
     this.choosing = true;
@@ -461,21 +502,33 @@ export class QuestView extends View {
     if (aloud && !p.n && !this.stuckShown) {
       this.stuckShown = true;
       sfx('gate_bad', { vol: .5 });
-      const why = { fed: 'He has eaten too much: nothing left here makes you bigger than him.', him: 'He stands between you and everything you need.', snow: 'The snow has shut the road you needed.', coins: 'Not enough coins left for the bars in your way.', key: 'You spent the key you needed.', small: 'There is not enough left on the map to get past him.' }[G.why()] || 'No way past him from here.';
-      this.tell(this.fallen ? `That cost a quarter${star}, and now he is too big for you. Undo is free and gives the quarter back.` : why + ' Undo is free.', 5600);
-    } else if (aloud && p.n && lost && !this.starLost) this.tell(`That costs a star: ${full(p.n)} is the most you can get to now. Undo is free.`, 5200);
-    else if (aloud && this.fallen) this.tell(`That cost a quarter${star}. He stands still for three steps, writing it down. Undo is free and gives the quarter back.`, 6000);
+      this.hush();
+      this.lesson(this.verdict()); // stays until you do something about it
+      this.words.pop('Dead end', this.H.x, this.H.y + 3.7, this.H.z, GREY, .7, { life: 1.6, jit: 0, up: .7 });
+    } else if (aloud && p.n && lost && !this.starLost) this.tell(`That costs a star: ${full(p.n)} is the most you can get to now. ${this.undoWord()}`, 5200);
+    else if (aloud && this.fallen) this.tell(`That cost a quarter${star}. He stands still for three steps, writing it down. Undo gives the quarter back.`, 6000);
     this.fallen = false;
     if (p.n) this.stuckShown = false;
     root.querySelector('.qs [aria-label=Undo]')?.classList.toggle('now', !p.n);
     this.starLost = lost;
   }
+  // Why nobody can win from here, with the numbers: the nearest you could still come, and what he has at that very moment.
+  verdict() {
+    const G = this.g, M = this.M, s = G.st, w = G.why(), m = G.miss(), A = `<b>${num(m.n)}</b>`, B = `<b>${num(m.m)}</b>`, name = HIM[this.no], most = m.full ? 'at best you make' : 'you might make';
+    const end = ' ' + this.undoWord();
+    if (this.fallen) return `That cost a quarter. ${m.as === 'him' ? `All that is left here makes ${A}. He has ${B}.` : `Now ${most} ${A}, and ${name} has ${B}.`} Undo gives the quarter back.`;
+    if (m.as === 'him') return { fed: 'He has eaten too much.', him: 'He stands between you and the rest.', coins: 'Your coins do not reach for the bar.', key: 'You are one key short.', snow: 'The snow has shut the road you needed.', small: 'There is too little left on your side.' }[w] + ` All that is left here makes ${A}. By then he has ${B}.` + end;
+    if (m.as === 'road') return `You could make ${A}, which would do. But ${{ snow: 'the snow has shut the last road', coins: `the next bar costs ${price(s)}, you have ${s.coins}, and there is no other road` }[w] || 'nothing opens the road'} to the bell.` + end;
+    const first = { coins: `The next bar costs ${price(s)} and you have ${s.coins}.`, key: 'You are one key short.', snow: 'The snow has shut the road you needed.', fed: 'He has eaten too much of it.' }[w] || 'Too little is left.';
+    return `${first} All that is left makes ${A}. ${name} has ${B}.${end}`;
+  }
   // Said once, the first time it matters, and never two at a time.
   teach() {
-    const s = this.now, M = this.M, see = this.see, ask = see.findIndex(q => q.kind === 'ask' && q.p.ask === 'pay');
+    const G = this.g, s = this.now, M = this.M, see = this.see, ask = see.findIndex(q => q.kind === 'ask' && q.p.ask === 'pay');
     if (root.querySelector('.toast') || this.h.ht) return;
     const E = this.E, q = him(s, E.w);
-    if (see.some(q => q.dead && q.kind !== 'road') && this.once('dead', 'A <b class="dim">broken ring</b> is a dead end: from there nobody can win any more. Tap it and I say why.')) return;
+    if (!G.tells && !this.o.endless && this.once('alone', 'From here on no ring says where the dead ends are. Look at what he will have, and think ahead: <b>three undos</b> are free.')) return;
+    if (G.tells && see.some(q => q.dead && q.kind !== 'road') && this.once('dead', 'A <b class="dim">broken ring</b> is a dead end: from there nobody can win any more. Tap it and I say why.')) return;
     if (running(s) && !hunting(s) && q.on) { // never told to tap somebody you cannot get at
       const j = see[q.h].kind === 'go' ? -1 : between(M, s, q.h), v = j >= 0 && M.spots[j].k === 'foe' ? value(M, s, j) : 0;
       if (see[q.h].kind === 'go' && this.once('chase', `He has <b>${num(q.m)}</b> and you have <b>${num(s.n)}</b>. Tap him.`)) return;
@@ -503,10 +556,16 @@ export class QuestView extends View {
       if (window.__bot && !this.script) this.botTurn(k);
       if (this.wantHint && (this.script || this.wantHint !== G.st)) this.wantHint = null;
       if (this.wantHint && G.think(12)) { this.wantHint = null; this.hint(); }
+      if (this.script && this.walking && !G.offer) G.think(3); // whether that was wise is worked out on the way there
       const known = this.script || G.offer || this.scan();
+      if (known && this.showing && !this.script) {
+        this.showing = false;
+        const n = this.see.filter(q => q.dead && ['go', 'ask'].includes(q.kind)).length;
+        this.lesson(n ? `<b class="dim">Broken rings</b> are dead ends. Marked for this one step.` : 'No dead end among these: every ring you see can still win.');
+      }
       if (known && this.planFor && !this.script && !G.offer) {
         if (this.planFor.st !== G.st) this.planFor = null;
-        else if (G.think(5)) { const q = this.planFor; this.planFor = null; this.mark(q.aloud); this.teach(); }
+        else if (G.think(5) && (G.plan().n || G.miss(5))) { const q = this.planFor; this.planFor = null; this.mark(q.aloud); this.teach(); }
       }
     }
     this.play(k);

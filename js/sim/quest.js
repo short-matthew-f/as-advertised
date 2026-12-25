@@ -1,7 +1,7 @@
 // The Quest: a hero worth 3, a road up the hill, and somebody enormous at the top of it. The game itself.
 // Rules are in quest_rules.js, exact answers in quest_solve.js, map making in quest_map.js, players in quest_bot.js.
 import { CHEW, fresh, peek, pick, fall, clear, open, near, hunting, him, bossNow, yields, clock, useful, cards, LUNCH, GEAR, HAVE } from './quest_rules.js';
-import { Search, solve, PICK, CATCH } from './quest_solve.js';
+import { Search, Miss, solve, PICK, CATCH } from './quest_solve.js';
 import { reason } from './quest_proof.js';
 import { mapOf, bankMap, LAYOUTS } from './quest_map.js';
 import { Rng } from '../core/rng.js';
@@ -11,7 +11,7 @@ export { story, fair, trap, lit, reason } from './quest_proof.js';
 export { mapOf, makeMap, bankMap, bankSize, CHOSEN, LAYOUTS } from './quest_map.js';
 export { QuestBot, playStep } from './quest_bot.js';
 
-export const FALLS = 3;
+export const FALLS = 3, FREE = 3; // falls on the endless road · undos on one map that cost nothing
 /* o: a place { tier, seed, twist, un, forgive }, the map of the day { day }, or the endless road { endless, seed }:
    map after map until the third fall, with one thing to take along from each. */
 export class QuestGame {
@@ -33,7 +33,8 @@ export class QuestGame {
     this.more = !!(have || this.un.length);
     this.hist = [];
     this.ends = new Map();
-    this.offer = this.planned = null;
+    this.offer = this.planned = this.shown = null;
+    this.undos = 0;
   }
   // The next map of the endless road: the five kinds in turn, and he gets a little bigger every time.
   road() { return bankMap(LAYOUTS[this.wave % 5], this.rng.i(0, 999), Math.min(.6, .02 * this.wave + .004 * this.wave ** 2)); }
@@ -46,6 +47,12 @@ export class QuestGame {
     if (!ids.length) { go(0); return; }
     this.offer = { title: 'Something for the road', options: ids.map(id => ({ id, name: GEAR[id][0], text: GEAR[id][1] })), go };
   }
+  /* Dead ends are marked beforehand only on the first map, where they teach. Everywhere else you find out by going there, and are told why;
+     or you ask for a hint, which marks them for one step (shown). */
+  get tells() { return !this.M.twist && !this.o.endless && this.o.day === undefined; }
+  get told() { return this.tells || !!this.shown && (this.shown === this.st || this.shown === this.hist.at(-1) && !!this.offer); }
+  // Undos that still cost nothing. After those one costs the star for no falls and no hints; on the endless road, where there is no star, one of the three falls.
+  get free() { return Math.max(0, FREE - this.undos); }
   get lives() { return FALLS + (this.o.forgive || 0) - this.falls; }
   look(i) {
     const p = peek(this.M, this.st, i);
@@ -68,7 +75,7 @@ export class QuestGame {
     const p = this.lap(this.look(i), i), was = this.st;
     if (p.why) return { r: p.why, by: p.by };
     if (p.caught && !sure) return { r: 'danger', path: p.path };
-    if (!sure && this.dead(p)) return { r: 'dead', path: p.path, ask: p.ask };
+    if (!sure && this.told && this.dead(p)) return { r: 'dead', path: p.path, ask: p.ask };
     if (p.ask && !sure) return { r: p.ask, path: p.path };
     // A stroll with nobody about changes nothing, so there is nothing to undo.
     if (him(p.after, 0).on || him(p.after, 1).on || p.after.got || p.after.p !== was.p || p.after.a !== was.a || p.after.b !== was.b || p.after.won) this.hist.push(was);
@@ -119,11 +126,15 @@ export class QuestGame {
     this.st = o.next(i);
     this.rest();
   }
-  // Undo is free. A fall stays counted, everything else comes back.
+  // A fall stays counted, everything else comes back.
   undo() {
     if (this.over || this.offer || !this.hist.length) return false;
     this.st = this.hist.pop();
     this.undos++;
+    if (this.o.endless && this.undos > FREE) {
+      this.falls++;
+      if (this.lives <= 0) this.over = -1;
+    }
     return true;
   }
   // On the endless road there is no star, so there any way that wins is good enough.
@@ -170,6 +181,19 @@ export class QuestGame {
   get most() { return !this.more ? Math.max(this.M.best, this.st.n) : this.o.endless ? 0 : this.M.memo?.get(this.key(this.first))?.n || 0; }
   stuck() { return !this.over && !this.plan().n; }
   why(s = this.st) { return reason(this.M, s); }
+  // The nearest miss from here, a few milliseconds at a time. Null until it is worked out; full: false when there was too much to look at.
+  miss(ms = Infinity) {
+    if (this.missed?.st !== this.st) this.missed = { st: this.st, q: new Miss(this.M, this.st) };
+    const q = this.missed.q, t0 = performance.now();
+    while (!q.run(ms === Infinity ? ms : 12)) if (performance.now() - t0 > ms) return null;
+    return { ...q.found, full: q.full };
+  }
+  // What the bulb does, except on the first map: it marks the dead ends for this one step.
+  show() {
+    if (this.shown === this.st) return;
+    this.shown = this.st;
+    this.hints++;
+  }
   hint() {
     const p = this.plan();
     if (!p.n) return -2;
@@ -181,13 +205,13 @@ export class QuestGame {
     const k = p.route.findIndex(i => i < 0 || !clear(this.M, s, i)), q = k < 0 || p.route[k] < 0 ? {} : this.look(p.route[k]);
     return q.after && !q.caught && q.steps === k + 1 ? p.route[k] : p.route[0];
   }
-  get clean() { return this.falls <= (this.o.forgive || 0) && this.hints <= (this.un.includes('tip') ? 1 : 0); }
+  get clean() { return this.falls <= (this.o.forgive || 0) && this.hints <= (this.un.includes('tip') ? 1 : 0) && (!!this.o.endless || this.undos <= FREE); }
   result() {
     const M = this.M, s = this.st, win = this.over > 0, near = s.n >= M.goal, clean = this.clean;
     if (this.o.endless) return { wave: this.wave, win: false, stars: 0, bonus: 0, facts: [{ k: 'maps', t: 'Maps in a row', v: this.wave }] };
     return {
       win, n: s.n, clean, stars: win ? 1 + (clean ? 1 : 0) + (near ? 1 : 0) : 0, bonus: s.coins + (this.bonus || 0),
-      crit: [['Beat him', win], ['No falls and no hints', clean], [`Get to ${M.goal.toLocaleString('en')} or more (you ${win ? 'had' : 'have'} ${s.n.toLocaleString('en')}${this.most ? ', best possible ' + this.most.toLocaleString('en') : ''})`, near]],
+      crit: [['Beat him', win], ['No falls, no hints, no more than three undos', clean], [`Get to ${M.goal.toLocaleString('en')} or more (you ${win ? 'had' : 'have'} ${s.n.toLocaleString('en')}${this.most ? ', best possible ' + this.most.toLocaleString('en') : ''})`, near]],
       facts: [{ k: 'number', t: 'Biggest number', v: win ? s.n + bossNow(M, s) - this.spilt : null }, { k: 'catch', t: 'Biggest catch', v: Math.max(s.cat, win ? bossNow(M, s) : 0) || null }],
     };
   }

@@ -153,6 +153,13 @@ export const FILM = {
     if (given) { // only one thing here was still of any use, so there is nothing to choose
       sfx('join');
       callout(given.name, given.text, 'prize');
+      const n = (gave ? gave.from : G.st).n, more = n - P.at(-1).n; // a packed lunch is eaten on the spot
+      if (more > 0) {
+        this.num = n;
+        this.H.puff = 1.4;
+        sfx('munch');
+        this.words.pop('+' + num(more), this.H.x, this.H.y + 3.4, this.H.z, COL.good, 1, { life: 1.2, jit: 0 });
+      }
       yield [.9];
     }
     if (gave) yield* this.giveUp(gave);

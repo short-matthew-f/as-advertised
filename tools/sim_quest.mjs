@@ -1,6 +1,6 @@
 // Balance of the Quest: every place with its real tier, seed and twist, three kinds of player, many times over.
 // First the proof is done again: what is stored about a map must be what the search still finds.
-// node tools/sim_quest.mjs [runs] [tier] · BLIND=1: players who are not told where a dead end is, to compare maps by · BANK=1 also proves every map of the endless road and the map of the day
+// node tools/sim_quest.mjs [runs] [tier] · BANK=1 also proves every map of the endless road and the map of the day
 const { QuestGame, QuestBot, playStep, mapOf, makeMap, solve, replay, story, reason, trap, bossNow, bankSize, bankMap, LAYOUTS } = await import('../js/sim/quest.js');
 const N = +(process.argv[2] || 200), only = process.argv[3];
 const PLACES = [
@@ -26,7 +26,6 @@ for (const p of PLACES) {
     const taps = [], ends = [], hunted = [], tight = [];
     for (let i = 0; i < N; i++) {
       const g = new QuestGame({ ...p, un: [] });
-      if (process.env.BLIND) g.dead = () => false;
       const b = new QuestBot(skill, i + 1);
       let k = 0, h = 0;
       while (!g.over && k++ < 400 && playStep(g, b)) if (g.st.hs === 1) h++;

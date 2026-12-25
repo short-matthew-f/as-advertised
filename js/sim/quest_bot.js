@@ -49,7 +49,7 @@ export class QuestBot {
     can.sort((a, b) => b.w - a.w);
     if (this.skill === 2) { can.length = Math.min(can.length, 3); this.dream(M, can); can.sort((a, b) => b.w - a.w); }
     this.paced = can[0].stroll ? this.paced + 1 : 0;
-    return { do: 'tap', i: can[0].i, sure: can[0].p.ask && !g.dead(can[0].p) };
+    return { do: 'tap', i: can[0].i, sure: can[0].p.ask && !(g.told && g.dead(can[0].p)) };
   }
   drift(g, all) {
     const M = g.M, s = g.st, r = this.r;
@@ -85,7 +85,7 @@ export class QuestBot {
   // At a camp the sharp one plays each of the three on to the end, the others take what they like the look of.
   choose(g) {
     const all = g.offer.options.map((o, i) => ({ i, p: { after: g.offer.next?.(i) }, w: this.r.r(0, 1) }));
-    if (g.offer.next && (this.skill > 0 || this.r.chance(.5))) for (const q of all) if (g.dead(q.p)) q.w -= 9; // it is written on the card
+    if (g.offer.next && g.told && (this.skill > 0 || this.r.chance(.5))) for (const q of all) if (g.dead(q.p)) q.w -= 9; // it is written on the card
     if (this.skill > 1 && g.offer.next) this.dream(g.M, all);
     all.sort((a, b) => b.w - a.w);
     return all[0].i;

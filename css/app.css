@@ -122,7 +122,7 @@ input[type=range]{width:46%;accent-color:var(--teal);height:28px;touch-action:pa
 #turn{display:none;position:fixed;inset:0;z-index:20;background:#0f5f6e;place-items:center;text-align:center;font-size:20px;padding:20px}
 @media (orientation:landscape) and (max-height:500px){#turn{display:grid}}
 @media (prefers-reduced-motion:reduce){.sheet,.veil{animation:none}}
-@media (min-width:620px){#app{max-width:520px;margin:0 auto;box-shadow:0 0 0 100vw #0a424e}}
+@media (min-width:620px){#app{width:100%;max-width:520px;margin:0 auto;box-shadow:0 0 0 100vw #0a424e}}
 
 .stargoal{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:99px;padding:6px 14px 6px 10px;background:#1b3a42d9;color:#fff1d6;font:700 14px/1.2 inherit;font-family:inherit}.stargoal.lost{opacity:.6}.stargoal.lost span{text-decoration:line-through}
 
@@ -337,6 +337,8 @@ input[type=range]{width:46%;accent-color:var(--teal);height:28px;touch-action:pa
 .pcard.nowhere{box-shadow:0 6px 0 #8f8399,0 14px 24px #0006;background:linear-gradient(#e9e2ea,#cfc3d8)}.pcard.nowhere em{background:#5d5166}.pcard.nowhere img{opacity:.6}
 @media(max-width:380px){.hud.qs{gap:3px}}
 #ui:has(.hud.qs):has(.act.left) .hint.strike{left:128px;right:20px}#ui:has(.hud.qs):has(.strike) .say{display:none}
+/* how many undos are still free */
+.hud.qs .rbtn{position:relative}.hud.qs .rbtn em{position:absolute;right:-3px;top:0;min-width:17px;height:17px;padding:0 3px;border-radius:9px;background:#fff1d6;color:#2b1626;font:900 12px/17px inherit;font-family:inherit;font-style:normal;text-align:center}.hud.qs .rbtn em .g{display:block;margin:1px auto 0}
 /* the way back, when there is no way on */
 .hud.qs .now{background:var(--gold);animation:qglow .5s infinite alternate}@keyframes qglow{to{box-shadow:0 0 0 6px #ffc23d70}}.hud.qs .now path{stroke:#2b1626}
 /*@pour*/
