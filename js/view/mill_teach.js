@@ -110,6 +110,7 @@ export class Teach {
     if (s.last && s.last.at === 'tray') return ways(s.last).length > 1 && f.fits(s.last.c) && !this.v.fitsNow(s.last) ? '<b>Make it fit.</b> Tap it to turn it' : '<b>Make it fit.</b> You may move the others';
     if (loose.length) {
       const q = loose[loose.length - 1], M = MACHINES[q.k], P = M.roll && f.on().filter(p => p.k === 'packer');
+      if (this.notYet === q.id) return `<b>${M.n}.</b> ${M.pack ? 'Nobody wears armour yet. <b>Keep it</b>' : 'It does more later. <b>Keep it</b>'}`;
       // it can only stand at the nose of a Packer that has something to pack: say what is missing
       if (P?.length && !P.some(p => s.st.per.get(p.id)?.by)) return `<b>${M.n}.</b> First feed the <b>Packer</b>`;
       if (P?.length && this.noSpot === q.id) return `<b>${M.n}.</b> Make room at the <b>Packer’s nose</b>`;
@@ -167,17 +168,22 @@ export class Teach {
     }
     return b && { p, c: ways(p)[b.r], x: b.x, y: b.y, r: b.r };
   }
-  // The first machine of each sort with an arrow: where it would have something to do, and which way round.
+  // The first machine of each sort with an arrow: where it would have something to do, and which way round. Only where the floor is then
+  // better against those who are coming than it is without it; if there is no such place yet, it says so and points nowhere.
   arrowLesson() {
-    const s = this.s, f = s.floor, p = s.L.lines && f.p.find(q => arrow(q.k) && !S.seen['mill_' + q.k] && (q.at === 'tray' || !s.st.per.get(q.id)?.by)); if (!p || this.idle < 1.1) return null;
-    const sig = p.id + '.' + p.r + f.on().map(q => [q.id, q.x, q.y, q.r].join()).join(';');
+    const s = this.s, f = s.floor, again = (S.seen.mill_lost || 0) > 1, p = s.L.lines && f.p.find(q => arrow(q.k) && (!S.seen['mill_' + q.k] || (again && q.k === 'packer')) && (q.at === 'tray' || !s.st.per.get(q.id)?.by)); if (!p || this.idle < 1.1) return null;
+    const sig = p.id + '.' + p.r + s.phase + s.wave + (s.foes.some(q => q.a) ? 'a' : '') + f.on().map(q => [q.id, q.x, q.y, q.r].join()).join(';');
     if (sig !== this.asig) {
-      this.asig = sig; this.aspot = null; const g = f.clone(), c = g.get(p.id);
+      this.asig = sig; this.aspot = null; const g = f.clone(), c = g.get(p.id); let some = 0;
+      // those of this wave, or, when nobody is here who makes it worth while, those of the next
+      const asks = [f.ask, s.phase === 'wave' && s.next && s.census([], s.next)].filter(Boolean), at = c.at; c.at = 'tray'; const bare = g.stats(), base = asks.map(a => s.does(a, bare)), least = Math.min(base[0], s.need() * 1.15); c.at = at;
       for (const q of places(g, c)) {
-        Object.assign(c, { at: 'floor', ...q }); const st = g.stats(); if (!st.per.get(c.id).by) continue;
-        const v = st.total - (q.r === p.r ? 0 : .8) - Math.hypot(q.x - f.w / 2, q.y - f.h / 2) * .02;
+        Object.assign(c, { at: 'floor', ...q }); const st = g.stats(); if (!st.per.get(c.id).by) continue; some = 1;
+        const does = asks.map(a => s.does(a, st)), up = Math.max(...does.map((v, i) => v - base[i])); if (up < .1 || does[0] < least - .05) continue; // nor may it leave too little for those who are here now
+        const v = up - (q.r === p.r ? 0 : .3) - Math.hypot(q.x - f.w / 2, q.y - f.h / 2) * .02;
         if (!this.aspot || v > this.aspot.v) this.aspot = { v, ...q };
       }
+      this.notYet = some && !this.aspot ? p.id : null;
     }
     const b = this.aspot; this.noSpot = b ? null : p.id; return b && { p, c: ways(p)[b.r], x: b.x, y: b.y, r: b.r, turn: b.r !== p.r, line: 1 };
   }

@@ -38,7 +38,7 @@ export const LEVELS = {
   ab: {
     w: 6, h: 4, merge: 1, lines: 1, start: ['press', 'press', 'bellows'], crew: { gunner: 4 },
     makes: ['press', 'fletcher'], helps: ['bellows', 'stamp', 'grease'], arrows: ['packer'], team: ['archer'], finale: .45, stay: 16, keep: 90, gauge: [.9, 1.6], kind: .85,
-    gifts: { 1: [5, 'bellows'], 2: [[4, 'press'], [11, 'packer']], 3: [[8, 'grease'], [20, 'press']], 4: [[8, 'bellows'], [20, 'grease']], 5: [[6, 'stamp'], [18, 'grease']] },
+    gifts: { 1: [5, 'bellows'], 2: [[4, 'press'], [17, 'packer']], 3: [[8, 'grease'], [20, 'press']], 4: [[8, 'bellows'], [20, 'grease']], 5: [[6, 'stamp'], [18, 'grease']] },
     waves: [
       { h: 2.6, L: [G(2.2, 16)] },
       { h: 3.2, a: .5, until: 'packer', L: [P(6, 20), T(.6, 6, 21)] },
@@ -54,7 +54,7 @@ export const LEVELS = {
   scroll: {
     w: 5, h: 5, merge: 1, lines: 1, scroll: [[10], [30], [7, 32], [32], [7], [30, 76]], start: ['press', 'press', 'bellows'], crew: { gunner: 4 },
     makes: ['press', 'fletcher'], helps: ['bellows', 'stamp', 'grease'], arrows: ['packer', 'kiln'], team: ['archer'], finale: .45, stay: 16, keep: 90, gauge: [.7, .9], kind: .85,
-    gifts: { 1: [5, 'packer'], 2: [[5, 'kiln'], [18, 'press']], 3: [9, 'stamp'], 4: [9, 'press'], 5: [9, 'press'] },
+    gifts: { 1: [5, 'stamp'], 2: [[5, 'kiln'], [18, 'press']], 3: [5, 'packer'], 4: [9, 'press'], 5: [9, 'press'] },
     waves: [
       { h: 2.6, L: [G(2.2, 17)] },
       { h: 2.8, a: .5, until: 'kiln', L: [P(6, 14), T(.6, 10, 15), P(6, 10, 27)] },
@@ -68,7 +68,7 @@ export const LEVELS = {
   junk: {
     w: 5, h: 4, merge: 1, lines: 1, start: ['press', 'press', 'bellows'], crew: { gunner: 4 }, junk: { every: [13, 11, 9, 8, 7, 9], most: 3 }, swell: [2, 4],
     makes: ['press', 'fletcher', 'oven'], helps: ['bellows', 'stamp', 'grease'], arrows: ['packer', 'kiln', 'cooper'], team: ['archer', 'baker'], night: .78, gun: .4, dusk: 24, keep: 90, dark: [P(6, 30), T(1, 30, 3), B(5, 5, 6)], gauge: [.5, .4], kind: .85,
-    gifts: { 1: [5, 'packer'], 2: [9, 'press'], 3: [[7, 'kiln'], [18, 'press']], 4: [[7, 'cooper'], [18, 'press']], 5: [[7, 'stamp'], [18, 'press']] },
+    gifts: { 1: [5, 'grease'], 2: [[5, 'packer'], [14, 'press']], 3: [[7, 'kiln'], [18, 'press']], 4: [[7, 'cooper'], [18, 'press']], 5: [[7, 'stamp'], [18, 'press']] },
     waves: [
       { h: 4.2, L: [G(2.2, 17)] },
       { h: 3.2, a: 1.5, L: [P(6, 17), T(.9, 16, 19)] },
