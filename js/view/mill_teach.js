@@ -35,7 +35,7 @@ export class Teach {
     const p = e.p, v = this.v, M = MACHINES[p.k]; this.goal = null;
     if (this.new === p) this.new = null;
     // it has something to do: say what comes of it, once for each sort
-    for (const a of this.s.floor.on()) if (arrow(a.k) && !S.seen['mill_' + a.k] && this.s.st.per.get(a.id)?.by) { S.seen['mill_' + a.k] = 1; callout(...LINE[a.k], 'prize'); }
+    for (const a of this.s.floor.on()) if (arrow(a.k) && !S.seen['mill_' + a.k] && this.s.st.per.get(a.id)?.by && !this.worsened()) { S.seen['mill_' + a.k] = 1; callout(...LINE[a.k], 'prize'); }
     if (e.links > 0) {
       const a = v.centre(p, 1.2);
       if (!S.seen.mill_touch || this.first) {
@@ -93,6 +93,7 @@ export class Teach {
     if (p && arrow(p.k) && H.held === p && H.plan && !this.v.forecast()?.per.get(p.id)?.by) return MACHINES[p.k].roll ? 'It takes only crates: put its hole at a <b>Packer’s nose</b>' : 'Nothing goes in: its <b>hole</b> wants a Press';
     if (p) { const M = MACHINES[p.k]; return `<b>${p.name || M.n}</b> ${M.t}.`; }
     if (s.rushing && !S.seen.mill_gold) return s.heat < RUSH.gold ? 'Keep holding: everything runs double' : '<b>Now let go</b>';
+    if (this.worse) return `<b>Too weak now:</b> hit ${this.worse[0]} became ${this.worse[1]}${s.home() ? '. Tap BACK' : ''}`;
     if (this.line) return this.line.text;
     if (s.L.scroll && !s.slides && (s.phase === 'plan' ? !s.wave && this.t > 5 : s.slideT < 7)) return 'The floor will slide down. Start <b>at the top</b>';
     if (s.phase === 'wait') return this.t > 1.7 ? 'Drag the <b>Press</b> onto the floor' : '';
@@ -101,15 +102,17 @@ export class Teach {
     if (f.on().some(q => q.lock)) return '<b>Move it</b> off the padlock. It opens by itself, too';
     if (s.boss?.line) return s.boss.line.held ? '<b>Hold on.</b> The line is about to snap' : '<b>Put your thumb on it</b> and hold it back';
     if (s.boss?.mine) return 'He shoots with it. <b>Hurt him</b> and he drops it';
+    if (s.phase === 'wave' && !s.cool && !s.boss && !S.seen.mill_run && s.foes.some(q => q.k === 'tin' && q.sp > 1 && q.y < 9)) { this.ran = (this.ran || 0) + this.dt; if (this.ran > 5) S.seen.mill_run = 1; return 'Some of them run. That is what the <b>Rush</b> is for'; }
     if (s.night && loose.length) return 'Fill the floor again: <b>the belt feeds the gun</b>';
     const jam = f.p.find(q => q.jam > 0); if (jam) return 'Tap the machine that stopped';
     if (s.landing()) return 'It slid off. <b>Tap BACK</b> or put it elsewhere';
     if (this.pair()) return 'Drop it <b>onto the other one</b>: they join';
     if (this.goal?.line) return this.goal.turn ? '<b>Tap</b> it: it turns' : `Put its <b>hole</b> ${MACHINES[this.goal.p.k].roll ? 'at the Packer’s nose' : 'next to a Press'}`;
     if (this.goal?.lesson) return '<b>Tap</b> it: it turns';
-    if (s.last && s.last.at === 'tray') return ways(s.last).length > 1 && f.fits(s.last.c) && !this.v.fitsNow(s.last) ? '<b>Make it fit.</b> Tap it to turn it' : '<b>Make it fit.</b> You may move the others';
+    if (s.last && s.last.at === 'tray') return ways(s.last).length > 1 && f.fits(s.last.c) && !this.v.fitsNow(s.last) ? 'His last gift is in your tray: <b>tap it</b> to turn it' : `Put <b>${s.last.name || 'the big one'}</b> on the floor. You may move the others`;
     if (loose.length) {
       const q = loose[loose.length - 1], M = MACHINES[q.k], P = M.roll && f.on().filter(p => p.k === 'packer');
+      if (this.notYet === q.id) return `<b>${M.n}.</b> ${M.pack ? 'Nobody wears armour yet. <b>Keep it</b>' : 'It does more later. <b>Keep it</b>'}`;
       // it can only stand at the nose of a Packer that has something to pack: say what is missing
       if (P?.length && !P.some(p => s.st.per.get(p.id)?.by)) return `<b>${M.n}.</b> First feed the <b>Packer</b>`;
       if (P?.length && this.noSpot === q.id) return `<b>${M.n}.</b> Make room at the <b>Packer’s nose</b>`;
@@ -128,7 +131,16 @@ export class Teach {
     if (this.fill > 0) return 'Fill <b>every square</b>: that is a star';
     return '';
   }
-  isShort() { const s = this.s; return s.fired().total < s.need(); }
+  // Before Go: did the last move make the floor too weak for the next wave, when it was not? Then it says so, until it is right again.
+  weigh() {
+    const s = this.s, n = v => (v < 9.95 ? Math.round(v * 10) / 10 : Math.round(v)); if (s.phase !== 'plan' || !s.L.lines) { this.worse = this.ed = null; return; }
+    if (this.ed === s.edits || this.v.hand.held) return; const t = s.tops(), low = n(t) < n(s.need());
+    if (this.ed != null && low && !this.lowWas) this.worse = [n(this.topWas), n(t)]; else if (this.worse) this.worse = low ? [this.worse[0], n(t)] : null;
+    if (!low) this.topWas = t; this.lowWas = low; this.ed = s.edits;
+  }
+  // Did this move make the floor too weak for those who are coming? Then there is nothing to cheer about.
+  worsened() { const s = this.s; return s.L.lines && s.tops() < s.need() && s.tops() < (this.v.topAt ?? 0) - .05; }
+  isShort() { const s = this.s; return s.tops() < s.need(); }
   // Where the drawn hand points: the first machine, the first neighbour, and the last piece if it takes long.
   find() {
     const s = this.s, f = s.floor;
@@ -167,17 +179,23 @@ export class Teach {
     }
     return b && { p, c: ways(p)[b.r], x: b.x, y: b.y, r: b.r };
   }
-  // The first machine of each sort with an arrow: where it would have something to do, and which way round.
+  // The first machine of each sort with an arrow: where it would have something to do, and which way round. Only where the floor is then
+  // better against those who are coming than it is without it; if there is no such place yet, it says so and points nowhere.
   arrowLesson() {
-    const s = this.s, f = s.floor, p = s.L.lines && f.p.find(q => arrow(q.k) && !S.seen['mill_' + q.k] && (q.at === 'tray' || !s.st.per.get(q.id)?.by)); if (!p || this.idle < 1.1) return null;
-    const sig = p.id + '.' + p.r + f.on().map(q => [q.id, q.x, q.y, q.r].join()).join(';');
+    const s = this.s, f = s.floor, again = (S.seen.mill_lost || 0) > 1, p = s.L.lines && f.p.find(q => arrow(q.k) && (!S.seen['mill_' + q.k] || (again && q.k === 'packer')) && (q.at === 'tray' || !s.st.per.get(q.id)?.by)); if (!p || this.idle < 1.1) return null;
+    const sig = p.id + '.' + p.r + s.phase + s.wave + (s.foes.some(q => q.a) ? 'a' : '') + f.on().map(q => [q.id, q.x, q.y, q.r].join()).join(';');
     if (sig !== this.asig) {
-      this.asig = sig; this.aspot = null; const g = f.clone(), c = g.get(p.id);
+      this.asig = sig; this.aspot = null; const g = f.clone(), c = g.get(p.id); let some = 0;
+      // those of this wave, or, when nobody is here who makes it worth while, those of the next
+      const asks = [f.ask, s.phase === 'wave' && s.next && s.census([], s.next)].filter(Boolean), at = c.at; c.at = 'tray'; const bare = g.stats(), base = asks.map(a => s.does(a, bare)), least = Math.min(base[0], s.need() * 1.15); c.at = at;
+      const top = st => Math.min(...(s.left || []).map(t => s.does([t], st))), was = Math.min(top(bare), s.need()); // the number at the top may not fall below what is needed
       for (const q of places(g, c)) {
-        Object.assign(c, { at: 'floor', ...q }); const st = g.stats(); if (!st.per.get(c.id).by) continue;
-        const v = st.total - (q.r === p.r ? 0 : .8) - Math.hypot(q.x - f.w / 2, q.y - f.h / 2) * .02;
+        Object.assign(c, { at: 'floor', ...q }); const st = g.stats(); if (!st.per.get(c.id).by) continue; some = 1;
+        const does = asks.map(a => s.does(a, st)), up = Math.max(...does.map((v, i) => v - base[i])); if (up < .1 || does[0] < least - .05 || top(st) < was - .05) continue; // nor may it leave too little for those who are here now
+        const v = up - (q.r === p.r ? 0 : .3) - Math.hypot(q.x - f.w / 2, q.y - f.h / 2) * .02;
         if (!this.aspot || v > this.aspot.v) this.aspot = { v, ...q };
       }
+      this.notYet = some && !this.aspot ? p.id : null;
     }
     const b = this.aspot; this.noSpot = b ? null : p.id; return b && { p, c: ways(p)[b.r], x: b.x, y: b.y, r: b.r, turn: b.r !== p.r, line: 1 };
   }
@@ -200,7 +218,7 @@ export class Teach {
     if (this.line && (this.line.t -= dt) <= 0) this.line = null;
     if (this.refill > 0) this.refill -= dt;
     if (this.fill > 0 && !this.line) this.fill -= dt;
-    const text = this.now();
+    this.weigh(); const text = this.now();
     if (text !== this.text) {
       this.text = text; v.h.hint(text);
       v.h.he?.classList.add('ml');

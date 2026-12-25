@@ -4,7 +4,7 @@
 //   machine at a time to where it does well enough, seldom changes what lies there. Aims for how hard a level is are set with this one
 //   below .5 careless: any free place, any choice, lets the rush burst · below 0: has not understood the neighbours or the button at all
 import { search, places, cellsOf, turns, ways, alike, solve, joinAll } from './mill_floor.js';
-import { makes, helps, arrow } from './mill_data.js';
+import { makes, helps, arrow, FIELD } from './mill_data.js';
 import { against } from './mill_flow.js';
 import { sharpen } from './mill_waves.js';
 import { Rng } from '../core/rng.js';
@@ -169,6 +169,12 @@ function rush(s, skill, b, dt) {
   const near = s.foes.some(f => !f.idle && f.y < 10), lv = skill < .5 ? 0 : skill < 1.5 ? 1 : 2;
   if (s.rushing) { if (s.heat >= b.stop) s.rush(false); return; }
   if (!near || s.cool > 0 || s.phase === 'plan' || (b.wait = (b.wait ?? 2) - dt) > 0) return;
+  // where it is rare, whoever knows that keeps it until there are enough of them to be worth it, or until somebody is close
+  if (s.L.lines && !s.night && lv) {
+    let there = 0, close = false; for (const f of s.foes) if (!f.idle && f.y < FIELD.range) { there += f.hp; if (f.y < 3.2) close = true; }
+    if (!close && there < s.promise() * (lv > 1 ? .8 : b.keep ??= b.r.r(0, .45))) return;
+    b.keep = null;
+  }
   b.wait = [6, 2.4, .25][lv];
   b.stop = lv > 1 ? .97 + b.r.r(0, .1) : lv ? b.r.r(.55, 1.05) : b.r.r(.2, 1.4);
   s.rush(true);
@@ -238,7 +244,7 @@ function rethink(s, b, lv, style, r, loose, take) {
     }
     next.sort((a, b) => b.v - a.v); front = next.slice(0, lv > 1 ? 5 : 2).map(({ v, L, k }) => { const f = k.clone(); for (const q of L.slice(-1)) Object.assign(f.get(q.id), q); return { f, v, L }; });
   }
-  if (one) { if (best.L) b.todo = best.L; return; }
+  if (one && (best.L || s.st.goods?.length)) { if (best.L) b.todo = best.L; return; } // with nothing at all being made anybody starts moving everything about
   const hit = search(F, r, { worth, ...(lv > 1 ? { runs: 4, steps: 240 } : { runs: 2, steps: 110 }) }), L = hit.at.filter(q => { const p = s.floor.get(q.id); return q.at === 'floor' && (p.at !== 'floor' || p.x !== q.x || p.y !== q.y || p.r !== q.r); });
   const g = gain(hit.rate, L.length) + (loose.length - hit.at.filter(q => q.at !== 'floor').length) * .5; if (g > best.g) best = { g, n: L.length, L };
   if (best.L) b.todo = best.L;
