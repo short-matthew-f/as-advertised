@@ -23,12 +23,12 @@ export const GEAR = {
   shield: ['Shield', 'Once, push past somebody too big. He goes home, you get nothing for him'],
 };
 export const MATE = {
-  goose: ['Goose', 'Every third step he takes, she bites him and he stays put'],
+  goose: ['Goose', 'Every third step of whoever hunts you, she bites him and he stays put'],
   baker: ['Baker', 'All food is worth half as much again'],
   fisher: ['Fisher', 'She rows you over the water. He cannot swim'],
   book: ['Bookkeeper', 'A coin for everybody you beat'],
 };
-export const SHORT = { goose: 'bites him', baker: 'food +50%', fisher: 'has a boat', book: 'a coin per win' }; // the same in three words, on the house, before the key is spent
+export const SHORT = { goose: 'bites your hunter', baker: 'food +50%', fisher: 'has a boat', book: 'a coin per win' }; // the same in three words, on the house, before the key is spent
 export const has = (s, k) => s.g & HAVE[k];
 
 /* A state is everything that can differ between two moments of the same map:

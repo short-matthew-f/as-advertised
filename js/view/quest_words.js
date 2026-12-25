@@ -3,7 +3,6 @@ import * as T from 'three';
 import { root } from '../ui/ui.js';
 import { clamp } from '../core/rng.js';
 const v = new T.Vector3(), TALL = 1.05, UP = Math.cos(.8); // height of a line for each unit of size; how much of a step up is seen from this angle
-const wide = str => { let w = 0; for (const c of str) w += c === '>' ? 1 : c === '1' || c === '!' || c === ' ' ? .42 : /[0-9+×?\-]/.test(c) ? .64 : /[A-Zmw]/.test(c) ? .8 : .6; return w; };
 export class Words {
   constructor(labels, cam) { this.L = labels; this.cam = cam; this.list = []; this.pops = []; this.n = 0; this.top = 82; } // top: where the counters end
   begin(dt) {
@@ -42,14 +41,16 @@ export class Words {
     this.hid = [];
     for (const q of list) {
       v.set(q.x, q.y, q.z).applyMatrix4(this.cam.matrixWorldInverse);
+      v.z += .4; // letters stand that much nearer than what they belong to (core/fx.js), which counts at the bell
       const px = H / (2 * Math.tan(this.cam.fov * Math.PI / 360) * -v.z), size = q.size * grow; // pixels in one unit out there
       v.applyMatrix4(this.cam.projectionMatrix);
       let x = (v.x + 1) / 2 * W, y = (1 - v.y) / 2 * H, a = q.alpha;
-      const w = wide(q.str) * size * px / 2, h = TALL * size * px / 2, x0 = x, y0 = y;
+      const w = this.L.wide(q.str) * size * px / 2 + 2, h = TALL * size * px / 2, x0 = x, y0 = y;
       if (q.rank < 7) a *= clamp((y - h * .7 - this.top) / 22, 0, 1) * (hush && y > this.top + 10 && y < this.top + 170 ? .12 : 1);
       const lost = q.rank > 1 ? 14 : w; // whoever is off the edge has a badge there instead
       if (x < -lost || x > W + lost || y < -40 || y > H + 40) continue;
-      if (q.rank > 1 && w * 2 < W) x = clamp(x, w + 11, W - w - 11);
+      const edge = w + 9 + size * px * .1; // with the outline
+      if (q.rank > 1 && w * 2 < W) x = clamp(x, Math.min(edge, W / 2), Math.max(W - edge, W / 2));
       if (q.rank >= 8) y = Math.max(y, this.top + 28 + h);
       if (q.rank >= 8 && hush && y > this.top + 40 && y - h < this.top + 118) y = this.top + 118 + h; // the two that matter step down instead
       for (const b of boxes) { // out from under the caption and the button: a little up, or left of the button. What would have to go far steps back
@@ -61,10 +62,10 @@ export class Words {
       }
       let down = false;
       for (let k = 0; k < 4; k++) { // up, just above whatever is in the way
-        const o = put.find(o => Math.abs(o.x - x) < o.w + w - 2 && Math.abs(o.y - y) < (o.h + h) * .86);
+        const near = q.rank < 3 ? .98 : .86, o = put.find(o => Math.abs(o.x - x) < o.w + w - 2 && Math.abs(o.y - y) < (o.h + h) * near); // a mere name keeps well clear of a number
         if (!o) break;
         if (q.rank < 1) { a *= .12; break; } // the least of them steps back at once
-        let to = o.y - (o.h + h) * .88;
+        let to = o.y - (o.h + h) * (near + .02);
         down ||= q.rank >= 8 && to - h < this.top + 8; // no room above it: then below, and below the next one too, never behind it
         if (down) to = o.y + (o.h + h) * .92;
         if (q.rank < 8 && y0 - to > h * 2.4) { a *= .12; break; }
