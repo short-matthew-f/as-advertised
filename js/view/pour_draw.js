@@ -179,7 +179,7 @@ function tray(v, dt, t) {
   // which half does what. Beside a booth, and once the fence is full, the other half is ammunition too, and it says so
   const toll = s.toll, half = s.board.halves, fullF = s.fence.hp >= s.fence.max * OVER - 2;
   if (half || toll) for (const x of [-1, 1]) { if (toll?.side === x || (toll && !half && !toll.on)) continue; const mend = half && x > 0 && !toll?.on && !fullF, e = v.at(x * 1.5, 1.5, .4), w = mend ? 'Fence' : half && x > 0 && !toll ? 'He shoots too' : 'He shoots'; L.text(w, e[0], e[1], e[2], (w.length > 10 ? .34 : .42) + (toll?.on ? .06 + .03 * Math.sin(t * 7) : 0), mend ? 0xa9dcff : 0xffe27a); }
-  const u2 = v.at(1.82, -.27, 1.15), d2 = v.at(1.82, -.74, 1.15); L.text(v.fl ? 'Barrel' : 'This cup', u2[0], u2[1], u2[2], .33, 0xffffff); L.text('★' + num(v.fl ? s.keg : s.goal), d2[0], d2[1], d2[2], .43 + v.starT * .3, s.starred ? 0xffe27a : 0xfff1d6);
+  const u2 = v.at(1.82, -.27, 1.15), d2 = v.at(1.82, -.74, 1.15); L.text(v.fl ? 'Barrel' : 'This cup', u2[0], u2[1], u2[2], .33, 0xffffff); L.text('★' + (v.fl ? s.keg / 1000 + 'K' : num(s.goal)), d2[0], d2[1], d2[2], .43 + v.starT * .3, s.starred ? 0xffe27a : 0xfff1d6);
 }
 // ---------- the pipe: what he has left, topmost first ----------
 function pipe(v, dt) {
