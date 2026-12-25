@@ -1,7 +1,7 @@
 // What the Mill tells you, and when. One line at the foot of the screen, one drawn hand, one outline: never two at a time,
 // and never about something that is already done. Whatever you touch says its name and what it does.
 import { S, sfx, callout } from './base.js';
-import { MACHINES, helps, makes, arrow } from '../sim/mill_data.js';
+import { MACHINES, helps, makes, arrow, called } from '../sim/mill_data.js';
 import { gainOf } from '../sim/mill_waves.js';
 import { RUSH } from '../sim/mill.js';
 import { alike, cellsOf, ways, halted, solve, places } from '../sim/mill_floor.js';
@@ -68,7 +68,7 @@ export class Teach {
       if (!S.seen.mill_gold) this.once('gold', 'A <b>full belt</b> makes a bigger shot', 4);
       S.seen.mill_gold = 1; S.seen.mill_rush = 1; return;
     }
-    if (this.early = (this.early || 0) + 1, this.early < 4) this.once('early', 'Hold on until the button turns <b>gold</b>', 4);
+    if (this.early = (this.early || 0) + 1, this.early < 4) this.once('early', 'Too early. Next time hold until it is <b>gold</b>', 4);
   }
   // The lesson is over when it lies the way the outline shows, or when somebody has clearly got the idea.
   turned(p) {
@@ -109,7 +109,7 @@ export class Teach {
     if (this.pair()) return 'Drop it <b>onto the other one</b>: they join';
     if (this.goal?.line) return this.goal.turn ? '<b>Tap</b> it: it turns' : `Put its <b>hole</b> ${MACHINES[this.goal.p.k].roll ? 'at the Packer’s nose' : 'next to a Press'}`;
     if (this.goal?.lesson) return '<b>Tap</b> it: it turns';
-    if (s.last && s.last.at === 'tray') return ways(s.last).length > 1 && f.fits(s.last.c) && !this.v.fitsNow(s.last) ? 'His last gift is in your tray: <b>tap it</b> to turn it' : `Put <b>${s.last.name || 'the big one'}</b> on the floor. You may move the others`;
+    if (s.last && s.last.at === 'tray') return ways(s.last).length > 1 && f.fits(s.last.c) && !this.v.fitsNow(s.last) ? 'His last gift is in your tray: <b>tap it</b> to turn it' : (this.v.fitsNow(s.last) ? `Put <b>${called(s.last)}</b> on the floor` : `Make room for <b>${called(s.last)}</b>`);
     if (loose.length) {
       const q = loose[loose.length - 1], M = MACHINES[q.k], P = M.roll && f.on().filter(p => p.k === 'packer');
       if (this.notYet === q.id) return `<b>${M.n}.</b> ${M.pack ? 'Nobody wears armour yet. <b>Keep it</b>' : 'It does more later. <b>Keep it</b>'}`;
@@ -220,8 +220,11 @@ export class Teach {
     if (this.fill > 0 && !this.line) this.fill -= dt;
     this.weigh(); const text = this.now();
     if (text !== this.text) {
-      this.text = text; v.h.hint(text);
-      v.h.he?.classList.add('ml');
+      this.text = text; v.h.hint(text); const e = v.h.he;
+      if (e) { // one line, whatever the width of the phone
+        e.classList.add('ml'); e.style.fontSize = ''; const k = e.clientWidth / e.scrollWidth;
+        if (text && k < 1) e.style.fontSize = Math.floor(138 * k) / 10 + 'px';
+      }
     }
     if ((this.ft = (this.ft || 0) - dt) <= 0) { this.ft = .3; this.goal = this.find(); }
     const g = this.goal, show = g && v.hand.id === null && !v.choosing && !v.paused && !s.over;

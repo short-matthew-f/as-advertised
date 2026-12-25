@@ -3,7 +3,7 @@
 import { View, T, Kit, C, toy, Crowd, input, S, sfx, big, damp, look, callout, bossCard, drive } from './base.js';
 import { MillSim, millBot, MACHINES, CREW, FOES, BOSSES, FIELD, FULL_TEMPO, DT, RUSH, SLIDE } from '../sim/mill.js';
 import { alike, cellsOf, halted, turns, ways } from '../sim/mill_floor.js';
-import { arrow, makes } from '../sim/mill_data.js';
+import { arrow, makes, called } from '../sim/mill_data.js';
 import { EDGE } from '../sim/mill_belt.js';
 import { machineGeo, moverGeo, goodsGeo, iceGeo, lockGeo, gunnerGeo, gunGeo, COLOUR, boxOf } from './mill_models.js';
 import { Hand, BIN } from './mill_hand.js';
@@ -16,12 +16,12 @@ import { view } from '../core/engine.js';
 import { root, el } from '../ui/ui.js';
 import { Band } from './mill_sound.js';
 import { Teach } from './mill_teach.js';
-import { lookOf } from './mill_looks.js';
+import { lookOf, GROUND } from './mill_looks.js';
 import { Night } from './mill_night.js';
 import { Lids } from './mill_lids.js';
 import { Goods } from './mill_goods.js';
 import { Hits } from './mill_hits.js';
-import { outlook, preview, effect } from '../sim/mill_waves.js';
+import { outlook, preview, effect, Deep } from '../sim/mill_waves.js';
 import { waves, columns, doing, who, Drop, Fold } from './mill_card.js';
 import { spare, canRise, canScrap } from '../sim/mill_yard.js';
 import { arrowGeo, crateGeo, barrelGeo, tinGeo, paperGeo, route } from './mill_arrow_models.js';
@@ -132,11 +132,12 @@ export class MillView extends View {
   }
   field() {
     const sc = this.scene, R = this.R, k = new Kit(), r = new Rng(hash(this.o.seed + 'm'));
-    k.box(40, .1, 60, R.land, { y: -.05, z: -29.4, flat: 1 });
-    k.box(6.3, .02, 60, R.landD, { y: .005, z: -29.6, flat: 1 });
+    const [land, road] = GROUND[this.o.region] || [R.land, R.landD];
+    k.box(40, .1, 60, land, { y: -.05, z: -29.4, flat: 1 });
+    k.box(6.3, .02, 60, road, { y: .005, z: -29.6, flat: 1 });
     for (let i = 0; i < 26; i++) {
       const x = r.r(-2.7, 2.7), z = -r.r(1, 17);
-      k.cyl(r.r(.2, .5), r.r(.2, .5), .02, r.n() < .5 ? R.land : R.landD, { x, z, y: .02, seg: 9 });
+      k.cyl(r.r(.2, .5), r.r(.2, .5), .02, r.n() < .5 ? land : road, { x, z, y: .02, seg: 9 });
     }
     k.box(9, .5, 1.15, C.woodD, { y: -.26, z: .12, r: .04 });
     for (let i = -9; i <= 9; i++) k.box(.44, .06, 1.08, i % 2 ? C.wood : 0xb98250, { x: i * .47, z: .12, flat: 1 });
@@ -201,19 +202,29 @@ export class MillView extends View {
     this.wallWas = s.wall;
     this.h.p.s.e.classList.toggle('lost', s.low < (s.L.keep || 50));
     // what is really fired, not what the floor could make: if the gunners are too few, it says so under the number
-    // with lines: against the sort that this floor finds hardest, the same number as on the card. In a wave the sign takes a second to turn
-    const must = s.need(), has = s.fired(), you = n(s.tops()), they = n(must), low = +you < +they, of = s.L.lines ? 'hit' : has.hands ? 'of ' + n(s.made()) : 'make';
+    // with lines: against the sort that this floor finds hardest, the same number as on the card
+    const has = s.fired(), of = s.L.lines ? 'hit' : has.hands ? 'of ' + n(s.made()) : 'make', L = this.shown;
+    // The two numbers and the sign between them are read off together, once a second in a wave and at once when the floor is changed, so
+    // that the sign never says anything else than the numbers beside it and still does not flicker.
+    if (!L || s.phase !== 'wave' || s.edits !== L.edits || this.time - L.at > 1) this.shown = { at: this.time, edits: s.edits, you: n(s.tops()), they: n(s.need()) };
+    const { you, they } = this.shown, short = +you < +they, sign = short ? '<' : +you > +they ? '>' : '=';
     if (of !== this.ofT) { this.ofE.textContent = this.ofT = of; this.duel.classList.toggle('hands', !!has.hands); }
     // with lines the husk beside it is the one that your floor finds hardest just now
-    if (s.L.lines) { const t = s.worst?.k || 'grunt'; if (t !== this.sortT) { this.sortT = t; this.duel.querySelector('svg:last-child').outerHTML = who(t, 22); this.bump(this.duel.querySelector('svg:last-child')); } }
+    if (s.L.lines) { const t = s.worst?.k || 'grunt'; if (t !== this.sortT && this.shown.at === this.time) { this.sortT = t; this.duel.querySelector('svg:last-child').outerHTML = who(t, 22); this.bump(this.duel.querySelector('svg:last-child')); } }
     if (you !== this.youT) { this.youE.textContent = this.youT = you; this.bump(this.youE); }
     if (they !== this.theyT) this.theyE.textContent = this.theyT = they;
-    if (low !== this.lowWas) { this.lowWas = low; this.lowAt = this.time; }
-    const short = this.isShort == null || s.phase !== 'wave' || this.time - this.lowAt > 1 ? low : this.isShort;
-    if (short !== this.isShort) { // the sign between the two says it: too little, or enough
-      this.isShort = short; this.signE.textContent = short ? '<' : '>';
+    this.duel.classList.toggle('covered', s.L.lines && s.covered());
+    this.coming();
+    if (sign !== this.signT) { // the sign between the two says it: too little, or enough
+      this.isShort = short; this.signE.textContent = this.signT = sign;
       this.duel.classList.toggle('short', short);
     }
+  }
+  // In a wave: who comes after those on the street, in their order, and whether the floor is up to them as it lies.
+  coming() {
+    const s = this.s, L = s.L.lines && s.phase === 'wave' && !s.night && !s.over ? s.later().slice(0, 4) : [], need = +this.shown.they, key = L.map(q => q.k + (q.hit < need ? '-' : '+')).join(); if (key === this.comeKey) return;
+    this.comeKey = key; if (!L.length) { this.comeE?.remove(); this.comeE = null; return; } if (!this.comeE) { this.comeE = el('div', 'mcome live'); root.append(this.comeE); }
+    this.comeE.innerHTML = '<small>then</small>' + L.map(q => `<i class="${q.hit < need ? 'low' : 'ok'}">${who(q.k, 19)}<b>${q.hit < need ? 'weak' : '✓'}</b></i>`).join('');
   }
   bump(e) {
     e.classList.remove('hop'); void e.offsetWidth;
@@ -389,7 +400,9 @@ export class MillView extends View {
     this.hits ??= 0; if (Math.abs(hit - this.hits) > this.hits * .07 + .4 && this.time > (this.hitT || 0)) { this.hits = hit; this.hitT = this.time + .3; } // calm enough to read
     const at = this.hits, n = at < 20 ? Math.round(at) : Math.round(at / 5) * 5;
     b.style.setProperty('--b', full.toFixed(2)); b.classList.toggle('brim', !s.rushing && !s.cool && full > .8);
-    this.h.act(s.rushing ? (hot ? 'Let go!' : 'Hold') : s.cool > 3 ? `Rush<small>in ${Math.ceil(s.cool)}</small>` : `Rush<small>hits ${n}</small>`);
+    // a comment on a machine that matters: the Rush is worth little as long as it lies there, and the button is the place to say so
+    const poor = s.L.lines && !s.night && s.covered() && s.shot(1) < .6 * s.shot(1, s.bare().goods); b.classList.toggle('poor', !!poor && !s.rushing && !s.cool);
+    this.h.act(s.rushing ? (hot ? 'Let go!' : 'Hold') : s.cool > 3 ? `Rush<small>in ${Math.ceil(s.cool)}</small>` : `Rush<small>${poor ? 'only' : 'hits'} ${n}</small>`);
     if (s.rushing) this.band.hold(s.heat, RUSH); else if (this.band.bell || this.band.pot) this.band.letGo();
   }
   // The cards stand at the top, so that the floor they are meant for stays in sight. Each shows its shape in squares.
@@ -402,6 +415,7 @@ export class MillView extends View {
       this.looked = s.edits; const w = this.veil.querySelector(o.look ? '.mws' : '.psub'); if (w) w.innerHTML = o.look ? columns(outlook(s)) : preview(s);
       this.promise(o);
     }
+    else if (o && this.deep && this.veil?.isConnected && !this.hand.held && this.time > (this.deepT || 0) && this.deep.step()) { this.deepT = this.time + .05; this.tell(o); }
     const v = o && root.querySelector('.veil.pick:not(.ml)');
     if (!v) return;
     this.looked = s.edits; this.veil = v; if (!s.first) this.promise(o); v.classList.add('ml'); if (!s.first) this.peek(v); if (o.look) v.querySelector('h2').insertAdjacentHTML('afterend', waves(o.look));
@@ -419,10 +433,14 @@ export class MillView extends View {
 
   // What each card would do to the floor as it lies just now. The mark that it joins something stays only where that is the best use of it.
   promise(o) {
-    const s = this.s, need = s.need();
+    const s = this.s, E = o.options.map(q => effect(s, q)); this.effects = E;
+    this.deep = s.L.lines ? new Deep(s, o.options, i => E[i] && (!E[i].room || !E[i].sorts.some(t => t.to - t.from >= .1))) : null; this.tell(o);
+  }
+  tell(o) {
+    const need = this.s.need();
     this.veil.querySelectorAll('.pcard').forEach((b, i) => {
-      const e = effect(s, o.options[i]), t = doing(e, need); let q = b.querySelector('.does'); if (!q) b.append(q = el('div', 'does'));
-      q.innerHTML = t; b.classList.toggle('tagged', !!o.options[i].tag && (!e || e.joins || !o.options[i].do.machine));
+      const e = this.effects[i], t = doing(e, need, this.deep?.at(i)); let q = b.querySelector('.does'); if (!q) b.append(q = el('div', 'does'));
+      if (q.innerHTML !== t) q.innerHTML = t; b.classList.toggle('tagged', !!o.options[i].tag && (!e || e.joins || !o.options[i].do.machine));
     });
   }
   // The floor under the cards can be used. Where they lie over it, one tap folds them away, another one brings them back.
@@ -499,19 +517,29 @@ export class MillView extends View {
     const b = el('button', 'mup on live', text); root.append(b); b.style.top = this.px.tray - 44 + 'px'; if (S.set.left) b.classList.add('left');
     b.onclick = () => { f(); this.teach.touched(null); }; return b;
   }
+  // The one of its kind that p hovers over, its twin before any other.
+  kin(p, over) {
+    const f = this.s.floor, m = f.map(p), on = cellsOf(p).map(([a, b]) => m[(over[1] + b) * f.w + over[0] + a]).filter(q => q?.k === p.k);
+    return on.find(q => alike(p, q)) || on[0];
+  }
+  // What p and its twin q would become, lying where it comes closest to having a place.
+  bigger(p, q) {
+    const f = this.s.floor; if (!q || !f.merge || !alike(p, q)) return null; const b = f.nearly(p, q);
+    return b && { t: 4, k: q.k, lv: q.lv + 1, c: b.c, x: b.x, y: b.y, r: b.r, id: q.id };
+  }
   // Why not? There are four answers, and each has words of its own: beside the floor, two that do not join, the bigger one has no room,
   // or simply no room.
   whyNot(p, over) {
-    if (!over) return 'Missed. Let go <b>over the floor</b>';
-    const f = this.s.floor, m = f.map(p), n = q => MACHINES[q.k].n + ' ' + q.lv, on = cellsOf(p).map(([a, b]) => m[(over[1] + b) * f.w + over[0] + a]).filter(q => q?.k === p.k);
-    const q = on.find(q => alike(p, q)) || on[0], same = q && f.merge && q.k !== 'grease';
-    if (same && alike(p, q)) return `<b>${MACHINES[q.k].n} ${q.lv + 1}</b> is bigger and has no room there yet`;
+    this.wish = null; if (!over) return 'Missed. Let go <b>over the floor</b>';
+    const f = this.s.floor, n = q => MACHINES[q.k].n + ' ' + q.lv, q = this.kin(p, over), same = q && f.merge && q.k !== 'grease';
+    if (this.wish = this.bigger(p, q)) return `<b>${n(this.wish)}</b> needs all of the red squares`;
     if (same && q.lv === p.lv) return `<b>${n(q)}</b> does not get any bigger`;
     if (same) return `<b>${n(p)}</b> and <b>${n(q)}</b> do not join. Only two alike`;
     return ways(p).length > 1 ? '<b>No room there.</b> Tap it to turn it' : '<b>No room there.</b> Try another place';
   }
   // It was let go where it cannot lie: it shakes its head where it belongs, and one line says why.
   missed(p, why) {
+    this.ghost = this.wish; this.wish = null; // what it wanted to become stays drawn for a moment
     this.disp(p).wob = 1.4; sfx('snap', { vol: .5, rate: .6 });
     this.teach.once('miss', why, 2.6);
   }
@@ -586,6 +614,7 @@ export class MillView extends View {
   }
   rule() { const [a, b] = RULE[this.o.twist]; if (this.ended) return; if (a) callout(a, b, 'prize rule'); if (this.o.twist === 'ab') this.teach.once('ab', 'Big shots for <b>armour</b>, small ones for <b>paper</b>', 7); } // the shout is short, so the foot says what it means
   on_wave(e) {
+    if (this.teach.line?.key === 'plan') this.teach.line = null; // time does not stand still any more
     this.run = 0; if (RULE[this.o.twist]?.[2] === e.w) this.after(1.5, () => this.rule()); // some rules are only about somebody who is not there yet
     if (e.w > 1 && !e.last && !e.boss) { big('Wave ' + e.w, this.s.endless ? '' : 'of ' + e.of); sfx('horn', { vol: .6 }); }
   }
@@ -601,7 +630,7 @@ export class MillView extends View {
     this.shake.add(e.gold ? .5 : .25);
     this.punch(e.gold ? .5 : .2);
     this.bits.burst(0, .8, -1.1, e.gold ? C.gold : 0xd9cfc0, e.gold ? 26 : 12, { v: 3, up: 2, glow: e.gold ? 1 : 0, s: 1.1, vz: -4 });
-    this.byRush(e.gold ? 'Perfect! ' + Math.round(e.pow) : e.h < RUSH.gold * .6 ? 'Too early' : 'Almost', e.gold);
+    this.byRush(e.poor ? 'Covered: only ' + Math.round(e.pow) : e.gold ? 'Perfect! ' + Math.round(e.pow) : e.h < RUSH.gold * .6 ? 'Too early' : 'Almost', e.gold && !e.poor);
     this.size = e.load;
     this.teach.rushed(e);
   }
@@ -702,7 +731,7 @@ export class MillView extends View {
     sfx('gate_good', { vol: .4 });
     root.querySelectorAll('.callout').forEach(q => q.remove());
     const big = this.s.L.lines && this.s.last; // where there is more than one thing in the tray, it says what has to fit
-    callout(e.n + ' volunteers!', big ? `put ${big.name} on the floor` : 'with empty hands', 'prize');
+    callout(e.n + ' volunteers!', big ? `put ${called(big)} on the floor` : 'with empty hands', 'prize');
     if (this.s.last && !this.s.over) this.band.say('ann_44');
   }
   // What the big shot swallows flies to it off the belt.
@@ -913,19 +942,27 @@ export class MillView extends View {
       // the next size is another shape: this is how it will lie, or how it would, if there were room
       const l = plan.lay, into = plan.into, name = MACHINES[into.k].n + ' ' + (into.lv + 1), g = this.toGrid(H.cx, H.cy + cellsOf(H.p).h / 2 * this.px.cellY + 12, 1), a = this.world(g[0], 1, g[1]);
       if (l.at === 'floor') this.outline(ways({ k: into.k, lv: into.lv + 1, c: l.c })[l.r], l.x, l.y, 0x7df3e6, 1);
-      else if (into.at === 'floor') { const q = this.s.floor.nearly(H.p, into); this.outline(ways({ k: into.k, lv: into.lv + 1, c: q.c })[q.r], q.x, q.y, RED, 1, .62); }
-      this.labels.text(l.at === 'floor' || into.at !== 'floor' ? name : 'no room for ' + name, l.at === 'floor' ? a.x : clamp(a.x, -1.1, 1.1), a.y, a.z, l.at === 'floor' || into.at !== 'floor' ? .4 : .34, l.at === 'floor' || into.at !== 'floor' ? 0x7df3e6 : RED);
+      const out = l.at !== 'floor' && into.at === 'floor'; this.labels.text(out ? name + ' goes to the tray' : name, out ? clamp(a.x, -1.1, 1.1) : a.x, a.y, a.z, out ? .34 : .4, out ? 0xffc04d : 0x7df3e6);
     } else if (H.held && plan) {
       this.outline(cellsOf(H.p), plan.x, plan.y, 0xfff2b0, 1);
       for (const v of plan.moves) if (v.at === 'floor') {
         this.outline(cellsOf({ ...v.p, r: v.r }), v.x, v.y, 0x5fe0c8, 0);
       }
-    } else if (H.held && H.over) {
+    } else if (H.held && H.over && !this.bigger(H.held, this.kin(H.held, H.over))) {
       this.outline(cellsOf(H.p), H.over[0], H.over[1], RED, 1, .62); // over the floor, but not like this
     }
+    this.wanted(H);
     this.homes();
     if (tip) this.outline(tip.c, tip.x, tip.y, 0xffd45e, this.time % 1 < .6);
     this.lids?.draw(this.paused || this.choosing ? 0 : this.dt);
+  }
+  // Two were let go on each other and the bigger one had no room: for a moment it stays drawn where it would lie, and what is in its way blinks.
+  wanted(H) {
+    const s = this.s, now = H.held && H.over && this.bigger(H.held, this.kin(H.held, H.over)), g = now || this.ghost; if (!g) return;
+    if (!now) { g.edits ??= s.edits; if ((g.t -= this.dt) <= 0 || H.held || g.edits !== s.edits || !s.floor.get(g.id)) { this.ghost = null; return; } }
+    const t = ways(g)[g.r], m = s.floor.map(), a = this.world(clamp(g.x + t.w / 2, 2, s.floor.w - 2), 1, g.y + t.h / 2); this.outline(t, g.x, g.y, RED, 1, .62);
+    for (const q of new Set(t.map(([u, v]) => m[(g.y + v) * s.floor.w + g.x + u]))) if (q && q.id !== g.id && this.time % .5 < .3) this.outline(cellsOf(q), q.x, q.y, 0xffa24a, 0, .62);
+    this.labels.text('no room for ' + MACHINES[g.k].n + ' ' + g.lv, a.x, a.y, a.z, .34, RED);
   }
   // Where the one in your hand came from, and, for a while after a move, where it was: tap it there and it goes back.
   homes() {
