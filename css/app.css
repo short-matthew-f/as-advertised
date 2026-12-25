@@ -323,7 +323,7 @@ input[type=range]{width:46%;accent-color:var(--teal);height:28px;touch-action:pa
 #ui:has(.hud.qs) .hint.lesson b{color:#ffd86b}#ui:has(.hud.qs) .hint.lesson b.bad{color:#ff9cc4}#ui:has(.hud.qs) .hint.lesson b.ok{color:#c9f29b}#ui:has(.hud.qs) .hint.lesson b.dim{color:#cfc3d8}
 #ui:has(.hud.qs):has(.toast) .hint.lesson{visibility:hidden}
 #ui:has(.hud.qs):has(.lesson) .say,#ui:has(.hud.qs):has(.toast) .say,#ui:has(.hud.qs):has(.bossin) .say{display:none}
-#ui:has(.hud.qs) .callout{top:calc(var(--st) + 128px)}
+#ui:has(.hud.qs) .callout{top:calc(var(--st) + 128px)}#ui:has(.hud.qs) .callout.huge b{font-size:39px;white-space:nowrap}
 #ui:has(.hud.qs) .big{top:auto;bottom:calc(var(--sb) + 138px)}
 #ui:has(.hud.qs):has(.callout) .qmark,#ui:has(.hud.qs):has(.bossin) .qmark,#ui:has(.hud.qs):has(.big) .qmark{opacity:0}
 #ui:has(.hud.qs) .bossin>div{top:auto;bottom:9%}#ui:has(.hud.qs):has(.bossin) .act{opacity:0;pointer-events:none}

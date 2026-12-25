@@ -18,7 +18,7 @@ const QUICK = 8000, EXACT = 40000; // so many states are looked at before a fall
 export class QuestGame {
   constructor(o) {
     this.o = o;
-    this.falls = this.hints = this.undos = this.over = this.wave = this.bonus = this.spilt = 0; // spilt: what was lost at the bell by swinging too late
+    this.falls = this.hints = this.undos = this.over = this.wave = this.bonus = this.tumbles = 0; // tumbles: how often he threw you off the hill
     this.rng = new Rng((o.seed || 1) * 7 + 3);
     this.un = o.un || [];
     this.start(o.map || (o.endless ? this.road() : o.day !== undefined ? bankMap(LAYOUTS[o.day % 5], Math.floor(o.day / 5)) : mapOf(o)));
@@ -132,6 +132,14 @@ export class QuestGame {
     this.st = o.next(i);
     this.follow(way, [PICK(this.last.card)]);
     this.rest();
+  }
+  // Two of his blows in a row at the bell: that is a fall. You stand where you stood before you rang, with everything you had.
+  thrown() {
+    this.st = this.hist.pop();
+    this.over = 0;
+    this.falls++;
+    this.tumbles++;
+    this.given = this.gave = null;
   }
   /* Back to before the last thing you took, however much you have walked about since: that is where the mistake was. A fall stays counted,
      everything else comes back. Returns how many taps that were; undone: what it was that you took. */
@@ -289,7 +297,7 @@ export class QuestGame {
     return {
       win, n: s.n, clean, stars: win ? 1 + (clean ? 1 : 0) + (near ? 1 : 0) : 0, bonus: s.coins + (this.bonus || 0),
       crit: [['Beat him', win], ['No falls, no hints, no more than three undos', clean], [`Ring with ${M.goal.toLocaleString('en')} or more (you ${win ? 'had' : 'have'} ${s.n.toLocaleString('en')}${this.most ? ', best possible ' + this.most.toLocaleString('en') : ''})`, near]],
-      facts: [{ k: 'number', t: 'Biggest number', v: win ? s.n + bossNow(M, s) - this.spilt : null }, { k: 'catch', t: 'Biggest catch', v: Math.max(s.cat, win ? bossNow(M, s) : 0) || null }],
+      facts: [{ k: 'number', t: 'Biggest number', v: win ? s.n + bossNow(M, s) : null }, { k: 'catch', t: 'Biggest catch', v: Math.max(s.cat, win ? bossNow(M, s) : 0) || null }],
     };
   }
 }

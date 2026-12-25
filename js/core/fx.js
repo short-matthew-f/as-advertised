@@ -29,6 +29,7 @@ export class Labels {
     this.m = new T.Mesh(g, this.mat); this.m.frustumCulled = false; this.m.renderOrder = 20; scene.add(this.m); this.n = 0; this.pops = [];
   }
   begin() { this.n = 0; }
+  wide(str) { let w = 0; for (const c of String(str)) w += (atlas.w[c] || atlas.w['?']).w; return w; } // how wide it is, for each unit of size
   text(str, x, y, z, size, color, alpha = 1) {
     str = String(str); let w = 0; for (const ch of str) w += (atlas.w[ch] || atlas.w['?']).w; let cx = -w / 2; const r = (color >> 16 & 255) / 255, g = (color >> 8 & 255) / 255, b = (color & 255) / 255;
     for (const ch of str) { const a = atlas.w[ch] || atlas.w['?'], i = this.n; if (i >= this.max) return; if (ch !== ' ') { this.n++; this.pos.array.set([x, y, z], i * 3); this.off.array.set([(cx + a.w / 2) / 1, size * 1.37, a.i, 0], i * 4); this.off.array[i * 4] = (cx + a.w / 2) / 1.37; this.colr.array.set([r, g, b, alpha], i * 4); } cx += a.w; }

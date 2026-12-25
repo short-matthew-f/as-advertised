@@ -1,5 +1,6 @@
 // The Quest: the end. You ring, everyone you left alive walks up and joins him, and then the two of you find out.
-// Who wins was settled when you rang: the numbers are the numbers. What is left to you is his swing: stand in its way at the right moment.
+// The numbers say whether he can be beaten at all. What is left to you is his swing: stand in its way at the right moment.
+// A blow that lands takes three tenths of your lead; two in a row and he is the bigger one, and you are off the hill.
 import { C, input, sfx, big, look, callout, bossCard, theme } from './base.js';
 import { done, him, left, bossNow, value } from '../sim/quest.js';
 import { COL } from '../core/fx.js';
@@ -9,10 +10,11 @@ import { THEIRS } from './quest_models.js';
 import { HIM, GOLD, num, fit } from './quest_base.js';
 const PI = Math.PI;
 export const BLOCK = 2; // coins for every swing you stop the first time
+const GRAB = .3; // of your lead, with every blow that lands: he has it then
 
 export const BELL = {
   *bellRing(a, b) {
-    const M = this.M, H = this.H, B = this.B, G = this.at[M.gate], bot = !!window.__bot, total = bossNow(M, a), own = b.n, ratio = own / total;
+    const M = this.M, H = this.H, B = this.B, G = this.at[M.gate], bot = !!window.__bot, total = bossNow(M, a), own = b.n, ratio = own / total, b0 = { x: B.x, y: B.y, z: B.z };
     this.ending = true;
     this.hit = -9;
     this.lesson('');
@@ -50,31 +52,50 @@ export const BELL = {
     // Not before his card is gone and the button is there to be seen: both go by the clock on the wall, not by ours.
     if (!bot) for (let k = 0; k < 150 && root.querySelector('.bossin'); k++) yield [.03];
     if (!bot) yield [.35];
-    /* Close ones take longer, and are faster. In every round he swings; stop it, and a slice of his number is yours. Too late, and half of the next
-       slice is spilt on the road: you never lose what you came with, but a block is worth twice as much as a miss, and you see it in the number. */
+    /* Close ones take longer, and are faster. In every round he swings; stop it, and a slice of his number is yours. If it lands, he takes some
+       of yours: once, and you are still ahead; twice running, and he throws you off the hill, which is a fall like any other. Not on the first
+       map, and not with your last heart: there the third blow stops itself. Nobody loses a map here. */
     // On the last two maps he has learned something: one round more, a little faster, one blow he only pretends, and a double one to end with.
-    const sly = M.layout === 'wanted' || M.layout === 'pair', rounds = Math.min(4, (ratio > 2.2 ? 2 : ratio > 1.3 ? 3 : 4) + (sly ? 1 : 0)), tempo = (ratio > 2.2 ? 1.15 : ratio > 1.3 ? 1 : .88) * (sly ? .92 : 1);
+    const sly = M.layout === 'wanted' || M.layout === 'pair', rounds = Math.min(4, (ratio > 2.2 ? 2 : ratio > 1.3 ? 3 : 4) + (sly ? 1 : 0)), tempo = (ratio > 2.2 ? 1.15 : ratio > 1.3 ? 1 : .88) * (sly ? .92 : 1) * (1 + .2 * this.g.tumbles), deep = !this.g.tells && this.g.lives > 1;
     let blocked = 0, mine = own, his = total;
     for (let i = 0; i < rounds; i++) {
-      const end = i === rounds - 1, slice = end ? his : Math.round(total / rounds), half = Math.ceil(slice / 2);
+      const end = i === rounds - 1, grab = Math.ceil((mine - his) * GRAB);
       let miss = 0;
       while (!(yield* this.blow(i, tempo * (1 + miss * .3), bot || miss > 1, G, sly && !miss && i === 1 && !end, sly && !miss && end))) { // the third time he does it for you
         miss++;
+        const off = deep && miss > 1, took = miss > 1 && !deep ? Math.ceil((mine - his) / 4) : grab; // whoever cannot be thrown stays ahead
+        this.num = mine -= took;
+        this.numB = his += took;
         sfx('hurt');
         sfx('boss_step');
         this.hurtFx = .8;
-        this.shake.add(.9);
-        this.stop(.1);
         this.words.pop('Too ' + (this.early ? 'soon' : 'late'), H.x, H.y + 3, H.z, THEIRS, .9, { life: 1, jit: 0 });
-        if (miss === 1 && !bot) this.words.pop(`now +${num(half)}, not +${num(slice)}`, H.x, H.y + 2.05, H.z, THEIRS, .45, { life: 1.3, jit: 0 }); // under it, clear of your number and of the button
+        this.words.pop('-' + num(took), H.x + 1.4, H.y + 1.2, H.z + 1.4, THEIRS, .85 * fit(num(took)), { life: 1.1, jit: 0 });
+        B.puff = .8;
         this.bits.burst(H.x, H.y + 1, H.z, C.gold, 26, { v: 7, up: 6 });
+        if (off) { yield* this.off(a, own, b0); return; }
+        if (deep) { this.h.hint('Once more and you are off the hill. That costs a heart'); this.h.he.className = 'hint live strike rest'; }
         const h0 = H.z;
-        yield [.42, u => { H.z = lerp(h0, far + 3.6, ease(u)); H.y = this.land.y(H.z) + Math.sin(u * PI) * 1.5; H.roll = -u * PI * 2; }];
-        H.roll = 0;
-        yield [.5, u => { H.z = lerp(far + 3.6, far, ease(u)); H.y = this.land.y(H.z) + Math.abs(Math.sin(u * PI * 3)) * .25; }];
+        if (this.early) { // he jumped at a blow that had not come yet, lands on his nose, and is brushed aside
+          yield [.2, u => { H.z = lerp(h0, close + .4, u); H.y = this.land.y(H.z) + Math.sin(u * PI) * .9; H.lean = u; }];
+          sfx('knock');
+          H.sq = .5;
+          this.stop(.08);
+          yield [.3];
+          this.shake.add(.5);
+          yield [.45, u => { H.z = lerp(close + .4, far, ease(u)); H.y = this.land.y(H.z) + Math.abs(Math.sin(u * PI * 2)) * .4; H.sq = lerp(.5, 1, u); H.lean = 1 - u; }];
+          yield [.2];
+        } else {
+          this.shake.add(.9);
+          this.stop(.1);
+          yield [.42, u => { H.z = lerp(h0, far + 3.6, ease(u)); H.y = this.land.y(H.z) + Math.sin(u * PI) * 1.5; H.roll = -u * PI * 2; }];
+          H.roll = 0;
+          yield [.5, u => { H.z = lerp(far + 3.6, far, ease(u)); H.y = this.land.y(H.z) + Math.abs(Math.sin(u * PI * 3)) * .25; }];
+        }
       }
+      const slice = end ? his : Math.round(his / (rounds - i));
       if (!miss && !bot) blocked++;
-      const k = (i + 1) / rounds, got = miss && !bot ? half : slice;
+      const k = (i + 1) / rounds;
       sfx('clash', { rate: 1 + i * .12, vary: 0 });
       this.stop(.09 + i * .03);
       this.shake.add(.45 + i * .15);
@@ -90,16 +111,50 @@ export const BELL = {
       this.shake.add(.5);
       this.bits.burst(G.x, G.y + 1.4, G.z + .6, i % 2 ? THEIRS : C.gold, 30, { v: 8, up: 6, glow: .5 });
       this.numB = his -= slice;
-      this.num = mine += got;
-      this.g.spilt += slice - got;
-      H.puff = miss ? .5 : 1.4;
-      this.words.pop('+' + num(got), H.x + 1.2, H.y + 1.2, H.z + 1.4, COL.good, (miss ? .6 : .85) * fit(num(got)), { life: 1, jit: 0 });
+      this.num = mine += slice;
+      H.puff = miss ? .8 : 1.4;
+      this.words.pop('+' + num(slice), H.x + 1.2, H.y + 1.2, H.z + 1.4, COL.good, .85 * fit(num(slice)), { life: 1, jit: 0 });
       sfx(miss ? 'number_up' : 'number_big', { rate: 1 + i * .1, vary: 0 });
       B.puff = -.6;
       this.scatter(k);
       if (!end) yield [.24, u => { H.z = lerp(close, far, ease(u)); B.z = lerp(G.z - .25, G.z - .5, ease(u)); H.lean = .4 * (1 - u); B.lean = -.25 * (1 - u); H.y = this.land.y(H.z); }];
     }
     yield* this.sent(a, b, G, total, own, rounds, blocked, mine);
+  },
+  /* Off the hill: down the road to where you stood before you rang. It is a fall, so it costs a heart, but your number was only lent to him:
+     it comes back, and so do those who had walked up. The next time he swings slower. */
+  *off(a, own, b0) {
+    const H = this.H, B = this.B, G = this.g, to = this.at[a.at], x0 = H.x, z0 = H.z, star = G.clean && !this.o.endless ? ' and the no-falls star' : '';
+    this.h.hint('');
+    this.closing = 0;
+    this.tumbling = true; // his number alone is on the screen now
+    B.puff = 1.6;
+    sfx('boss_roar');
+    this.shake.add(1);
+    this.stop(.16);
+    callout('Off the hill', 'He was the bigger one there', 'bad');
+    this.aim((x0 + to.x) / 2, 1.5, (z0 + to.z) / 2 + 2, 34);
+    yield [1, u => { H.x = lerp(x0, to.x, u); H.z = lerp(z0, to.z, u); H.y = this.land.y(H.z) + Math.sin(u * PI) * 5; H.roll = -u * PI * 4; }];
+    sfx('boom_small');
+    this.shake.add(.5);
+    this.bits.burst(to.x, to.y + .4, to.z, C.gold, 30, { v: 6, up: 5 });
+    H.roll = 0;
+    H.sq = .45;
+    yield [.6];
+    G.thrown();
+    this.ending = this.tumbling = false;
+    this.late = null;
+    this.h.ab.remove();
+    this.h.box.classList.remove('qend');
+    this.goals();
+    Object.assign(B, b0, { lean: 0, roll: 0, sq: 1, puff: 0 });
+    this.numB = this.M.boss;
+    this.tune = '';
+    this.settle();
+    H.sq = .45;
+    yield [.25, u => { H.sq = lerp(.45, 1, u); }];
+    this.fallen = false;
+    this.lesson(`<b>That cost a heart${star}.</b> Your ${full(own)} is yours again. Ring when you like: he swings slower now.`);
   },
   // Everyone you left alive, one after another, up the road and to his side. His number climbs with every one of them.
   *gather(a, G) {
@@ -158,7 +213,7 @@ export const BELL = {
     if (!i) { this.lesson(''); this.h.hint('Tap when the ring closes'); this.h.he && (this.h.he.className = 'hint live strike'); }
     this.hit = -9;
     this.early = false;
-    let ok = auto, t = 0, out = false;
+    let ok = auto, t = 0, out = false, early = false;
     const D = T * .95;
     sfx('horn', { vol: .3, rate: 1.4 });
     while (!out && t < D * 1.16) {
@@ -183,7 +238,11 @@ export const BELL = {
       if (auto) { if (u >= 1) out = true; }
       else if (this.hit > 0) {
         this.hit = -9;
-        if (u < .4) continue; // left over from the last one, or just impatient: nothing has begun yet
+        if (u < .4) { // left over from the last one, or just impatient: nothing has begun yet, and he says so
+          if (!early) { early = true; sfx('tap'); this.words.pop('Wait for it', H.x, H.y + 3, H.z, 0xffffff, .7, { life: .7, jit: 0 }); }
+          H.sq = .8;
+          continue;
+        }
         ok = u > .74;
         this.early = !ok;
         out = true;
@@ -236,7 +295,7 @@ export const BELL = {
     this.h.ab.remove();
     const end = this.o.endless;
     yield [1.15];
-    big(end ? 'And on' : 'The hill is yours', (end ? `Map ${this.g.wave + 2} is next` : star ? `Rang with ${full(own)} · star` : `Rang with ${full(own)}`) + (neat ? `<br>Not a scratch: ${pay} coins` : ''));
+    big(end ? 'And on' : 'The hill is yours', (end ? `Map ${this.g.wave + 2} is next` : star ? `Rang with ${full(own)} · star` : `Rang with ${full(own)}`) + (neat ? `<br>Every blow stopped: ${pay} coins` : ''));
     if (neat) sfx('coin');
     if (star && !end) sfx('star');
     for (let i = 0; i < 5; i++) this.bits.burst(G.x - 3 + i * 1.5, G.y + 5, G.z + 1, [C.gold, C.teal, C.red, C.lilac, C.gold][i], 18, { v: 4, up: 5, life: 1.5 });

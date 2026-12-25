@@ -126,7 +126,7 @@ export const DRAW = {
     if (!p || this.ending) return;
     if (!done(this.now, M.hat) && Math.abs(p.z - this.H.z) < 14 && Math.hypot(p.x - this.H.x, p.z - this.H.z) > 1.4 && !this.titled) {
       L.text(`Hat +${num(M.spots[M.hat].n)}`, p.x, p.y + 1.5, p.z + .3, .72, CYAN, 1, 2);
-      if (!this.held && Math.abs(p.z - this.H.z) < 9) L.text('then he follows you', p.x, p.y + .85, p.z + .4, .5, PINK, 1, 1.5);
+      if (!this.held && Math.abs(p.z - this.H.z) < 9) L.text('wakes the Retargeter', p.x, p.y + .85, p.z + .4, .5, PINK, 1, 1.5);
     }
   },
   // The rule of the place, on the ground: which road shuts next, and which are shut.
@@ -177,7 +177,7 @@ export const DRAW = {
     if (hat) this.cap.put(H.x, H.y + .08 + bob, H.z, H.r + (H.nope ? Math.sin(H.nope * 38) * .45 : 0), hs, 0xffffff, 0, H.sq, H.lean, H.roll);
     if (this.rowing) this.boat.put(H.x, -1.02, H.z, H.r, 1, 0xffffff);
     const top = H.y + (hat ? 1.72 : 1.25) * hs + .58, P = !this.script && this.ahead, sum = this.sum || (P && P.got > 0 ? { a: s.n, d: P.got, by: ['sword', 'door'].includes(P.k) && P.got % s.n === 0 ? P.got / s.n + 1 : 0 } : null);
-    if (this.ending) L.text(num(this.shownN), H.x, H.y + .1, H.z + 1.9, (1.1 + H.puff * .2) * fit(num(this.shownN)), COL.me, 1, 9);
+    if (this.ending && !this.tumbling) L.text(num(this.shownN), H.x, H.y + .1, Math.min(H.z, G.z + 2.1) + 1.9, (1.1 + H.puff * .2) * fit(num(this.shownN)), COL.me, 1, 9);
     else if (sum && !this.chasing) L.text(sum.by ? `${num(sum.a)} × ${sum.by}` : `${num(sum.a)} + ${num(sum.d)}`, H.x, top, H.z + .3, .98 * fit(num(sum.a)), COL.me, 1, 9);
     else L.text(num(this.shownN), H.x, top, H.z + .3, (1.16 + H.puff * .22) * fit(num(this.shownN)), COL.me, 1, 9);
     if (this.closing) for (const k of [0, .12]) this.hoop.put(H.x, H.y + .16, H.z, 0, 1.25 + (this.closing + k) * 3.2, k ? GOLD : 0xffffff);
@@ -193,7 +193,7 @@ export const DRAW = {
       this.boss.put(B.x, y, B.z, B.r + (B.roll || this.closing ? 0 : Math.sin(t * .8) * .12), z, 0xffffff, 0, B.sq, B.lean, B.roll);
       if (!B.roll && this.shownB > 0) {
         const close = this.at[s.at].z < G.z + 8 || this.held;
-        L.text(num(this.shownB), B.x, y + 1.32 * z + .7, B.z, 1.5 * fit(num(this.shownB)), !this.ending && bossNow(M, s) >= s.n ? PINK : OK, 1, this.ending ? 8.8 : 6.8); // at the bell nothing that pops up may push it away
+        L.text(num(this.shownB), B.x, y + 1.32 * z + .7, B.z, 1.5 * fit(num(this.shownB)), (this.ending ? this.shownB >= this.shownN && !this.won : bossNow(M, s) >= s.n) ? PINK : OK, 1, this.ending ? 8.8 : 6.8); // at the bell nothing that pops up may push it away
         if (more && close && !this.ending && !this.shotAt && !this.held) L.text(`+${num(more)} coming`, B.x, G.y + .1, B.z + 2.1, .66, THEIRS, 1, 6); // at his feet, well below his own number
       }
     }
