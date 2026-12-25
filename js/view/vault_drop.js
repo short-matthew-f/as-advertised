@@ -62,8 +62,8 @@ export class DropView {
   }
   // ---------- camera and pot ----------
   late() { const d = this.d; return d.hand >= d.hands.length && !d.queue && d.coins.length > 0 && d.coins.length <= 4 && d.coins.every(c => c.y < LOW + 5.5); }
-  frame() {
-    const f = { cx: 10, w: X1 - X0 + 2.6, top: RAIL + 7, low: CHEST - 2, my: 5.2 };
+  frame() { // wide enough for the pot with its handles at either end
+    const f = { cx: 10, w: X1 - X0 + 4.6, top: RAIL + 7, low: CHEST - 2, my: 5.2 };
     if (this.late()) return { ...f, cx: 10 + clamp((this.d.x - 10) * .18, -1.3, 1.3), my: 4.6, zoom: .94, k: 2.6 }; // closer and towards where it falls, but every cup and the whole chest stay in the picture
     return f;
   }

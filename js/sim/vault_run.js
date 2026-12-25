@@ -30,6 +30,7 @@ const STRAY = 8; // so many coins come along by themselves with the Magnet
 const FEW = 5;   // less than this is not worth a question: he goes by himself
 export const worth = (b, x, pot) => (b.L.take || 32) * x - b.d * (BELL + pot / 4);
 const PLAIN = 12, MARKED = 8; // so many boards to choose from
+const FIRM = .5;
 const POT = [0, 40, 85]; // about what somebody has by then
 // The pair is a choice when the marked one is worth something like the plain one, a little more for those who dare. Not when it is four times as much.
 const fair = (plain, marked, stage) => { const w = worth(marked, 2, POT[stage]) / Math.max(8, worth(plain, 1, POT[stage])); return w > .78 && w < 1.8; };
@@ -53,21 +54,40 @@ export function plan(o) {
   const list = USE.filter(b => !b.L.stay && b.things.every(q => met.includes(q)));
   // The road everybody can take has to be worth it, so the plain one is always a solid one.
   const solid = list.filter(b => worth(b, 1, POT[1]) >= 15), left = q => q.filter(b => !used.has(b.i));
+  // The marked one is chosen first: few boards are mean enough, and one of those would fit beside nearly every plain one and come every time.
+  // The boards with the most gold are mostly the safe ones, so the further out, the more often the plain one has to be about as hard as the place asks for (least).
+  const couple = (k, rule, least = 0) => {
+    const mates = b => left(solid).filter(q => q !== b && q.d >= least && rule(q, b, k)), mean = left(list).filter(b => mates(b).length);
+    return { mates, mean };
+  };
+  const choose = (k, { mates, mean }) => {
+    const m = near(mean, wish(tier, k, true), r, used, MARKED), p = near(mates(m), wish(tier, k, false), r, used, PLAIN);
+    return { plain: p, marked: m };
+  };
+  // Three proper pairs, or none: a mean board that a later pair cannot do without is put back.
+  const lay = k => {
+    if (k === STAGES) return true;
+    const firm = r.n() < (tier - 4) / 11;
+    for (const least of firm ? [wish(tier, k, false) * FIRM, 0] : [0]) {
+      const c = couple(k, pair, least);
+      while (c.mean.length) {
+        const got = out[k] = choose(k, c);
+        if (lay(k + 1)) return true;
+        used.delete(got.plain.i); used.delete(got.marked.i);
+        c.mean = c.mean.filter(b => b !== got.marked);
+      }
+    }
+    return false;
+  };
+  if (lay(0)) return out;
+  // Not enough boards for that: the best that can be had, one after the other.
+  out.length = 0;
   for (let k = 0; k < STAGES; k++) {
-    let p, m;
-    // The marked one is chosen first: few boards are mean enough, and one of those would fit beside nearly every plain one and come every time.
-    for (const rule of [pair, beats]) {
-      const mates = b => left(solid).filter(q => q !== b && rule(q, b, k)), mean = left(list).filter(b => mates(b).length);
-      if (!mean.length) continue;
-      m = near(mean, wish(tier, k, true), r, used, MARKED); p = near(mates(m), wish(tier, k, false), r, used, PLAIN);
-      break;
-    }
-    if (!p) { // nothing fits: the closest there is, and rather one that looks the part
-      p = near(solid, wish(tier, k, false), r, used, PLAIN);
-      const off = b => Math.abs(worth(b, 2, POT[k]) / Math.max(8, worth(p, 1, POT[k])) - 1.2);
-      const q = left(list).filter(b => b.d > p.d), looks = q.filter(b => meaner(b.L, p.L).length && (b.L.odds ?? .5) <= (p.L.odds ?? .5));
-      m = (looks.length ? looks : q).sort((a, b) => off(a) - off(b))[0] || near(list, 2, r, used, 1); used.add(m.i);
-    }
+    const c = [pair, beats].map(rule => couple(k, rule)).find(q => q.mean.length);
+    if (c) { out.push(choose(k, c)); continue; }
+    const p = near(solid, wish(tier, k, false), r, used, PLAIN), off = b => Math.abs(worth(b, 2, POT[k]) / Math.max(8, worth(p, 1, POT[k])) - 1.2);
+    const q = left(list).filter(b => b.d > p.d), looks = q.filter(b => meaner(b.L, p.L).length && (b.L.odds ?? .5) <= (p.L.odds ?? .5));
+    const m = (looks.length ? looks : q).sort((a, b) => off(a) - off(b))[0] || near(list, 2, r, used, 1); used.add(m.i); // rather one that looks the part
     out.push({ plain: p, marked: m });
   }
   return out;

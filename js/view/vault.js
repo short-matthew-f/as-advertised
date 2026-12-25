@@ -59,10 +59,13 @@ export class VaultView extends View {
     this.heap = Array.from({ length: 60 }, (_, i) => { const l = Math.floor(i / 16), a = i * 2.4, q = Math.sqrt((i % 16 + .6) / 16) * (1.75 - l * .38); return [Math.cos(a) * q, 2.85 + l * .3 + (i % 3) * .05, Math.sin(a) * q, a]; });
   }
   gui() {
-    const h = this.hud(), s = this.s; h.box.classList.add('vt'); h.pill('b', 'jar', `1/${STAGES}`); h.pill('goal', 'star', s.looks ? s.par : `Goal ${s.par}`); h.p.goal.e.classList.add('vgoal'); h.gap(); // the third star, in sight from the first second to the last
+    const h = this.hud(), s = this.s; h.box.classList.add('vt'); h.pill('b', 'jar', `1/${STAGES}`); h.pill('goal', 'star', `Goal ${s.par}`); h.p.goal.e.classList.add('vgoal'); h.gap(); // the third star, in sight from the first second to the last
     if (s.looks) this.tipBtn = h.btn('hint', 'Show the first pin', () => { if (s.look()) { this.tipBtn.remove(); sfx('confirm'); } });
     this.againBtn = h.btn('again', 'Start this board again', () => this.restart());
-    this.pauseBtn(); h.bar(0, 'Gold');
+    this.pauseBtn();
+    const end = q => q.getBoundingClientRect().right;
+    if (end(h.box.querySelector('button:last-of-type')) > end(h.box) + 1) h.set('goal', s.par); // a narrow phone with every button: the word goes, the buttons stay
+    h.bar(0, 'Gold');
     // Until the first pull: how, and in the first vault (it has no cards that could say it) what the stars are for. It waits for you, it does not run out.
     const how = !S.seen.vault && 'Tap a gold ring to pull its pin.';
     const goal = s.easy && ['Open all three', 'No disasters', `${s.par} gold (cups pay x0 to x5)`].map(q => `<span>${g('star', 18)} ${q}</span>`).join(' ');
