@@ -268,11 +268,11 @@ export class QuestGame {
     while (!q.run(ms === Infinity ? ms : 12)) if (performance.now() - t0 > ms) return null;
     return { ...q.found, full: q.full };
   }
-  // What the bulb does, except on the first map: it marks the dead ends for this one step.
-  show() {
+  // What the bulb does, except on the first map: it marks the dead ends for this one step. free: whoever is stuck already pays nothing for it.
+  show(free) {
     if (this.shown === this.st) return;
     this.shown = this.st;
-    this.hints++;
+    if (!free) this.hints++;
   }
   hint() {
     const i = this.next();

@@ -41,6 +41,7 @@ export class Words {
     this.hid = [];
     for (const q of list) {
       v.set(q.x, q.y, q.z).applyMatrix4(this.cam.matrixWorldInverse);
+      v.z += .4; // letters stand that much nearer than what they belong to (core/fx.js), which counts at the bell
       const px = H / (2 * Math.tan(this.cam.fov * Math.PI / 360) * -v.z), size = q.size * grow; // pixels in one unit out there
       v.applyMatrix4(this.cam.projectionMatrix);
       let x = (v.x + 1) / 2 * W, y = (1 - v.y) / 2 * H, a = q.alpha;
@@ -48,7 +49,8 @@ export class Words {
       if (q.rank < 7) a *= clamp((y - h * .7 - this.top) / 22, 0, 1) * (hush && y > this.top + 10 && y < this.top + 170 ? .12 : 1);
       const lost = q.rank > 1 ? 14 : w; // whoever is off the edge has a badge there instead
       if (x < -lost || x > W + lost || y < -40 || y > H + 40) continue;
-      if (q.rank > 1 && w * 2 < W) x = clamp(x, w + 11, W - w - 11);
+      const edge = w + 9 + size * px * .1; // with the outline
+      if (q.rank > 1 && w * 2 < W) x = clamp(x, Math.min(edge, W / 2), Math.max(W - edge, W / 2));
       if (q.rank >= 8) y = Math.max(y, this.top + 28 + h);
       if (q.rank >= 8 && hush && y > this.top + 40 && y - h < this.top + 118) y = this.top + 118 + h; // the two that matter step down instead
       for (const b of boxes) { // out from under the caption and the button: a little up, or left of the button. What would have to go far steps back

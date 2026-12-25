@@ -1,7 +1,8 @@
 // The Quest: maps that were picked out of thousands, by proof and by letting players loose on them (devtools/quest_choose.mjs).
-// CHOSEN: the five places, by the seed of the place: [which one, the most anybody can ring with there, his share of that, the star's share].
+// CHOSEN: the five places, by the seed of the place: [which one, the most anybody can ring with there, his share of that, the star's share,
+// and what was set by hand: spot and number]. On the first map his +895 and his ×2 are as good as each other, give or take what you have done before.
 export const CHOSEN = {
-  1035: [102788, 1986],
+  1035: [102788, 1902, .41767, .9, [21, 895]],
   1142: [1179, 6728, .55, .85],
   1214: [4891, 4204, .87, .93],
   1335: [1331, 4722, .85, .87],

@@ -107,6 +107,7 @@ export function makeMap(o) {
   // Which roads go, and in which order: any road from the hat on, but never the last ones to his gate.
   if (twist === 'snow') M.snow = rng.shuffle(M.roads.filter(([x, y]) => M.spots[x].r >= 3 && M.spots[y].r <= 10)).slice(0, P.shuts || 5);
   if (twist === 'wanted') { const top = M.spots.filter(q => q.k === 'foe'); M.posters = rng.shuffle(top.map(q => q.id)).slice(0, P.posters || 6).sort((a, b) => M.spots[a].area - M.spots[b].area); }
+  if (o.set) (M.spots[o.set[0]].prize || M.spots[o.set[0]]).n = o.set[1];
   seal(M);
   // o.best: worked out before, when the map was picked (tools/sim_quest.mjs checks that it still holds). The phone need not do it again.
   const top = o.best ? { n: o.best, full: true } : solve(M, fresh(M), { limit: o.limit || 40000 });
@@ -125,7 +126,7 @@ const HOME = { first: 1035, toll: 1142, snow: 1214, wanted: 1335, pair: 1414 };
 export function mapOf(o) {
   return keep([o.tier, o.seed, o.twist, o.layout].join(), () => {
     const seed = HOME[o.layout || o.twist || 'first'], c = CHOSEN[seed]; // by kind and never by seed: the seed of one kind may happen to be the number of another
-    if (c) return makeMap({ ...o, seed: seed + c[0] * 104729, best: c[1], share: c[2], goal: c[3] });
+    if (c) return makeMap({ ...o, seed: seed + c[0] * 104729, best: c[1], share: c[2], goal: c[3], set: c[4] });
     let M, i = 0;
     do M = makeMap({ ...o, seed: o.seed + i++ * 104729, limit: 5000 }); while (!fair(M) && i < 60 || !M.best);
     return M;

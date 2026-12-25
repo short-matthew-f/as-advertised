@@ -213,7 +213,7 @@ export class QuestView extends View {
     else if (M.snow) t = shut(M, s) < M.snow.length ? `${B(toShut(s))} more taken, and a road shuts` : 'No more snow';
     else if (M.posters) {
       const i = wanted(M, s), j = wanted(M, s, 1);
-      t = `${i >= 0 ? `Wanted for ×${REWARD}: ${B(value(M, s, i))}` : 'Nobody wanted'}${j >= 0 ? ` · ${toPaste(s)} more taken: ${B(value(M, s, j))}` : ''}`;
+      t = `${i >= 0 ? `The ${B(value(M, s, i))} pays` : 'Nobody pays'} ×${REWARD}.${j >= 0 ? ` After ${toPaste(s)} more, the ${B(value(M, s, j))} does.` : ''}`;
     } else if (M.him.length > 1) { // what the two of them are worth, one by one or in one coat
       if (napping(s)) t = running(s) ? `If they meet: ${B(num(s.m + s.m2))}, paid double` : `Catch him, and the ${B(num(s.m2))} wakes up`;
       else if (s.two && (s.hs === 1 || s.hs2 === 1)) t = `Two in one coat: he pays ${B(num(pays(s, s.hs === 1 ? 0 : 1)))}`;
@@ -357,8 +357,9 @@ export class QuestView extends View {
     // The bell is asked for twice: it ends the map.
     if (i === M.gate && this.see[i].kind === 'go' && !sure && !window.__bot) {
       this.dare1 = { i, s, t: asked };
-      const more = left(M, s), star = s.n >= M.goal || this.o.endless, rest = M.spots.filter((q, j) => j !== i && ['go', 'ask'].includes(this.see[j].kind)), best = rest.find(q => (q.prize || q).k === 'sword');
-      this.lesson(`You <b>${full(s.n)}</b>, him <b>${full(bossNow(M, s))}</b>${more ? ` with the ${full(more)} you left alive` : ''}. ${best ? 'There is still a sword to be had.' : this.o.endless ? '' : `The star counts the number you ring with${star ? ', and that is enough' : `: it is at ${full(M.goal)}`}.`} Tap again to ring.`);
+      const more = left(M, s), deep = !G.tells && G.lives > 1, blows = deep ? 'q_blows2' : 'q_blows', news = !S.seen[blows], star = s.n >= M.goal || this.o.endless, rest = M.spots.filter((q, j) => j !== i && ['go', 'ask'].includes(this.see[j].kind)), best = rest.find(q => (q.prize || q).k === 'sword');
+      this.lesson(`You <b>${full(s.n)}</b>, him <b>${full(bossNow(M, s))}</b>${more ? ` with the ${full(more)} you left alive` : ''}. ${best ? 'There is still a sword to be had. ' : ''}${news ? `Bigger lets you fight him, but <b>blocking his blows</b> wins it${deep ? '. Two running that land, and you are off the hill' : ''}.${best || star || this.o.endless ? '' : ` The star is at ${full(M.goal)}.`}` : best || this.o.endless ? '' : `The star counts the number you ring with${star ? ', and that is enough' : `: it is at ${full(M.goal)}`}.`} Tap again to ring.`);
+      S.seen[blows] = 1;
       sfx('knock');
       say('ann_38', .6);
       return { r: 'ask' };
@@ -430,7 +431,7 @@ export class QuestView extends View {
       this.lesson(`There is no short way: it is <b>${res.path.length - 1} steps</b> round, and he takes as many.${meet ? ' On the way one eats the other.' : ''}${he ? ` Then he has <b>${num(he)}</b>.` : ''} Tap again to go.`);
     } else if (res.r === 'key') {
       this.dare1 = { i, s, t: asked };
-      const what = q => { const p = q.prize; return p.k === 'mate' ? `the ${MATE[p.who][0]} (${useful(M, s, p.who) ? SHORT[p.who] : 'no use now'})` : p.k === 'food' ? `+${num(p.n)}` : `×${this.by(p)}`; };
+      const what = q => { const p = q.prize; return p.k === 'mate' ? `the ${MATE[p.who][0]} (${useful(M, s, p.who) ? SHORT[p.who] : 'no use now'})` : p.k === 'food' ? `+${num(this.meal(p.n))}` : `×${this.by(p)}`; };
       this.lesson(`Your only key. Here it buys <b>${what(M.spots[i])}</b>. Then ${this.g.lastKey(i).map(q => `<b>${what(q)}</b>`).join(' and ')} stay${this.g.lastKey(i).length > 1 ? '' : 's'} shut, unless you find another key. Tap again to open.`);
     } else if (res.r === 'late') {
       const o = res.by, he = Math.max(...[0, 1].map(w => him(o, w)).filter(q => q.on).map(q => q.m));
@@ -457,7 +458,7 @@ export class QuestView extends View {
     }
   }
   // Who or what stands in the way, by name.
-  inWay(j) { const q = this.M.spots[j]; return q.k === 'foe' ? `First the ${num(value(this.M, this.now, j))}` : q.k === 'door' ? 'A house is in the way' : `First the ${{ food: '+' + num(q.n), sword: 'sword', key: 'key', chest: 'chest', hat: 'hat', camp: 'camp' }[q.k] || 'gate'}`; }
+  inWay(j) { const q = this.M.spots[j]; return q.k === 'foe' ? `First the ${num(value(this.M, this.now, j))}` : q.k === 'door' ? 'A house is in the way' : `First the ${{ food: '+' + num(this.meal(q.n)), sword: 'sword', key: 'key', chest: 'chest', hat: 'hat', camp: 'camp' }[q.k] || 'gate'}`; }
   // Undo works at any moment, in the middle of a step too: then everything simply stops and goes back.
   undo() {
     if (this.ended || this.ending || this.won || this.choosing || this.g.offer || this.script && !this.walking) return;
@@ -523,17 +524,21 @@ export class QuestView extends View {
     if (this.script || this.ended || this.g.offer || this.g.shown === this.g.st) return;
     const G = this.g, end = this.o.endless;
     if (!G.think(8)) { this.wantHint = G.st; return; } // the answer comes a few frames later
-    if (G.stuck()) {
+    const out = G.stuck(); // then it costs nothing: the star is lost already, or an undo away
+    if (out) {
       const f = G.fate(G.st, 8);
       if (f === undefined) { this.wantHint = G.st; return; }
-      if (f < 1) { this.tell(`${f ? 'No way on without a fall, and perhaps none with one.' : 'No way through from here, not even with a fall.'} ${this.undoWord()}`); return; }
+      if (f < 1) { this.lesson(`${this.step() || (f ? 'No way on without a fall, and perhaps none with one.' : 'No way through from here, not even with a fall.')} ${this.undoWord()}`); return; }
     }
-    if (!end && G.clean && !(G.un.includes('whisper') && !G.hints) && !this.twice('warned')) { this.tell(G.tells ? 'A hint costs the star for no hints. Tap again if you want it.' : 'The bulb marks the dead ends for this one step, and costs the star for no hints. Tap again if you want it.', 5200); return; }
-    const out = G.stuck();
-    if (G.tells) this.tip = { i: G.hint(), t: 5, out: out && !!G.look(G.next()).caught };
-    else {
-
-      G.show();
+    if (!out && !end && G.clean && !(G.un.includes('whisper') && !G.hints) && !this.twice('warned')) { this.tell(G.tells ? 'A hint costs the star for no hints. Tap again if you want it.' : 'The bulb marks the dead ends for this one step, and costs the star for no hints. Tap again if you want it.', 5200); return; }
+    if (G.tells) {
+      const i = G.next() ?? -2;
+      this.tip = { i, t: 5, out: out && i >= 0 && !!G.look(i).caught };
+      if (out) this.lesson(`<b>Only a fall gets you out of this.</b> ${this.tip.out ? 'Let him catch you there.' : 'It is too early for that: first this one.'} ${this.step()}`);
+      else G.hints++;
+    } else {
+      G.show(out);
+      if (out) this.lesson(`<b>Only a fall gets you out of this.</b> ${this.step()}`); // at once; where to fall is said with the marks, a moment later on a slow phone
       this.ready();
       this.showing = true;
     }
@@ -631,9 +636,14 @@ export class QuestView extends View {
     const name = x => this.nameOf(x), cap = t => t[0].toUpperCase() + t.slice(1), first = x => x.nab ? 'Catching him' : cap(name(x));
     return !q ? '' : q.meet ? 'Letting the two of them meet' : q.card ? (q.card === 'lunch' ? LUNCH[0] : GEAR[q.card][0]) : q.first ? `${first(q.first)} before ${name(q.then)}` : q.go ? `${first(q.go)} right away` : q.skip ? `Leaving ${name(q.skip)} alone` : '';
   }
+  // Where it went wrong, if that was the last thing you took.
+  step() {
+    const G = this.g, was = G.hist.at(-1), what = this.better(G.gaveUp());
+    return what ? `${what} would still have won.` : was && G.M.memo?.get(G.key(was))?.n === 0 ? 'The last thing you took was not the mistake: it lies further back.' : '';
+  }
   nameOf(x) {
     const q = this.M.spots[x.i], m = q.prize || q;
-    return x.nab ? 'him' : { foe: `${x.pay ? 'paying ' : ''}the ${num(x.v)}`, sword: `the ×${this.by(m)}`, key: 'the key', chest: 'the chest', camp: 'the camp', hat: 'the hat', door: m.k === 'mate' ? `the ${MATE[m.who][0]}` : `the ${m.k === 'sword' ? '×' + this.by(m) : '+' + num(m.n)} house`, food: `the +${num(m.n)}` }[q.k] || 'that';
+    return x.nab ? 'him' : { foe: `${x.pay ? 'paying ' : ''}the ${num(x.v)}`, sword: `the ×${this.by(m)}`, key: 'the key', chest: 'the chest', camp: 'the camp', hat: 'the hat', door: m.k === 'mate' ? `the ${MATE[m.who][0]}` : `the ${m.k === 'sword' ? '×' + this.by(m) : '+' + num(this.meal(m.n))} house`, food: `the +${num(this.meal(m.n || 0))}` }[q.k] || 'that';
   }
   /* How it stands from s on, in numbers that are on the map. m: the nearest miss (Miss); if not everything could be looked at, only what is
      proven is said. then: this is about after a tap, not about now. */
@@ -645,11 +655,16 @@ export class QuestView extends View {
     if (m.as === 'road') return `You could make <b>${num(m.n)}</b>, which would do, but ${why || 'nothing opens the road to the bell'}.`;
     return `At best you ring with <b>${num(m.n)}</b>, against <b>${num(m.m)}</b>${m.m > this.M.boss ? ' with everyone still alive' : ''}.`;
   }
-  // What is wrong here, which step it was, and what can be done about it. f: 0 lost, 1 only a fall helps, -1 not without a fall.
+  // Why it does not go on without a fall, if one reason can be named.
+  behind(s) {
+    const he = [0, 1].map(w => him(s, w)).filter(q => q.on && !q.runs).sort((a, b) => b.m - a.m)[0], why = this.g.why(s);
+    return why === 'snow' ? 'The snow shuts your way too soon. ' : he && ['fed', 'him'].includes(why) ? `He has <b>${num(he.m)}</b> to your <b>${num(s.n)}</b>, and stands between you and what you need. ` : '';
+  }
+  // What is wrong here, and what can be done about it. f: 0 lost, 1 only a fall helps, -1 not without a fall.
   verdict(f) {
-    const G = this.g, s = G.st, what = this.better(G.gaveUp()), step = what ? ` ${what} would still have won.` : '', head = this.fallen ? 'That cost a quarter. ' : '', end = this.fallen ? ' Undo gives the quarter back.' : ' ' + this.undoWord();
-    if (f === 0) return `${head}<b>Dead end.</b> ${this.odds(s, G.miss())}${step}${end}`.replace(/from there/g, 'from here');
-    return `${head}<b>${f > 0 ? 'Only a fall gets you out of this.' : 'No way on without a fall, and perhaps none with one.'}</b> Let him catch you: that takes a quarter, and he stands still for ${G.pause > 3 ? 'six' : 'three'} steps.${step}${end}`;
+    const G = this.g, s = G.st, step = this.step() ? ' The bulb says where it went wrong.' : '', head = this.fallen ? 'That cost a quarter. ' : '', end = this.fallen ? ' Undo gives the quarter back.' : ' ' + this.undoWord();
+    if (f === 0) return `${head}<b>Dead end.</b> ${this.odds(s, G.miss())}${end}${step}`.replace(/from there/g, 'from here');
+    return `${head}<b>${f > 0 ? 'Only a fall gets you out of this.' : 'No way on without a fall, and perhaps none with one.'}</b> ${this.behind(s)}Let him catch you: that takes a quarter, and he stands still for ${G.pause > 3 ? 'six' : 'three'} steps.${end}${step}`;
   }
   // Said once, the first time it matters, and never two at a time.
   teach() {
@@ -664,7 +679,8 @@ export class QuestView extends View {
       this.also = key;
       return;
     }
-    const E = this.E, q = him(s, E.w);
+    const E = this.E, q = him(s, E.w), last = s.k && G.last, kind = last && !last.nab && M.spots[last.i]?.k, more = M.posters ? wanted(M, s, 1) : M.snow && shut(M, s) < M.snow.length ? 0 : -1;
+    if (more >= 0 && kind && !['foe', 'empty'].includes(kind) && this.once('counts', `${{ food: 'A pie', key: 'A key', hat: 'The hat', chest: 'A chest', camp: 'The camp' }[kind] || 'That'} counts as taken, too. ${M.posters ? toPaste(s) : toShut(s)} more, and ${M.posters ? `the <b>${num(value(M, s, more))}</b> is the one who pays three times` : 'a road shuts'}.`)) return;
     if (!G.tells && !this.o.endless && this.once('alone', 'From here on no ring says where the dead ends are. Look at what he will have, and think ahead: <b>three undos</b> are free, and each goes back to before the last thing you took.')) return;
     if (G.tells && see.some(q => q.dead && q.kind !== 'road') && this.once('dead', 'A <b class="dim">broken ring</b> is a dead end: from there nobody can win any more. Tap it and I say why.')) return;
     if (he?.tag.good && this.once('tagok', `<b class="ok">he ${num(he.tag.he)}</b> in green: go there, and he gets no further than ${num(he.tag.he)}. Everywhere else he eats more.`)) return;
@@ -682,7 +698,7 @@ export class QuestView extends View {
     if (this.strolled && (M.snow || M.posters) && this.once('still', M.snow ? 'Walking shuts no road. Only what you <b>take</b> counts, three things at a time.' : 'Walking does not move the posters on. Only what you <b>take</b> counts, three things at a time.')) return;
     if (ask >= 0 && !see.some((q, i) => q.kind === 'go' && M.spots[i].across) && this.once('pay', `The <b>${num(value(M, s, ask))}</b> is too big to beat, but his bar goes up for <b>${price(s)} ${price(s) === 1 ? 'coin' : 'coins'}</b>.`)) return;
     if (s.keys && M.spots.some((q, i) => q.k === 'door' && see[i].kind !== 'far') && this.once('key', 'A key opens one house. You can see what is in each of them.')) return;
-    if (see[M.gate].kind !== 'far' && this.once('bell', 'His bell. When you ring it, everyone you left alive walks up and joins him.')) return;
+    if (see[M.gate].kind !== 'far' && this.once('bell', left(M, s) ? 'His bell. When you ring it, everyone you left alive walks up and joins him.' : 'His bell. Ring it, and he comes out to you. He comes alone: you have left nobody to join him.')) return;
     const i = M.foes.find(i => M.spots[i].across && see[i].kind === 'no' && value(M, s, i) >= s.n);
     if (i !== undefined && !M.toll && this.once('block', `He stands across the only road. He has <b>${num(value(M, s, i))}</b>.`)) return;
     if (this.taps > 5 && s.hs !== 1) this.once('drag', 'Drag to look around. The map button shows all of it.');
@@ -708,7 +724,7 @@ export class QuestView extends View {
         const n = this.see.filter(q => q.dead && ['go', 'ask'].includes(q.kind)).length;
         const falls = this.see.some(q => q.out);
         if (this.here !== 2 && !falls) this.tip = { i: G.next(), t: 5 };
-        const dead = this.here !== 2 ? `<b>Only a fall gets you out of this.</b> ${falls ? 'Let him catch you where it says so.' : 'It is too early for that: first this one.'}` : n ? '<b class="dim">Broken rings</b> are dead ends.' : 'No dead end among these.', keep = this.see.filter(q => q.star).length, X = full(this.M.goal);
+        const dead = this.here !== 2 ? `<b>Only a fall gets you out of this.</b> ${falls ? 'Let him catch you where it says so.' : 'It is too early for that: first this one.'} ${this.step()}` : n ? '<b class="dim">Broken rings</b> are dead ends.' : 'No dead end among these.', keep = this.see.filter(q => q.star).length, X = full(this.M.goal);
         // All alike: then no mark says anything, and the bulb names what it would take next.
         const ways = this.see.filter(q => q.p?.after && !q.p.caught && !q.p.after.won), same = this.here === 2 && !n && ways.every(q => !!q.star === !!ways[0].star), i = same ? G.next() : null;
         if (same) for (const q of this.see) q.star = false;

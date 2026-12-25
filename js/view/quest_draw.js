@@ -46,7 +46,7 @@ export const DRAW = {
       if (i !== undefined) P.put('block', 'block', this.at[i].x, this.at[i].y + 1, this.at[i].z, num(value(M, s, i)), value(M, s, i) >= n ? 'bad' : 'good');
       if (!this.script) {
         const j = this.see.findIndex((q, j) => q.kind === 'go' && !q.dead && j !== M.gate && this.manOn(s, j) < 0 && ['sword', 'food', 'door', 'camp'].includes(M.spots[j].k)), q = M.spots[j], w = q && (q.prize || q);
-        if (q) P.put('prize', 'prize', this.at[j].x, this.at[j].y + 1, this.at[j].z, w.k === 'sword' ? '×' + this.by(w) : w.k === 'food' ? '+' + num(w.n) : w.k === 'mate' ? MATE[w.who][0] : 'Camp', 'mine');
+        if (q) P.put('prize', 'prize', this.at[j].x, this.at[j].y + 1, this.at[j].z, w.k === 'sword' ? '×' + this.by(w) : w.k === 'food' ? '+' + num(this.meal(w.n)) : w.k === 'mate' ? MATE[w.who][0] : 'Camp', 'mine');
       }
     }
     P.end();
@@ -64,6 +64,7 @@ export const DRAW = {
     if (hunt && !this.script) { const b = .85 - .4 * this.scare; if ((this.pulse = (this.pulse || 0) + dt) > b) { this.pulse = 0; sfx('heartbeat', { vol: .15 + .4 * this.scare }); } }
   },
   by(q) { return q.n + (has(this.now, 'two') ? 1 : 0); }, // what a sword does for you, now that you may carry the big one
+  meal(n) { return has(this.now, 'baker') ? Math.ceil(n * 1.5) : n; }, // what a pie does for you, with the baker along
   has(i) { // still standing there, in the picture
     if (i === this.gone || this.gone2?.has(i)) return false;
     return !clear(this.M, this.now, i) || this.keep !== -1 && this.keep.includes(i);
@@ -97,7 +98,7 @@ export const DRAW = {
         }
       } else if (q.k === 'food') {
         this.things[F.food].put(p.x, p.y + .1 + Math.sin(t * 2.4 + i) * .05, p.z, .4, 1.25, 0xffffff);
-        text('+' + num(q.n), 1.45, .92, CYAN);
+        text('+' + num(this.meal(q.n)), 1.45, .92, CYAN);
       } else if (q.k === 'sword') {
         this.things.sword.put(p.x, p.y + .08, p.z, .35 + Math.sin(t * .9) * .2, 1.25, 0xffffff);
         text('×' + this.by(q), 2.75, 1.08, CYAN);
@@ -113,7 +114,7 @@ export const DRAW = {
         if (this.opened !== i) this.bars.put(X, p.y, p.z - 1.45, 0, 1.05, 0xffffff);
         if (pr.k === 'mate') this.mate.c.put(X, p.y + .4, p.z - 1.35, Math.sin(t * 1.3) * .5, .95, 0xffffff);
         else this.things[pr.k === 'food' ? FOOD[i % FOOD.length] : 'sword'].put(X, p.y + .42, p.z - 1.35, pr.k === 'food' ? .4 : t * .9, pr.k === 'food' ? 1.15 : .72, 0xffffff);
-        const str = pr.k === 'mate' ? MATE[pr.who][0] : pr.k === 'food' ? '+' + num(pr.n) : '×' + this.by(pr);
+        const str = pr.k === 'mate' ? MATE[pr.who][0] : pr.k === 'food' ? '+' + num(this.meal(pr.n)) : '×' + this.by(pr);
         if (pr.k === 'mate' && !this.ending && far < 11) { const use = useful(M, s, pr.who); L.text(use ? SHORT[pr.who] : 'no use now', X, p.y + 1.5, p.z - .2, .5, use ? COL.white : GREY, fade, 1.9); }
         if (!this.ending) L.text(str, X, p.y + 2.5, p.z - .6, (pr.k === 'mate' ? .72 : 1.02 * fit(str)) * (lit ? 1.08 : .9), CYAN, fade, 2);
       }
@@ -177,7 +178,7 @@ export const DRAW = {
     if (hat) this.cap.put(H.x, H.y + .08 + bob, H.z, H.r + (H.nope ? Math.sin(H.nope * 38) * .45 : 0), hs, 0xffffff, 0, H.sq, H.lean, H.roll);
     if (this.rowing) this.boat.put(H.x, -1.02, H.z, H.r, 1, 0xffffff);
     const top = H.y + (hat ? 1.72 : 1.25) * hs + .58, P = !this.script && this.ahead, sum = this.sum || (P && P.got > 0 ? { a: s.n, d: P.got, by: ['sword', 'door'].includes(P.k) && P.got % s.n === 0 ? P.got / s.n + 1 : 0 } : null);
-    if (this.ending && !this.tumbling) L.text(num(this.shownN), H.x, H.y + .1, Math.min(H.z, G.z + 2.1) + 1.9, (1.1 + H.puff * .2) * fit(num(this.shownN)), COL.me, 1, 9);
+    if (this.ending && !this.tumbling) L.text(num(this.shownN), H.x, H.y + .1, Math.min(H.z, G.z + 2.1) + 2.55, (1.1 + H.puff * .2) * fit(num(this.shownN)), COL.me, 1, 9);
     else if (sum && !this.chasing) L.text(sum.by ? `${num(sum.a)} × ${sum.by}` : `${num(sum.a)} + ${num(sum.d)}`, H.x, top, H.z + .3, .98 * fit(num(sum.a)), COL.me, 1, 9);
     else L.text(num(this.shownN), H.x, top, H.z + .3, (1.16 + H.puff * .22) * fit(num(this.shownN)), COL.me, 1, 9);
     if (this.closing) for (const k of [0, .12]) this.hoop.put(H.x, H.y + .16, H.z, 0, 1.25 + (this.closing + k) * 3.2, k ? GOLD : 0xffffff);
@@ -252,7 +253,8 @@ export const DRAW = {
   },
   // Whoever you let out walks a step behind you.
   along(m, dt, t) {
-    const H = this.H, x = H.x - Math.sin(H.r) * 1.25 + .5, z = H.z - Math.cos(H.r) * 1.05, d = Math.hypot(x - m.x, z - m.z);
+    // At the bell he stands aside, off the ring that is to be watched.
+    const H = this.H, G = this.at[this.M.gate], x = this.ending ? G.x - 2.5 : H.x - Math.sin(H.r) * 1.25 + .5, z = this.ending ? G.z + 3.1 : H.z - Math.cos(H.r) * 1.05, d = Math.hypot(x - m.x, z - m.z);
     if (d > .15) m.r += angDiff(m.r, Math.atan2(x - m.x, z - m.z)) * Math.min(1, dt * 8);
     m.x = damp(m.x, x, 5, dt);
     m.z = damp(m.z, z, 5, dt);
