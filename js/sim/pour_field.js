@@ -32,9 +32,10 @@ export class Field {
     this.sockets = board.sockets.map(([x, y, ride], i) => ({ i, x, y, far: ride?.far || 0, beat: ride?.beat || 1, id: null, n: 0 }));
     this.rails = board.rails.map((r, k) => {
       if (!r.stops) return { ...r }; const seq = []; let a = 1, z = seed * 7919 + k * 104729 + 13;
-      let was = -1, back = 1; // it may turn back now and then, but never twice running: no side waits for longer than three hops
-      for (let i = 0; i < 60; i++) { seq.push(r.stops[a]); z = (z * 48271 + 11) % 2147483647; const third = 3 - a - was, turn = was < 0 || (!back && z % 10 < 3); const to = was < 0 ? (z % 2 ? 0 : 2) : turn ? was : third; back = turn; was = a; a = to; }
-      while (seq.at(-1) === seq[0] || seq.at(-2) === seq[0]) seq.pop(); return { ...r, x: 0, seq, far: Math.max(...r.stops) };
+      let was = -1, back = 1; // it may turn back now and then, but only from one side straight to the other, and never twice running: so neither side ever waits for more than two stops
+      for (let i = 0; i < 60; i++) { seq.push(r.stops[a]); z = (z * 48271 + 11) % 2147483647; const third = 3 - a - was, turn = was < 0 || (!back && a !== 1 && was !== 1 && z % 10 < 5); const to = was < 0 ? (z % 2 ? 0 : 2) : turn ? was : third; back = turn; was = a; a = to; }
+      const seam = x => seq.length - seq.lastIndexOf(x) + seq.indexOf(x) > 3; // it starts over some day, and the promise holds there too
+      while (seq.at(-1) === seq[0] || seam(r.stops[0]) || seam(r.stops[2])) seq.pop(); return { ...r, x: 0, seq, far: Math.max(...r.stops) };
     });
     this.fixed = [];
     for (const s of [-1, 1]) this.fixed.push(bar(s * TRAY, .15, s * TRAY, 1.05, .13, .35)); // lips of the tray

@@ -212,8 +212,8 @@ const ON = {
   },
   // a cup is down: this is what it came to
   poured(e, s) {
-    const p = e.p; if (p.flood || p.out < 1) return; const best = p.out >= (this.top || 1), q = this.at(-.9, s.toll ? 2.7 : 1.5, 1.6); this.top = Math.max(this.top || 1, p.out);
-    this.labels.pop(fmt(p.out), q[0], q[1], q[2], best ? COL.coin : COL.white, best ? 1.1 : .8, { jit: 0, life: best ? 1.3 : .9, up: 1.1 }); if (best && p.out > 60) sfx('coin', { vol: .5, rate: .8 });
+    const p = e.p; if (p.flood || p.out < 1) return; const best = p.out >= (this.top || 1), q = this.at(-.9, s.toll ? 2.1 : 1.5, 1.6); this.top = Math.max(this.top || 1, p.out);
+    this.labels.pop(fmt(p.out), q[0], q[1], q[2], best ? COL.coin : COL.white, best ? 1.1 : .8, { jit: 0, life: best ? 1.3 : .9, up: s.toll ? .4 : 1.1 }); if (best && p.out > 60) sfx('coin', { vol: .5, rate: .8 });
   },
   // upstairs
   fire(e, s) {
@@ -263,7 +263,7 @@ const ON = {
   torn(e, s) { const x = -3.6 + e.p.i * 1.8, y = s.f.sheet?.y ?? 7; sfx('close'); sfx('shield_break', { vol: .6 }); this.bits.burst(...this.at(x, y, .7), 0xfff1d6, 26, { v: 5, up: 5, floor: -99 }); this.toss.push({ x, y, d: .6, vx: (Math.random() - .5) * 3, vy: 3, r: 0, w: 6, paper: 1 }); this.labels.pop('Torn!', ...this.at(x, y + .6, 1), COL.good, .8, { jit: 0, life: .8, up: 1 }); },
   // half way: he falls into the barrel. It creaks first, then it goes
   flood(e, s) { this.stop(.38); this.later = .36; sfx('pour_barrel'); this.creak = 1; },
-  dry(e, s) { if (s.boss) this.shout('Dry', 'Finish him with the cup', 'bad', 3); },
+  dry(e, s) { if (s.boss) this.shout('Barrel empty', 'Finish him with the cup', 'bad', 3); },
   slam() { sfx('boss_step', { vol: 1 }); this.shake.add(.55); this.hurtFx = 1; this.bits.burst(FENCE, .6, -1.5, 0xe0b27a, 16, { v: 5, up: 6 }); },
   bossdead(e, s) {
     this.bits.burst(e.x, 2, e.z, 0x8a3463, 70, { v: 9, up: 9, s: 2.2 }); this.bits.burst(e.x, 2, e.z, C_GOLD, 60, { v: 8, up: 11, s: 1.4 }); this.rings.add(e.x, e.z, 7, C_GOLD, .8);
