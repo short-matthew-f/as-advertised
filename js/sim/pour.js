@@ -22,7 +22,7 @@ const PAR = [42, 115, 200, 310, 520, 600];        // the last one is him. Endles
 const ASKS = [[1, .29], [3, .525], [6, .575], [9, .725], [12, .61]]; // (tier, share)
 const ASK = d => { let i = 1; while (i < ASKS.length - 1 && d > ASKS[i][0]) i++; const [a, u] = ASKS[i - 1], [b, v] = ASKS[i]; return u + (v - u) * clamp((d - a) / (b - a), 0, 1); };
 const RISE = (d, w) => d <= 1 ? [1, .85, .65, .6, .5, .5][Math.min(w, 6) - 1] : [1.15, .74, .65, .84, 1.12, 1.15][Math.min(w, 6) - 1]; // the first level hardly gets harder; the others keep some of it for the end
-const EASE = .85;                                 // lighter for every time you lost here, three times at most, and it says so
+const EASE = d => d <= 1 ? .7 : .85;              // lighter for every time you lost here, three times at most, and it says so. Nobody should lose the first level twice
 const PUNCH = d => d <= 1 ? 1.9 : 1.4;            // the moment asks for more than the rest of the wave does
 const DASH = 10, WRECK = 12;                      // seconds of that in the runners, and in him
 const PATCH = d => d <= 1 ? 35 : 0;               // what he hammers back on after a wave, once it is down to two thirds: small bites stay to be seen
@@ -46,7 +46,7 @@ export class PourSim {
     this.offer = null; this.place = null; this.picks = 0; this.jam = null; this.spare = null;
     this.pops = 0; this.coins = 0; this.caught = 0; this.lost = 0; this.poured = 0; this.idle = 0; this.gears = 0;
     if (got('start') && o.un) this.set(this.f, 0, 'x2');
-    this.value = this.f.worth(); this.makes = 0; this.ease = this.endless ? 1 : EASE ** Math.min(3, o.lost || 0); // makes: balls a second in the last wave
+    this.value = this.f.worth(); this.makes = 0; this.ease = this.endless ? 1 : EASE(this.d) ** Math.min(3, o.lost || 0); // makes: balls a second in the last wave
   }
   has(id) { return !LOCKED.has(id) || !this.o.un || this.o.un.includes(id); }
   get busy() { return !!(this.offer || this.place); } // the clock stands still while you choose
