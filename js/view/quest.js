@@ -284,7 +284,7 @@ export class QuestView extends View {
     return true;
   }
   // While nothing else is to be worked out: what comes of the taps that look like a triumph, so that the first tap on them can say it at once.
-  foresee(ms = 3) {
+  foresee(ms = 5) {
     if (this.fore?.st !== this.g.st) this.fore = { st: this.g.st, L: this.see.filter(q => q.p?.after && !q.p.caught && !q.p.after.won && this.g.proud(q.p)).map(q => q.p.after) };
     const L = this.fore.L;
     if (L.length && this.g.fate(L[0], ms) !== undefined) L.shift();
@@ -593,7 +593,7 @@ export class QuestView extends View {
       if (!this.knew) sfx(f ? 'knock' : 'gate_bad', { vol: .5 });
       this.hush();
       this.lesson(this.verdict(f)); // stays until you do something about it
-      if (f >= 0 && !this.knew) // the first tap has said it already, and it may not talk over 'Now he runs'
+      if (f >= 0 && !this.knew && !(G.last?.turned && !this.fallen)) // the first tap has said it already, and it may not talk over 'Now he runs'
         this.words.pop(f ? 'Only a fall helps' : 'Dead end', this.H.x, this.H.y + 3.7, this.H.z, f ? PINK : GREY, .7, { life: 1.6, jit: 0, up: .7 });
     } else if (aloud && this.fallen) this.tell(`${out && f === 2 ? 'That was the way out. It' : 'That'} cost a quarter${star}. He stands still for ${G.pause > 3 ? 'six' : 'three'} steps, writing it down.${k === 0 && this.starWas !== 0 ? ` The star at ${full(M.goal)} is out of reach now.` : ''} Undo gives the quarter back.`, 6000);
     else if (aloud && f === 2 && k !== 2 && k !== this.starWas) this.lesson(this.starWord(p.n, k));

@@ -207,9 +207,10 @@ export class QuestGame {
   /* What a tap throws away, to be said before it is done: 'dead' from there nobody can win any more, 'fall' only somebody whom he catches.
      Everywhere but on the first map this is only told of the taps that look like a triumph: a sword, and whatever makes him run. */
   warns(p) {
-    if (!p.after || p.caught || p.after.won || !this.told && !this.proud(p) || this.fate(this.st, 300) !== 2) return '';
-    const f = this.fate(p.after, 300);
-    return f === 0 ? this.told && !this.proud(p) ? 'dead' : 'shut' : f === 1 || f === -1 ? 'fall' : '';
+    if (!p.after || p.caught || p.after.won || !this.told && !this.proud(p)) return '';
+    const now = this.fate(this.st, 300), f = now === 0 ? 0 : this.fate(p.after, 300);
+    if (now === 0 || f === undefined) return ''; // nothing left to throw away, or nothing certain to say
+    return f === 0 ? this.told && !this.proud(p) ? 'dead' : 'shut' : f !== 2 && now === 2 ? 'fall' : '';
   }
   proud(p) { const q = this.M.spots[p.after.at], turns = hunting(this.st) && !hunting(p.after); return turns || (q.k === 'sword' || q.prize?.k === 'sword') && !clear(this.M, this.st, p.after.at); }
   // Whoever has begun to walk that way keeps it, even where a new search from there would find nothing in time.
