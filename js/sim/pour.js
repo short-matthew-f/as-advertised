@@ -268,7 +268,7 @@ export class PourSim {
     if (this.state === 'clear') { this.rest -= dt; if (this.rest <= 0) this.choose(); }
     if (this.state === 'won') {
       this.rest -= dt; if (this.sale) this.stock = Math.max(0, this.stock - this.sale * dt);
-      if (this.starred && !this.endless && this.stock >= SOLD * SELL) this.flood = Math.min(this.flood, .6); // nothing more to be had out of the barrel
+      if (this.starred && !this.endless && this.stock >= SOLD * SELL) this.flood = Math.min(this.flood, 3); // nothing more to be had out of the barrel, so a lap of honour and no longer
       if (this.flood > 0 || this.rest > 0 || (this.rest > -9 && this.pours.length)) return; // what is still in the air is counted first
       if (!this.endless && !this.spare) { // and what he did not need is sold
         const n = Math.floor(this.stock), coins = Math.min(SOLD, Math.floor(n / SELL)); this.spare = { n, coins }; if (coins) { this.rest = 1.5; this.sale = n / 1.2; this.ev.push({ e: 'sell', n, coins }); return; }
@@ -330,7 +330,7 @@ export class PourSim {
     return {
       win, stars: win ? 1 + half + rich : 0, wave: this.wave, pops: this.pops, coins: this.coins, because: win ? '' : this.because, tip: win ? '' : this.advice,
       crit: [['Beat ' + b.name, win], ['Never lose half the fence', win && half], [`Make ${N(this.goal)} out of one cup, or ${N(this.keg)} out of the barrel`, win && rich]],
-      facts: [{ k: 'pour', t: 'Best cup', v: Math.round(this.best) }, { k: 'flood', t: 'The barrel', v: Math.round(Math.max(this.flooded, ...this.pours.filter(p => p.flood).map(p => p.out))) || null }, ...(win && this.spare?.coins ? [{ k: 'spare', t: 'Left over', v: this.spare.n }] : [])],
+      facts: [{ k: 'pour', t: 'Best cup', v: Math.round(this.best) }, { k: 'flood', t: 'The barrel', v: Math.round(Math.max(this.flooded, ...this.pours.filter(p => p.flood).map(p => p.out))) || null }, ...(win && this.spare?.coins ? [{ k: 'spare', t: 'Left over', v: this.spare.n, s: N(this.spare.n) + ', sold' }] : [])],
       bonus: Math.round((rich ? 8 : 0) + 8 * clamp(this.fence.hp / this.fence.max, 0, 1)) + (win && this.spare?.coins || 0),
     };
   }

@@ -35,7 +35,7 @@ const HINTS = [
   [s => s.f.signs.length, 'His sign blocks your gate. Pour on it!', 12],
   [s => s.flood > 0 && !s.starred && s.floodFor - s.flood > 1.5, (s, v) => `A barrel worth ${full(s.keg)} is a star too.`, 3],
   [s => s.boss?.stage === 2 && s.flood > 0, 'He walks to the fence now. Pour through your best gates!'],
-  [s => s.flood > 0, 'Pour where the dotted line meets most gates.'],
+  [s => s.flood > 0 && s.state !== 'won', 'Pour where the dotted line meets most gates.'],
   [s => s.boss?.stage === 1 && s.boss.st === 'fight', s => s.starred ? 'Get him down to half: the barrel breaks.' : `At half the barrel breaks. ${full(s.keg)} out of it is a star.`, 7],
   [(s, v) => s.state === 'won' && !s.starred && s.landing?.flood && s.landing.out > s.keg * .4, s => `Let them land. ${full(s.keg)} is a star.`, 9],
   [(s, v) => v.newRule === 'belt' && s.wave && !s.boss && s.f.sockets.some(q => q.far && q.id), 'Your lower pieces ride to and fro. Aim ahead.', 9],
