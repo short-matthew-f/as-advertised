@@ -82,9 +82,10 @@ export const DRAW = {
       if (this.tip?.i === i) { this.hoop.put(p.x, p.y + .15, p.z, 0, 1.45 + Math.sin(t * 9) * .1, OK); L.text('This one', p.x, p.y + 3.3 + Math.sin(t * 6) * .1, p.z, .62, OK, 1, 5); }
       if (risk) L.text('!', p.x + 1.15, p.y + .5, p.z + .5, 1.05, THEIRS, 1, 2.2);
       // What a tap here does to him, under the ring.
-      const tag = dead ? { t: 'dead end', c: GREY } : see.star ? { t: 'star', c: GOLD } : see.tag;
+      const tag = dead ? { t: 'dead end', c: GREY } : see.star ? { t: 'star', c: GOLD } : this.press?.i === i && see.full || see.tag;
+      const about = tag && (tag.he || see.kind === 'late' && tag === see.tag); // a number of his, or 'he eats it': not before that has been explained
       if (see.star && !go && idle) this.hoop.put(p.x, p.y + .13, p.z, 0, .95, GOLD); // an empty disc can be the way to it, too
-      if ((go || see.kind === 'late' && idle || see.star && idle) && tag && (S.seen.q_tag || !(see.tag === tag && (tag.he || see.kind === 'late')) || window.__bot) && !this.held && (!this.press || this.press.i === i)) L.text(tag.t, p.x, p.y + .1, p.z + 1.75, .56, tag.c, 1, see.kind === 'late' ? 1.3 : 1.8);
+      if ((go || see.kind === 'late' && idle || see.star && idle) && tag && (!about || S.seen.q_tag || window.__bot) && !this.held && (!this.press || this.press.i === i)) L.text(tag.t, p.x, p.y + .1, p.z + 1.75, .56, tag.c, 1, see.kind === 'late' ? 1.3 : 1.8);
       if (!here) return;
       const text = (str, y, size, c, dx = 0) => i === this.target || this.ending || this.titled || L.text(str, p.x + dx, p.y + y, p.z + .25, size * fit(str) * (lit ? 1 : .86), c, fade, lit ? 2 : 1);
       if (q.k === 'foe') {
