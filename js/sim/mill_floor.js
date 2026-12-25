@@ -141,7 +141,19 @@ export class Floor {
     if (!this.halves) return 2; const c = cellsOf(p), m = this.w / 2;
     return p.x + c.w <= m ? 0 : p.x >= m ? 1 : 2;
   }
-  hit(p) { return p.hit ?? MACHINES[p.k].lv[p.lv - 1].hit; }
+  // Where the next size of q would lie if nothing were in its way: as little on top of others as possible. For showing why it cannot.
+  nearly(p, q) {
+    const c = base(q.k, q.lv + 1), m = this.map(p), t0 = cellsOf(q); let b = null;
+    for (let i = 0; i < m.length; i++) if (m[i] === q) m[i] = null;
+    turns(c).forEach((t, r) => {
+      for (let y = 0; y + t.h <= this.h; y++) for (let x = 0; x + t.w <= this.w; x++) {
+        const d = t.filter(([u, v]) => m[(y + v) * this.w + x + u]).length * 3 + Math.hypot(x + t.w / 2 - q.x - t0.w / 2, y + t.h / 2 - q.y - t0.h / 2);
+        if (!b || d < b.d) b = { d, x, y, r, c };
+      }
+    });
+    return b;
+  }
+  hit(p) { return (p.hit ?? MACHINES[p.k].lv[p.lv - 1].hit) * (p.sharp || 1); } // sharp: a card made it hit harder, and that stays when it joins
   rate() { return this.stats().total; }
 
   // ---------- what would happen if you let go here ----------
@@ -157,7 +169,7 @@ export class Floor {
     let free = null, pair = null, swap = null, room;
     for (let y = 0; y <= my; y++) for (let x = 0; x <= mx; x++) {
       const d = Math.hypot(x - X, y - Y) - (o.keep && o.keep.x === x && o.keep.y === y ? .2 : 0);
-      if (d > 2.3) continue;
+      if (d > 1.75) continue; // further away than that is somewhere else
       const hit = this.hits(m, c, x, y), at = { x, y, r: p.r, cost: d };
       if (!hit) continue;
       if (!hit.length) {
@@ -230,7 +242,7 @@ export class Floor {
       const o = q.into; this.p.splice(this.p.indexOf(p), 1);
       o.lv++; o.c = base(o.k, o.lv);
       o.r = q.lay.r; delete o.hit;
-      o.jam = 0;
+      o.jam = 0; if (p.sharp > (o.sharp || 1)) o.sharp = p.sharp;
       Object.assign(o, q.lay.at === 'floor' ? { at: 'floor', x: q.lay.x, y: q.lay.y } : { at: 'tray' });
       return o;
     }
@@ -294,6 +306,18 @@ export function pack(f, list, budget = 4000) {
     return false;
   };
   return go(0) ? out : null;
+}
+// What would be left if everything alike were joined. Changes the floor it is given, so give it a clone.
+export function joinAll(f) {
+  for (let again = true; again;) {
+    again = false;
+    for (const p of f.p) {
+      const q = f.p.find(q => q !== p && alike(p, q)); if (!q) continue;
+      f.p.splice(f.p.indexOf(p), 1); q.lv++;
+      q.c = base(q.k, q.lv); q.at = 'tray';
+      again = true; break;
+    }
+  }
 }
 // The best floor a search can find with these machines (they may all move). Same rng, same answer.
 export function search(f, rng, o = {}) {
