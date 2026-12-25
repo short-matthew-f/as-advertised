@@ -5,7 +5,7 @@ import { clamp } from '../core/rng.js';
 import { BOSSES, FLOODFLOW, FENCE, CUP, FLOW, SWAP } from './pour_data.js';
 
 const FIRST = d => d <= 1 ? 58 : 16 + d * .3; // seconds of ordinary pouring that his first half takes
-const SECOND = d => d <= 1 ? 18 : 7; // and seconds of the barrel for his second: from the second level on it is a near thing
+const SECOND = d => d <= 1 ? 18 : 7.7; // and seconds of the barrel for his second: from the second level on it is a near thing
 const BARREL = FLOODFLOW / (CUP / (CUP / FLOW + SWAP)) * .8;
 const TIRED = 18;
 const STAG = 1.1, SHOW = 3; // how long he reels, and the least each half lasts after that: he has to be seen, no more. What he cannot feel in that time is not shot at him, but kept
