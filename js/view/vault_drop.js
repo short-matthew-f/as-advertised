@@ -1,6 +1,6 @@
 // The drop, seen: pegs that light up as they ring, cups on a belt, a pot you hold with your thumb, and time that slows for the last coins.
 import { T, Kit, C, Crowd, S, sfx, look, callout, voice } from './base.js';
-import { X0, X1, PEG, RAIL, RIM, CUP, COIN, LOW } from '../sim/vault_drop.js';
+import { X0, X1, PEG, BUMPER, RAIL, RIM, CUP, COIN, LOW } from '../sim/vault_drop.js';
 import { COL } from '../core/fx.js';
 import { clamp } from '../core/rng.js';
 import { chestMesh } from './vault_parts.js';
@@ -64,7 +64,7 @@ export class DropView {
   late() { const d = this.d; return d.hand >= d.hands.length && !d.queue && d.coins.length > 0 && d.coins.length <= 4 && d.coins.every(c => c.y < LOW + 5.5); }
   frame() {
     const f = { cx: 10, w: X1 - X0 + 2.6, top: RAIL + 7, low: CHEST - 2, my: 5.2 };
-    if (this.late()) { return { ...f, my: 4.6, zoom: .9, k: 2.6 }; } // closer, but every cup and the whole chest stay in the picture
+    if (this.late()) return { ...f, cx: 10 + clamp((this.d.x - 10) * .18, -1.3, 1.3), my: 4.6, zoom: .94, k: 2.6 }; // closer and towards where it falls, but every cup and the whole chest stay in the picture
     return f;
   }
   potX() { return this.d.x; } potY() { return RAIL + 1.5 + (this.v.ride > 0 ? this.v.oy * .0 : 0); } size() { return .8; }
@@ -86,20 +86,20 @@ export class DropView {
       for (let i = 0; i < (e.pay > 0 ? Math.max(1, e.v) : 0); i++) this.rain.push({ x: e.x + (Math.random() - .5) * 1.4, y: -1.2 - i * .75, vy: -3, vx: (10 - e.x) * .16 + (Math.random() - .5) * 1.5, r: Math.random() * 6 });
       if (e.v) { sfx('cup', { gap: .03, rate: [0, .5, 2 ** (-7 / 12), 2 ** (-5 / 12), 2 ** (-5 / 12), 1][e.v], vary: 0, vol: .45 + e.v * .08 }); } else sfx('hit_wood', { rate: .7, vol: .35, gap: .04 });
       if (e.v === 5) { this.x5++; v.bits.burst(e.x, RIM + y, .8, C.gold, 7, { v: 4, up: 8, floor: -99, glow: .5 }); // up to one drop in eight gets this far (one in four with every blessing), and nobody is told twice
-        if (!this.praised && this.x5 >= Math.max(6, Math.ceil(d.n * .85))) { this.praised = 1; callout('Straight in!', `${this.x5} of ${d.n} in the five`, 'prize'); v.punch(.4); } }
+        if (!this.praised && this.x5 >= Math.max(5, Math.ceil(d.n * d.lucky))) { this.praised = 1; callout('Right in the five!', `${this.x5} of ${d.n} in the five`, 'prize'); v.punch(.4); } }
       if (e.pay) L.pop('+' + Math.max(1, Math.round(e.pay)), e.x, RIM + .8 + y, 2, e.v === 5 ? COL.coin : e.v > 2 ? COL.prize : COL.white, e.v === 5 ? 1.2 : .8, { life: .8, up: 2.4, jit: 1 });
     }
     if (e.e === 'done') {
-      const x = e.total / Math.max(1, v.s.pot); look.flash = .35; v.punch(.7); v.shake.add(.25); sfx(x >= 3.2 ? 'jackpot' : 'number_big');
+      const x = e.total / Math.max(1, v.s.pot); look.flash = .35; v.punch(.7); v.shake.add(.25); sfx(x >= d.jackpot ? 'jackpot' : 'number_big');
       v.bits.burst(10, RAIL + y, 2, C.gold, 80, { v: 12, up: 12, floor: -99, s: 1.5, life: 1.4 });
-      callout(x >= 3.2 ? 'Jackpot!' : `${e.total} gold`, x >= 3.2 ? `${e.total} gold, x${x.toFixed(1)} the pot` : `x${x.toFixed(1)} what you carried in`, x >= 3.2 ? 'huge' : ''); if (x >= 3.2 && Math.random() < .5) voice('ann_33');
+      callout(x >= d.jackpot ? 'Jackpot!' : `${e.total} gold`, x >= d.jackpot ? `${e.total} gold, x${x.toFixed(1)} the pot` : `x${x.toFixed(1)} what you carried in`, x >= d.jackpot ? 'huge' : ''); if (x >= d.jackpot && Math.random() < .5) voice('ann_33');
     }
   }
   // ---------- drawing ----------
   draw(dt, k) {
     const v = this.v, d = this.d, y = v.oy, L = v.labels, t = v.time; this.G.position.y = y; this.jolt = Math.max(0, this.jolt - dt * 5); this.pour = Math.max(0, this.pour - k);
     if (this.late()) v.slow = Math.max(v.slow, .05);
-    this.pegs.begin(); for (const p of d.pegs) { const h = Math.max(0, 1 - (d.t - p.hit) * 4); this.pegs.put(p.x, p.y + y, 0, 0, (p.gilt ? 1.25 : 1) + h * .22, p.gilt ? 0xffc23d : 0xc98f4a, h * (p.gilt ? .9 : .7)); } this.pegs.end();
+    this.pegs.begin(); for (const p of d.pegs) { const h = Math.max(0, 1 - (d.t - p.hit) * 4); this.pegs.put(p.x, p.y + y, 0, 0, (p.wall ? BUMPER / PEG : p.gilt ? 1.25 : 1) + h * .22, p.gilt ? 0xffc23d : 0xc98f4a, h * (p.gilt ? .9 : .7)); } this.pegs.end();
     for (const c of this.cups) { const q = c.q; c.hot = Math.max(0, c.hot - dt * 3); c.m.position.set(q.x, c.hot * .12, 0); c.m.scale.x = q.w / CUP; const cx = q.x + q.w / 2, a = clamp((Math.min(cx - X0, X1 - cx) + .2) / 1.3, 0, 1); if (a > 0) L.text('×' + q.v, cx, .95 + y + c.hot * .3, 1.2, (q.v === 5 ? 1.75 : 1.25) + c.hot * .45, WORD[q.v], a); }
     if (d.moves) { // three arrows fill up towards the next step of the belt
       this.arr.begin(); const u = 1 - d.toBeat / d.beat; for (let i = 0; i < 3; i++) { const on = u > (i + 1) / 4 || d.moving, j = d.dir > 0 ? i : 2 - i; this.arr.put(10 + (j - 1) * 1.5, -1.75 + y, 1, 0, 1 + (on ? .15 : 0) + (d.moving ? this.jolt * .4 : 0), on ? 0xffc23d : 0x574a63, d.moving ? .3 : 0); } this.arr.end();

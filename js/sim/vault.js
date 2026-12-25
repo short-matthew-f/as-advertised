@@ -269,6 +269,7 @@ export class VaultSim {
       if (p.t === 'P' && p.y > this.top + 2) p.gone = 1; // out of the top and away
     }
     if (now.length) {
+      this.flame ??= { x: now[0].x, y: now[0].y, hits: this.hits || 0 };
       this.ev.push({ e: 'burn', x: now[0].x, y: now[0].y, n: now.length });
       for (const f of now) {
         for (const p of this.g) {
@@ -279,25 +280,45 @@ export class VaultSim {
         for (const b of this.things) if (b.k === 'bomb' && Math.hypot(b.x - f.x, b.y - f.y) < b.r + 1.1 && !this.shut(S, f.x, f.y, b.x, b.y)) b.lit = 1;
         this.scorch(S, f.x, f.y, 1);
       }
-    }
+    } else if (!on && this.flame) { this.spent(this.flame.x, this.flame.y, this.flame.hits); this.flame = null; }
     return on;
+  }
+  // A fire is over, or a bomb. Did it take anybody, or a wall? Only told, nothing depends on it.
+  spent(x, y, before) { this.ev.push({ e: 'spent', x, y, hit: (this.hits || 0) - before }); }
+  // Who would be gone if it went off right now, gas and bombs as they lie there: the rule of scorch(), asked beforehand. For the flames over their heads.
+  // Returns { hero, husks: [...], cracks: [...] }.
+  reach() {
+    const S = this.segs(), fires = this.things.filter(b => b.k === 'bomb').map(b => ({ at: [b], heat: 9, far: 6 })), free = this.g.filter(p => p.t === 'P');
+    while (free.length) { // one grain lights the next one: every cloud burns as a whole, but only that cloud
+      const at = [free.pop()];
+      for (let k = 0; k < at.length; k++) for (let i = free.length - 1; i >= 0; i--) {
+        const p = at[k], q = free[i]; if (Math.hypot(p.x - q.x, p.y - q.y) < 1.5 && !this.shut(S, p.x, p.y, q.x, q.y)) { at.push(q); free.splice(i, 1); }
+      }
+      if (at.length > 3) fires.push({ at, heat: 1, far: 2.6 });
+    }
+    const hit = sees => fires.some(f => { let heat = 0; for (const p of f.at) if (sees(p, f.far) && (heat += f.heat) >= 4) return true; return false; });
+    const body = b => !b.dead && hit(p => this.scorches(S, p.x, p.y, b));
+    return { hero: body(this.hero), husks: this.husks.map(body), cracks: (this.L.cracks || []).map(i => !this.broken.includes(i) && hit((p, far) => this.licks(S, p.x, p.y, this.walls[i], far))) };
+  }
+  scorches(S, x, y, b) { return Math.hypot(b.x - x, b.y + .8 - y) <= 6.6 && !this.shut(S, x, y, b.x, b.y + .8); }
+  licks(S, x, y, w, far) { // it has to see the wall itself, not just be near it
+    return [.1, .3, .5, .7, .9].some(q => { const qx = w[0] + (w[2] - w[0]) * q - x, qy = w[1] + (w[3] - w[1]) * q - y, d = Math.hypot(qx, qy), f = 1 - .45 / Math.max(.5, d); return d < far && !this.shut(S, x, y, x + qx * f, y + qy * f); });
   }
   // Whoever can see enough of the fire is gone. One rule for gas and for bombs: a blast fills its room and stops at walls and pins.
   scorch(S, x, y, heat) {
     for (const b of [this.hero, ...this.husks]) {
-      if (b.dead || Math.hypot(b.x - x, b.y + .8 - y) > 6.6 || this.shut(S, x, y, b.x, b.y + .8)) continue;
+      if (b.dead || !this.scorches(S, x, y, b)) continue;
       b.heat = (b.heat || 0) + heat;
       if (b.heat < 4) continue;
+      this.hits = (this.hits || 0) + 1;
       if (b === this.hero) this.lose(heat > 3 ? 'boom' : 'gas'); else this.pop(b);
     }
     for (const i of this.L.cracks || []) {
       if (this.broken.includes(i)) continue;
-      // it has to see the wall itself, not just be near it
-      const w = this.walls[i], far = heat > 3 ? 6 : 2.6;
-      if (![.1, .3, .5, .7, .9].some(q => { const qx = w[0] + (w[2] - w[0]) * q - x, qy = w[1] + (w[3] - w[1]) * q - y, d = Math.hypot(qx, qy), f = 1 - .45 / Math.max(.5, d); return d < far && !this.shut(S, x, y, x + qx * f, y + qy * f); })) continue;
+      const w = this.walls[i]; if (!this.licks(S, x, y, w, heat > 3 ? 6 : 2.6)) continue;
       const k = (this.cr ||= {}); k[i] = (k[i] || 0) + heat;
       if (k[i] < 4) continue;
-      this.broken = [...this.broken, i]; this.ver++; this.ev.push({ e: 'crack', i, x: (w[0] + w[2]) / 2, y: (w[1] + w[3]) / 2 });
+      this.hits = (this.hits || 0) + 1; this.broken = [...this.broken, i]; this.ver++; this.ev.push({ e: 'crack', i, x: (w[0] + w[2]) / 2, y: (w[1] + w[3]) / 2 });
     }
   }
   shut(S, x0, y0, x1, y1) { return S.some(w => cross(x0, y0, x1, y1, w)); }
@@ -344,7 +365,7 @@ export class VaultSim {
     return mv;
   }
   blast(S, b) {
-    this.ev.push({ e: 'boom', x: b.x, y: b.y });
+    const before = this.hits || 0; this.ev.push({ e: 'boom', x: b.x, y: b.y });
     for (const p of this.g) {
       const dx = p.x - b.x, dy = p.y - b.y, d = Math.hypot(dx, dy);
       if (d > 5 || d < 1e-6 || this.shut(S, b.x, b.y, p.x, p.y)) continue;
@@ -353,7 +374,7 @@ export class VaultSim {
       else { const k = .2 * (1 - d / 5); p.px -= dx / d * k; if (p.t !== 'L') p.py -= dy / d * k + k * .3; }
     }
     for (const q of this.things) if (q !== b && q.k === 'bomb' && Math.hypot(q.x - b.x, q.y - b.y) < 5 && !this.shut(S, b.x, b.y, q.x, q.y)) q.lit = 1;
-    this.scorch(S, b.x, b.y, 9);
+    this.scorch(S, b.x, b.y, 9); this.spent(b.x, b.y, before);
   }
 }
 

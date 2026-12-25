@@ -35,10 +35,10 @@ const FIRST = [17, 36, 126];
 // The vaults with something new in them are set by hand, [plain, marked] for each stage. Every pair passes pair() below. On the marked ones looking one pull ahead is not enough. The third pair holds the most gold.
 // ask: how many times the gold of a fair mix of cards the third star wants. Tuned with tools/sim_vault.mjs so that a sharp player gets it about every other time.
 export const SETS = {
-  gas: { ask: 3.2, boards: [[47, 130], [50, 145], [51, 43]] },
-  bombs: { ask: 3.1, boards: [[53, 128], [117, 130], [24, 48]] },
-  key: { ask: 2.9, boards: [[110, 74], [133, 29], [36, 48]] },
-  slide: { ask: 3.05, boards: [[123, 135], [88, 143], [66, 43]] }, // the last vault has all of it
+  gas: { ask: 3.2, boards: [[47, 130], [121, 29], [51, 48]] },
+  bombs: { ask: 3.1, boards: [[53, 128], [55, 130], [118, 132]] },
+  key: { ask: 2.9, boards: [[61, 141], [110, 7], [112, 48]] },
+  slide: { ask: 3.05, boards: [[123, 135], [119, 67], [66, 132]] }, // the last vault has all of it
 };
 export function plan(o) {
   if (o.boards) return Array.from({ length: STAGES }, (_, k) => ({ plain: o.boards[k % o.boards.length], marked: o.boards[(k + 1) % o.boards.length] })); // tools: exactly these
@@ -50,9 +50,9 @@ export function plan(o) {
   const list = USE.filter(b => !b.L.stay && b.things.every(q => met.includes(q)));
   // The plain one chooses first: the road everybody can take has to fit.
   const solid = list.filter(b => worth(b, 1, POT[1]) >= 15);
-  const beside = (p, k) => list.filter(b => !used.has(b.i) && b !== p && pair(p, b, k));
+  const beside = (p, k) => { const q = list.filter(b => !used.has(b.i) && b !== p && beats(p, b, k)), best = q.filter(b => pair(p, b, k)); return best.length ? best : q; };
   for (let k = 0; k < STAGES; k++) {
-    const free = solid.filter(b => !used.has(b.i)), some = free.filter(b => beside(b, k).length); // only a board that a meaner one can stand beside
+    const free = solid.filter(b => !used.has(b.i)), good = free.filter(b => beside(b, k).some(m => pair(b, m, k))), some = good.length ? good : free.filter(b => beside(b, k).length); // only a board that a meaner one can stand beside
     const p = near(some.length ? some : free, wish(tier, k, false), r, used), fit = beside(p, k), off = b => Math.abs(worth(b, 2, POT[k]) / Math.max(8, worth(p, 1, POT[k])) - 1.2);
     let m; if (fit.length) m = near(fit, wish(tier, k, true), r, used);
     else { // nothing fits: the closest there is, and rather one that looks the part
@@ -88,7 +88,9 @@ export function meaner(L, than) {
 }
 const figures = L => (L.husks || []).length + (L.bombs || []).length;
 // May these two stand side by side? The marked one has to look meaner and be meaner, and what it is worth has to make it a choice.
-export const pair = (p, m, k) => m.d > p.d + .2 && (m.L.odds ?? .5) < (p.L.odds ?? .5) * .9 && (m.L.trap || 0) >= (p.L.trap || 0) && figures(m.L) >= figures(p.L) && meaner(m.L, p.L).length > 0 && fair(p, m, k);
+const beats = (p, m, k) => m.d > p.d + .2 && (m.L.odds ?? .5) < (p.L.odds ?? .5) * .9 && (m.L.trap || 0) >= (p.L.trap || 0) && figures(m.L) >= figures(p.L) && meaner(m.L, p.L).length > 0 && fair(p, m, k);
+// And in play, not only in the count: "just never touch the lava" must not get you through the marked one, and the plain one holds about as much gold or more.
+export const pair = (p, m, k) => beats(p, m, k) && (m.L.shy ?? 1) <= .35 && p.L.take >= m.L.take * .9;
 
 const GOOD = ['husk', 'gold', 'lock', 'crack'];
 
@@ -124,14 +126,15 @@ export class HeistSim {
     const card = (b, x) => {
       const s = new VaultSim(b.L), holds = Math.min(s.gold, (b.L.get || s.gold) + (this.has('magnet') ? STRAY : 0)), bad = b.L.trap || 0, worse = x ? meaner(b.L, plain.L) : [];
       // deadly now, not for ever: what kills you as the first pull is often the right one later
-      const text = [`Asks for ${s.need} gold${b.L.kill ? ' and no husk' : ''}, holds ${holds}`, `${bad || 'None'} of ${loose(b.L)} deadly as the first pull`, odds(b.L.odds), worse.length && `Meaner: ${worse.join(', ')}`].filter(Boolean).join('<br>');
+      const short = [`Needs ${s.need} of ${holds} gold`, b.L.kill && 'Stop the husk', odds(b.L.odds)]; // the first two visits: what it takes, and how hard it is
+      const text = (this.o.brief ? short : [`Asks for ${s.need} gold${b.L.kill ? ' and no husk' : ''}, holds ${holds}`, `${bad || 'None'} of ${loose(b.L)} deadly as the first pull`, odds(b.L.odds), worse.length && `Meaner: ${worse.join(', ')}`]).filter(Boolean).join('<br>');
       return { id: x ? 'marked' : 'plain', name: x ? 'The marked one' : 'The plain one', text, tag: x ? 'x2 gold' : '', b, x };
     };
     const left = this.hung - this.bells, bells = left > 1 ? `${left} bells left` : 'One bell left, then you are caught';
     this.offer = {
       again, title: again ? 'Again, or swap?' : ['Pick one of two', 'Which one next?', 'Last one. Which?'][this.stage],
       // what a disaster costs is said before the first one, and then in numbers: with more in the pot there is more to lose
-      sub: this.pot ? `A disaster now spills ${this.price} of your ${this.pot} gold and rings a bell. ${bells}` : `A disaster spills a quarter of the pot and rings a bell. ${this.bells || left < 2 ? bells : `After ${left} bells you are caught`}`,
+      sub: this.o.brief && !again && !this.stage ? `${left > 2 ? 'Three' : 'Two'} disasters and you are caught` : this.pot ? `A disaster now spills ${this.price} of your ${this.pot} gold and rings a bell. ${bells}` : `A disaster spills a quarter of the pot and rings a bell. ${this.bells || left < 2 ? bells : `After ${left} bells you are caught`}`,
       options: [card(plain, 0), card(marked, 1)],
     };
     this.phase = 'pick';
@@ -269,7 +272,7 @@ export class HeistSim {
     const win = this.over > 0, n = this.total || 0, calm = this.falls + this.resets === 0, rich = win && n >= this.par;
     return {
       win, n, why: win ? undefined : this.why, stars: win ? 1 + (calm ? 1 : 0) + (rich ? 1 : 0) : 0, coins: 0,
-      crit: [['Open all three', win], [this.easy ? 'No disasters, no starting over' : 'No bells, no starting over', calm], [`Take home ${this.par} gold${win ? ` (you took ${n})` : '. The cups at the end multiply yours, up to x5'}`, rich]],
+      crit: [['Open all three', win], [this.easy ? 'No disasters, no starting over' : 'No bells, no starting over', calm], [`Take home ${this.par} gold${win ? ` (you took ${n})` : '. The cups at the end pay x0 to x5'}`, rich]],
       bonus: win ? clamp(Math.round(9 * n / this.par), 2, 25) : 0,
       facts: win ? [{ k: 'drop', t: 'The drop', v: n }, { k: 'earned', t: 'Carried in', v: this.carried }] : [],
     };
